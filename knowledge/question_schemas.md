@@ -2,67 +2,41 @@
 title: "question schemas"
 tier: "PerContext"
 keywords: ["zod","schema","question","flexible","strict","dbId","question type"]
-intent: "When touching question shapes, quiz editor validation, AI question output, DB to form mapping, or adding a question type."
+intent: "When touching question shapes, test editor validation, AI or MCP question output, database to form mapping, or adding a question type."
 editable: true
 ---
 # Question schemas
 
-## Question types and fields
+## Types
 
-`QuestionType` (Prisma enum and `baseSchemas.questionType`): `multiple_choice`, `open_question`, `code_snippet`, `behavioral_scenario`. All types: `question` (required), `keywords?`, `explanation?`.
-
-| Type | Required | Optional |
-|---|---|---|
-| `multiple_choice` | `options` (≥4, each ≥3 characters), `correctAnswer` (integer 0–3, INDEX into `options`) | |
-| `open_question` | `sampleAnswer` | `sampleSolution`, `codeSnippet` |
-| `code_snippet` | `codeSnippet`, `sampleSolution`, `language` | |
-| `behavioral_scenario` | `sampleAnswer` | |
-
-- The `question` text of a code snippet holds no code; the code goes in `codeSnippet`.
-- A question verifies nothing: there are no `criterionIds`, on the row or on the quiz-question link. The checklist of a phase lives in its preparation, never on a question.
+- `QuestionType` is shared by the Prisma enum and the base schemas; each type's fields are defined once in `questionSchemas`.
+- A multiple-choice `correctAnswer` is an INDEX into `options`. The code of a code question goes in `codeSnippet`, never in the question text.
+- A question verifies nothing: no criteria on the question or its link. A phase's checklist lives in its preparation.
 
 ## Flexible vs strict
 
-`questionSchemas` exposes `strict`, `flexible`, `base` and one schema per type (`multipleChoice`, `openQuestion`, `codeSnippet`, `behavioralScenario`).
+- `flexible` (`FlexibleQuestion`): one partial object that keeps `dbId` and `isFavorite`. Used by the editor, the save path, MCP drafts and AI output validation. It checks little: never assume a flexible question is complete.
+- `strict` (`Question`): discriminated union with every required field; parsing strips `dbId` and `isFavorite`. Used only to normalize AI output: the service fills placeholder defaults and parses strict before the editor sees it.
+- The database id is `dbId`, never `id`: `useFieldArray` adds its own `id`. Anything that must keep the database link stays flexible (`SavedQuestion` requires `dbId`).
+- The model receives one output variant per type, exactly that type's fields, no ids. A change to a type's fields updates the validation schemas, the output variants and the MCP draft description together.
 
-| | `flexible` → `FlexibleQuestion` | `strict` → `Question` |
-|---|---|---|
-| Shape | one object, every field optional except `type` and `question`; extra rules only for multiple choice | discriminated union of the four types, all required fields enforced |
-| Ids | `dbId?` (the row id) and `isFavorite?` | none for the row: parsing strips `dbId` and `isFavorite` |
-| Used by | AI output schema, editor form (`quizEditorSchema`), save (`saveQuizSchema`), `syncQuizQuestions` | normalizing AI output only (`convertToStrictQuestions`) |
+## Database ↔ form
 
-- `dbId`, not `id`: react-hook-form `useFieldArray` adds its own `id`. `SavedQuestion` = `FlexibleQuestion` with a required `dbId`.
-- A strict `Question` is always unsaved; anything that must keep the database link uses `FlexibleQuestion` / `SavedQuestion`.
-- `convertToStrictQuestion(s)` fills missing fields, then parses strict (throws `ZodError` if still invalid). Defaults: `open_question`/`behavioral_scenario` `sampleAnswer` → `"Risposta di esempio da fornire"`; `code_snippet` `sampleSolution` → `"// Soluzione di esempio da fornire"`, `codeSnippet` → `"// Snippet di codice da fornire"`, `language` → `"javascript"`; `multiple_choice` has none.
-- The generated-quiz AI schema is `questionSchemas.flexible`: no intersection and no extra field. The service strips nothing before the editor.
-- AI question output has two schemas. The model receives `questionOutputSchema(types)` (quiz: `quizOutputSchema(types)`): one variant per type with exactly that type's fields, all required, `type` as a one-value enum, no `dbId`/`isFavorite`. The output is validated by `flexible` (single question) or `aiQuizGenerationSchema` (quiz). Change a type's fields in both.
-- Type guards `isMultipleChoiceQuestion`, `isOpenQuestion`, `isCodeSnippetQuestion` check only `type` and do not validate fields. `behavioral_scenario` has none: compare `type === "behavioral_scenario"`.
-
-## Mapping database ↔ form
-
-- Database → form: `mapQuizQuestionsToFlexible(quizQuestions)` → `SavedQuestion[]` (`dbId` = row id, null strings → `undefined`). It does not sort: load with `orderBy: { order: "asc" }`.
-- Form → database: `prepareQuestionForCreate(question, userId)` and `prepareQuestionForUpdate(question)`, called only by `syncQuizQuestions`. They build the row field by field. Update never changes `isFavorite` (only `toggleQuestionFavoriteAction` does) or `createdBy`.
-- `syncQuizQuestions` is the only writer of `QuizQuestion`; the link carries only the quiz, the question and the order.
+- The database → form mapper does not sort: load links ordered.
+- `syncQuizQuestions` writes a quiz's questions and links on save. A `dbId` updates in place; strip it to copy. An update never changes `isFavorite` or `createdBy`.
+- A question removed from a quiz is deleted only when it is not a favorite and no other quiz links it; otherwise only the link goes.
 
 ## Schema rules
 
-- Every schema is defined in the shared schemas and imported by forms and actions; no inline `z.object` in components, hooks or actions.
-- Zod is configured with the Italian locale (`z.config(it())`, loaded once per runtime by the server and client instrumentation), so default messages are Italian. Custom messages override the locale and are shown verbatim (form error, and the action error for the first issue): write them in Italian.
-- `questionSchemas` imports nothing from a criterion, a scorecard or a guide module.
+- Every schema lives in the shared schemas, imported by forms and actions; no inline `z.object`.
+- Zod runs with the Italian locale; custom messages are shown verbatim, so write them in Italian.
 
 ## Adding a question type
 
-Search the code for an existing type name to catch every per-type branch. The branches a naive change misses: Prisma `enum QuestionType` and its client, `baseSchemas.questionType`, the strict union and `questionSchemas`, the defaults in `convertToStrictQuestion`, `flexible` and its `superRefine` for new fields, the generation config and both prompt builders, `<X>QuestionParams` in the `GenerateQuestionParams` union with its prompt builder and `useAIGeneration` switch, its variant in the AI question output variants and its entry in the shared per-type prompt rules, `createEmptyQuestion`, `getQuestionTypeLabel`, the read-only quiz view, the answer input in `AssessmentQuestion` with `answerToText`, `buildAnswerEvaluationPrompt` with the results UI, and the tests.
+Per-type branches are spread across schemas, AI prompts and output variants, MCP schemas and widgets, presets, editor, displays, the live test, evaluation and tests: search every occurrence of an existing type name and cover each.
 
 ## Prohibitions
 
 - NEVER validate the editor or the save path with `strict`: it rejects partial questions and drops `dbId`, turning updates into creates.
-- NEVER use `id` for the database id of a question.
-- NEVER assume `flexible` guarantees a valid question: only multiple-choice options are checked.
-- NEVER add `criterionIds` to a question schema or select them from a link: the scorecard is gone.
-- NEVER pass a narrowed `outputSchema` that still contains an internal field or a database id.
-
-## Aperto
-
-- Whether the multiple-choice correct answer is shown to the candidate after the live test, and therefore whether `correctAnswer` stays in the candidate-facing quiz shape.
-- Whether a question of a phase test is linked to a preparation item, and with which field.
+- NEVER use `id` for a question's database id.
+- NEVER add criteria to a question or its link.
