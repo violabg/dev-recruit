@@ -289,7 +289,11 @@ export const NAV_BY_ACTOR: Record<ActorType, NavGroup[]> = {
       ],
     },
   ],
-  interviewer: [{ items: [SECTIONS.overview, SECTIONS.agenda] }],
+  interviewer: [
+    {
+      items: [SECTIONS.overview, SECTIONS.positions, SECTIONS.agenda],
+    },
+  ],
   admin: [
     {
       label: "Elenchi",

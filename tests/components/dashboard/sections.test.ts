@@ -47,12 +47,13 @@ describe("sidebar per actor", () => {
     ]);
   });
 
-  it("gives the Intervistatore only his actions and the agenda", () => {
+  it("gives the Intervistatore his actions, the positions and the agenda", () => {
     const groups = navGroupsFor("interviewer");
 
     expect(groups).toHaveLength(1);
     expect(groups[0].items.map((item) => item.key)).toEqual([
       "overview",
+      "positions",
       "agenda",
     ]);
   });

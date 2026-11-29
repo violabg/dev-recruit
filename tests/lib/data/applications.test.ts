@@ -5,6 +5,7 @@ const prismaMock = vi.hoisted(() => ({
   applicationPhase: { findMany: vi.fn() },
   position: { findMany: vi.fn() },
   phaseSession: { findMany: vi.fn() },
+  positionPhase: { findMany: vi.fn() },
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
@@ -13,6 +14,7 @@ import {
   getActionCenterData,
   getActionCenterForUser,
   getCandidateApplicationPositionIds,
+  getInterviewerPhasesToPrepare,
   getRecentApplicationIds,
   waitingApplicationIds,
 } from "@/lib/data/applications";
@@ -368,6 +370,7 @@ describe("getActionCenterForUser", () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
     prismaMock.position.findMany.mockResolvedValue([]);
+    prismaMock.positionPhase.findMany.mockResolvedValue([]);
     prismaMock.phaseSession.findMany
       .mockResolvedValueOnce([
         {
@@ -413,17 +416,44 @@ describe("getActionCenterForUser", () => {
     ]);
   });
 
-  it("gives an interviewer only the sessions and the feedbacks", async () => {
+  it("gives an interviewer his sessions, feedbacks and phases to prepare", async () => {
+    prismaMock.positionPhase.findMany.mockResolvedValue([
+      {
+        id: "phase-1",
+        name: "Tecnico",
+        position: { id: "pos-1", title: "Backend", ownerId: "user-owner" },
+        preparation: { items: [] },
+        quizzes: [{ id: "quiz-1" }],
+      },
+    ]);
+
     const result = await getActionCenterForUser(
       { id: "user-owner", actor: "interviewer" },
       { now: new Date() },
     );
 
+    expect(prismaMock.positionPhase.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          position: { status: { not: "closed" } },
+          preparation: { interviewers: { some: { userId: "user-owner" } } },
+        },
+      }),
+    );
     expect(result.data.triage).toEqual([]);
     expect(result.data.finalDecisions).toEqual([]);
     expect(result.data.upcomingSessions).toHaveLength(1);
     expect(result.data.feedbackToWrite.map((row) => row.interviewerId)).toEqual([
       "user-owner",
+    ]);
+    expect(result.data.phasesToPrepare).toEqual([
+      {
+        positionId: "pos-1",
+        positionPhaseId: "phase-1",
+        ownerId: "user-owner",
+        positionTitle: "Backend",
+        phaseName: "Tecnico",
+      },
     ]);
   });
 
@@ -453,6 +483,49 @@ describe("waitingApplicationIds", () => {
       },
     });
     expect([...ids].sort()).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("getInterviewerPhasesToPrepare", () => {
+  it("keeps a phase without items or without a test and drops the prepared one", async () => {
+    prismaMock.positionPhase.findMany.mockResolvedValue([
+      {
+        id: "phase-empty",
+        name: "Conoscitivo",
+        position: { id: "pos-1", title: "Backend", ownerId: "user-owner" },
+        preparation: { items: [] },
+        quizzes: [{ id: "quiz-1" }],
+      },
+      {
+        id: "phase-no-test",
+        name: "Tecnico",
+        position: { id: "pos-1", title: "Backend", ownerId: "user-owner" },
+        preparation: { items: [{ id: "item-1" }] },
+        quizzes: [],
+      },
+      {
+        id: "phase-no-preparation",
+        name: "Finale",
+        position: { id: "pos-2", title: "DevOps", ownerId: "user-owner" },
+        preparation: null,
+        quizzes: [{ id: "quiz-2" }],
+      },
+      {
+        id: "phase-ready",
+        name: "Tecnico",
+        position: { id: "pos-2", title: "DevOps", ownerId: "user-owner" },
+        preparation: { items: [{ id: "item-2" }] },
+        quizzes: [{ id: "quiz-3" }],
+      },
+    ]);
+
+    const result = await getInterviewerPhasesToPrepare("user-1");
+
+    expect(result.map((row) => row.positionPhaseId)).toEqual([
+      "phase-empty",
+      "phase-no-test",
+      "phase-no-preparation",
+    ]);
   });
 });
 

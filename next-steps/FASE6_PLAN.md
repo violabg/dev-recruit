@@ -1,7 +1,7 @@
 # Fase 6 — Attori e percorso a fasi
 
 **Data:** 28 novembre 2026
-**Stato:** flusso e decisioni (§7) chiusi; knowledge e `CONTEXT.md` allineati alla Fase 6 (§8 passo 1 fatto). Il passo 2 (identità POC e aree) è fatto il 28 novembre 2026. Il passo 3 (Posizione e percorso) è implementato il 28 novembre 2026. I passi 4 (Candidatura), 5 (Sessione di fase), 6 (Decisioni) e 7 (Le mie azioni e pulizia) sono implementati il 28 novembre 2026 in un unico job di design. Prossimo passo: §8 passo 8 (MCP).
+**Stato:** flusso e decisioni (§7) chiusi; knowledge e `CONTEXT.md` allineati alla Fase 6 (§8 passo 1 fatto). Il passo 2 (identità POC e aree) è fatto il 28 novembre 2026. Il passo 3 (Posizione e percorso) è implementato il 28 novembre 2026. I passi 4 (Candidatura), 5 (Sessione di fase), 6 (Decisioni) e 7 (Le mie azioni e pulizia) sono implementati il 28 novembre 2026 in un unico job di design. Il 29 novembre 2026 una revisione UX ha riordinato pagina della posizione, sidebar e sessione (§8, nota "Revisione UX"). Prossimo passo: §8 passo 8 (MCP).
 
 Ripensa l'app partendo dagli attori, non dalle funzioni AI. Le funzioni AI esistenti possono restare, ma non sono il centro del flusso. Obiettivo: un POC semplice da mostrare, con login sempre richiesto e senza permessi reali: il flag POC aggiunge solo il selettore dell'attore.
 
@@ -13,8 +13,8 @@ Fuori da questa fase: la guida in-app `/guida` (sessione separata, dopo l'implem
 
 | Attore | Cosa fa | Cosa vede |
 |---|---|---|
-| **Responsabile della posizione** (HR o chi ne è incaricato) | Crea la posizione, prepara le fasi, fa il triage, pianifica le sessioni, legge i riscontri, decide avanti/stop in ogni fase e la decisione finale | Area di lavoro: Le mie azioni, Posizioni (con la preparazione delle fasi), Candidati, Agenda, Test |
-| **Intervistatore** | Conduce la sessione di una fase, da solo o in un panel, e scrive i propri riscontri. **Non decide** | Area di lavoro: Le mie azioni (sessioni in arrivo, riscontri da scrivere), Agenda (solo le sue sessioni) |
+| **Responsabile della posizione** (HR o chi ne è incaricato) | Crea la posizione, prepara le fasi, fa il triage, pianifica le sessioni, legge i riscontri, decide avanti/stop in ogni fase e la decisione finale | Area di lavoro: Le mie azioni, Posizioni (con il percorso e la preparazione delle fasi, test compresi), Candidati, Agenda |
+| **Intervistatore** | Conduce la sessione di una fase, da solo o in un panel, e scrive i propri riscontri. **Non decide** | Area di lavoro: Le mie azioni (fasi da preparare, sessioni in arrivo, riscontri da scrivere), Posizioni (per preparare le fasi di cui è intervistatore predefinito), Agenda (solo le sue sessioni) |
 | **Candidato** | Si candida dal modulo pubblico; durante la call apre il link del test, se c'è | Modulo di candidatura, pagina del test |
 | **Amministratore** | Vede e modifica ogni entità; configura i modelli di percorso e l'elenco dei motivi | Area admin |
 
@@ -40,7 +40,8 @@ Candidato (modulo pubblico | inserito a mano) ── Candidatura (una per posizi
 - Alla creazione: titolo, descrizione, tipo di ingaggio, **modello di percorso**. Le fasi si possono togliere e riordinare, ma qui sono solo nomi e tipi.
 - **Modelli di percorso** riutilizzabili, gestiti solo nell'area admin. Esempi: "Standard dev" (conoscitivo → tecnico → finale), "Consulente esterno" (tecnico → finale), "Junior" (conoscitivo → tecnico).
 - **Preparazione della fase, fase per fase**, quando serve: checklist e domande, test facoltativo, intervistatori predefiniti.
-  - Una fase non preparata mostra "da preparare" sulla board.
+  - Una fase è **pronta** con almeno una voce di checklist e almeno un intervistatore predefinito (`lib/utils/phase-readiness.ts`); domande e test sono facoltativi.
+  - Una fase non pronta mostra "da preparare" sulla board e sul percorso.
   - In Le mie azioni del responsabile compare quando il primo candidato sta per entrarci.
   - Pianificare una sessione in una fase non preparata dà un avviso con il link "Prepara la fase", ma non blocca.
 - I **criteri della posizione** come matrice trasversale (scorecard, criteri verificati, matrice della decisione, pesi) **spariscono**: ogni fase ha la sua checklist.
@@ -87,16 +88,20 @@ Candidato (modulo pubblico | inserito a mano) ── Candidatura (una per posizi
 **Responsabile**
 1. Le mie azioni: CV da triare, fasi pronte per avanti/stop (tutti i riscontri arrivati), candidati in fase senza sessione, fasi da preparare, decisioni finali.
 2. Nuova posizione: titolo, descrizione, tipo di ingaggio, modello di percorso.
-3. Posizione: board con colonne Triage, una per fase, Chiuse. Card con nome e segno "tocca a te". Azioni: aggiungi candidato, link al modulo pubblico, prepara fase.
+3. Posizione: il percorso delle fasi nella banda dell'header, poi i tab Candidati | Percorso | Dettagli. Una posizione nuova si apre su Percorso.
+   - Candidati: board con colonne Triage, una per fase, Chiuse. Card con nome e segno "tocca a te". Azioni: aggiungi candidato, link al modulo pubblico.
+   - Percorso: le fasi in ordine, ognuna con la sua preparazione (checklist e domande, test, intervistatori predefiniti) e il link per modificarla.
+   - Dettagli: descrizione, competenze tecniche, soft skills.
 4. Candidatura: storia a fermate (Triage, ogni fase con sessione, intervistatori, esito del test, riscontri di ognuno, avanti/stop con motivo), informazioni pratiche. Azioni: pianifica sessione, stop con motivo, aggiungi a un'altra posizione.
 5. Pianifica sessione: data, link Teams, intervistatori (predefiniti della fase, modificabili).
 6. Decisione finale (§2.4).
 
 **Intervistatore**
-1. Le mie azioni: sessioni in arrivo, riscontri da scrivere.
-2. Sessione, prima della call: CV, modulo, checklist e domande della fase, test, link Teams.
-3. Sessione, durante la call: checklist da spuntare, note (scritte o dettate a voce), "Apri test" con il link da incollare, risposte del candidato quando le invia.
-4. Riscontri: spunte, note (scritte o dettate a voce), esito del test, informazioni pratiche.
+1. Le mie azioni: fasi da preparare (di cui è intervistatore predefinito), sessioni in arrivo, riscontri da scrivere.
+2. La pagina della sessione segue i passi Prima → Durante → Riscontri; ogni blocco ha il proprio link di modifica.
+3. Sessione, prima della call: CV, modulo, checklist e domande della fase, test, link Teams.
+4. Sessione, durante la call: checklist da spuntare, note (scritte o dettate a voce), "Apri test" con il link da incollare, risposte del candidato quando le invia.
+5. Riscontri: spunte, note (scritte o dettate a voce), esito del test, informazioni pratiche.
 
 **Candidato**: modulo di candidatura (esiste), pagina del test aperta dal link.
 
@@ -227,6 +232,13 @@ Branch da `main` aggiornato, `DATABASE_URL` sul ramo Neon `development`. Validaz
 - Passo 2: l'area admin ha gli elenchi di utenti, posizioni, modelli di percorso, candidati, candidature, sessioni, riscontri, decisioni, test, domande e motivi; il login resta obbligatorio e il flag POC aggiunge solo il selettore dell'attore; sessioni e riscontri mostrano per ora i dati di oggi e il passo 5 li riallinea alle sessioni di fase; le fasi della posizione entrano nell'elenco delle posizioni al passo 3. Il seed crea utenti, motivi e modelli di percorso; i passi 3–6 lo estendono fino allo scenario demo completo (§7.1).
 - Passo 3: i punti aperti chiusi in questo design sono le decisioni da D1 a D21 del job di design `fase6-passo3-posizione-percorso`; le lacune note sono elencate nella panoramica del design.
 - Passi 4–7: i punti aperti chiusi sono le decisioni da D1 a D29 del job di design `fase6-passi4-7`; l'MCP espone per ora solo i tool di lettura e di bozza ancora coerenti (il passo 8 lo riallinea); la mappa della guida punta ancora a "Test inviati", che il passo 9 riscrive.
+- Revisione UX (29 novembre 2026), dopo i passi 2–7: ogni passo deve essere evidente e modificabile dove è mostrato.
+  - Pagina della posizione con il percorso prima di tutto (§4, Responsabile 3).
+  - Regola "pronta" della fase (§2.1).
+  - Sidebar del responsabile senza "Test" (i test vivono nella fase); pagina elenco delle Candidature eliminata (la coprono la board e Le mie azioni).
+  - Sidebar dell'intervistatore con Posizioni; coda "Fasi da preparare" in Le mie azioni dell'intervistatore.
+  - Pagina della sessione a passi Prima → Durante → Riscontri.
+  - Knowledge da riallineare con `knowledge-builder` (passo 10 o prima): `domain_model.md` e `CONTEXT.md` dicono ancora che una fase è da preparare quando non ha una preparazione, senza la regola di §2.1; vanno aggiornate anche le voci di sidebar e code di §1 e §4.
 
 ## 9. Prompt di avvio
 

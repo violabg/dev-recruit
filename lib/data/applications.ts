@@ -1020,6 +1020,42 @@ export interface ActionCenterForUser {
 }
 
 /**
+ * Phases a default interviewer has to prepare: the phase preparation has no
+ * item, or the phase has no test. Not cached: it depends on the user.
+ */
+export async function getInterviewerPhasesToPrepare(
+  userId: string,
+): Promise<ActionCenterData["phasesToPrepare"]> {
+  const phases = await prisma.positionPhase.findMany({
+    where: {
+      position: { status: { not: "closed" } },
+      preparation: { interviewers: { some: { userId } } },
+    },
+    select: {
+      id: true,
+      name: true,
+      position: { select: { id: true, title: true, ownerId: true } },
+      preparation: { select: { items: { take: 1, select: { id: true } } } },
+      quizzes: { take: 1, select: { id: true } },
+    },
+  });
+
+  return phases
+    .filter(
+      (phase) =>
+        (phase.preparation?.items.length ?? 0) === 0 ||
+        phase.quizzes.length === 0,
+    )
+    .map((phase) => ({
+      positionId: phase.position.id,
+      positionPhaseId: phase.id,
+      ownerId: phase.position.ownerId,
+      positionTitle: phase.position.title,
+      phaseName: phase.name,
+    }));
+}
+
+/**
  * "Le mie azioni" of one user, shared by the dashboard home and MCP. Not
  * cached: it filters the cached getActionCenterData in memory with the given
  * user and clock. Owner rows are the user's positions; interviewer rows are
@@ -1041,13 +1077,15 @@ export async function getActionCenterForUser(
   );
 
   if (isInterviewer) {
+    const phasesToPrepare = await getInterviewerPhasesToPrepare(user.id);
+
     return {
       actor: user.actor,
       data: {
         triage: [],
         readyForDecision: [],
         withoutSession: [],
-        phasesToPrepare: [],
+        phasesToPrepare,
         finalDecisions: [],
         upcomingSessions,
         feedbackToWrite,

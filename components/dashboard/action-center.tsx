@@ -38,6 +38,7 @@ const OWNER_QUEUES: readonly QueueKey[] = [
 ];
 
 const INTERVIEWER_QUEUES: readonly QueueKey[] = [
+  "phasesToPrepare",
   "upcomingSessions",
   "feedbackToWrite",
 ];
