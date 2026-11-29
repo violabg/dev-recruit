@@ -1,49 +1,24 @@
-import { AddExistingQuizzesDialog } from "@/components/positions/add-existing-quizzes-dialog";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getQuizPickerOptions, getQuizzesForPosition } from "@/lib/data/quizzes";
-import { cn } from "cn";
-import { Plus } from "lucide-react";
+import { getQuizzesForPosition } from "@/lib/data/quizzes";
 import Link from "next/link";
 
 type Props = {
   params: Promise<{ id: string }>;
-  /** This section holds the page's next step: its creation link is primary */
+  /** This section may hold the page's next step (unused: tests belong to a phase) */
   primary?: boolean;
 };
 
-export default async function Quizzes({ params, primary = false }: Props) {
+export default async function Quizzes({ params }: Props) {
   const { id } = await params;
   const quizzes = await getQuizzesForPosition(id);
-  // Not awaited: the dialog resolves it with use()
-  const quizzesPromise = getQuizPickerOptions().catch(() => []);
-  const positionQuizTitles = quizzes.map((quiz) => quiz.title);
-
-  const renderActions = (className?: string) => (
-    <div className={cn("flex flex-wrap gap-2", className)}>
-      <Link
-        href={`/dashboard/positions/${id}/quiz/new`}
-        className={buttonVariants({
-          variant: primary ? "default" : "outline",
-          size: "sm",
-        })}
-      >
-        <Plus className="mr-1 size-4" />
-        Nuovo test
-      </Link>
-      <AddExistingQuizzesDialog
-        positionId={id}
-        quizzesPromise={quizzesPromise}
-        positionQuizTitles={positionQuizTitles}
-      />
-    </div>
-  );
 
   return (
     <>
       <div className="flex flex-wrap justify-between items-center gap-3">
-        <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">Test</h2>
-        {renderActions()}
+        <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">
+          Test
+        </h2>
       </div>
 
       {quizzes.length > 0 ? (
@@ -74,16 +49,6 @@ export default async function Quizzes({ params, primary = false }: Props) {
                       })}
                     >
                       Visualizza
-                    </Link>
-
-                    <Link
-                      href={`/dashboard/quizzes/${quiz.id}/invite`}
-                      className={buttonVariants({
-                        variant: "outline",
-                        size: "sm",
-                      })}
-                    >
-                      Associa candidati
                     </Link>
                   </div>
                 </div>

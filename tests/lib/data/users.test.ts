@@ -8,6 +8,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import {
+  getSelectableUsers,
   getUserDetail,
   getUserOptions,
   getUserSessions,
@@ -23,6 +24,25 @@ const now = new Date("2026-11-17T09:00:00.000Z");
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe("getSelectableUsers", () => {
+  it("lists active users with their actor, ordered by actor then name", async () => {
+    const users = [
+      { id: "u1", name: "Anna Conti", actor: "owner" },
+      { id: "u2", name: "Marco Rossi", actor: "interviewer" },
+    ];
+    db.user.findMany.mockResolvedValueOnce(users);
+
+    expect(await getSelectableUsers()).toEqual(users);
+    expect(cacheLife).toHaveBeenCalledWith("minutes");
+    expect(cacheTag).toHaveBeenCalledWith("users");
+    expect(db.user.findMany).toHaveBeenCalledWith({
+      where: { banned: false },
+      orderBy: [{ actor: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, actor: true },
+    });
+  });
 });
 
 describe("getUserOptions", () => {
@@ -45,13 +65,13 @@ describe("getUserOptions", () => {
 });
 
 describe("getUsersPage", () => {
-  it("searches name or email, paginates and narrows the role", async () => {
+  it("searches name or email, paginates and lists the actor", async () => {
     db.user.findMany.mockResolvedValueOnce([
       {
         id: "u1",
         name: "Anna",
         email: "anna@example.com",
-        role: "admin",
+        actor: "admin",
         emailVerified: true,
         banned: null,
         createdAt: now,
@@ -77,7 +97,7 @@ describe("getUsersPage", () => {
         id: true,
         name: true,
         email: true,
-        role: true,
+        actor: true,
         emailVerified: true,
         banned: true,
         createdAt: true,
@@ -90,7 +110,7 @@ describe("getUsersPage", () => {
       hasNextPage: true,
       hasPrevPage: true,
     });
-    expect(result.users[0]).toMatchObject({ role: "admin", banned: false });
+    expect(result.users[0]).toMatchObject({ actor: "admin", banned: false });
   });
 
   it("lists every user without a search term", async () => {
@@ -108,6 +128,29 @@ describe("getUsersPage", () => {
       hasPrevPage: false,
     });
   });
+
+  it("filters by actor when one is chosen", async () => {
+    db.user.findMany.mockResolvedValueOnce([]);
+    db.user.count.mockResolvedValueOnce(0);
+
+    await getUsersPage({ actor: "owner" });
+
+    expect(db.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { actor: "owner" } }),
+    );
+    expect(db.user.count).toHaveBeenCalledWith({ where: { actor: "owner" } });
+  });
+
+  it("does not filter by actor for 'all'", async () => {
+    db.user.findMany.mockResolvedValueOnce([]);
+    db.user.count.mockResolvedValueOnce(0);
+
+    await getUsersPage({ actor: "all" });
+
+    expect(db.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: {} }),
+    );
+  });
 });
 
 describe("getUserDetail", () => {
@@ -118,12 +161,12 @@ describe("getUserDetail", () => {
     expect(cacheTag).toHaveBeenCalledWith("users");
   });
 
-  it("returns the user with the role narrowed and banned as a boolean", async () => {
+  it("returns the user with the actor and banned as a boolean", async () => {
     db.user.findUnique.mockResolvedValueOnce({
       id: "u1",
       name: "Anna",
       email: "anna@example.com",
-      role: "admin",
+      actor: "admin",
       emailVerified: true,
       banned: null,
       createdAt: now,
@@ -134,14 +177,14 @@ describe("getUserDetail", () => {
 
     const detail = await getUserDetail("u1");
 
-    expect(detail).toMatchObject({ role: "admin", banned: false });
+    expect(detail).toMatchObject({ actor: "admin", banned: false });
     expect(db.user.findUnique).toHaveBeenCalledWith({
       where: { id: "u1" },
       select: {
         id: true,
         name: true,
         email: true,
-        role: true,
+        actor: true,
         emailVerified: true,
         banned: true,
         createdAt: true,

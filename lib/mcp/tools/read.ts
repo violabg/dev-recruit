@@ -1,68 +1,78 @@
 /**
- * Read tools (scope recruit:read). They read the cached data layer only:
- * no write, no message to candidates, no in-app AI call (model work happens
- * in the user's client). A missing record and a record the actor may not see
- * give the same message.
+ * Read tools (scope recruit:read). They read the data layer only and answer
+ * as the token user's own actor: an interviewer receives their own queues and
+ * only the material the independence rule lets them see.
  */
 
-import { getActionCenterForUser, getApplicationsByPosition } from "@/lib/data/applications";
-import { getPositionById, getPositions, getPositionSetupStatus } from "@/lib/data/positions";
+import {
+  getActionCenterForUser,
+  getApplicationDetail,
+  getApplicationsByPosition,
+  waitingApplicationIds,
+} from "@/lib/data/applications";
+import { getPhasePreparation } from "@/lib/data/phase-preparations";
+import { getPositionPhases } from "@/lib/data/position-phases";
+import { getPositionById, getPositions } from "@/lib/data/positions";
+import {
+  getAgendaSessions,
+  getSchedulingData,
+  getSessionPreparation,
+} from "@/lib/data/sessions";
 import {
   actionCenterInputSchema,
   getApplicationInputSchema,
-  getInterviewInputSchema,
+  getPhasePreparationInputSchema,
   getPositionInputSchema,
-  listInterviewsInputSchema,
+  getSchedulingOptionsInputSchema,
+  getSessionInputSchema,
   listPositionsInputSchema,
+  listSessionsInputSchema,
 } from "@/lib/schemas";
 import { UserError } from "@/lib/services/user-error";
-import {
-  renderActionCenter,
-  renderApplication,
-  renderInterview,
-  renderInterviewList,
-  renderPosition,
-  renderPositionList,
-} from "../render";
+import { formatSessionDateTime } from "@/lib/utils/session-calendar";
+import { links } from "../links";
+import { loadCandidateCvText } from "../untrusted";
 import {
   buildApplicationView,
-  buildInterviewPrepView,
-  buildInterviewRows,
+  buildPhasePreparationView,
+  buildSchedulingView,
+  buildSessionView,
 } from "../views";
 import {
+  actionCenterText,
   buildActionCenterWidget,
   buildApplicationFlowWidget,
   buildPositionWidget,
 } from "../widgets/build";
-import { buildInterviewPrepWidget } from "../widgets/interview-prep";
 import { defineTool } from "./types";
 
 const POSITIONS_PAGE_SIZE = 20;
+
+const lines = (...parts: (string | false | null | undefined)[]) =>
+  parts.filter((part) => part !== false && part !== null && part !== undefined).join("\n");
 
 export const actionCenterTool = defineTool({
   name: "action_center",
   title: "Le mie azioni",
   description:
-    "Il lavoro che aspetta l'utente: posizioni da preparare, test da valutare, colloqui senza preparazione pronta, feedback da inviare, candidature ferme. Con mineOnly (predefinito) solo le proprie.",
+    "Il lavoro che aspetta l'utente, con le code del suo attore. Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali. Intervistatore: fasi da preparare, sessioni di oggi e domani, riscontri da scrivere.",
   scope: "recruit:read",
   group: "read",
   inputSchema: actionCenterInputSchema,
   widget: "action-center",
   readOnly: true,
-  async handler(actor, input) {
-    const result = await getActionCenterForUser(actor.userId, {
-      mineOnly: input.mineOnly,
-      now: new Date(),
-    });
-    const { data, staleApplications } = result;
+  async handler(actor) {
+    const result = await getActionCenterForUser(
+      { id: actor.userId, actor: actor.actorType },
+      { now: new Date() },
+    );
+    const widget = buildActionCenterWidget(result);
+    const counts = widget.queues.map((queue) => `${queue.key}=${queue.rows.length}`);
+
     return {
-      text: renderActionCenter(result),
-      structured: {
-        ...data,
-        staleApplications,
-        widget: buildActionCenterWidget(result, input.mineOnly),
-      },
-      auditSummary: `setup=${data.positionsWithIncompleteSetup.length} test=${data.assessmentsToEvaluate.length} kit=${data.interviewsWithoutKit.length} schede=${data.feedbackToFill.length} ferme=${staleApplications.length}`,
+      text: actionCenterText(widget),
+      structured: { actor: result.actor, widget },
+      auditSummary: `actor=${result.actor} ${counts.join(" ")}`,
     };
   },
 });
@@ -84,13 +94,16 @@ export const listPositionsTool = defineTool({
       pageSize: POSITIONS_PAGE_SIZE,
     });
     return {
-      text: renderPositionList(page),
+      text: page.positions
+        .map((position) => `${position.title} (${position.status})`)
+        .join("\n"),
       structured: {
         positions: page.positions.map((position) => ({
           id: position.id,
           title: position.title,
           status: position.status,
           experienceLevel: position.experienceLevel,
+          url: links.position(position.id),
         })),
         totalCount: page.totalCount,
         currentPage: page.currentPage,
@@ -105,45 +118,75 @@ export const getPositionTool = defineTool({
   name: "get_position",
   title: "Dettaglio posizione",
   description:
-    "Una posizione: descrizione, competenze, setup mancante e candidature per fase.",
+    "Una posizione: descrizione, tipo di ingaggio, fasi del percorso con la loro preparazione (positionPhaseId, da preparare o pronta, test) e candidature per fase.",
   scope: "recruit:read",
   group: "read",
   inputSchema: getPositionInputSchema,
   widget: "position",
   readOnly: true,
-  async handler(_actor, input) {
+  async handler(actor, input) {
     const position = await getPositionById(input.positionId);
     if (!position) throw new UserError("Posizione non trovata");
 
-    const [setup, applications] = await Promise.all([
-      getPositionSetupStatus(position.id),
+    const [phases, applications, actions] = await Promise.all([
+      getPositionPhases(position.id),
       getApplicationsByPosition(position.id),
+      getActionCenterForUser(
+        { id: actor.userId, actor: actor.actorType },
+        { now: new Date() },
+      ),
     ]);
+    const widget = buildPositionWidget(
+      position,
+      phases,
+      applications,
+      waitingApplicationIds(actions),
+    );
 
     return {
-      text: renderPosition(position, setup, applications),
+      text: lines(
+        `${position.title}: ${applications.length} candidature.`,
+        "Percorso:",
+        ...phases.map(
+          (phase) =>
+            `- ${phase.name} (positionPhaseId ${phase.id}): ${phase.isPrepared ? "pronta" : "da preparare"}${phase.hasTest ? ", con test" : ""}`,
+        ),
+        `Apri in dev-recruit: ${widget.url}`,
+      ),
       structured: {
         position: {
           id: position.id,
           title: position.title,
           status: position.status,
+          engagementType: position.engagementType,
           experienceLevel: position.experienceLevel,
           skills: position.skills,
           softSkills: position.softSkills,
           contractType: position.contractType,
           description: position.description,
         },
-        setup,
-        applications: applications.map((application) => ({
-          id: application.id,
-          stage: application.stage,
-          stageChangedAt: application.stageChangedAt,
-          candidateName:
-            `${application.candidate.firstName} ${application.candidate.lastName}`.trim(),
+        phases: phases.map((phase) => ({
+          positionPhaseId: phase.id,
+          name: phase.name,
+          type: phase.type,
+          order: phase.order,
+          prepared: phase.isPrepared,
+          checklistCount: phase.checklistCount,
+          questionCount: phase.questionCount,
+          interviewers: phase.interviewerNames,
+          hasTest: phase.hasTest,
         })),
-        widget: buildPositionWidget(position, setup, applications),
+        applications: applications.map((application) => ({
+          applicationId: application.applicationId,
+          candidateName: application.candidateName,
+          stage: application.stage,
+          currentPhase: application.currentPhase,
+          finalPending: application.finalPending,
+          doNotContact: application.doNotContact,
+        })),
+        widget,
       },
-      auditSummary: `position=${position.id} applications=${applications.length}`,
+      auditSummary: `position=${position.id} phases=${phases.length} applications=${applications.length}`,
     };
   },
 });
@@ -152,71 +195,175 @@ export const getApplicationTool = defineTool({
   name: "get_application",
   title: "Dettaglio candidatura",
   description:
-    "Una candidatura: candidato, posizione, fase, valutazioni (punteggi indicativi, sola lettura), decisione e colloqui. Il CV completo solo con includeCv: true.",
+    "Una candidatura: candidato, posizione, fasi (applicationPhaseId) e sessioni. Al responsabile anche i riscontri inviati; a un intervistatore solo il percorso e le sue sessioni. Mai la decisione finale né punteggi. Il testo del CV solo con includeCv: true.",
   scope: "recruit:read",
   group: "read",
   inputSchema: getApplicationInputSchema,
   widget: "application-flow",
   readOnly: true,
   async handler(actor, input) {
-    const view = await buildApplicationView(actor, input.applicationId, {
-      includeCv: input.includeCv,
-    });
-    if (!view) throw new UserError("Candidatura non trovata");
+    const detail = await getApplicationDetail(input.applicationId);
+    if (!detail) throw new UserError("Candidatura non trovata");
+
+    const cvText = input.includeCv
+      ? await loadCandidateCvText(detail.candidate.id)
+      : undefined;
+    const application = buildApplicationView(
+      detail,
+      actor.actorType,
+      actor.userId,
+      cvText,
+    );
 
     return {
-      text: renderApplication(view),
+      text: lines(
+        `${application.candidate.name} · ${application.position.title} · ${application.stage}`,
+        `Apri in dev-recruit: ${application.url}`,
+      ),
       structured: {
-        application: view,
-        widget: buildApplicationFlowWidget(view),
+        application,
+        widget: buildApplicationFlowWidget(detail, actor.actorType, actor.userId),
       },
-      auditSummary: `application=${view.id} cv=${input.includeCv ? (view.cvText ? "yes" : "unreadable") : "no"} hidden=${view.decision.hidden}`,
+      auditSummary: `application=${detail.id} actor=${actor.actorType} cv=${input.includeCv}`,
     };
   },
 });
 
-export const listInterviewsTool = defineTool({
-  name: "list_interviews",
-  title: "Elenco colloqui",
+export const listSessionsTool = defineTool({
+  name: "list_sessions",
+  title: "Elenco sessioni",
   description:
-    "I colloqui pianificati e in corso (o tutti quelli di una candidatura con applicationId), filtrabili per data; con mineOnly solo quelli in cui l'utente partecipa o è responsabile.",
+    "Le sessioni pianificate e in corso, filtrabili per candidatura e per data; con mineOnly solo quelle in cui l'utente è intervistatore.",
   scope: "recruit:read",
   group: "read",
-  inputSchema: listInterviewsInputSchema,
+  inputSchema: listSessionsInputSchema,
   readOnly: true,
   async handler(actor, input) {
-    const rows = await buildInterviewRows(actor, {
-      applicationId: input.applicationId,
-      mineOnly: input.mineOnly,
-      from: input.from ? new Date(input.from) : undefined,
-      to: input.to ? new Date(input.to) : undefined,
+    const rows = await getAgendaSessions();
+    const from = input.from ? new Date(input.from) : undefined;
+    const to = input.to ? new Date(input.to) : undefined;
+
+    const filtered = rows.filter((row) => {
+      if (input.applicationId && row.applicationId !== input.applicationId) return false;
+      if (from && row.scheduledAt < from) return false;
+      if (to && row.scheduledAt > to) return false;
+      if (input.mineOnly) {
+        return row.interviewers.some(
+          (interviewer) => interviewer.userId === actor.userId,
+        );
+      }
+      return true;
     });
+
     return {
-      text: renderInterviewList(rows),
-      structured: { interviews: rows },
-      auditSummary: `count=${rows.length}`,
+      text: filtered.length
+        ? filtered
+            .map(
+              (row) =>
+                `${row.candidateName} · ${row.positionTitle} · ${row.phaseName} · ${formatSessionDateTime(row.scheduledAt)} (sessionId ${row.sessionId})`,
+            )
+            .join("\n")
+        : "Nessuna sessione pianificata o in corso.",
+      structured: {
+        sessions: filtered.map((row) => ({
+          sessionId: row.sessionId,
+          applicationId: row.applicationId,
+          scheduledAt: row.scheduledAt,
+          durationMinutes: row.durationMinutes,
+          status: row.status,
+          meetingUrl: row.meetingUrl,
+          candidateName: row.candidateName,
+          positionTitle: row.positionTitle,
+          phaseName: row.phaseName,
+          interviewers: row.interviewers.map((interviewer) => interviewer.name),
+          url: links.session(row.sessionId),
+        })),
+      },
+      auditSummary: `count=${filtered.length}`,
     };
   },
 });
 
-export const getInterviewTool = defineTool({
-  name: "get_interview",
-  title: "Preparazione colloquio",
+export const getSessionTool = defineTool({
+  name: "get_session",
+  title: "Preparazione della sessione",
   description:
-    "La preparazione di un colloquio: quando, ruoli dei partecipanti, briefing, sezioni e domande della preparazione con criteri, ipotesi e checklist. Non contiene l'identità del candidato né il CV.",
+    "La preparazione di una sessione, come la vede l'intervistatore: quando, intervistatori, checklist e domande della fase, domande personalizzate, test, link della riunione. Mai i riscontri delle fasi precedenti né le decisioni. Il testo del CV solo con includeCv: true.",
   scope: "recruit:read",
   group: "read",
-  inputSchema: getInterviewInputSchema,
-  widget: "interview-prep",
+  inputSchema: getSessionInputSchema,
   readOnly: true,
-  async handler(actor, input) {
-    const view = await buildInterviewPrepView(actor, input.interviewId);
-    if (!view) throw new UserError("Colloquio non trovato");
+  async handler(_actor, input) {
+    const session = await getSessionPreparation(input.sessionId);
+    if (!session) throw new UserError("Sessione non trovata");
+
+    const cvText = input.includeCv
+      ? await loadCandidateCvText(session.candidate.id)
+      : undefined;
+    const view = buildSessionView(session, cvText);
 
     return {
-      text: renderInterview(view),
-      structured: { interview: view, widget: buildInterviewPrepWidget(view) },
-      auditSummary: `interview=${view.id} sections=${view.sections.length}`,
+      text: lines(
+        `${view.candidateName} · ${view.phase.name} · ${view.scheduledAt} (${view.status})`,
+        `Checklist: ${view.checklist.length} · domande della fase: ${view.phaseQuestions.length} · domande personalizzate: ${view.personalizedQuestions.length}${view.test ? ` · test: ${view.test.title}` : ""}`,
+        `Apri in dev-recruit: ${view.url}`,
+      ),
+      structured: { session: view },
+      auditSummary: `session=${session.id} cv=${input.includeCv}`,
+    };
+  },
+});
+
+export const getPhasePreparationTool = defineTool({
+  name: "get_phase_preparation",
+  title: "Preparazione della fase",
+  description:
+    "La preparazione di una fase della posizione, condivisa da tutti i candidati: checklist, domande, intervistatori predefiniti, test e la versione da usare per modificarla. Pronta con almeno una voce di checklist e un intervistatore predefinito.",
+  scope: "recruit:read",
+  group: "read",
+  inputSchema: getPhasePreparationInputSchema,
+  readOnly: true,
+  async handler(_actor, input) {
+    const row = await getPhasePreparation(input.positionPhaseId);
+    if (!row) throw new UserError("Fase non trovata");
+    const view = buildPhasePreparationView(row);
+
+    return {
+      text: lines(
+        `${view.phaseName} (${view.phaseType}): ${view.prepared ? "pronta" : "da preparare"}.`,
+        `Checklist: ${view.checklist.length} · domande: ${view.questions.length} · intervistatori: ${view.interviewers.map((person) => person.name).join(", ") || "nessuno"}${view.test ? ` · test: ${view.test.title}` : ""}`,
+        `Apri in dev-recruit: ${view.url}`,
+      ),
+      structured: { preparation: view },
+      auditSummary: `phase=${view.positionPhaseId} prepared=${view.prepared}`,
+    };
+  },
+});
+
+export const getSchedulingOptionsTool = defineTool({
+  name: "get_scheduling_options",
+  title: "Opzioni di pianificazione",
+  description:
+    "Per pianificare la sessione di una fase della candidatura: intervistatori predefiniti della fase, intervistatori disponibili, se la fase è preparata e se ha già una sessione attiva.",
+  scope: "recruit:read",
+  group: "read",
+  inputSchema: getSchedulingOptionsInputSchema,
+  readOnly: true,
+  async handler(_actor, input) {
+    const data = await getSchedulingData(input.applicationPhaseId);
+    if (!data) throw new UserError("Fase della candidatura non trovata");
+    const view = buildSchedulingView(data);
+
+    return {
+      text: lines(
+        `${view.candidateName} · ${view.positionTitle} · ${view.phaseName}`,
+        view.activeSessionUrl && `La fase ha già una sessione attiva: ${view.activeSessionUrl}`,
+        !view.prepared && `La fase non è ancora preparata: ${view.preparationUrl}`,
+        `Intervistatori predefiniti: ${view.defaultInterviewers.map((person) => person.name).join(", ") || "nessuno"}`,
+        `Pianifica dalla dashboard: ${view.url}`,
+      ),
+      structured: { scheduling: view },
+      auditSummary: `application_phase=${view.applicationPhaseId} active=${Boolean(view.activeSessionUrl)}`,
     };
   },
 });
@@ -226,6 +373,8 @@ export const readTools = [
   listPositionsTool,
   getPositionTool,
   getApplicationTool,
-  listInterviewsTool,
-  getInterviewTool,
+  listSessionsTool,
+  getSessionTool,
+  getPhasePreparationTool,
+  getSchedulingOptionsTool,
 ];

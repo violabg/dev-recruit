@@ -8,7 +8,11 @@ import { buttonVariants } from "@/components/ui/button";
 
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import { deletePositionAction } from "@/lib/actions/positions";
+import { PositionPathTrack } from "@/components/positions/position-path-track";
+import { getApplicationsByPosition } from "@/lib/data/applications";
+import { getPositionPhases } from "@/lib/data/position-phases";
 import { getPositionById } from "@/lib/data/positions";
+import { boardColumnOf } from "@/lib/utils/application-stage";
 import { formatDate } from "@/lib/utils";
 import { positionTrail } from "@/lib/utils/breadcrumbs";
 import { Edit } from "lucide-react";
@@ -40,6 +44,18 @@ export async function PositionHeader({ params }: Props) {
   }
 
   const status = getPositionStatusPresentation(position.status);
+  const [phases, applications] = await Promise.all([
+    getPositionPhases(id),
+    getApplicationsByPosition(id),
+  ]);
+  const counts: Record<string, number> = {};
+  for (const card of applications) {
+    const column = boardColumnOf({
+      stage: card.stage,
+      currentPhase: card.currentPhase,
+    });
+    counts[column] = (counts[column] ?? 0) + 1;
+  }
 
   return (
     <PageHeader
@@ -88,6 +104,12 @@ export async function PositionHeader({ params }: Props) {
           />
         </>
       }
-    />
+    >
+      <PositionPathTrack
+        positionId={position.id}
+        phases={phases}
+        counts={counts}
+      />
+    </PageHeader>
   );
 }

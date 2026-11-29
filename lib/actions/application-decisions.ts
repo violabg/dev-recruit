@@ -1,42 +1,38 @@
 "use server";
 
 import { requireUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
 import {
-  challengeDecisionSchema,
   recordApplicationDecisionSchema,
-  type ChallengeDecisionInput,
+  type ApplicationStage,
   type RecordApplicationDecisionInput,
 } from "@/lib/schemas";
-import { generateDecisionChallenge } from "@/lib/services/ai/decision-review";
+import { toActor } from "@/lib/services/actor";
+import { recordFinalDecision } from "@/lib/services/application-decisions";
+import type { ActionResult } from "@/lib/utils/action-result";
 import {
-  loadApplicationDecision,
-  recordApplicationDecision,
-} from "@/lib/services/application-decisions";
-import { invalidateCandidateCache } from "@/lib/utils/cache-utils";
-import { computeDecisionScore } from "@/lib/utils/decision-score";
-import { runAction, UserError } from "./run-action";
+  invalidateApplicationPhaseCache,
+  invalidateCandidateCache,
+} from "@/lib/utils/cache-utils";
+import { runAction } from "./run-action";
 
 /**
- * Record the decision of an application: outcome, rationale, the session user
- * as decider, the time and the weights used, then advance the stage. No
- * redirect: the client refreshes.
+ * Records the final decision: outcome, reason and economic terms of the
+ * engagement type. No redirect: the client refreshes.
  */
 export async function recordApplicationDecisionAction(
   input: RecordApplicationDecisionInput,
-) {
+): Promise<ActionResult<{ stage: ApplicationStage }>> {
   return runAction("recordApplicationDecisionAction", async () => {
     const user = await requireUser();
-    const { applicationId, outcome, rationale } =
-      recordApplicationDecisionSchema.parse(input);
+    const payload = recordApplicationDecisionSchema.parse(input);
 
-    const result = await recordApplicationDecision({
-      applicationId,
-      outcome,
-      rationale,
-      userId: user.id,
+    const result = await recordFinalDecision(toActor(user), payload);
+
+    invalidateApplicationPhaseCache({
+      applicationId: result.applicationId,
+      candidateId: result.candidateId,
+      positionId: result.positionId,
     });
-
     invalidateCandidateCache({
       candidateId: result.candidateId,
       positionId: result.positionId,
@@ -44,44 +40,5 @@ export async function recordApplicationDecisionAction(
     });
 
     return { stage: result.stage };
-  });
-}
-
-/**
- * Ask the AI devil's advocate why the selected outcome could be wrong.
- * Read-only: nothing is saved and no cache is invalidated.
- */
-export async function challengeDecisionAction(input: ChallengeDecisionInput) {
-  return runAction("challengeDecisionAction", async () => {
-    await requireUser();
-    const { applicationId, outcome, rationale, specificModel } =
-      challengeDecisionSchema.parse(input);
-
-    const decision = await loadApplicationDecision(prisma, applicationId);
-    if (!decision) {
-      throw new UserError("Candidatura non trovata");
-    }
-    if (decision.criteria.length === 0) {
-      throw new UserError("Aggiungi prima i criteri della posizione");
-    }
-
-    const score = computeDecisionScore({
-      criteria: decision.criteria,
-      sources: decision.sources,
-      // Stored weights only for a decided application
-      decisionWeights: decision.recorded.decidedAt
-        ? decision.recorded.weights
-        : null,
-    });
-
-    const challenge = await generateDecisionChallenge({
-      decision,
-      score,
-      outcome,
-      rationale,
-      specificModel,
-    });
-
-    return { challenge };
   });
 }

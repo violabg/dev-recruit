@@ -11,10 +11,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  DEFAULT_PAGE_SIZE,
-  UrlPagination,
-} from "@/components/ui/url-pagination";
+import { UrlPagination } from "@/components/ui/url-pagination";
+import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getPresetsData } from "@/lib/data/presets";
 import { type Preset } from "@/lib/data/presets";
 import { Plus, Settings2 } from "lucide-react";

@@ -1,11 +1,14 @@
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import prisma from "@/lib/prisma";
+import type { ActorType } from "@/lib/prisma/client";
 import { Prisma } from "@/lib/prisma/client";
-import { toUserRole, type UserRole } from "@/lib/schemas/user";
 import { CacheTags } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
 export type UserOption = { id: string; name: string; email: string };
+
+/** One user of the header selector: the app runs as this person. */
+export type SelectableUser = { id: string; name: string; actor: ActorType };
 
 /**
  * Every non-banned user ordered by name: the participant picker options.
@@ -23,6 +26,23 @@ export async function getUserOptions(): Promise<UserOption[]> {
   });
 }
 
+/**
+ * Every non-banned user with their actor, ordered by actor and name: the
+ * header selector options. Tagged users: an actor change or a ban shows on
+ * the next load.
+ */
+export async function getSelectableUsers(): Promise<SelectableUser[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CacheTags.USERS);
+
+  return prisma.user.findMany({
+    where: { banned: false },
+    orderBy: [{ actor: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, actor: true },
+  });
+}
+
 // ============================================================================
 // User management reads (callers are admin-guarded pages)
 // ============================================================================
@@ -31,7 +51,7 @@ export type UserListItem = {
   id: string;
   name: string;
   email: string;
-  role: UserRole;
+  actor: ActorType;
   emailVerified: boolean;
   banned: boolean;
   createdAt: Date;
@@ -45,6 +65,7 @@ export type UserDetail = UserListItem & {
 
 export type UsersFilterParams = {
   search?: string;
+  actor?: ActorType | "all";
   page?: number;
   pageSize?: number;
 };
@@ -80,7 +101,7 @@ export async function getUsersPage(
   cacheLife("minutes");
   cacheTag(CacheTags.USERS);
 
-  const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
+  const { search, actor, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
   // Avoid Math.max() which calls .valueOf() and fails with temporary client references
   const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
   const normalizedPageSize =
@@ -95,6 +116,9 @@ export async function getUsersPage(
         ],
       }
     : {};
+  if (actor && actor !== "all") {
+    where.actor = actor;
+  }
 
   const [rows, totalCount] = await Promise.all([
     prisma.user.findMany({
@@ -106,7 +130,7 @@ export async function getUsersPage(
         id: true,
         name: true,
         email: true,
-        role: true,
+        actor: true,
         emailVerified: true,
         banned: true,
         createdAt: true,
@@ -121,7 +145,6 @@ export async function getUsersPage(
   return {
     users: rows.map((row) => ({
       ...row,
-      role: toUserRole(row.role),
       banned: row.banned === true,
     })),
     totalCount,
@@ -147,7 +170,7 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
       id: true,
       name: true,
       email: true,
-      role: true,
+      actor: true,
       emailVerified: true,
       banned: true,
       createdAt: true,
@@ -161,7 +184,6 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
 
   return {
     ...row,
-    role: toUserRole(row.role),
     banned: row.banned === true,
   };
 }

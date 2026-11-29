@@ -1,0 +1,305 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn(),
+  unstable_rethrow: vi.fn(),
+}));
+
+const prismaMock = vi.hoisted(() => ({
+  phaseSession: { findUnique: vi.fn() },
+  candidate: { findUnique: vi.fn() },
+  positionPhase: { findUnique: vi.fn() },
+  phasePreparation: { findUnique: vi.fn() },
+}));
+vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+
+const services = vi.hoisted(() => ({
+  loadSession: vi.fn(),
+  assertSessionStatus: vi.fn(),
+  scheduleSession: vi.fn(),
+  rescheduleSession: vi.fn(),
+  cancelSession: vi.fn(),
+  markSessionNoShow: vi.fn(),
+  startSession: vi.fn(),
+  completeSession: vi.fn(),
+  saveSessionQuestions: vi.fn(),
+  openSessionTest: vi.fn(),
+  generateSessionQuestions: vi.fn(),
+  extractTextFromPDF: vi.fn(),
+  resumePublicUrl: vi.fn((key: string) => `https://r2.example.com/${key}`),
+}));
+
+vi.mock("@/lib/services/sessions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/services/sessions")>()),
+  loadSession: services.loadSession,
+  assertSessionStatus: services.assertSessionStatus,
+  scheduleSession: services.scheduleSession,
+  rescheduleSession: services.rescheduleSession,
+  cancelSession: services.cancelSession,
+  markSessionNoShow: services.markSessionNoShow,
+  startSession: services.startSession,
+  completeSession: services.completeSession,
+  saveSessionQuestions: services.saveSessionQuestions,
+}));
+vi.mock("@/lib/services/session-tests", () => ({
+  openSessionTest: services.openSessionTest,
+}));
+vi.mock("@/lib/services/ai/session-questions", () => ({
+  generateSessionQuestions: services.generateSessionQuestions,
+}));
+vi.mock("@/lib/services/resume-evaluation", () => ({
+  extractTextFromPDF: services.extractTextFromPDF,
+}));
+vi.mock("@/lib/services/r2-storage", () => ({
+  resumePublicUrl: services.resumePublicUrl,
+}));
+
+const cache = vi.hoisted(() => ({
+  invalidateSessionCache: vi.fn(),
+  invalidateApplicationPhaseCache: vi.fn(),
+  invalidateCandidateCache: vi.fn(),
+  invalidateAssessmentCache: vi.fn(),
+}));
+vi.mock("@/lib/utils/cache-utils", () => cache);
+
+import { redirect } from "next/navigation";
+import {
+  cancelSessionAction,
+  completeSessionAction,
+  generateSessionQuestionsAction,
+  markSessionNoShowAction,
+  openSessionTestAction,
+  rescheduleSessionAction,
+  saveSessionQuestionsAction,
+  scheduleSessionAction,
+  startSessionAction,
+} from "@/lib/actions/sessions";
+import { requireUser } from "@/lib/auth-server";
+import { UserError } from "@/lib/services/user-error";
+
+const ref = {
+  sessionId: "sess-1",
+  applicationPhaseId: "ap-1",
+  applicationId: "app-1",
+  candidateId: "cand-1",
+  positionId: "pos-1",
+};
+
+const when = {
+  scheduledAt: "2026-11-18T10:00:00+01:00",
+  durationMinutes: 60,
+  interviewerIds: ["user-1"],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(requireUser).mockResolvedValue({ id: "user-1" } as never);
+  services.loadSession.mockResolvedValue({
+    ...ref,
+    status: "scheduled",
+    positionPhaseId: "phase-1",
+    interviewerIds: ["user-1"],
+  });
+});
+
+describe("scheduleSessionAction", () => {
+  it("schedules, invalidates and opens the session page", async () => {
+    services.scheduleSession.mockResolvedValue(ref);
+
+    const result = await scheduleSessionAction({
+      applicationPhaseId: "ap-1",
+      ...when,
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(cache.invalidateSessionCache).toHaveBeenCalledWith({
+      sessionId: "sess-1",
+      applicationPhaseId: "ap-1",
+      applicationId: "app-1",
+      candidateId: "cand-1",
+      positionId: "pos-1",
+    });
+    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalled();
+    expect(cache.invalidateCandidateCache).toHaveBeenCalled();
+    expect(redirect).toHaveBeenCalledWith("/dashboard/sessions/sess-1");
+  });
+
+  it("returns the Italian message of a refused service", async () => {
+    services.scheduleSession.mockRejectedValue(
+      new UserError("La fase ha già una sessione attiva"),
+    );
+    const result = await scheduleSessionAction({
+      applicationPhaseId: "ap-1",
+      ...when,
+    });
+    expect(result).toEqual({
+      success: false,
+      error: "La fase ha già una sessione attiva",
+    });
+    expect(cache.invalidateSessionCache).not.toHaveBeenCalled();
+  });
+
+  it("refuses invalid input", async () => {
+    const result = await scheduleSessionAction({
+      applicationPhaseId: "ap-1",
+      ...when,
+      durationMinutes: 5,
+    });
+    expect(result).toEqual({ success: false, error: "Durata minima 10 minuti" });
+    expect(services.scheduleSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("session lifecycle actions", () => {
+  it("reschedules without redirecting", async () => {
+    services.rescheduleSession.mockResolvedValue(ref);
+    const result = await rescheduleSessionAction({ sessionId: "sess-1", ...when });
+    expect(result).toEqual({ success: true });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("cancels and expires the session test", async () => {
+    services.cancelSession.mockResolvedValue(ref);
+    const result = await cancelSessionAction({ sessionId: "sess-1" });
+    expect(result).toEqual({ success: true });
+    expect(cache.invalidateAssessmentCache).toHaveBeenCalledWith({
+      assessmentId: undefined,
+      sessionId: "sess-1",
+    });
+  });
+
+  it("marks the no show", async () => {
+    services.markSessionNoShow.mockResolvedValue(ref);
+    await expect(
+      markSessionNoShowAction({ sessionId: "sess-1" }),
+    ).resolves.toEqual({ success: true });
+  });
+
+  it("starts the session", async () => {
+    services.startSession.mockResolvedValue(ref);
+    await expect(startSessionAction({ sessionId: "sess-1" })).resolves.toEqual({
+      success: true,
+    });
+  });
+
+  it("completes the session and expires its assessment", async () => {
+    services.completeSession.mockResolvedValue({
+      ...ref,
+      assessmentId: "ass-1",
+    });
+    await completeSessionAction({ sessionId: "sess-1" });
+    expect(cache.invalidateAssessmentCache).toHaveBeenCalledWith({
+      assessmentId: "ass-1",
+      sessionId: "sess-1",
+    });
+  });
+});
+
+describe("generateSessionQuestionsAction", () => {
+  it("refuses a session that is not scheduled", async () => {
+    services.assertSessionStatus.mockImplementation(() => {
+      throw new UserError(
+        "Le domande personalizzate si modificano solo prima della sessione",
+      );
+    });
+    const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
+    expect(result).toEqual({
+      success: false,
+      error: "Le domande personalizzate si modificano solo prima della sessione",
+    });
+  });
+
+  it("refuses a candidate without a CV", async () => {
+    prismaMock.candidate.findUnique.mockResolvedValue({ resumeUrl: null });
+    const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
+    expect(result).toEqual({ success: false, error: "Il candidato non ha un CV" });
+  });
+
+  it("refuses an unreadable CV", async () => {
+    prismaMock.candidate.findUnique.mockResolvedValue({
+      resumeUrl: "cand-1/cv.pdf",
+    });
+    services.extractTextFromPDF.mockRejectedValue(new Error("pdf"));
+    const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
+    expect(result).toEqual({ success: false, error: "Il CV non è leggibile" });
+  });
+
+  it("refuses a missing phase", async () => {
+    prismaMock.candidate.findUnique.mockResolvedValue({
+      resumeUrl: "cand-1/cv.pdf",
+    });
+    services.extractTextFromPDF.mockResolvedValue("Testo del CV");
+    prismaMock.positionPhase.findUnique.mockResolvedValue(null);
+    prismaMock.phasePreparation.findUnique.mockResolvedValue(null);
+    const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
+    expect(result).toEqual({ success: false, error: "Fase non trovata" });
+  });
+
+  it("returns the proposed questions", async () => {
+    prismaMock.candidate.findUnique.mockResolvedValue({
+      resumeUrl: "cand-1/cv.pdf",
+    });
+    services.extractTextFromPDF.mockResolvedValue("Testo del CV");
+    prismaMock.positionPhase.findUnique.mockResolvedValue({
+      name: "Tecnico",
+      type: "technical",
+    });
+    prismaMock.phasePreparation.findUnique.mockResolvedValue({
+      items: [{ text: "Verifica il CV" }],
+    });
+    services.generateSessionQuestions.mockResolvedValue({
+      questions: [{ text: "Domanda", origin: "cv", sourceRef: "CV" }],
+    });
+
+    const result = await generateSessionQuestionsAction({
+      sessionId: "sess-1",
+      specificModel: "model-x",
+    });
+
+    expect(result).toEqual({
+      success: true,
+      questions: [{ text: "Domanda", origin: "cv", sourceRef: "CV" }],
+    });
+    expect(services.generateSessionQuestions).toHaveBeenCalledWith({
+      resumeText: "Testo del CV",
+      phaseType: "technical",
+      phaseName: "Tecnico",
+      existingItems: ["Verifica il CV"],
+      specificModel: "model-x",
+    });
+  });
+});
+
+describe("saveSessionQuestionsAction", () => {
+  it("saves the questions and invalidates the session", async () => {
+    services.saveSessionQuestions.mockResolvedValue(ref);
+    const result = await saveSessionQuestionsAction({
+      sessionId: "sess-1",
+      questions: [{ text: "Domanda valida", origin: "manual" }],
+    });
+    expect(result).toEqual({ success: true });
+    expect(cache.invalidateSessionCache).toHaveBeenCalled();
+  });
+});
+
+describe("openSessionTestAction", () => {
+  it("returns the candidate link of the live test", async () => {
+    services.openSessionTest.mockResolvedValue({
+      ...ref,
+      assessmentId: "ass-1",
+      token: "token-1",
+      created: true,
+    });
+
+    const result = await openSessionTestAction({ sessionId: "sess-1" });
+
+    expect(result).toEqual({
+      success: true,
+      url: "http://localhost:3000/recruiting/token-1",
+    });
+    expect(cache.invalidateAssessmentCache).toHaveBeenCalledWith({
+      assessmentId: "ass-1",
+      sessionId: "sess-1",
+    });
+  });
+});

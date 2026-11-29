@@ -60,7 +60,6 @@ async function CandidateEditContent({ params }: CandidateEditPageProps) {
     openPositions.map((position) => [position.id, position]),
   );
   for (const application of candidate.applications) {
-    if (application.stage === "withdrawn") continue;
     if (!optionsById.has(application.position.id)) {
       optionsById.set(application.position.id, {
         id: application.position.id,
@@ -95,10 +94,9 @@ async function CandidateEditContent({ params }: CandidateEditPageProps) {
             lastName: candidate.lastName,
             email: candidate.email,
             dateOfBirth: candidate.dateOfBirth,
-            // A withdrawn application does not count as a selected position
-            positionIds: candidate.applications
-              .filter((application) => application.stage !== "withdrawn")
-              .map((application) => application.positionId),
+            positionIds: candidate.applications.map(
+              (application) => application.positionId,
+            ),
             doNotContact: candidate.doNotContact,
             doNotContactNote: candidate.doNotContactNote,
             resumeUrl: candidate.resumeUrl,

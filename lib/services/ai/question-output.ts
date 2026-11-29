@@ -48,18 +48,10 @@ const VARIANTS = {
 
 const ALL_TYPES = Object.keys(VARIANTS) as QuestionType[];
 
-/**
- * Output shape of one question of the given types; with `withCriteria` every
- * variant also has `criterionKeys`.
- */
-export function questionOutputSchema(
-  types: QuestionType[],
-  withCriteria = false,
-): z.ZodType {
-  const selected: z.ZodType[] = (types.length > 0 ? types : ALL_TYPES).map((type) =>
-    withCriteria
-      ? VARIANTS[type].extend({ criterionKeys: z.array(z.string()) })
-      : VARIANTS[type],
+/** Output shape of one question of the given types */
+export function questionOutputSchema(types: QuestionType[]): z.ZodType {
+  const selected: z.ZodType[] = (types.length > 0 ? types : ALL_TYPES).map(
+    (type) => VARIANTS[type],
   );
   return selected.length === 1
     ? selected[0]
@@ -67,12 +59,9 @@ export function questionOutputSchema(
 }
 
 /** Output shape of a whole quiz */
-export function quizOutputSchema(
-  types: QuestionType[],
-  withCriteria = false,
-): z.ZodType {
+export function quizOutputSchema(types: QuestionType[]): z.ZodType {
   return z.object({
     title: z.string(),
-    questions: z.array(questionOutputSchema(types, withCriteria)),
+    questions: z.array(questionOutputSchema(types)),
   });
 }

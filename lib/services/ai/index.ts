@@ -14,16 +14,10 @@ export { AIQuizService, aiQuizService } from "./core";
 
 // Prompts
 export {
-  buildGuidePrompt,
-  buildGuideSystemPrompt,
-  buildKitPrompt,
-  buildKitSystemPrompt,
   buildPositionDescriptionPrompt,
   buildQuestionPrompts,
   buildQuizPrompt,
   buildQuizSystemPrompt,
-  buildScorecardPrompt,
-  buildScorecardSystemPrompt,
   questionPromptBuilders,
 } from "./prompts";
 

@@ -1,13 +1,22 @@
+import type { ActorType } from "@/lib/prisma/client";
 import {
   Briefcase,
+  CalendarClock,
   CalendarDays,
   ClipboardCheck,
   FileQuestion,
+  Gavel,
   LayoutDashboard,
+  ListChecks,
   type LucideIcon,
+  MessageSquareText,
+  PlugZap,
+  Route,
   Settings,
+  ShieldCheck,
   Sparkles,
   SquareKanban,
+  Tags,
   UserCog,
   Users,
 } from "lucide-react";
@@ -31,7 +40,19 @@ export type SectionKey =
   | "presets"
   | "assessments"
   | "settings"
-  | "users";
+  | "users"
+  | "mcp"
+  | "adminHome"
+  | "adminPositions"
+  | "adminPathTemplates"
+  | "adminCandidates"
+  | "adminApplications"
+  | "adminSessions"
+  | "adminFeedbacks"
+  | "adminDecisions"
+  | "adminQuizzes"
+  | "adminQuestions"
+  | "adminReasons";
 
 export type Section = {
   key: SectionKey;
@@ -44,11 +65,6 @@ export type Section = {
   tile: string;
   /** Solid fill for the header band stripe */
   rule: string;
-  /**
-   * Shown in the menu to administrators only. Presentation, not the guard:
-   * the pages and actions check the role on the server.
-   */
-  adminOnly?: boolean;
 };
 
 export const SECTIONS: Record<SectionKey, Section> = {
@@ -128,60 +144,180 @@ export const SECTIONS: Record<SectionKey, Section> = {
   },
   settings: {
     key: "settings",
-    label: "Impostazioni",
+    label: "Dati di riferimento",
     href: "/dashboard/settings/reference-data",
     icon: Settings,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
     rule: "bg-section-settings",
   },
-  // Same hue as the settings: user management lives under Impostazioni
+  mcp: {
+    key: "mcp",
+    label: "MCP",
+    href: "/dashboard/settings/mcp",
+    icon: PlugZap,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  // The admin area shares the settings hue: it is configuration and lists
   users: {
     key: "users",
     label: "Utenti",
-    href: "/dashboard/settings/users",
+    href: "/admin/users",
     icon: UserCog,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
     rule: "bg-section-settings",
-    adminOnly: true,
+  },
+  adminHome: {
+    key: "adminHome",
+    label: "Area admin",
+    href: "/admin",
+    icon: ShieldCheck,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminPositions: {
+    key: "adminPositions",
+    label: "Posizioni",
+    href: "/admin/positions",
+    icon: Briefcase,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminPathTemplates: {
+    key: "adminPathTemplates",
+    label: "Modelli di percorso",
+    href: "/admin/path-templates",
+    icon: Route,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminCandidates: {
+    key: "adminCandidates",
+    label: "Candidati",
+    href: "/admin/candidates",
+    icon: Users,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminApplications: {
+    key: "adminApplications",
+    label: "Candidature",
+    href: "/admin/applications",
+    icon: SquareKanban,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminSessions: {
+    key: "adminSessions",
+    label: "Sessioni",
+    href: "/admin/sessions",
+    icon: CalendarClock,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminFeedbacks: {
+    key: "adminFeedbacks",
+    label: "Riscontri",
+    href: "/admin/feedbacks",
+    icon: MessageSquareText,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminDecisions: {
+    key: "adminDecisions",
+    label: "Decisioni",
+    href: "/admin/decisions",
+    icon: Gavel,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminQuizzes: {
+    key: "adminQuizzes",
+    label: "Test",
+    href: "/admin/quizzes",
+    icon: FileQuestion,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminQuestions: {
+    key: "adminQuestions",
+    label: "Domande",
+    href: "/admin/questions",
+    icon: ListChecks,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
+  adminReasons: {
+    key: "adminReasons",
+    label: "Motivi",
+    href: "/admin/reasons",
+    icon: Tags,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
   },
 };
 
-/**
- * Sidebar groups: the selection flow without a title, then Gestione with the
- * quick links to the managed entities.
- */
-export const NAV_GROUPS: { label?: string; items: Section[] }[] = [
-  {
-    items: [
-      SECTIONS.overview,
-      SECTIONS.positions,
-      SECTIONS.candidates,
-      SECTIONS.agenda,
-    ],
-  },
-  {
-    label: "Gestione",
-    items: [
-      SECTIONS.applications,
-      SECTIONS.quizzes,
-      SECTIONS.assessments,
-      SECTIONS.presets,
-    ],
-  },
-];
-
-/** Pinned above the user menu */
-export const NAV_FOOTER: Section[] = [SECTIONS.settings, SECTIONS.users];
+export type NavGroup = { label?: string; items: Section[] };
 
 /**
- * Menu entries the role may see: admin-only entries are hidden unless the
- * role is `admin` (also while the session is still loading).
+ * Sidebar entries of each actor: presentation only, never an access rule.
+ * The Amministratore works in the admin area only; the Responsabile and the
+ * Intervistatore in the work area.
  */
-export function visibleNavItems(
-  items: Section[],
-  role: string | null | undefined,
-): Section[] {
-  return items.filter((item) => !item.adminOnly || role === "admin");
+export const NAV_BY_ACTOR: Record<ActorType, NavGroup[]> = {
+  owner: [
+    {
+      items: [
+        SECTIONS.overview,
+        SECTIONS.positions,
+        SECTIONS.candidates,
+        SECTIONS.agenda,
+      ],
+    },
+  ],
+  interviewer: [
+    {
+      items: [SECTIONS.overview, SECTIONS.positions, SECTIONS.agenda],
+    },
+  ],
+  admin: [
+    {
+      label: "Elenchi",
+      items: [
+        SECTIONS.users,
+        SECTIONS.adminPositions,
+        SECTIONS.adminPathTemplates,
+        SECTIONS.adminCandidates,
+        SECTIONS.adminApplications,
+        SECTIONS.adminSessions,
+        SECTIONS.adminFeedbacks,
+        SECTIONS.adminDecisions,
+        SECTIONS.adminQuizzes,
+        SECTIONS.adminQuestions,
+        SECTIONS.adminReasons,
+      ],
+    },
+    {
+      label: "Configurazione",
+      items: [SECTIONS.presets, SECTIONS.settings, SECTIONS.mcp],
+    },
+  ],
+};
+
+export function navGroupsFor(actor: ActorType): NavGroup[] {
+  return NAV_BY_ACTOR[actor];
 }

@@ -34,11 +34,10 @@ describe("redactAuditArguments", () => {
     const redacted = redactAuditArguments({
       applicationId: "app-1",
       cv: "Mario Rossi, nato il ...",
-      items: [{ sectionId: "s1", text: "Domanda", followUps: ["perché?"] }],
-      kit: { briefing: ["x"], hypotheses: [{ criterionId: "c1" }] },
+      items: [{ kind: "checklist", text: "Voce" }],
+      questions: [{ text: "Domanda", origin: "cv", sourceRef: "Esperienza 2021" }],
       answers: { q1: "risposta" },
       notes: "note",
-      evidence: "citazione",
       cvText: "testo",
       answer: "a",
     });
@@ -46,11 +45,10 @@ describe("redactAuditArguments", () => {
     expect(redacted).toEqual({
       applicationId: "app-1",
       cv: "[omesso]",
-      items: [{ sectionId: "s1", text: "[omesso]", followUps: "[omesso]" }],
-      kit: { briefing: "[omesso]", hypotheses: "[omesso]" },
+      items: [{ kind: "checklist", text: "[omesso]" }],
+      questions: [{ text: "[omesso]", origin: "cv", sourceRef: "[omesso]" }],
       answers: "[omesso]",
       notes: "[omesso]",
-      evidence: "[omesso]",
       cvText: "[omesso]",
       answer: "[omesso]",
     });

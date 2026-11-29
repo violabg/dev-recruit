@@ -1,10 +1,12 @@
 /**
- * Tests for Position Schema
+ * Tests for the position schemas
  */
 
 import {
   POSITION_STATUS_VALUES,
+  positionCreateSchema,
   positionDescriptionSchema,
+  positionEditSchema,
   positionFormSchema,
   positionStatusSchema,
   updatePositionStatusSchema,
@@ -51,169 +53,255 @@ describe("updatePositionStatusSchema", () => {
   });
 });
 
-describe("positionFormSchema has no status", () => {
-  it("drops a status sent with the form", () => {
-    const parsed = positionFormSchema.parse({
-      title: "Developer",
+describe("positionCreateSchema: the four creation fields", () => {
+  const valid = {
+    title: "  Backend Developer  ",
+    description: "API e integrazioni",
+    engagementType: "external" as const,
+    pathTemplateId: "tpl-1",
+  };
+
+  it("accepts title, description, engagement type and path model", () => {
+    expect(positionCreateSchema.parse(valid)).toEqual({
+      title: "Backend Developer",
+      description: "API e integrazioni",
+      engagementType: "external",
+      pathTemplateId: "tpl-1",
+    });
+  });
+
+  it("accepts an optional owner", () => {
+    expect(
+      positionCreateSchema.parse({ ...valid, ownerId: "owner-1" }),
+    ).toMatchObject({ ownerId: "owner-1" });
+  });
+
+  it("strips experience level, skills and every other extra field", () => {
+    const parsed = positionCreateSchema.parse({
+      ...valid,
       experienceLevel: "senior",
       skills: ["React"],
       status: "open",
-    } as any);
+    } as never);
+
+    expect(parsed).not.toHaveProperty("experienceLevel");
+    expect(parsed).not.toHaveProperty("skills");
     expect(parsed).not.toHaveProperty("status");
+  });
+
+  it("refuses a short title with the Italian message", () => {
+    const result = positionCreateSchema.safeParse({ ...valid, title: "A" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe(
+      "Il titolo deve avere almeno 2 caratteri",
+    );
+  });
+
+  it("refuses a missing path model with the Italian message", () => {
+    const result = positionCreateSchema.safeParse({
+      ...valid,
+      pathTemplateId: "",
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe(
+      "Scegli un modello di percorso",
+    );
+  });
+
+  it("refuses an unknown engagement type", () => {
+    expect(
+      positionCreateSchema.safeParse({ ...valid, engagementType: "unknown" })
+        .success,
+    ).toBe(false);
   });
 });
 
-describe("positionFormSchema", () => {
-  describe("valid inputs", () => {
-    it("should accept valid position form data", () => {
-      const validData = {
+describe("positionFormSchema: the draft form of the MCP widget", () => {
+  it("requires title, description, level and skills", () => {
+    expect(
+      positionFormSchema.safeParse({
         title: "Senior Developer",
         description: "We are looking for a senior developer",
         experienceLevel: "senior",
         skills: ["React", "TypeScript"],
-      };
+      }).success,
+    ).toBe(true);
+  });
 
-      const result = positionFormSchema.safeParse(validData);
-      expect(result.success).toBe(true);
+  it("accepts optional soft skills and contract type", () => {
+    const result = positionFormSchema.safeParse({
+      title: "Developer",
+      description: "Description here",
+      experienceLevel: "mid",
+      skills: ["JavaScript"],
+      softSkills: ["Communication", "Teamwork"],
+      contractType: "full-time",
     });
+    expect(result.success).toBe(true);
+  });
 
-    it("should accept optional soft skills", () => {
-      const validData = {
-        title: "Developer",
-        description: "Description here",
-        experienceLevel: "mid",
-        skills: ["JavaScript"],
-        softSkills: ["Communication", "Teamwork"],
-      };
-
-      const result = positionFormSchema.safeParse(validData);
-      expect(result.success).toBe(true);
+  it("refuses a short title with the Italian message", () => {
+    const result = positionFormSchema.safeParse({
+      title: "A",
+      description: "Description",
+      experienceLevel: "mid",
+      skills: ["React"],
     });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe(
+      "Il titolo deve contenere almeno 2 caratteri.",
+    );
+  });
 
-    it("should accept optional contract type", () => {
-      const validData = {
-        title: "Developer",
-        description: "Description here",
-        experienceLevel: "junior",
-        skills: ["Python"],
-        contractType: "full-time",
-      };
+  it("refuses an empty experience level with the Italian message", () => {
+    const result = positionFormSchema.safeParse({
+      title: "Developer",
+      description: "Description",
+      experienceLevel: "",
+      skills: ["React"],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe(
+      "Seleziona un livello di esperienza.",
+    );
+  });
 
-      const result = positionFormSchema.safeParse(validData);
-      expect(result.success).toBe(true);
+  it("refuses an empty skills array with the Italian message", () => {
+    const result = positionFormSchema.safeParse({
+      title: "Developer",
+      description: "Description",
+      experienceLevel: "mid",
+      skills: [],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe(
+      "Seleziona almeno una competenza.",
+    );
+  });
+
+  it("drops a status sent with the form", () => {
+    const parsed = positionFormSchema.parse({
+      title: "Developer",
+      description: "Description",
+      experienceLevel: "senior",
+      skills: ["React"],
+      status: "open",
+    } as never);
+    expect(parsed).not.toHaveProperty("status");
+  });
+});
+
+describe("positionEditSchema: the edit form", () => {
+  const minimal = {
+    title: "Backend Developer",
+    description: "API e integrazioni",
+    ownerId: "owner-1",
+  };
+
+  it("requires the owner with the Italian message", () => {
+    expect(
+      positionEditSchema.safeParse({
+        title: "Backend Developer",
+        description: "API e integrazioni",
+      }).success,
+    ).toBe(false);
+
+    const result = positionEditSchema.safeParse({
+      title: "Backend Developer",
+      description: "API e integrazioni",
+      ownerId: "",
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe("Scegli un responsabile");
+  });
+
+  it("accepts the minimal input without any extended field", () => {
+    expect(positionEditSchema.parse(minimal)).toEqual({
+      title: "Backend Developer",
+      description: "API e integrazioni",
+      ownerId: "owner-1",
     });
   });
 
-  describe("invalid inputs", () => {
-    it("should reject title with less than 2 characters", () => {
-      const invalidData = {
-        title: "A",
-        description: "Description",
-        experienceLevel: "mid",
-        skills: ["React"],
-      };
-
-      const result = positionFormSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
+  it("accepts every optional extended field", () => {
+    const parsed = positionEditSchema.parse({
+      ...minimal,
+      engagementType: "external",
+      experienceLevel: "senior",
+      skills: ["React", "TypeScript"],
+      softSkills: ["Comunicazione"],
+      contractType: "full-time",
     });
 
-    it("should reject empty experience level", () => {
-      const invalidData = {
-        title: "Developer",
-        description: "Description",
-        experienceLevel: "",
-        skills: ["React"],
-      };
-
-      const result = positionFormSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
+    expect(parsed).toMatchObject({
+      engagementType: "external",
+      experienceLevel: "senior",
+      skills: ["React", "TypeScript"],
+      softSkills: ["Comunicazione"],
+      contractType: "full-time",
     });
+  });
 
-    it("should reject empty skills array", () => {
-      const invalidData = {
-        title: "Developer",
-        description: "Description",
-        experienceLevel: "mid",
-        skills: [],
-      };
+  it("trims the title and refuses a short one", () => {
+    expect(
+      positionEditSchema.parse({ ...minimal, title: "  Dev  " }).title,
+    ).toBe("Dev");
 
-      const result = positionFormSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
+    const result = positionEditSchema.safeParse({ ...minimal, title: "D" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe(
+      "Il titolo deve avere almeno 2 caratteri",
+    );
+  });
 
-    it("should reject missing required fields", () => {
-      const invalidData = {
-        title: "Developer",
-      };
-
-      const result = positionFormSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
+  it("strips an unknown field", () => {
+    expect(
+      positionEditSchema.parse({ ...minimal, status: "open" } as never),
+    ).not.toHaveProperty("status");
   });
 });
 
 describe("positionDescriptionSchema", () => {
-  describe("valid inputs", () => {
-    it("should accept valid position description data", () => {
-      const validData = {
+  it("accepts a full description request", () => {
+    expect(
+      positionDescriptionSchema.safeParse({
         title: "Frontend Developer",
         experienceLevel: "senior",
         skills: ["React", "TypeScript", "CSS"],
         currentDescription: "Existing description",
-      };
+      }).success,
+    ).toBe(true);
+  });
 
-      const result = positionDescriptionSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept optional soft skills", () => {
-      const validData = {
+  it("accepts optional soft skills and contract type", () => {
+    expect(
+      positionDescriptionSchema.safeParse({
         title: "Backend Developer",
         experienceLevel: "mid",
         skills: ["Node.js"],
         softSkills: ["Problem solving"],
-        currentDescription: "Description",
-      };
-
-      const result = positionDescriptionSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept optional contract type", () => {
-      const validData = {
-        title: "Full Stack Developer",
-        experienceLevel: "junior",
-        skills: ["JavaScript", "Python"],
         contractType: "part-time",
         currentDescription: "Description",
-      };
+      }).success,
+    ).toBe(true);
+  });
 
-      const result = positionDescriptionSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept a request without title, level and skills", () => {
-      const validData = {
+  it("accepts a request without title, level and skills", () => {
+    expect(
+      positionDescriptionSchema.safeParse({
         title: "",
         experienceLevel: "",
         skills: [],
         currentDescription: "Testo di partenza",
-      };
-
-      const result = positionDescriptionSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
+      }).success,
+    ).toBe(true);
   });
 
-  describe("invalid inputs", () => {
-    it("should reject a description longer than 2000 characters", () => {
-      const invalidData = {
-        title: "Developer",
-        currentDescription: "x".repeat(2001),
-      };
-
-      const result = positionDescriptionSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
+  it("refuses a description longer than 2000 characters", () => {
+    const result = positionDescriptionSchema.safeParse({
+      title: "Developer",
+      currentDescription: "x".repeat(2001),
     });
+    expect(result.success).toBe(false);
   });
 });

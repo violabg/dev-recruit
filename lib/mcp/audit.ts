@@ -30,11 +30,9 @@ const REDACTED_KEYS = new Set([
   "answer",
   "answers",
   "notes",
-  "evidence",
   "text",
-  "followUps",
-  "briefing",
-  "hypotheses",
+  // The point of the CV a personalized question comes from
+  "sourceRef",
 ]);
 
 function redact(value: unknown): unknown {

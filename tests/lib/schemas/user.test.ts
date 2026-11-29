@@ -4,11 +4,11 @@
  */
 
 import {
+  actorTypeSchema,
   banUserSchema,
   buildDisplayName,
   createUserSchema,
   setUserPasswordSchema,
-  toUserRole,
   userDataSchema,
 } from "@/lib/schemas/user";
 import { describe, expect, it } from "vitest";
@@ -18,7 +18,7 @@ const validCreate = {
   lastName: "Rossi",
   email: "anna@example.com",
   password: "password123",
-  role: "admin",
+  actor: "admin",
   emailVerified: true,
 };
 
@@ -89,11 +89,17 @@ describe("createUserSchema", () => {
     );
   });
 
-  it("refuses an unknown role", () => {
-    const result = createUserSchema.safeParse({ ...validCreate, role: "owner" });
+  it("refuses an unknown actor", () => {
+    const result = createUserSchema.safeParse({ ...validCreate, actor: "boss" });
 
     expect(result.success).toBe(false);
-    expect(firstMessage(result as any)).toBe("Ruolo non valido");
+    expect(firstMessage(result as any)).toBe("Attore non valido");
+  });
+
+  it("requires an actor", () => {
+    const { actor: _actor, ...withoutActor } = validCreate;
+
+    expect(createUserSchema.safeParse(withoutActor).success).toBe(false);
   });
 });
 
@@ -160,12 +166,12 @@ describe("banUserSchema", () => {
   });
 });
 
-describe("toUserRole", () => {
-  it("keeps admin and narrows everything else to user", () => {
-    expect(toUserRole("admin")).toBe("admin");
-    expect(toUserRole("user")).toBe("user");
-    expect(toUserRole(null)).toBe("user");
-    expect(toUserRole(undefined)).toBe("user");
+describe("actorTypeSchema", () => {
+  it("accepts the three actors only", () => {
+    expect(actorTypeSchema.safeParse("owner").success).toBe(true);
+    expect(actorTypeSchema.safeParse("interviewer").success).toBe(true);
+    expect(actorTypeSchema.safeParse("admin").success).toBe(true);
+    expect(actorTypeSchema.safeParse("user").success).toBe(false);
   });
 });
 

@@ -196,6 +196,3 @@ export function UrlPagination({
     </div>
   );
 }
-
-// Re-export from shared constants for backward compatibility
-export { DEFAULT_PAGE_SIZE } from "@/lib/constants";

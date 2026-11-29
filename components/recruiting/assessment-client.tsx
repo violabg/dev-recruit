@@ -26,8 +26,7 @@ import {
   startAssessmentAction,
   submitAnswerAction,
 } from "@/lib/actions/assessments";
-import { Quiz } from "@/lib/data/quizzes";
-import { AssessmentStatus } from "@/lib/schemas";
+import { AssessmentStatus, type SavedQuestion } from "@/lib/schemas";
 import { unwrap, errorMessage } from "@/lib/utils/action-result";
 import { getRemainingSeconds } from "@/lib/utils/assessment-utils";
 import { AlertTriangle, BrainCircuit } from "lucide-react";
@@ -48,6 +47,12 @@ type Candidate = {
   id: string;
   name: string;
   email: string;
+};
+
+type QuizData = {
+  title: string;
+  timeLimit: number | null;
+  questions: SavedQuestion[];
 };
 
 /**
@@ -75,7 +80,7 @@ export function AssessmentClient({
   candidate,
 }: {
   assessment: AssessmentRecord;
-  quiz: Quiz;
+  quiz: QuizData;
   candidate: Candidate;
 }) {
   // Calculate initial question index - resume to first unanswered question if assessment in progress
@@ -114,7 +119,20 @@ export function AssessmentClient({
   const [isStarted, setIsStarted] = useState(
     assessment.status === "in_progress"
   );
+  const [isInactive, setIsInactive] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  const showActionError = useCallback(
+    (cause: unknown, fallback: string) => {
+      const message = errorMessage(cause, fallback);
+      if (message === "Il test non è più attivo") {
+        setIsInactive(true);
+        return;
+      }
+      toast.error("Errore", { description: message });
+    },
+    [],
+  );
 
   // Show dialog on mount if time is already expired and assessment not completed
   const [showTimeExpiredDialog, setShowTimeExpiredDialog] = useState(
@@ -156,9 +174,7 @@ export function AssessmentClient({
         unwrap(await completeAssessmentAction(assessment.token));
         setIsCompleted(true);
       } catch (cause) {
-        toast.error("Errore", {
-          description: errorMessage(cause, "Impossibile completare il test"),
-        });
+        showActionError(cause, "Impossibile completare il test");
       }
     });
     setIsTimeExpired(true);
@@ -169,6 +185,7 @@ export function AssessmentClient({
     pendingAnswer,
     answers,
     assessment.token,
+    showActionError,
   ]);
 
   const handleCompleteAssessment = useCallback(() => {
@@ -177,12 +194,10 @@ export function AssessmentClient({
         unwrap(await completeAssessmentAction(assessment.token));
         setIsCompleted(true);
       } catch (cause) {
-        toast.error("Errore", {
-          description: errorMessage(cause, "Impossibile completare il test"),
-        });
+        showActionError(cause, "Impossibile completare il test");
       }
     });
-  }, [assessment.token]);
+  }, [assessment.token, showActionError]);
 
   // Calculate remaining time from startedAt if assessment is in progress
   // Note: We compute this during render but defer side effects to useEffect
@@ -203,9 +218,7 @@ export function AssessmentClient({
           }
         }
       } catch (cause) {
-        toast.error("Errore", {
-          description: errorMessage(cause, "Impossibile avviare il test"),
-        });
+        showActionError(cause, "Impossibile avviare il test");
       }
     });
   };
@@ -220,9 +233,7 @@ export function AssessmentClient({
       try {
         unwrap(await submitAnswerAction(assessment.token, questionId, answer));
       } catch (cause) {
-        toast.error("Errore", {
-          description: errorMessage(cause, "Impossibile salvare la risposta"),
-        });
+        showActionError(cause, "Impossibile salvare la risposta");
       }
     });
   };
@@ -265,15 +276,25 @@ export function AssessmentClient({
           unwrap(await completeAssessmentAction(assessment.token));
           setIsCompleted(true);
         } catch (cause) {
-          toast.error("Errore", {
-            description: errorMessage(cause, "Impossibile completare il test"),
-          });
+          showActionError(cause, "Impossibile completare il test");
         }
       });
     } else {
       handleCompleteAssessment();
     }
   };
+
+  if (isInactive) {
+    return (
+      <div className="flex flex-col justify-center items-center p-4 min-h-dvh">
+        <div className="bg-card shadow-lg p-6 border rounded-lg w-full max-w-md">
+          <h1 className="font-bold text-2xl text-center">
+            Il test non è più attivo
+          </h1>
+        </div>
+      </div>
+    );
+  }
 
   if (isCompleted) {
     return <AssessmentComplete />;
@@ -292,8 +313,7 @@ export function AssessmentClient({
               Benvenuto al test tecnico
             </CardTitle>
             <CardDescription className="text-center">
-              Stai per iniziare il test per la posizione di{" "}
-              {quiz.positions?.title}
+              Stai per iniziare il test.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">

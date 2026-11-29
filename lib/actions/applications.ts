@@ -3,126 +3,132 @@
 import { requireUser } from "../auth-server";
 import prisma from "../prisma";
 import {
+  addApplicationToPositionSchema,
   addCandidatesToPositionSchema,
-  applicationOwnerSchema,
-  moveApplicationStageSchema,
+  triageApplicationSchema,
+  updatePracticalInfoSchema,
+  type AddApplicationToPositionInput,
   type AddCandidatesToPositionInput,
-  type ApplicationOwnerInput,
-  type MoveApplicationStageInput,
+  type ApplicationStage,
+  type TriageApplicationInput,
+  type UpdatePracticalInfoInput,
 } from "../schemas";
+import { toActor } from "../services/actor";
 import {
+  addApplicationToPosition,
   addCandidatesToPosition,
-  setApplicationStage,
+  triageApplication,
+  updateApplicationPracticalInfo,
 } from "../services/applications";
+import type { ActionResult } from "../utils/action-result";
 import {
-  invalidateAssessmentCache,
+  invalidateApplicationPhaseCache,
   invalidateCandidateCache,
-  invalidateInterviewCache,
 } from "../utils/cache-utils";
-import { runAction, UserError } from "./run-action";
+import { runAction } from "./run-action";
 
-/**
- * Move an application by hand: any stage to any stage, including reopening a
- * rejected or withdrawn application. Any signed-in user may do it.
- */
-export async function moveApplicationStageAction(
-  input: MoveApplicationStageInput,
-) {
-  return runAction("moveApplicationStageAction", async () => {
-    await requireUser();
-    const { applicationId, stage } = moveApplicationStageSchema.parse(input);
+/** Triage: in selezione enters the first phase, scartato closes with a reason. */
+export async function triageApplicationAction(
+  input: TriageApplicationInput,
+): Promise<ActionResult<{ stage: ApplicationStage }>> {
+  return runAction("triageApplicationAction", async () => {
+    const user = await requireUser();
+    const payload = triageApplicationSchema.parse(input);
 
-    const result = await setApplicationStage(prisma, applicationId, stage);
+    const result = await triageApplication(toActor(user), payload);
 
-    // Same stage: nothing was written, nothing to refresh
-    if (result.changed) {
-      invalidateCandidateCache({
+    invalidateCandidateCache({
+      candidateId: result.candidateId,
+      positionId: result.positionId,
+      applicationId: result.applicationId,
+    });
+
+    if (result.applicationPhaseId) {
+      invalidateApplicationPhaseCache({
+        applicationId: result.applicationId,
         candidateId: result.candidateId,
         positionId: result.positionId,
-        applicationId: result.applicationId,
+        applicationPhaseId: result.applicationPhaseId,
       });
-
-      if (result.cancelledAssessmentIds.length > 0) {
-        invalidateAssessmentCache();
-      }
-
-      if (result.cancelledInterviewIds.length > 0) {
-        invalidateInterviewCache({ applicationId: result.applicationId });
-      }
     }
 
-    return { stage: result.stage, changed: result.changed };
+    return { stage: result.stage };
   });
 }
 
-/**
- * Take the application ("me") or release it ("none"). The owner never limits
- * who can open or edit the application.
- */
-export async function setApplicationOwnerAction(input: ApplicationOwnerInput) {
-  return runAction("setApplicationOwnerAction", async () => {
+/** "Aggiungi a un'altra posizione" from a stopped or scartato application. */
+export async function addApplicationToPositionAction(
+  input: AddApplicationToPositionInput,
+): Promise<ActionResult<{ applicationId: string }>> {
+  return runAction("addApplicationToPositionAction", async () => {
     const user = await requireUser();
-    const { applicationId, owner } = applicationOwnerSchema.parse(input);
+    const payload = addApplicationToPositionSchema.parse(input);
 
-    const application = await prisma.application.findUnique({
-      where: { id: applicationId },
-      select: { id: true, candidateId: true, positionId: true },
-    });
+    const result = await addApplicationToPosition(toActor(user), payload);
 
-    if (!application) {
-      throw new UserError("Candidatura non trovata");
-    }
-
-    const ownerId = owner === "me" ? user.id : null;
-
-    await prisma.application.update({
-      where: { id: application.id },
-      data: { ownerId },
+    const source = await prisma.application.findUnique({
+      where: { id: payload.applicationId },
+      select: { positionId: true },
     });
 
     invalidateCandidateCache({
-      candidateId: application.candidateId,
-      positionId: application.positionId,
-      applicationId: application.id,
+      candidateId: result.candidateId,
+      positionIds: [
+        source?.positionId ?? result.positionId,
+        result.positionId,
+      ],
+      applicationIds: [payload.applicationId, result.applicationId],
     });
 
-    return { ownerId };
+    return { applicationId: result.applicationId };
   });
 }
 
-/** Associate existing candidates with an open position. Any signed-in user may do it. */
+/** Associate existing candidates with a position: each starts in triage. */
 export async function addCandidatesToPositionAction(
   input: AddCandidatesToPositionInput,
-) {
+): Promise<ActionResult<{ created: number; skipped: number }>> {
   return runAction("addCandidatesToPositionAction", async () => {
-    const user = await requireUser();
+    await requireUser();
     const { positionId, candidateIds } =
       addCandidatesToPositionSchema.parse(input);
 
     const result = await prisma.$transaction((tx) =>
-      addCandidatesToPosition(tx, {
-        positionId,
-        candidateIds,
-        ownerId: user.id,
-      }),
+      addCandidatesToPosition(tx, { positionId, candidateIds }),
     );
 
-    // Nothing created or reopened: no write, nothing to refresh
-    for (const candidateId of [
-      ...result.createdCandidateIds,
-      ...result.reopenedCandidateIds,
-    ]) {
+    for (const created of result.created) {
       invalidateCandidateCache({
-        candidateId,
+        candidateId: created.candidateId,
         positionId,
-        applicationIds: result.touchedApplicationIds,
+        applicationId: created.applicationId,
       });
     }
 
     return {
-      createdCount: result.createdCandidateIds.length,
-      reopenedCount: result.reopenedCandidateIds.length,
-      unchangedCount: result.unchangedCandidateIds.length,
+      created: result.created.length,
+      skipped: result.skipped.length,
     };
+  });
+}
+
+/** Saves the practical information of the application. */
+export async function updateApplicationPracticalInfoAction(
+  input: UpdatePracticalInfoInput,
+): Promise<ActionResult> {
+  return runAction("updateApplicationPracticalInfoAction", async () => {
+    const user = await requireUser();
+    const payload = updatePracticalInfoSchema.parse(input);
+
+    const result = await updateApplicationPracticalInfo(
+      toActor(user),
+      payload,
+    );
+
+    invalidateCandidateCache({
+      candidateId: result.candidateId,
+      positionId: result.positionId,
+      applicationId: result.applicationId,
+    });
   });
 }

@@ -40,7 +40,7 @@ export function QuizFormWidgetView({
       return;
     }
     setError(null);
-    actions.ask(quizRequest(model.position, request, model.previewTool));
+    actions.ask(quizRequest(model.position, model.phase, request, model.previewTool));
     setSent(true);
   }
 
@@ -48,7 +48,7 @@ export function QuizFormWidgetView({
     <WidgetHeader
       icon={ListChecks}
       section="quizzes"
-      eyebrow={`Nuovo test · ${model.position.title}`}
+      eyebrow={`Nuovo test · ${model.position.title} · ${model.phase.name}`}
       title={quizTitle?.trim() || "Nuovo test"}
     >
       {!sent && (

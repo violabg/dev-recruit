@@ -1,0 +1,141 @@
+import PageHeader from "@/components/page-header";
+import { SECTIONS } from "@/components/dashboard/sections";
+import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { buttonVariants } from "@/components/ui/button";
+import { adminDeleteQuestionAction } from "@/lib/actions/admin/entities";
+import { requireAdminPage } from "@/lib/auth-server";
+import { getQuestionAdminDetail } from "@/lib/data/questions";
+import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { getQuestionTypeLabel } from "@/lib/utils/quiz-form-utils";
+import { connection } from "next/server";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+type QuestionPageProps = { params: Promise<{ id: string }> };
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="font-medium text-muted-foreground text-sm">{label}</dt>
+      <dd className="whitespace-pre-wrap text-sm">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * Administrators only: a read-only view of a question and the links to the
+ * tests that contain it. Question content is edited only by the test editor.
+ */
+async function QuestionContent({ params }: QuestionPageProps) {
+  const { id } = await params;
+  await connection();
+  await requireAdminPage();
+
+  const question = await getQuestionAdminDetail(id);
+  if (!question) {
+    notFound();
+  }
+
+  const data = question.data;
+
+  return (
+    <div className="flex flex-col gap-6 w-full">
+      <PageHeader
+        title={question.question.length > 80
+          ? `${question.question.slice(0, 80)}…`
+          : question.question}
+        description={`${getQuestionTypeLabel(question.type)} · ${question.quizCount} test`}
+        breadcrumbs={sectionTrail(SECTIONS.adminQuestions, {
+          label: question.question.length > 80
+            ? `${question.question.slice(0, 80)}…`
+            : question.question,
+        })}
+        actionBtns={
+          <DeleteWithConfirm
+            deleteAction={adminDeleteQuestionAction.bind(null, question.id)}
+            title="Elimina la domanda?"
+            description="La domanda esce da ogni test che la contiene."
+            label="Elimina domanda"
+            successMessage="Domanda eliminata"
+            variant="outline"
+          />
+        }
+      />
+
+      <section className="flex flex-col gap-4 p-4 border rounded-lg">
+        <h2 className="font-semibold text-heading text-base">Domanda</h2>
+        <dl className="gap-4 grid grid-cols-1 md:grid-cols-2">
+          <Field label="Testo" value={data.question} />
+          <Field label="Tipo" value={getQuestionTypeLabel(data.type)} />
+          <Field
+            label="Preferita"
+            value={data.isFavorite ? "Sì" : "No"}
+          />
+          <Field
+            label="Parole chiave"
+            value={
+              data.keywords && data.keywords.length > 0
+                ? data.keywords.join(", ")
+                : "—"
+            }
+          />
+          <Field label="Spiegazione" value={data.explanation ?? "—"} />
+          {data.options && data.options.length > 0 && (
+            <Field
+              label="Opzioni"
+              value={data.options
+                .map(
+                  (option, index) =>
+                    `${index + 1}. ${option}${
+                      index === data.correctAnswer ? " (corretta)" : ""
+                    }`,
+                )
+                .join("\n")}
+            />
+          )}
+          <Field label="Risposta di esempio" value={data.sampleAnswer ?? "—"} />
+          <Field label="Snippet di codice" value={data.codeSnippet ?? "—"} />
+          <Field
+            label="Soluzione di esempio"
+            value={data.sampleSolution ?? "—"}
+          />
+          <Field label="Linguaggio" value={data.language ?? "—"} />
+        </dl>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold text-heading text-base">Test</h2>
+        {question.quizzes.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            La domanda non è in nessun test
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {question.quizzes.map((quiz) => (
+              <li key={quiz.id}>
+                <Link
+                  href={`/dashboard/quizzes/${quiz.id}/edit` as never}
+                  className={buttonVariants({
+                    variant: "outline",
+                    size: "sm",
+                  })}
+                >
+                  Modifica nel test {quiz.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function AdminQuestionPage(props: QuestionPageProps) {
+  return (
+    <Suspense fallback={null}>
+      <QuestionContent {...props} />
+    </Suspense>
+  );
+}

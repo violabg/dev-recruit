@@ -1,33 +1,67 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { BaseController } from "@/components/ui/rhf-inputs/base-controller";
+import { InputWithTagField } from "@/components/ui/rhf-inputs/input-with-tag-field";
+import { SelectField } from "@/components/ui/rhf-inputs/select-field";
+import { SelectItem } from "@/components/ui/select";
 import { createPositionAction, updatePositionAction } from "@/lib/actions/positions";
+import type { PathTemplateRow } from "@/lib/data/path-templates";
+import type { UserOption } from "@/lib/data/users";
 import { Position } from "@/lib/prisma/client";
 import {
-  PositionFormData,
-  positionFormSchema,
+  positionCreateSchema,
+  positionEditSchema,
   type PositionDescriptionInput,
+  type PositionEditData,
+  type PositionFormData,
 } from "@/lib/schemas";
 import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Brain, Briefcase, Loader2, Sparkles } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import {
+  useForm,
+  useWatch,
+  type Control,
+  type Resolver,
+} from "react-hook-form";
 import { toast } from "sonner";
+import { ENGAGEMENT_TYPE_OPTIONS } from "./position-status";
 import {
   PositionContractField,
   PositionDescriptionField,
-  PositionLevelField,
-  PositionSkillsFields,
   PositionTitleField,
   type PositionFieldOptions,
 } from "./position-fields";
 
+type PositionFormValues = PositionEditData & { pathTemplateId?: string };
+
 type PositionFormProps = {
   position?: Position;
   onCancel?: () => void;
+  pathTemplates?: PathTemplateRow[];
+  users?: UserOption[];
+  currentUserId?: string;
+  hasApplications?: boolean;
 } & Partial<PositionFieldOptions>;
+
+/** The model proposed for an engagement type (D3), or the first one */
+function proposedTemplateId(
+  pathTemplates: PathTemplateRow[],
+  engagementType: PositionFormValues["engagementType"],
+): string {
+  const name =
+    engagementType === "external" ? "Consulente esterno" : "Standard dev";
+  return (
+    pathTemplates.find((template) => template.name === name)?.id ??
+    pathTemplates[0]?.id ??
+    ""
+  );
+}
 
 /** Italian message the route sent for a failed request, when it sent one. */
 async function generationError(response: Response): Promise<string> {
@@ -43,8 +77,10 @@ async function generationError(response: Response): Promise<string> {
 export function PositionForm({
   position,
   onCancel,
-  allSkills = [],
-  allSoftSkills = [],
+  pathTemplates = [],
+  users = [],
+  currentUserId = "",
+  hasApplications = false,
   experienceLevels = [],
   contractTypes = [],
 }: PositionFormProps) {
@@ -56,12 +92,14 @@ export function PositionForm({
 
   const pathname = usePathname();
 
-  const defaultValues = useMemo(
+  const defaultValues = useMemo<PositionFormValues>(
     () =>
       isEditing
         ? {
             title: position.title,
             description: position.description || "",
+            ownerId: position.ownerId,
+            engagementType: position.engagementType,
             experienceLevel: position.experienceLevel,
             skills: position.skills || [],
             softSkills: position.softSkills || [],
@@ -70,31 +108,56 @@ export function PositionForm({
         : {
             title: "",
             description: "",
+            engagementType: "internal",
+            pathTemplateId: proposedTemplateId(pathTemplates, "internal"),
+            ownerId: currentUserId || users[0]?.id || "",
             experienceLevel: "",
             skills: [],
             softSkills: [],
             contractType: "",
           },
-    [isEditing, position],
+    [isEditing, position, pathTemplates, currentUserId, users],
   );
 
-  const form = useForm<PositionFormData>({
-    resolver: zodResolver(positionFormSchema),
+  const form = useForm<PositionFormValues>({
+    resolver: (isEditing
+      ? zodResolver(positionEditSchema)
+      : zodResolver(positionCreateSchema)) as unknown as Resolver<PositionFormValues>,
     defaultValues,
   });
 
   const { control, handleSubmit, getValues, setValue } = form;
+  // The shared position fields are typed on the historical form shape
+  const legacyControl = control as unknown as Control<PositionFormData>;
 
   useEffect(() => {
     form.reset(defaultValues);
   }, [defaultValues, form, pathname]);
 
-  function onSubmit(values: PositionFormData) {
+  const engagementType = useWatch({ control, name: "engagementType" });
+
+  // The creation form proposes the model of the chosen engagement type, and
+  // the person may change it before saving.
+  useEffect(() => {
+    if (isEditing) return;
+    setValue(
+      "pathTemplateId",
+      proposedTemplateId(pathTemplates, engagementType ?? "internal"),
+    );
+  }, [engagementType, isEditing, pathTemplates, setValue]);
+
+  function onSubmit(values: PositionFormValues) {
     startTransition(async () => {
       // On success the action redirects and returns nothing
       const result = isEditing
         ? await updatePositionAction(position.id, values)
-        : await createPositionAction(values);
+        : await createPositionAction({
+            title: values.title,
+            description: values.description,
+            engagementType: values.engagementType ?? "internal",
+            pathTemplateId: values.pathTemplateId ?? "",
+            ownerId: values.ownerId,
+          });
 
       if (result && !result.success) {
         toast.error("Impossibile salvare la posizione", {
@@ -191,13 +254,148 @@ export function PositionForm({
             </CardHeader>
             <CardContent className="gap-6 grid grid-cols-1 md:grid-cols-2">
               <div className="md:col-span-2">
-                <PositionTitleField control={control} />
+                <PositionTitleField control={legacyControl} />
               </div>
-              <PositionContractField control={control} contractTypes={contractTypes} />
-              <PositionLevelField
-                control={control}
-                experienceLevels={experienceLevels}
-              />
+
+              {!isEditing && (
+                <div className="md:col-span-2">
+                  <BaseController<PositionFormValues>
+                    control={control}
+                    name="engagementType"
+                    label="Tipo di ingaggio"
+                    required
+                  >
+                    {({ field }) => (
+                      <RadioGroup
+                        value={(field.value as string | undefined) ?? ""}
+                        onValueChange={field.onChange}
+                        className="flex flex-col gap-3 md:flex-row"
+                      >
+                        {ENGAGEMENT_TYPE_OPTIONS.map((option) => (
+                          <div
+                            key={option.value}
+                            className="flex items-center gap-2 p-3 border rounded-md"
+                          >
+                            <RadioGroupItem
+                              value={option.value}
+                              id={`engagement-${option.value}`}
+                            />
+                            <Label htmlFor={`engagement-${option.value}`}>
+                              {option.label}
+                            </Label>
+                          </div>
+                        ))}
+                      </RadioGroup>
+                    )}
+                  </BaseController>
+                </div>
+              )}
+
+              {isEditing ? (
+                <>
+                  {!hasApplications && (
+                    <div className="md:col-span-2">
+                      <BaseController<PositionFormValues>
+                        control={control}
+                        name="engagementType"
+                        label="Tipo di ingaggio"
+                      >
+                        {({ field }) => (
+                          <RadioGroup
+                            value={(field.value as string | undefined) ?? ""}
+                            onValueChange={field.onChange}
+                            className="flex flex-col gap-3 md:flex-row"
+                          >
+                            {ENGAGEMENT_TYPE_OPTIONS.map((option) => (
+                              <div
+                                key={option.value}
+                                className="flex items-center gap-2 p-3 border rounded-md"
+                              >
+                                <RadioGroupItem
+                                  value={option.value}
+                                  id={`edit-engagement-${option.value}`}
+                                />
+                                <Label
+                                  htmlFor={`edit-engagement-${option.value}`}
+                                >
+                                  {option.label}
+                                </Label>
+                              </div>
+                            ))}
+                          </RadioGroup>
+                        )}
+                      </BaseController>
+                    </div>
+                  )}
+
+                  <SelectField<PositionFormValues>
+                    control={control}
+                    name="ownerId"
+                    label="Responsabile"
+                    required
+                    placeholder="Scegli un responsabile"
+                    triggerProps={{ className: "w-full" }}
+                  >
+                    {users.map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        {user.name}
+                      </SelectItem>
+                    ))}
+                  </SelectField>
+
+                  <SelectField<PositionFormValues>
+                    control={control}
+                    name="experienceLevel"
+                    label="Livello di esperienza"
+                    description="Indica il livello di esperienza richiesto"
+                    placeholder="Seleziona un livello"
+                    triggerProps={{ className: "w-full" }}
+                  >
+                    {experienceLevels.map((level) => (
+                      <SelectItem key={level} value={level}>
+                        {level}
+                      </SelectItem>
+                    ))}
+                  </SelectField>
+
+                  <PositionContractField
+                    control={legacyControl}
+                    contractTypes={contractTypes}
+                  />
+                </>
+              ) : (
+                <>
+                  <SelectField<PositionFormValues>
+                    control={control}
+                    name="pathTemplateId"
+                    label="Modello di percorso"
+                    required
+                    placeholder="Scegli un modello di percorso"
+                    triggerProps={{ className: "w-full" }}
+                  >
+                    {pathTemplates.map((template) => (
+                      <SelectItem key={template.id} value={template.id}>
+                        {template.name}
+                      </SelectItem>
+                    ))}
+                  </SelectField>
+
+                  <SelectField<PositionFormValues>
+                    control={control}
+                    name="ownerId"
+                    label="Responsabile"
+                    required
+                    placeholder="Scegli un responsabile"
+                    triggerProps={{ className: "w-full" }}
+                  >
+                    {users.map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        {user.name}
+                      </SelectItem>
+                    ))}
+                  </SelectField>
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -213,7 +411,7 @@ export function PositionForm({
             </CardHeader>
             <CardContent className="z-10 relative flex flex-col gap-4 pt-4">
               <PositionDescriptionField
-                control={control}
+                control={legacyControl}
                 className="bg-background/50 backdrop-blur-sm min-h-48"
               />
               <div className="flex justify-end">
@@ -243,47 +441,58 @@ export function PositionForm({
 
         {/* Right Column: Skills & Actions */}
         <div className="flex flex-col gap-6 lg:col-span-4">
-          <Card className="top-6 sticky">
-            <CardHeader className="pb-4">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Brain className="size-5 text-primary" />
-                Competenze
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-6">
-              <PositionSkillsFields
-                control={control}
-                allSkills={allSkills}
-                allSoftSkills={allSoftSkills}
-              />
+          {isEditing && (
+            <Card className="top-6 sticky">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Brain className="size-5 text-primary" />
+                  Competenze
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-6">
+                <InputWithTagField<PositionFormValues>
+                  control={control}
+                  name="skills"
+                  label="Tech Stack"
+                  description="Competenze tecniche richieste"
+                  placeholder="Aggiungi una competenza..."
+                  showClear
+                />
+                <InputWithTagField<PositionFormValues>
+                  control={control}
+                  name="softSkills"
+                  label="Soft Skills"
+                  description="Competenze trasversali"
+                  placeholder="Aggiungi una soft skill..."
+                  showClear
+                />
+              </CardContent>
+            </Card>
+          )}
 
-              <div className="flex flex-col gap-3 pt-6 border-t">
-                <Button
-                  type="submit"
-                  disabled={isPending}
-                  className="w-full"
-                >
-                  {isPending ? (
-                    <>
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                      {isEditing ? "Salvataggio..." : "Creazione..."}
-                    </>
-                  ) : isEditing ? (
-                    "Aggiorna posizione"
-                  ) : (
-                    "Crea posizione"
-                  )}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleCancel}
-                  disabled={isPending}
-                  className="w-full"
-                >
-                  Annulla
-                </Button>
-              </div>
+          <Card className="top-6 sticky">
+            <CardContent className="flex flex-col gap-3 pt-6">
+              <Button type="submit" disabled={isPending} className="w-full">
+                {isPending ? (
+                  <>
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                    {isEditing ? "Salvataggio..." : "Creazione..."}
+                  </>
+                ) : isEditing ? (
+                  "Aggiorna posizione"
+                ) : (
+                  "Crea posizione"
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCancel}
+                disabled={isPending}
+                className="w-full"
+              >
+                Annulla
+              </Button>
             </CardContent>
           </Card>
         </div>

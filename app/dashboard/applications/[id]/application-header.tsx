@@ -1,26 +1,24 @@
-import { getApplicationStagePresentation } from "@/components/applications/application-stage";
-import { MoveStageMenu } from "@/components/applications/move-stage-menu";
+import { AddToPositionDialog } from "@/components/applications/add-to-position-dialog";
+import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
 import PageHeader from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { getApplicationDetail } from "@/lib/data/applications";
+import {
+  getApplicationDetail,
+  getCandidateApplicationPositionIds,
+} from "@/lib/data/applications";
+import { getOpenPositionsForSelect } from "@/lib/data/positions";
 import { applicationTrail } from "@/lib/utils/breadcrumbs";
 import { cn } from "cn";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import Link from "next/link";
-import { Suspense } from "react";
-import { ApplicationOwnerControls } from "./application-owner-controls";
-import { OwnerControlsSkeleton } from "./fallbacks";
 
 type Props = {
   params: Promise<{ id: string }>;
 };
 
-/**
- * Header band of the application: candidate, position, owner and "Sposta
- * fase", with one context line under the name.
- */
+/** Header band of the application: candidate, position and the allowed actions. */
 export async function ApplicationHeader({ params }: Props) {
   const { id } = await params;
   const detail = await getApplicationDetail(id);
@@ -30,53 +28,59 @@ export async function ApplicationHeader({ params }: Props) {
       <div className="flex flex-col justify-center items-center h-100">
         <p className="font-medium text-lg">Candidatura non trovata</p>
         <Link
-          href={"/dashboard/applications" as never}
+          href="/dashboard/positions"
           className={cn("mt-4", buttonVariants({ variant: "outline", size: "sm" }))}
         >
-          Vai alle candidature
+          Vai alle posizioni
         </Link>
       </div>
     );
   }
 
-  const { candidate, position, owner, stage, stageChangedAt, createdAt } =
-    detail;
-  const candidateName = `${candidate.firstName} ${candidate.lastName}`.trim();
-  const stageLabel = getApplicationStagePresentation(stage).label;
+  const candidateName = `${detail.candidate.firstName} ${detail.candidate.lastName}`.trim();
+  const [openPositions, appliedPositionIds] = await Promise.all([
+    getOpenPositionsForSelect(),
+    getCandidateApplicationPositionIds(detail.candidate.id),
+  ]);
+
+  const applied = new Set(appliedPositionIds);
+  const availablePositions = openPositions.filter(
+    (position) => !applied.has(position.id),
+  );
 
   return (
     <PageHeader
       title={candidateName}
-      breadcrumbs={applicationTrail({ id, candidateName, position })}
+      breadcrumbs={applicationTrail({
+        id,
+        candidateName,
+        position: detail.position,
+      })}
       info={
         <>
           <Link
-            href={`/dashboard/positions/${position.id}`}
+            href={`/dashboard/positions/${detail.position.id}`}
             className="text-primary-ink hover:underline"
           >
-            {position.title}
+            {detail.position.title}
           </Link>
           <span aria-hidden className="text-muted-foreground">
             ·
           </span>
           <span className="text-muted-foreground">
-            candidato dal{" "}
-            {format(createdAt, "d MMMM", { locale: it })}
+            candidato dal {format(detail.createdAt, "d MMMM", { locale: it })}
           </span>
           <span aria-hidden className="text-muted-foreground">
             ·
           </span>
-          <span className="text-muted-foreground">
-            {stageLabel} dal{" "}
-            {format(stageChangedAt, "d MMM", { locale: it })}
-          </span>
+          <ApplicationStageBadge stage={detail.stage} />
           <span aria-hidden className="text-muted-foreground">
             ·
           </span>
           <span className="text-muted-foreground">
-            {owner ? `Responsabile: ${owner.name}` : "Nessun responsabile"}
+            Responsabile: {detail.position.ownerName}
           </span>
-          {candidate.doNotContact && (
+          {detail.candidate.doNotContact && (
             <Badge className="bg-destructive/10 text-destructive">
               Non ricontattare
             </Badge>
@@ -86,7 +90,7 @@ export async function ApplicationHeader({ params }: Props) {
       actionBtns={
         <>
           <Link
-            href={`/dashboard/candidates/${candidate.id}`}
+            href={`/dashboard/candidates/${detail.candidate.id}`}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
               "inline-flex",
@@ -94,13 +98,19 @@ export async function ApplicationHeader({ params }: Props) {
           >
             Profilo candidato
           </Link>
-          <MoveStageMenu applicationId={detail.id} stage={detail.stage} />
-          <Suspense fallback={<OwnerControlsSkeleton />}>
-            <ApplicationOwnerControls
+          {detail.stage === "rejected" && availablePositions.length > 0 && (
+            <AddToPositionDialog
               applicationId={detail.id}
-              owner={owner}
+              positions={availablePositions}
+              doNotContact={detail.candidate.doNotContact}
+              doNotContactNote={detail.candidate.doNotContactNote}
+              trigger={
+                <span className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  Aggiungi a un&apos;altra posizione
+                </span>
+              }
             />
-          </Suspense>
+          )}
         </>
       }
     />

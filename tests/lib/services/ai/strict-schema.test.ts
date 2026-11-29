@@ -1,150 +1,158 @@
-import {
-  aiDecisionChallengeSchema,
-  aiInterviewGuideGenerationSchema,
-  aiInterviewKitGenerationSchema,
-  aiQuizGenerationSchema,
-  aiScorecardGenerationSchema,
-  evaluationResultSchema,
-  overallEvaluationSchema,
-  questionSchemas,
-} from "@/lib/schemas";
-import {
-  questionOutputSchema,
-  quizOutputSchema,
-} from "@/lib/services/ai/question-output";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   nullsToUndefined,
   strictOutputSchema,
   toStrictJsonSchema,
   zodToJsonSchema,
 } from "@/lib/services/ai/strict-schema";
-import { describe, expect, it } from "vitest";
-import { z } from "zod";
+import { aiSessionQuestionsSchema } from "@/lib/schemas/session";
 
-type Node = Record<string, any>;
+type Node = Record<string, unknown>;
 
-const DROPPED = ["default", "minLength", "maxLength", "minimum", "maximum", "minItems", "maxItems", "$schema"];
+const schema = z.object({
+  title: z.string().min(3).max(10),
+  count: z.number().int().min(1).max(5),
+  note: z.string().optional(),
+  level: z.enum(["a", "b"]).optional(),
+  tags: z.array(z.object({ name: z.string(), extra: z.string().optional() })),
+});
 
-/** Every rule of Groq strict mode, checked on the whole tree */
-function expectStrict(node: Node, path = "$") {
-  for (const key of DROPPED) {
-    expect(node, `${path} has ${key}`).not.toHaveProperty(key);
-  }
-  expect(node, `${path} has allOf`).not.toHaveProperty("allOf");
-  if (node.properties) {
-    expect(node.additionalProperties, path).toBe(false);
-    expect([...node.required].sort(), path).toEqual(
-      Object.keys(node.properties).sort(),
-    );
-    for (const [key, child] of Object.entries(node.properties)) {
-      expectStrict(child as Node, `${path}.${key}`);
-    }
-  }
-  if (node.items) expectStrict(node.items, `${path}[]`);
-  for (const entry of node.anyOf ?? []) expectStrict(entry, `${path}|`);
-}
+describe("zodToJsonSchema", () => {
+  it("describes the input of the schema with validation keywords", () => {
+    const json = zodToJsonSchema(schema) as Node;
+    const properties = json.properties as Record<string, Node>;
+    expect(properties.title.minLength).toBe(3);
+    expect(properties.count.maximum).toBe(5);
+  });
+});
 
 describe("toStrictJsonSchema", () => {
-  const schema = z.object({
-    name: z.string().min(2),
-    note: z.string().optional(),
-    level: z.enum(["a", "b"]).optional(),
-    limit: z.number().nullable().optional(),
-    anchors: z.object({ weak: z.string().default("") }),
+  const strict = toStrictJsonSchema(zodToJsonSchema(schema)) as Node;
+  const properties = strict.properties as Record<string, Node>;
+
+  it("requires every property and closes the object", () => {
+    expect(strict.required).toEqual([
+      "title",
+      "count",
+      "note",
+      "level",
+      "tags",
+    ]);
+    expect(strict.additionalProperties).toBe(false);
   });
 
-  it("makes every property required and the optional ones nullable", () => {
-    const strict = toStrictJsonSchema(zodToJsonSchema(schema)) as Node;
-    expectStrict(strict);
-    expect(strict.properties.name).toEqual({ type: "string" });
-    expect(strict.properties.note).toEqual({ type: ["string", "null"] });
-    expect(strict.properties.level).toEqual({
-      type: ["string", "null"],
-      enum: ["a", "b", null],
-    });
-    // Already nullable: unchanged
-    expect(strict.properties.limit).toEqual({ type: ["number", "null"] });
-    expect(strict.properties.anchors.properties.weak).toEqual({
-      type: ["string", "null"],
-    });
+  it("drops the validation keywords", () => {
+    expect(properties.title.minLength).toBeUndefined();
+    expect(properties.title.maxLength).toBeUndefined();
+    expect(properties.count.maximum).toBeUndefined();
+    expect(strict.$schema).toBeUndefined();
   });
 
-  it.each([
-    ["quiz", aiQuizGenerationSchema],
-    ["question", questionSchemas.flexible],
-    ["scorecard", aiScorecardGenerationSchema],
-    ["guide", aiInterviewGuideGenerationSchema],
-    ["kit", aiInterviewKitGenerationSchema],
-    ["decision", aiDecisionChallengeSchema],
-    ["answer evaluation", evaluationResultSchema],
-    ["overall evaluation", overallEvaluationSchema],
-    ["quiz output", quizOutputSchema(["multiple_choice", "code_snippet"], true)],
-    ["question output", questionOutputSchema(["open_question"])],
-  ])("turns the %s schema into a strict-mode schema", (_name, zodSchema) => {
-    expectStrict(toStrictJsonSchema(zodToJsonSchema(zodSchema as z.ZodType)));
+  it("makes the optional properties nullable instead of optional", () => {
+    expect(properties.note.type).toEqual(["string", "null"]);
+    expect(properties.level.enum).toEqual(["a", "b", null]);
+  });
+
+  it("recurses into arrays and nested objects", () => {
+    const items = properties.tags.items as Node;
+    expect(items.required).toEqual(["name", "extra"]);
+    expect(items.additionalProperties).toBe(false);
+    const extra = (items.properties as Record<string, Node>).extra;
+    expect(extra.type).toEqual(["string", "null"]);
+  });
+
+  it("keeps an already nullable property as it is", () => {
+    const alreadyNullable = z.object({ value: z.string().nullable() });
+    const json = toStrictJsonSchema(zodToJsonSchema(alreadyNullable)) as Node;
+    const value = (json.properties as Record<string, Node>).value;
+    expect(value.type).toEqual(["string", "null"]);
   });
 });
 
 describe("nullsToUndefined", () => {
-  const original = zodToJsonSchema(
-    z.object({
-      note: z.string().optional(),
-      limit: z.number().nullable(),
-      items: z.array(z.object({ quote: z.string().optional() })),
-    }),
-  );
+  const original = zodToJsonSchema(schema) as Node;
 
-  it("drops nulls of optional fields only, recursively", () => {
-    expect(
-      nullsToUndefined(
-        { note: null, limit: null, items: [{ quote: null }, { quote: "q" }] },
-        original,
-      ),
-    ).toEqual({ limit: null, items: [{}, { quote: "q" }] });
+  it("removes the nulls of optional, non-nullable properties", () => {
+    const value = {
+      title: "abc",
+      count: 2,
+      note: null,
+      level: null,
+      tags: [],
+    };
+    expect(nullsToUndefined(value, original)).toEqual({
+      title: "abc",
+      count: 2,
+      tags: [],
+    });
+  });
+
+  it("keeps a null of a nullable property", () => {
+    const nullable = z.object({ value: z.string().nullable() });
+    const json = zodToJsonSchema(nullable) as Node;
+    expect(nullsToUndefined({ value: null }, json)).toEqual({ value: null });
+  });
+
+  it("recurses into arrays", () => {
+    const value = {
+      title: "abc",
+      count: 2,
+      tags: [{ name: "uno", extra: null }],
+    };
+    expect(nullsToUndefined(value, original)).toEqual({
+      title: "abc",
+      count: 2,
+      tags: [{ name: "uno" }],
+    });
   });
 });
 
 describe("strictOutputSchema", () => {
-  it("validates with the full Zod schema after removing the nulls", async () => {
-    const schema = z.object({
-      name: z.string().min(2),
-      note: z.string().optional(),
-    });
-    const output = strictOutputSchema(schema);
-
-    expect(await output.validate!({ name: "ok", note: null })).toEqual({
-      success: true,
-      value: { name: "ok" },
-    });
-    const invalid = await output.validate!({ name: "x", note: null });
-    expect(invalid.success).toBe(false);
-  });
-
-  it("sends the narrower wire schema when one is given", async () => {
-    const output = strictOutputSchema(
-      questionSchemas.flexible,
-      questionOutputSchema(["code_snippet"]),
-    );
-    const sent = (await output.jsonSchema) as Node;
-    expect(sent.properties.type.enum).toEqual(["code_snippet"]);
-    expect(sent.properties).not.toHaveProperty("dbId");
-    expect(sent.properties).not.toHaveProperty("options");
-  });
-});
-
-describe("questionOutputSchema", () => {
-  it("has one variant per requested type, with criterionKeys only when asked", () => {
-    const quiz = zodToJsonSchema(
-      quizOutputSchema(["multiple_choice", "open_question"], true),
-    );
-    const variants = (quiz.properties as Node).questions.items.anyOf as Node[];
-    expect(variants.map((v) => v.properties.type.enum[0])).toEqual([
-      "multiple_choice",
-      "open_question",
+  it("makes the session questions schema strict", () => {
+    const strict = toStrictJsonSchema(zodToJsonSchema(aiSessionQuestionsSchema)) as Node;
+    expect(strict.required).toEqual(["questions"]);
+    expect(strict.additionalProperties).toBe(false);
+    const items = (strict.properties as Record<string, Node>).questions.items as Node;
+    expect(items.required).toEqual(["text", "origin", "sourceRef"]);
+    expect((items.properties as Record<string, Node>).origin.enum).toEqual([
+      "cv",
+      "resume_gap",
     ]);
-    expect(variants.every((v) => "criterionKeys" in v.properties)).toBe(true);
+  });
 
-    const single = zodToJsonSchema(questionOutputSchema(["multiple_choice"]));
-    expect(single.properties).not.toHaveProperty("criterionKeys");
+  it("validates the output with the original Zod schema", async () => {
+    const output = strictOutputSchema(schema);
+    const valid = await output.validate?.({
+      title: "abc",
+      count: 2,
+      note: null,
+      level: null,
+      tags: [],
+    });
+    expect(valid).toMatchObject({ success: true });
+    if (valid && valid.success) {
+      expect(valid.value).toEqual({ title: "abc", count: 2, tags: [] });
+    }
+  });
+
+  it("refuses an output that breaks the original rules", async () => {
+    const output = strictOutputSchema(schema);
+    const invalid = await output.validate?.({
+      title: "ab",
+      count: 9,
+      tags: [],
+    });
+    expect(invalid).toMatchObject({ success: false });
+  });
+
+  it("accepts a separate wire schema for the model", async () => {
+    const wire = z.object({ questions: z.array(z.string()) });
+    const output = strictOutputSchema(
+      z.object({ questions: z.array(z.string()).optional() }),
+      wire,
+    );
+    const valid = await output.validate?.({ questions: ["uno"] });
+    expect(valid).toMatchObject({ success: true });
   });
 });

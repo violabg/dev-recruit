@@ -34,6 +34,7 @@ export function TextareaField<T extends FieldValues>({
             id={field.name}
             aria-required={required}
             {...field}
+            value={field.value ?? ""}
             {...textareaProps}
             aria-invalid={!!fieldState.error}
             aria-describedby={

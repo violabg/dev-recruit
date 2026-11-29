@@ -1,8 +1,4 @@
 import type { ApplicationStage } from "@/lib/schemas";
-import {
-  STAGE_LABELS,
-  type KanbanColumnKey,
-} from "@/lib/utils/application-stage";
 
 type ApplicationStagePresentation = {
   /** Italian label shown to the recruiter */
@@ -22,50 +18,30 @@ export const APPLICATION_STAGE_PRESENTATION: Record<
   ApplicationStage,
   ApplicationStagePresentation
 > = {
-  applied: {
-    label: STAGE_LABELS.applied,
+  triage: {
+    label: "Triage",
     badge: "bg-stage-pending/10 text-stage-pending",
     dot: "bg-stage-pending",
   },
-  screening: {
-    label: STAGE_LABELS.screening,
+  in_phases: {
+    label: "In fase",
     badge: "bg-stage-progress/10 text-stage-progress",
     dot: "bg-stage-progress",
   },
-  assessment: {
-    label: STAGE_LABELS.assessment,
-    badge: "bg-stage-progress/10 text-stage-progress",
-    dot: "bg-stage-progress",
-  },
-  interview: {
-    label: STAGE_LABELS.interview,
-    badge: "bg-stage-progress/10 text-stage-progress",
-    dot: "bg-stage-progress",
-  },
-  decision: {
-    label: STAGE_LABELS.decision,
-    badge: "bg-stage-progress/10 text-stage-progress",
-    dot: "bg-stage-progress",
-  },
-  offer: {
-    label: STAGE_LABELS.offer,
+  hired: {
+    label: "Assunto",
     badge: "bg-stage-done/10 text-stage-done",
     dot: "bg-stage-done",
   },
-  hired: {
-    label: STAGE_LABELS.hired,
+  engaged: {
+    label: "Ingaggiato",
     badge: "bg-stage-done/10 text-stage-done",
     dot: "bg-stage-done",
   },
   rejected: {
-    label: STAGE_LABELS.rejected,
+    label: "Scartato",
     badge: "bg-stage-cancelled/10 text-stage-cancelled",
     dot: "bg-stage-cancelled",
-  },
-  withdrawn: {
-    label: STAGE_LABELS.withdrawn,
-    badge: "bg-stage-expired/10 text-stage-expired",
-    dot: "bg-stage-expired",
   },
 };
 
@@ -81,14 +57,11 @@ export function getApplicationStagePresentation(
   );
 }
 
-/** Title of every kanban column: the stage labels plus the closed column */
-export const KANBAN_COLUMN_LABEL: Record<KanbanColumnKey, string> = {
-  applied: STAGE_LABELS.applied,
-  screening: STAGE_LABELS.screening,
-  assessment: STAGE_LABELS.assessment,
-  interview: STAGE_LABELS.interview,
-  decision: STAGE_LABELS.decision,
-  offer: STAGE_LABELS.offer,
-  hired: STAGE_LABELS.hired,
-  closed: "Chiuse",
-};
+/** Title of the last column of the position board */
+export const BOARD_CLOSED_LABEL = "Chiuse";
+
+/** Marker of a card that waits for the current actor */
+export const WAITING_FOR_YOU_LABEL = "Tocca a te";
+
+/** Alias of the waiting marker used by the board */
+export const TOCCA_A_TE_LABEL = WAITING_FOR_YOU_LABEL;

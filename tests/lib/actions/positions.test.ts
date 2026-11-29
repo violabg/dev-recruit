@@ -4,18 +4,15 @@ vi.mock("@/lib/prisma", () => ({
   default: {
     position: {
       findUnique: vi.fn(),
-      create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
-    },
-    application: {
-      count: vi.fn(),
     },
   },
 }));
 
 vi.mock("@/lib/utils/cache-utils", () => ({
   invalidatePositionCache: vi.fn(),
+  invalidatePositionPhaseCache: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -25,6 +22,8 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/services/positions", () => ({
   createPosition: vi.fn(),
+  updatePosition: vi.fn(),
+  deletePosition: vi.fn(),
 }));
 
 import {
@@ -35,208 +34,215 @@ import {
 } from "@/lib/actions/positions";
 import { requireUser } from "@/lib/auth-server";
 import prisma from "@/lib/prisma";
-import { createPosition } from "@/lib/services/positions";
+import {
+  createPosition,
+  deletePosition,
+  updatePosition,
+} from "@/lib/services/positions";
 import { UserError } from "@/lib/services/user-error";
-import { invalidatePositionCache } from "@/lib/utils/cache-utils";
+import {
+  invalidatePositionCache,
+  invalidatePositionPhaseCache,
+} from "@/lib/utils/cache-utils";
 import { redirect } from "next/navigation";
 
-const values = {
-  title: "Senior Developer",
-  description: "  Sviluppo full stack  ",
-  experienceLevel: "senior",
-  skills: ["JavaScript", "React"],
-  softSkills: ["Comunicazione"],
-  contractType: "full-time",
+const createValues = {
+  title: "Backend Developer",
+  description: "API e integrazioni",
+  engagementType: "external" as const,
+  pathTemplateId: "tpl-1",
+};
+
+const editValues = {
+  title: "Backend Developer",
+  description: "  API e integrazioni  ",
+  ownerId: "owner-1",
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireUser).mockResolvedValue({ id: "user-123" } as any);
+  vi.mocked(requireUser).mockResolvedValue({ id: "user-123", role: "user" } as never);
   vi.mocked(prisma.position.findUnique).mockResolvedValue({
     id: "pos-123",
-  } as any);
-  vi.mocked(prisma.position.create).mockResolvedValue({ id: "pos-123" } as any);
-  // No application: deleting is allowed
-  vi.mocked(prisma.application.count).mockResolvedValue(0);
+  } as never);
+  vi.mocked(prisma.position.update).mockResolvedValue({ id: "pos-123" } as never);
   vi.mocked(createPosition).mockResolvedValue({ positionId: "pos-123" });
+  vi.mocked(updatePosition).mockResolvedValue(undefined);
+  vi.mocked(deletePosition).mockResolvedValue(undefined);
 });
 
 describe("createPositionAction", () => {
-  it("delegates to createPosition with the session actor, invalidates and redirects", async () => {
-    vi.mocked(requireUser).mockResolvedValueOnce({
-      id: "user-123",
-      role: "user",
-    } as any);
-
-    const result = await createPositionAction(values);
+  it("delegates to the service, invalidates both caches and redirects", async () => {
+    const result = await createPositionAction(createValues);
 
     expect(result).toEqual({ success: true });
+    expect(requireUser).toHaveBeenCalledTimes(1);
     expect(createPosition).toHaveBeenCalledWith(
       { userId: "user-123", role: "user" },
-      values,
+      createValues,
     );
     expect(invalidatePositionCache).toHaveBeenCalledWith("pos-123");
-    expect(redirect).toHaveBeenCalledWith("/dashboard/positions/pos-123");
+    expect(invalidatePositionPhaseCache).toHaveBeenCalledWith("pos-123");
+    expect(redirect).toHaveBeenCalledWith("/dashboard/positions/pos-123?tab=percorso");
   });
 
   it("passes the admin role of the session user to the actor", async () => {
     vi.mocked(requireUser).mockResolvedValueOnce({
       id: "admin-1",
       role: "admin",
-    } as any);
+    } as never);
 
-    await createPositionAction(values);
+    await createPositionAction(createValues);
 
     expect(createPosition).toHaveBeenCalledWith(
       { userId: "admin-1", role: "admin" },
-      values,
+      createValues,
     );
   });
 
   it("returns the service refusal and neither invalidates nor redirects", async () => {
     vi.mocked(createPosition).mockRejectedValueOnce(
-      new UserError("Seleziona almeno una competenza."),
+      new UserError("Modello di percorso non trovato"),
     );
 
-    const result = await createPositionAction({ ...values, skills: [] });
+    const result = await createPositionAction(createValues);
 
     expect(result).toEqual({
       success: false,
-      error: "Seleziona almeno una competenza.",
+      error: "Modello di percorso non trovato",
     });
     expect(invalidatePositionCache).not.toHaveBeenCalled();
+    expect(invalidatePositionPhaseCache).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  it("returns the expired-session message for a disabled actor", async () => {
-    vi.mocked(createPosition).mockRejectedValueOnce(
-      new UserError("Sessione scaduta. Accedi di nuovo per continuare."),
-    );
+  it("returns the validation message of the creation schema", async () => {
+    const result = await createPositionAction({
+      ...createValues,
+      pathTemplateId: "",
+    });
 
-    const result = await createPositionAction(values);
+    expect(result).toEqual({
+      success: false,
+      error: "Scegli un modello di percorso",
+    });
+    expect(createPosition).not.toHaveBeenCalled();
+  });
+
+  it("requires a signed-in user", async () => {
+    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
+
+    const result = await createPositionAction(createValues);
 
     expect(result).toEqual({
       success: false,
       error: "Sessione scaduta. Accedi di nuovo per continuare.",
     });
-  });
-
-  it("returns the generic message when the write fails", async () => {
-    vi.mocked(createPosition).mockRejectedValueOnce(new Error("db down"));
-
-    const result = await createPositionAction(values);
-
-    expect(result).toEqual({
-      success: false,
-      error: "Si è verificato un errore. Riprova.",
-    });
-    expect(invalidatePositionCache).not.toHaveBeenCalled();
-  });
-
-  it("requires a signed-in user", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    const result = await createPositionAction(values);
-
-    expect(result).toMatchObject({ success: false });
     expect(createPosition).not.toHaveBeenCalled();
   });
 });
 
 describe("updatePositionAction", () => {
-  it("updates the position and redirects to it", async () => {
-    await updatePositionAction("pos-123", values);
+  it("updates the position, invalidates both caches and redirects", async () => {
+    await updatePositionAction("pos-123", editValues);
 
-    expect(prisma.position.update).toHaveBeenCalledWith({
-      where: { id: "pos-123" },
-      data: {
-        title: "Senior Developer",
-        description: "Sviluppo full stack",
-        experienceLevel: "senior",
-        skills: ["JavaScript", "React"],
-        softSkills: ["Comunicazione"],
-        contractType: "full-time",
+    expect(requireUser).toHaveBeenCalledTimes(1);
+    expect(updatePosition).toHaveBeenCalledWith(
+      { userId: "user-123", role: "user" },
+      "pos-123",
+      {
+        title: "Backend Developer",
+        description: "  API e integrazioni  ",
+        ownerId: "owner-1",
       },
-    });
+    );
     expect(invalidatePositionCache).toHaveBeenCalledWith("pos-123");
+    expect(invalidatePositionPhaseCache).toHaveBeenCalledWith("pos-123");
     expect(redirect).toHaveBeenCalledWith("/dashboard/positions/pos-123");
   });
 
-  it("stores the same nulls as create for empty optional fields", async () => {
-    await updatePositionAction("pos-123", {
-      ...values,
-      description: "",
-      contractType: "",
+  it("requires a signed-in user before writing", async () => {
+    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
+
+    const result = await updatePositionAction("pos-123", editValues);
+
+    expect(result).toEqual({
+      success: false,
+      error: "Sessione scaduta. Accedi di nuovo per continuare.",
+    });
+    expect(updatePosition).not.toHaveBeenCalled();
+  });
+
+  it("returns the service refusal", async () => {
+    vi.mocked(updatePosition).mockRejectedValueOnce(
+      new UserError("Il tipo di ingaggio non si cambia dopo la prima candidatura"),
+    );
+
+    const result = await updatePositionAction("pos-123", {
+      ...editValues,
+      engagementType: "external",
     });
 
-    expect(prisma.position.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ description: null, contractType: null }),
-      }),
-    );
+    expect(result).toEqual({
+      success: false,
+      error: "Il tipo di ingaggio non si cambia dopo la prima candidatura",
+    });
+    expect(invalidatePositionCache).not.toHaveBeenCalled();
   });
 
-  it("reports a missing position", async () => {
-    vi.mocked(prisma.position.findUnique).mockResolvedValueOnce(null);
+  it("returns the validation message of the edit schema", async () => {
+    const result = await updatePositionAction("pos-123", {
+      ...editValues,
+      ownerId: "",
+    });
 
-    const result = await updatePositionAction("nope", values);
-
-    expect(result).toEqual({ success: false, error: "Posizione non trovata" });
-    expect(prisma.position.update).not.toHaveBeenCalled();
-  });
-
-  it("returns the validation message for invalid input", async () => {
-    const result = await updatePositionAction("pos-123", { ...values, title: "" });
-
-    expect(result).toMatchObject({ success: false });
-    expect(prisma.position.update).not.toHaveBeenCalled();
+    expect(result).toEqual({ success: false, error: "Scegli un responsabile" });
+    expect(updatePosition).not.toHaveBeenCalled();
   });
 });
 
 describe("deletePositionAction", () => {
-  it("requires a signed-in user", async () => {
+  it("requires a signed-in user before deleting", async () => {
     vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    const result = await deletePositionAction("pos-123");
-
-    expect(result).toMatchObject({ success: false });
-    expect(prisma.position.delete).not.toHaveBeenCalled();
-  });
-
-  it("deletes the position, expires cascaded caches and redirects", async () => {
-    await deletePositionAction("pos-123");
-
-    expect(prisma.position.delete).toHaveBeenCalledWith({
-      where: { id: "pos-123" },
-    });
-    expect(invalidatePositionCache).toHaveBeenCalledWith("pos-123", {
-      deleted: true,
-    });
-    expect(redirect).toHaveBeenCalledWith("/dashboard/positions");
-  });
-
-  it("reports a missing position", async () => {
-    vi.mocked(prisma.position.findUnique).mockResolvedValueOnce(null);
-
-    const result = await deletePositionAction("nope");
-
-    expect(result).toEqual({ success: false, error: "Posizione non trovata" });
-    expect(prisma.position.delete).not.toHaveBeenCalled();
-  });
-
-  it("refuses to delete a position with applications", async () => {
-    vi.mocked(prisma.application.count).mockResolvedValueOnce(3);
 
     const result = await deletePositionAction("pos-123");
 
     expect(result).toEqual({
       success: false,
-      error: "Impossibile eliminare una posizione con candidature: chiudila",
+      error: "Sessione scaduta. Accedi di nuovo per continuare.",
     });
-    expect(prisma.application.count).toHaveBeenCalledWith({
-      where: { positionId: "pos-123" },
+    expect(deletePosition).not.toHaveBeenCalled();
+  });
+
+  it("deletes the position, expires the cascade and redirects", async () => {
+    await deletePositionAction("pos-123");
+
+    expect(deletePosition).toHaveBeenCalledWith(
+      { userId: "user-123", role: "user" },
+      "pos-123",
+    );
+    expect(invalidatePositionCache).toHaveBeenCalledWith("pos-123", {
+      deleted: true,
     });
-    expect(prisma.position.delete).not.toHaveBeenCalled();
+    expect(invalidatePositionPhaseCache).toHaveBeenCalledWith(
+      "pos-123",
+      undefined,
+      { deleted: true },
+    );
+    expect(redirect).toHaveBeenCalledWith("/dashboard/positions");
+  });
+
+  it("returns the refusal of a position with applications", async () => {
+    vi.mocked(deletePosition).mockRejectedValueOnce(
+      new UserError("La posizione ha candidature: chiudila invece di eliminarla"),
+    );
+
+    const result = await deletePositionAction("pos-123");
+
+    expect(result).toEqual({
+      success: false,
+      error: "La posizione ha candidature: chiudila invece di eliminarla",
+    });
     expect(invalidatePositionCache).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
   });
@@ -258,7 +264,7 @@ describe("updatePositionStatusAction", () => {
   it("refuses an unknown status", async () => {
     const result = await updatePositionStatusAction({
       positionId: "pos-123",
-      status: "archived" as any,
+      status: "archived" as never,
     });
 
     expect(result).toEqual({
@@ -294,9 +300,6 @@ describe("updatePositionStatusAction", () => {
         data: { status },
       });
       expect(invalidatePositionCache).toHaveBeenCalledWith("pos-123");
-      // Closing keeps everything: nothing is deleted
-      expect(prisma.position.delete).not.toHaveBeenCalled();
     },
   );
 });
-

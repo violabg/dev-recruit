@@ -4,7 +4,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import { deleteQuizAction } from "@/lib/actions/quizzes";
-import { Copy, Edit, Send } from "lucide-react";
+import { Copy, Edit } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -26,13 +26,6 @@ export function QuizDetailActionsClient({
 
   return (
     <>
-      <Link
-        href={`/dashboard/quizzes/${quizId}/invite`}
-        className={buttonVariants({ variant: "default", size: "sm" })}
-      >
-        <Send className="mr-1 size-4" />
-        Associa a candidati
-      </Link>
       <Link
         href={`/dashboard/quizzes/${quizId}/edit`}
         className={buttonVariants({ variant: "outline", size: "sm" })}

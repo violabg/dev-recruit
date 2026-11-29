@@ -2,176 +2,138 @@
 title: "domain model"
 tier: "MustHave"
 keywords: ["domain model","entities","quiz","question","candidate","application","stage","assessment","position status","evaluation","preset","migration","business rules"]
-intent: "Always: entities, relations, cascades and business rules (quiz save path, scorecard and interview guide, interviews with kits, live notes and interviewer scorecards, applications and their stage, the decision of an application with its matrix and score, assessment lifecycle, evaluation kinds and scores, access with no per-user filtering except unsubmitted interviewer material, user and MCP management for administrators only, accounts with no email, sessions and MCP tokens, environments and the shared resume bucket, Italian)."
+intent: "Always: entities, relations, cascades and business rules of Fase 6 (position path and phase preparation, phases and sessions, interviewers and feedbacks, triage, reasons, practical information, final decision, live test, evaluation kinds, personalized session questions, access with login always required, POC header selector and exactly three checks, admin corrections, responsible of the position, actor per person, accounts, sessions and MCP tokens, environments and the shared resume bucket, Italian)."
 editable: true
 ---
 # Domain model and business rules
 
 ## Aggregates
 
-- `Application` = one `Candidate` for one `Position`; owns `Assessment`s (each one `Evaluation`) and `Interview`s.
-- `InterviewKit` is a snapshot: after the copy the guide is never read again.
-- `Evaluation` is polymorphic: assessment evaluation (`assessmentId` only) or resume evaluation (`candidateId` + `positionId`).
-- `Question` is reusable and shared across quizzes; order and criteria live on the `QuizQuestion` link.
+- `Position` owns `PositionPhase` rows (its path), copied from a `PathTemplate`; each phase owns one `PhasePreparation` and at most one `Quiz`.
+- `Application` = one `Candidate` for one `Position`; owns `ApplicationPhase` rows, one per position phase the candidate reaches; each `ApplicationPhase` owns its `PhaseSession` rows, at most one active (`scheduled` or `in_progress`) at a time; cancelled and no-show sessions stay as history.
+- `PhaseSession` owns `SessionInterviewer`, `SessionPreparationItem` (personalized questions of that candidate) and `SessionFeedback` rows; each `SessionFeedback` owns `SessionFeedbackItem` rows.
+- `Position.ownerId` is the responsible of the position: set at creation (default: the creator), editable. `createdBy` is the author only.
+- `Evaluation` is polymorphic: CV triage summary (`candidateId` + `positionId`) or test evaluation (`assessmentId`).
+- `Question` is reusable and shared across quizzes; order lives on the `QuizQuestion` link; the link carries no criteria.
+- `PathTemplate` (unique `name`, optional `description`) owns 1–10 `PathTemplatePhase` rows (`name`, `type` `PhaseType`, `order` unique per template; deleted with the template by cascade). It is a template only: copied into a position, never read again, and editing or deleting it never touches a position's phases.
+- `Reason` is a flat admin list (unique `label`, `order`, `isActive`) with no relation of its own; applications and phases cite it by id. An inactive reason is kept for the rows that cite it and is not offered for new ones.
 
-## Access: no ownership filtering, one admin-only area
+## Access: login always, three checks
 
-- Every signed-in user reads and edits all selection data, whatever their role: NEVER add `where: { createdBy }` or any per-user filter. `requireUser()` only checks that a session exists.
-- `getViewerId()` only arranges the view (which ownership button to offer, whether a score is still hidden): browser-cached for the session, never a guard. Authorization always reads `getCurrentUser()` / `requireUser()`.
-- MCP tools follow the same rules: the user of the OAuth token is the signed-in user everywhere (author, owner "me", `decidedBy`, interviewer, visibility of unsubmitted material). OAuth scopes limit what one token may do, never a user or a role.
-- Only visibility exception, never ownership or permission: an interviewer's live notes and scorecard are visible to their author until submitted. Submission publishes and locks: a submitted scorecard, its criterion scores and its author's notes on that interview become read-only for everyone, author included; no action reopens.
-- Independence views are arrangements, never filtered reads: submitted scorecards are returned to everyone and the UI collapses them ("Feedback già inviati (n)"), and the Decision columns, overall score and must-warning lists stay closed behind "Per un giudizio indipendente, invia prima il tuo feedback" while the participant has not submitted. Outcome and rationale stay usable.
-- `User.role` is `user` or `admin`. The only role check guards user management (creating users, editing them, their role, email verification, password, ban and sessions) and MCP management (global switch, per-user switch, token revocation): actions check `admin` with `requireAdmin` (non-admin → `UserError`), pages with `requireAdminPage` (non-admin → not-found), both after the session check. Hiding the menu entry is presentation, never the guard.
-- `Application.ownerId` = recruiter in charge, for the optional "Solo le mie" flag only: application created from the dashboard → session user (association from the position page also on reopen), candidate edit → editor, public application → null; "Prendi in carico" sets, "Rilascia" clears. The Agenda "Solo i miei" and the home "Solo le mie" filters are view filters on the same field.
+- The login is always required: the request proxy redirects every visitor without a session to `/auth/login?callbackUrl=…`, except the public prefixes (`/auth`, `/recruiting`, `/guida`, `/.well-known`). No permission system beyond the three checks below.
+- `POC_MODE=true` (environment variable, read by `isPocMode()`) only adds the header selector, never bypasses the session. `getCurrentUser()` reads the session first; under the flag, `resolvePocUser(prisma, cookieUserId, signedInUser)` makes the app act as the user stored in the `dr-poc-user` cookie (identity, actor, own data, admin area for an `admin`). A missing, stale or banned selection falls back to the signed-in user. `requireUser()` throws `UNAUTHENTICATED` only when there is no session.
+- The selector writes the cookie through `selectPocUserAction` (refused outside POC mode or for a missing or banned user) and sends the person to `/admin` for an `admin`, `/dashboard` otherwise. It stores nothing about the flow.
+- `User.actor` (`ActorType`: `owner` Responsabile, `interviewer` Intervistatore, `admin` Amministratore) is fixed per person and independent of the better-auth `role`; `setUserActor` is its only writer and keeps `role` in step (`admin` ↔ `"admin"`, otherwise `"user"`), as `makeAdmin` does. The actor decides the sidebar (`navGroupsFor(actor)`), the home and "Le mie azioni".
+- Exactly three checks exist, each a `UserError` (or not-found for admin pages). Only the first reads the actor; the other two read a relation:
+  1. the admin area opens only for `actor = admin` (`requireAdmin` for actions, `requireAdminPage` on every admin page, because a layout does not re-run on client navigations);
+  2. only an interviewer of the session writes or submits a feedback of that session;
+  3. only the responsible of the position (`Position.ownerId`) triages, gives advance/stop and records the final decision.
+  No other action checks the actor, a role or ownership. Hiding a menu entry is presentation, never a check.
+- Views may filter by the current actor for presentation ("Le mie azioni", the interviewer's Agenda, "Solo i miei"); such a filter never decides what a user is allowed to open or change.
+- Independence is a page choice: a session page shows the interviewer only CV, application form, phase checklist and questions, the session's personalized questions, test and meeting link — never previous phases' feedbacks, decisions, reasons, triage note or practical information already recorded.
+- In a panel an interviewer never sees another interviewer's feedback before submitting their own. The rule is written in the page, not enforced as a permission.
+- An interviewer may record practical information that emerged in the call in their own feedback; they never see what is already recorded.
+- There is no recruiter in charge per application: the responsible belongs to the position.
 - Candidates are not users: public routes only.
+- MCP tools authenticate with the OAuth bearer token and act as its user; a token scope limits the token, never a role. Which actor an MCP call acts as is not decided (see Aperto).
 
 ## Users and accounts
 
-- Users are staff accounts. Public registration stays open; administrators can also create users. The first administrator is set by `pnpm user:make-admin <email>`: it promotes an existing account (role `admin`, email verified, unbanned) and never creates users.
-- The app sends no email of any kind, so sign-in cannot wait for a verification link: a new account cannot sign in until an administrator switches its email verification on from user management. A forgotten password is reset by an administrator.
-- The auth router keeps only sign-up, sign-in, sign-out, session read, profile update, password change and email verification; its user-management and password-reset / verification-email endpoints answer 404, and user management calls the admin plugin on the server from its actions.
-- Session: expires after 7 days, refreshed once older than 1 day, hard stop 30 days from creation. Creating a session records `lastLoginAt` (a failure never blocks the sign-in); the dashboard shell re-checks the session every 5 minutes and sends a signed-out tab to the login page.
-- At least one active administrator always exists: the last non-banned `admin` can neither lose the role nor be banned. An administrator never bans themself; nobody changes their own role or their own email verification.
-- Resetting a password and toggling email verification leave the user's sessions open: ending sessions is the separate, explicit command.
-- Users are never deleted (they author positions, applications, decisions and scorecards): an administrator bans them instead. A ban is permanent (no expiry), carries a reason, ends the user's sessions, and unbanning restores access. Banned users are never offered as interview participants.
-- An MCP OAuth token is issued only to an account that can sign in (email verification on, not banned) and works only while the consent of its grant exists, for the MCP resource audience only; a ban revokes it. Access tokens last 15 minutes, refresh tokens 30 days and rotate; registration admits public clients with allowlisted redirect URIs only.
-- A deployment switch (`AppSetting` `mcp.enabled`, on by default) and a per-user `mcpDisabled` refuse every MCP call (`access_disabled`); switching a user off also revokes their tokens.
+- Accounts are better-auth email and password accounts, in both modes. No email is sent: an administrator verifies the email and resets the password.
+- Sessions expire after 7 days, refresh once older than 1 day, hard stop 30 days from creation.
+- Demo users from the seed have no password and no account row: they cannot sign in, they are chosen with the selector by a signed-in user.
+- Users are managed in the admin area (`/admin/users`): list, detail with actor, email verification, password reset, ban/unban and sessions.
+- At least one active administrator always exists: the last non-banned `admin` can neither lose the actor nor be banned. An administrator never bans themself and never changes their own actor.
+- Users are never deleted (they author positions, feedbacks and decisions): ban them instead. A ban is permanent, carries a reason and ends the user's sessions. Banned users are never offered as interviewers.
+- The admin area edits the actor of a person; nothing else in the flow can.
 
-## Quiz and questions: two write paths
+## Admin corrections
 
-- A quiz is written only by the service `saveQuiz` (create and edit, dashboard and MCP alike) or `copyQuizToPosition` (every copy). A new feature reuses one of them; NEVER write `Quiz` or `QuizQuestion` elsewhere.
-- No quiz draft state.
-- `syncQuizQuestions(tx, quizId, questions, userId)` is the only writer of `QuizQuestion` and MUST run in the transaction that writes the quiz; links are recreated in array order.
-- Existing `dbId` → question updated in place, any other question → created. Editing a `dbId` changes it in every quiz linking it; strip `dbId` to copy instead of share. A question dropped from the quiz is deleted only when not a favorite AND linked by no other quiz.
-- Favorites are linked by putting them in the editor with their `dbId`; no dedicated action.
-- `criterionIds` belong to the link, never to `Question`: the same question may verify different criteria in another quiz, and only `syncQuizQuestions` writes them.
-- Before the transaction `saveQuiz` drops every id that is not a criterion of the position scorecard (active or archived); every remaining id MUST be active unless the same quiz already cites it. Scope = whole quiz, not the single question.
-- A copy checks no criteria: keeps `criterionIds` only on the same position, always drops `dbId` and `isFavorite`, keeps `timeLimit`.
-
-## AI generation never persists
-
-- Generation actions (quiz, single question, scorecard criteria, guide, kit, decision challenge) only return a proposal, shown as unsaved changes; nothing is stored until the user saves. The devil's advocate has no save at all.
-- Content Claude writes through an MCP tool is user input, not a generation action: it is saved through the same write path and shared schema as the dashboard save.
+- The flow's state rules (transitions, locks, "cannot delete", "final") bind the working area only. The admin area may edit any field of any entity, reopen a submitted feedback, undo an advance/stop, change or clear a final decision and reopen a rejected application.
+- The admin area (`/admin`, same shell as the working area) has a list, a detail/edit page and a delete for users, positions, path templates, candidates, applications, sessions, feedbacks, decisions, tests, questions and reasons. It deletes any entity except users (they are banned). A delete follows the database cascades and the cache rules of a delete.
+- Admin writes on flow entities go through the `admin*` functions of the admin-corrections service (`adminUpdatePosition`, `adminDeleteApplication`, `adminUpdateDecision`, `adminUpdateFeedback` …); reasons and path templates have their own actions and services. Never raw Prisma from a page. Each invalidates the same caches as the flow action it overrides and records nothing extra (no audit trail in the POC).
+- Question content is edited only in the test editor (`saveQuiz`); the admin area only deletes a question.
 
 ## Candidates and applications
 
-- A candidate has 1–10 applications not `withdrawn`; every position id MUST exist.
-- No candidate state: no `Candidate.status`, badge, `isPrimary` or primary ordering. A candidate's situation is the stage of their furthest application. Only candidate flag: `doNotContact` (+ note), unrelated to any stage.
-- Adding a candidate to a position, whatever the path: no application → created in `applied`; `withdrawn` → the same application reopens at `applied`, history kept; any other stage → untouched, with everything recorded. Other applications of the candidate are never touched.
-- An update sending `positionIds` is a diff, never a replace-all: selected ids follow the rule above; a withdrawn id not selected stays withdrawn; a removed id → `withdrawn`, history kept, deleted only when it holds no evidence; its non-completed assessments and its `scheduled` interviews become `cancelled`; `in_progress` and `completed` interviews are never touched.
-- Stages: `applied`, `screening`, `assessment`, `interview`, `decision`, `offer`, `hired`, `rejected`, `withdrawn`. Stage lives on the application; `stageChangedAt` updates with it.
-- Automation only advances, never backwards, never on a closed application: resume evaluation saved → `screening`; assessment created → `assessment`; interview scheduled → `interview` (same transaction as the interview and its kit); every scorecard submitted → `decision`. The manual move goes from any stage to any stage and reopens closed applications.
-- Closed (`hired`, `rejected`, `withdrawn`) never changes automatically. The next-action card shows "Candidatura chiusa" and offers reopening only for `rejected` and `withdrawn`.
-- Stale: an open application whose stage has not changed for more than `STALE_APPLICATION_DAYS` (7); decide with `isApplicationStale`, closed is never stale.
-- `allFeedbackSubmitted`: at least one completed interview, none scheduled or in progress, and every participant of every completed interview submitted. Cancelled and no-show interviews are ignored. Checked after a submission, a cancellation and a no-show.
-- A resume evaluation is evidence of an application: it requires an existing application for that position (else 404) and its save advances the stage in the same transaction.
-- Evidence = any assessment, any interview in any status, or a resume evaluation; it blocks deletion of the application.
-- A quiz is assignable only to a candidate whose application for that position is neither `rejected` nor `withdrawn`; the assessment is created on that application; missing and closed give the same error.
-- Public apply matches the normalised email (lower case, trimmed): an existing email attaches the application to that candidate and refreshes the CV, and a candidate already applied to that position gets a confirmation with nothing created; the response is identical in every case. `Candidate.email` is unique.
+- A candidate has 1–10 applications not closed; every position id MUST exist.
+- No candidate state: no `Candidate.status`, badge or primary ordering. The situation of a candidate is the stage of their furthest application. Only candidate flag: `doNotContact` (+ note): it never blocks anything; triage and "Aggiungi a un'altra posizione" show it as a warning.
+- Sources: the public form (CV required) or manual insertion with a CV.
+- `Application.stage` is `triage` at creation. Triage is the fixed step before any phase: the responsible reads CV and form and chooses *in selezione* or *scartato*.
+- *In selezione* → `in_phases` and the candidate enters the first phase of the path. *Scartato* → `rejected` with a `Reason` and an optional note.
+- Public apply matches the normalised email (lower case, trimmed): an existing email attaches the application to that candidate and refreshes the CV; a candidate already applied to that position gets a confirmation with nothing created; the response is identical in every case. `Candidate.email` is unique.
+- **Bacino**: from a stopped or rejected application, "Aggiungi a un'altra posizione" creates a new `Application` for the chosen position that starts at `triage`. The old application stays with its reason and note. Nothing is copied.
+- Practical information (expected salary or daily rate, notice period, available from, work mode, location) is collected early, usually in the screening phase. An interviewer records what emerged in their own feedback (`SessionFeedback.practicalInfo`); only the responsible edits `Application.practicalInfo`, seeing what the submitted feedbacks report. Nothing copies one into the other automatically.
+- Closed (`hired`, `engaged`, `rejected`) never changes automatically and is never reopened from the working area: reopening is an admin correction; the flow's way back is "Aggiungi a un'altra posizione".
+- Withdrawing an application is not a stage: a candidate who withdraws is recorded with the reason `Ritirato dal candidato`.
 
-## Position lifecycle
+## Position lifecycle and path
 
-- `Position.status`: `draft`, `open`, `closed`. Only `open` appears in the public form, accepts public applications and candidate associations, and feeds the dashboard selectors; `closed` keeps its applications and everything on them.
+- `Position.status`: `draft`, `open`, `closed`. Only `open` appears in the public form and accepts public applications; `closed` keeps its applications and everything on them.
 - A position with at least one application cannot be deleted; close it instead.
-- Incomplete setup when lacking at least one of: scorecard with ≥1 active criterion, quiz, guide. `getPositionSetup` is the single rule (`missing` ordered scorecard → quiz → guide; all-archived criteria count as missing); the "Criteri e domande" tab of the position ("da completare" marker and initial tab, every status) and "Posizioni da preparare" in "Le mie azioni" (`draft` and `open` only) both use it.
+- `Position.engagementType`: `internal` (assunzione interna) or `external` (agenzia, consulenza). It changes the proposed `PathTemplate` and the final phase; no other agency feature.
+- Creation records title, description, engagement type, path template and responsible. The phases are copied as names and types and then editable: add (name and type), remove and reorder. A phase that an application has already reached cannot be removed from the working area.
+- `PathTemplate` is managed only in the admin area (`savePathTemplate`; "Esiste già un modello con questo nome"). The seed ships *Standard dev* (Conoscitivo → Tecnico → Finale), *Junior* (Conoscitivo → Tecnico), *Consulente esterno* (Tecnico → Finale).
+- No scorecard, no criteria matrix, no weights: every phase has its own checklist. Never reintroduce a position-level criterion, verified criteria or a computed overall score.
 
-## Scorecard
+## Phase preparation
 
-- One per position, created by its first save. `saveScorecardAction` saves the whole list in one transaction; `order` = position in the list.
-- Row with an active criterion `id` → updated (ids kept even when reordered); row with no `id` → created; an id that is not an active criterion of that scorecard → rejected before the transaction, never created.
-- An active criterion missing from the list is archived when it has evidence, otherwise deleted. Archived: `archivedAt` set, stays cited, never modified nor restored. Deleting also strips its id from every guide question of the position in the same transaction.
-- `criterionHasEvidence` is the only place deciding archive vs delete. Evidence, in order: a `criteriaAssessment` entry for the criterion in a CV evaluation of the position (score not inspected, any candidate of the position, test evaluations never count); a `CriterionScore` of a submitted or unsubmitted scorecard; a `KitItem` of an interview of the position; a hypothesis of a kit of the position (malformed JSON ignored). Every interview status counts.
-- Archived criteria are never offered for a new link (AI proposal, quiz/guide generation, selectors, new CV evaluations) but stay visible wherever already cited, marked as archived.
-- The editor opens with the five `DEFAULT_SOFT_CRITERIA` as unsaved rows whenever there are no active criteria; they stay unsaved until the user saves.
-- Name, description and anchors stay editable. A weight change never touches `Application.decisionWeights`, so only undecided applications rescore.
-- `weight` and `expectedLevel` are integers 1–5, relative, with no rule on the sum. At most 40 criteria, no minimum: an empty list is valid and archives or deletes every active criterion.
-- Blank description → null; anchors always stored as three strings.
+- One `PhasePreparation` per `PositionPhase`: checklist items and questions (`PhasePreparationItem`: `kind`, `text`, `order`, `origin` `manual` or `position`), the optional `Quiz` of the phase (`Quiz.positionPhaseId`) and the default interviewers (`PhasePreparationInterviewer`).
+- The phase preparation is shared: a phase prepared once serves every candidate that reaches it, so it NEVER holds anything taken from one candidate.
+- A phase without a preparation is "da preparare" on the position board. It appears in the responsible's "Le mie azioni" when the first candidate is about to enter it. Planning a session in an unprepared phase warns with the link "Prepara la fase" but never blocks.
+- AI generation of checklist and questions from the position description is a proposal only; a person saves it.
+- **Personalized questions** belong to one session (`SessionPreparationItem`: `text`, `order`, `origin` `cv`, `resume_gap` or `manual`, `sourceRef`). They come from that candidate's CV and its gaps only — never from tests or previous phases, which the interviewer must not see. AI proposes, an interviewer or the responsible edits and saves; they are editable only while the session is `scheduled`.
+- A test belongs to one phase. Reusing it in another phase or position is a copy (`saveQuiz` without `dbId`s); the responsible creates and edits tests in the working area.
 
-## Interview guides
+## Application phases and sessions
 
-- Position template, one per round by convention: `round` 1-based, not unique, editor proposes the next number. `durationMinutes` is the planned duration.
-- `upsertInterviewGuideAction` saves guide, sections and questions together. `syncInterviewGuide` is the only writer and runs in the caller's transaction.
-- Rows match by id inside their parent: known id under the same parent → updated; any other row → created; stored rows missing from the input → deleted (a deleted section cascades to its questions). A question submitted under another section gets a new id and its old row is deleted as a leftover. `order` = position in the list.
-- Criteria must be active criteria of the position, except ids already cited anywhere on the same guide (whole-guide scope).
-- Existing guide → position comes from the stored guide, the client `positionId` is ignored. Creating requires a position (schema refine).
-- The guide is deletable: `Interview.guideId` becomes null and the interview and its kit stay whole. Editing or deleting a guide never touches an existing kit.
-- The section minutes sum is displayed but never blocks the save.
-
-## Interviews
-
-- `INTERVIEW_TRANSITIONS` is the only source of status change; nothing changes with the clock. `scheduled` → `in_progress` (start, `startedAt`) → `completed` (`endedAt`); cancel and no-show only from `scheduled`; any other transition is a `UserError`. No action deletes an interview.
-- Reschedule only from `scheduled`: changes date, duration, call link and participants of the same interview, keeps the kit, increments `sequence`; guide and round never change.
-- Scheduling is refused on `rejected`, `withdrawn` and `hired` applications. Guide mandatory and of the same position. Participants 1–10, all app users, exactly one lead. Past dates are allowed.
-- A participant who already has notes or a scorecard cannot be removed.
+- When a candidate enters a phase, an `ApplicationPhase` is created in `pending`. Its status follows `ApplicationPhaseStatus`: `pending` → `session_planned` (a session is scheduled) → `awaiting_decision` (every feedback of the session submitted) → `advanced` or `stopped`.
+- One active `PhaseSession` per application phase: date, duration, meeting link (Teams or similar), status, panel. Participants are 1–10 users, all equal (`SessionInterviewer`), no lead and no observer; any of them can open the test.
+- `SessionStatus`: `scheduled` → `in_progress` (start) → `completed` (end); cancel and no-show only from `scheduled`; any other transition is a `UserError`. No working-area action deletes a session.
+- A cancelled or no-show session sends the application phase back to `pending`: a new session can be planned, and the old one stays as history with its feedbacks.
+- Reschedule only from `scheduled`: changes date, duration, link and interviewers of the same session and increments `sequence`; past dates are allowed. Feedback drafts already written stay on the session.
 - No email is sent: the summary and the `.ics` are shared by hand.
+- Scheduling is refused on a closed application. A participant who already wrote a feedback cannot be removed.
+- **Test always live**: with a test, an interviewer opens "Apri test" during the call, pastes the link in the Teams chat, and the candidate answers online during the call — also by voice with transcription. The responses land in the feedbacks of the phase and the link is valid only for that session. Without a test, the interviewer records the answers in the feedback form, live or as a summary at the end.
+- `SessionFeedback` is one interviewer's own record of one session: checklist ticks and notes per preparation item (`SessionFeedbackItem`), free notes, the overall test outcome (`TestOutcome`), practical information if it emerged. No decision field, no recommendation, no score per item.
+- An interviewer sees only their own feedback until submitted; submission (`SessionFeedbackStatus`: `draft` → `submitted`) publishes it and locks it for everyone, author included. No action reopens a submitted feedback.
+- Advance/stop is the responsible's (`PhaseOutcome`). **Advance** requires every feedback of the active session submitted; it moves to the next phase, or to the final decision after the last one. **Stop** is allowed at any moment of the phase (candidate withdrew, salary out of budget), requires a `Reason` and an optional note, and closes the application as `rejected`. A given outcome is undone only by an admin correction.
 
-## Interview kits
+## Decisions
 
-- Born `draft` at scheduling as a copy of the guide: one section per section, one `template` item per question in the same order, default checklist. Copied criteria keep only active ones.
-- Editable only while the interview is `scheduled`, with a single save (`saveInterviewKitAction`); the save never changes the status. "Segna come pronta" and "Riporta in bozza" only while scheduled.
-- `syncKitItems` is the only writer of `KitItem` and never writes `covered`. Rows match by id inside the kit: no id → created with the proposal's origin, otherwise `manual` (never `template`); missing rows are deleted with their notes. `order` = position among the rows of the same section.
-- An AI-origin row whose text, follow-ups or criteria change becomes `edited`; `template` and `manual` rows never become `edited`.
-- Criteria of items and hypotheses: scorecard criteria only; archived allowed only when already on the same kit.
-- Regeneration replaces only AI rows with `edited = false`; briefing and hypotheses are replaced; checklist suggestions are added when new (trimmed, lower case); missing sources are replaced.
+- The final decision is one page showing the outcome of every phase. It records `Application.decision` (`hired` assunto for an internal position, `engaged` ingaggiato for an external one, `rejected` scartato with a reason), `decidedBy`, `decidedAt`, the reason and note of a rejection, and the economic terms: RAL and contract for an internal position, rate and duration for an external one.
+- Only the responsible records it, and only after the last phase of the path is `advanced`. A rejection before that is a stop of the current phase. The decision never computes a score and never reads a weight.
+- A recorded decision is final for the flow: changing it is an admin correction.
 
-## Live notes and interviewer scorecards
+## Assessments (live test)
 
-- Notes: participants only, while `scheduled` or `in_progress`, never after their own submission. One note per participant and item; only the fields present in the input are saved.
-- "Coperta" is shared: any signed-in user, while the interview is scheduled or in progress.
-- Scorecard: participants only; the interviewer is always the signed-in user.
-- Saved as draft in every status except `cancelled` and `no_show`; submitted only when `completed` and with a recommendation, recording `submittedAt` and locking (see Access).
-- Scores are saved only for scored criteria that are active or cited by the kit.
-- The page pre-fills from own notes only when no draft exists: score = rounded average of own scores on that criterion's questions; evidence = notes and quotes joined.
-
-## Assessments
-
-- The `token` is the candidate's only credential: candidate-facing actions look up by token and never call `requireUser()`.
-- One per (candidate, quiz): `createPendingAssessment` skips an existing pair (application check, no DB constraint) and is the only creator.
-- `pending` → `in_progress` (start, `startedAt`) → `completed` (`completedAt`, only through `closeAssessment`). `expired` is derived, never stored: running out of time ends as `completed` and the given answers count.
-- NEVER compute expiry by hand. Use `assessmentState`, `acceptsAnswers` (60 s grace, `EXPIRY_GRACE_SECONDS`) and `getRemainingSeconds`.
+- The `token` is the candidate's only credential: candidate-facing actions look up by token and never call `requireUser()`. The token is bound to one `PhaseSession` (`Assessment.phaseSessionId`) and is valid only while that session is live.
+- Lifecycle: `pending` → `in_progress` (start, `startedAt`) → `completed` (`completedAt`, only through `closeAssessment`); `cancelled` only when the application or the session is closed, never by hand.
+- `expired` is derived, never stored: NEVER compute expiry by hand. Use `assessmentState`, `acceptsAnswers` (60 s grace, `EXPIRY_GRACE_SECONDS`) and `getRemainingSeconds`. Running out of time ends as `completed` and the given answers count.
 - Answers are keyed by Question id: multiple choice = option index, code = `{ code }`, open and behavioral = text.
+- Multiple choice is corrected automatically. Open and code answers can get an AI evaluation that the interviewer corrects by hand. The interviewer writes the overall outcome of the test in the feedback (`TestOutcome`).
 
 ## Evaluations
 
-- Two kinds, each unique by application check: one per assessment; one per candidate + position, existing application only.
-- The quiz result is `Evaluation.quizScore`.
-- Scales: per-answer 0–10 in `answerEvaluations`; `quizScore` 0–100 percentage; per-criterion 1–5 or null (resume only); AI `fitScore` 0–100 ALWAYS stored as `Math.round(fitScore / 10)`, i.e. 0–10, both kinds.
-- `answerEvaluations`: JSON keyed by Question id, `{ score, strengths, weaknesses }`, written with the assessment evaluation; may be null (no per-answer detail).
-- `criteriaAssessment` (resume only): JSON keyed by criterion id, `{ score: 1–5 | null, evidence }`; a null score means no evidence in the CV. The model answers `C1`, `C2`…; the save translates to ids, drops unknown and repeated keys, rounds and clamps to 1–5, keeps null. With at least one valid entry every skipped criterion is stored `{ score: null, evidence: "" }`; with no active criterion or no valid entry the field is null.
-- Reading: invalid JSON → null; entry of a deleted criterion skipped; entry of an archived criterion kept and presented as archived. Resolve through the scorecard, active and archived, ordered by `order`.
-- `recommendation` is AI free text; `hireRecommendation` is the interviewer scorecard's enum (`strong_yes`, `yes`, `maybe`, `no`, `strong_no`).
-- `notes` ("Note manuali") is the only field of an evaluation the recruiter writes by hand.
-- The overall score is computed on read (`computeDecisionScore`), never stored.
+- Two kinds: the CV triage summary (one per candidate + position, existing application only) and the test evaluation (one per assessment).
+- CV summary: `fitScore` (AI returns 0–100, stored `Math.round(fitScore / 10)`, i.e. 0–10), strengths, weaknesses, narrative. It helps the responsible at triage; it never decides and has no per-criterion part.
+- Test evaluation: `answerEvaluations` keyed by Question id (`{ score 0–10, strengths, weaknesses }`) and `quizScore` (0–100). A person corrects it; the stored scores are never the decision.
+- `recommendation` and `notes` ("Note manuali") stay free text of an evaluation; `criteriaAssessment` and the per-criterion CV score do not exist.
 
-## Decision
+## Question library, tests and presets
 
-- Recorded only on the Decision page, in one transaction: `decision`, `decisionRationale`, `decidedBy` (session user), `decidedAt`, `decisionWeights`, plus the stage advance (`decision_recorded`, `stageChangedAt` when the stage really changes). `offer` and `hired` move only forward; `rejected` always closes.
-- Rationale mandatory, 10–5000 characters after trim. A new decision overwrites the previous one.
-- Refused on `hired`, `rejected` and `withdrawn`; allowed from every open stage, including `offer` again.
-- Decided = `decidedAt` set: a decided application scores with `decisionWeights`, an undecided one with the scorecard's current weights.
-- Matrix: one row per active criterion in `order`, plus every archived criterion with evidence on this application or present in `decisionWeights` (shown as archived). Ids of criteria that no longer exist are ignored everywhere.
-- Scale: `toFivePointScale(value, max) = 1 + 4·value/max`, clamped to [1, 5], one decimal. `CriterionScore` and the per-criterion CV score are already 1–5; `answerEvaluations` (0–10), `fitScore` (0–10) and `quizScore` (0–100) are converted.
-- CV per criterion: entry of the most recent resume evaluation for the same candidate and position; a null score is not evidence.
-- Test per criterion: the most recent completed assessment that has an evaluation. Mean on 10 of the `answerEvaluations` of the answered questions citing the criterion, then converted. Exists only with `answerEvaluations` and at least one answered linked question.
-- Interviewers: mean of every submitted `CriterionScore` for the criterion, across all rounds. Disagreement when there are ≥2 scores and max−min ≥ `DISAGREEMENT_GAP` (2).
-- Value: mean of the available sources (CV, Test, interviewer mean). Evidence when at least one exists, otherwise "Nessuna prova".
-- Overall: `Σ(weight·value)/Σ(weight)` over rows with evidence and weight > 0; null when none qualifies.
-- Global rows: CV from `fitScore` (0–10) without `criteriaAssessment`; Test from `quizScore` (0–100) without links or `answerEvaluations`. Never counted in the overall score.
-- `decisionWeights` = `{ [criterionId]: weight }` for every matrix row at decision time; a criterion absent from the map is excluded, invalid JSON → null → current weights.
-- Must criteria: `must` with no evidence (`no_evidence`) or below `expectedLevel` (`below_expected`) warns and never changes the score; `nice` never warns.
-- The devil's advocate is read-only: never saved, never invalidates cache.
-- Decision ≠ recommendation: `Application.decision` is the recruiter's outcome and moves the stage; `hireRecommendation` never moves it.
-
-## Presets
-
-- `Preset`: no relations. The client spreads its fields as generation options; the server never loads a preset by id while generating. `questionType` accepts all four types.
-- `seedDefaultPresetsAction` deletes ALL presets, user-created ones included, then recreates the defaults.
+- `Quiz` is one position phase's test: title, optional time limit, ordered `QuizQuestion` links. The word "Quiz" never appears in the UI.
+- Question write path is unchanged: a quiz is written only by `saveQuiz` (create and edit) or a copy; `syncQuizQuestions` is the only writer of `QuizQuestion`. `dbId` means update in place; strip it to copy. A question dropped from a quiz is deleted only when not a favorite and linked by no other quiz.
+- Favorites are linked by putting them in the editor with their `dbId`; no dedicated action.
+- `Preset`: no relations; the client spreads its fields as generation options and the server never loads a preset by id while generating.
 
 ## Schema changes
 
 - Prisma Migrate only: every schema change is a versioned migration committed with the code that needs it. NEVER `prisma db push` (it drops and recreates a renamed table and loses its rows).
 - Renaming is `ALTER TABLE … RENAME` in the migration. A backfill is SQL in the same migration, before the removal of the columns it reads.
-- The same migration runs on development then production; never copy a development database over production.
+- A migration never removes users: existing accounts keep signing in. Adding `User.actor` backfilled `admin` from `role = 'admin'`; everyone else defaults to `interviewer`.
+- `pnpm db:reset` wipes the database: only for a development or demo database, never one with real users.
+- The seed is idempotent (upsert by unique key) and never touches rows it did not create. It creates the five demo users (Anna Conti `owner`; Marco Rossi, Giulia Bianchi, Luca Ferri `interviewer`; Admin Demo `admin`), the reasons (Fit/motivazione, Competenze tecniche, Aspettative economiche, Disponibilità/tempi, Ritirato dal candidato, Posizione chiusa, Altro) and the three path templates. Each step that adds an entity extends the seed with its demo rows.
 
 ## Environments and storage
 
@@ -184,13 +146,22 @@ editable: true
 ## Language
 
 - All user-facing text is Italian: UI, toasts, `UserError`, custom Zod messages, AI content. Identifiers and JSON field names stay English.
-- UI names: `Quiz` **Test**, `Assessment` **Test inviato** (the candidate sees "test"), `Scorecard` **Criteri**, `InterviewGuide` **Traccia del colloquio**, `InterviewKit` **Preparazione**, `InterviewerFeedback` **Feedback**. **Colloquio** names an `Interview` only. **Valutazione** names only an AI `Evaluation`.
-- NEVER write "quiz", "kit", "guida colloquio" or "scheda" (for criteri or feedback) in UI text, toasts or `UserError` messages; identifiers keep their English names.
+- UI names: `Quiz` **Test**, `Assessment` **Test**, `PositionPhase` **Fase**, `ApplicationPhase` **Fase della candidatura**, `PhaseSession` **Sessione**, `PhasePreparation` **Preparazione della fase**, `SessionFeedback` **Riscontri**, `PathTemplate` **Modello di percorso**, `Reason` **Motivo**, `ActorType` **Attore**. **Valutazione** names only an AI `Evaluation`.
+- NEVER write "quiz", "kit", "guida colloquio", "scheda", "scorecard", "criteri", "colloquio" or "round" in UI text, toasts or `UserError` messages: the live conversation is a "sessione". Identifiers keep their English names.
 
 ## Prohibitions
 
-- NEVER send the same `dbId` twice in one question array.
-- NEVER read assessment evaluations by `Evaluation.candidateId`: that filter returns resume evaluations only.
-- NEVER name the interview `LiveInterview` (it is `Interview`; live mode uses `InterviewLiveSession`, `getInterviewLiveSession`, `InterviewLiveMode`).
+- NEVER add a decision, a recommendation or a score to `SessionFeedback`: the interviewer records, the responsible decides.
+- NEVER show an interviewer another interviewer's feedback before they submit their own, nor any previous phase's material.
+- NEVER store a candidate-derived item (CV, CV gap) in the shared `PhasePreparation`: it goes on the session.
+- NEVER add an actor check beyond the three of "Access".
+- NEVER compute an overall score, a weight or a per-criterion value: the scorecard is gone.
+- NEVER send the candidate a test outside a live session, or reuse a session's token in another session.
+- NEVER read assessment evaluations by `Evaluation.candidateId`: that filter returns CV summaries only.
+- NEVER name the session `Interview`, `LiveInterview` or `Round` (the live page uses `PhaseSession`).
 - NEVER confuse `Preset` with `ReferenceData`.
 - NEVER delete a candidate, or replace a CV, copied from production while working on `development`: test with candidates created there.
+
+## Aperto
+
+- Which actor an MCP call acts as, and whether a token can act for an interviewer.

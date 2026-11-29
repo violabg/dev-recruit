@@ -1,265 +1,115 @@
 import { describe, expect, it } from "vitest";
-
-import { APP_URL } from "@/lib/mcp/config";
-import { formatDateTime, HIDDEN_DECISION_TEXT } from "@/lib/mcp/render";
-import type { McpApplicationView } from "@/lib/mcp/views";
 import {
+  actionCenterText,
   buildActionCenterWidget,
   buildApplicationFlowWidget,
-  buildPositionWidget,
   toneOf,
 } from "@/lib/mcp/widgets/build";
 
-const at = new Date("2026-11-20T09:30:00Z");
-
 describe("toneOf", () => {
-  it("reads the stage token, success and warning classes", () => {
-    expect(toneOf("bg-stage-progress")).toBe("progress");
-    expect(toneOf("bg-stage-cancelled/10 text-stage-cancelled")).toBe("cancelled");
+  it("maps the stage tokens of the presentation maps", () => {
+    expect(toneOf("bg-stage-pending/10 text-stage-pending")).toBe("pending");
+    expect(toneOf("bg-stage-progress/10 text-stage-progress")).toBe("progress");
+    expect(toneOf("bg-stage-done/10 text-stage-done")).toBe("done");
+    expect(toneOf("bg-stage-cancelled/10 text-stage-cancelled")).toBe(
+      "cancelled",
+    );
+    expect(toneOf("bg-stage-expired/10 text-stage-expired")).toBe("expired");
+  });
+
+  it("maps success and warning tints", () => {
     expect(toneOf("bg-success/10 text-success")).toBe("done");
     expect(toneOf("bg-warning/10 text-warning")).toBe("warning");
+  });
+
+  it("falls back to muted for unknown classes", () => {
     expect(toneOf("bg-muted text-muted-foreground")).toBe("muted");
     expect(toneOf("bg-stage-unknown")).toBe("muted");
+    expect(toneOf("")).toBe("muted");
   });
 });
 
 describe("buildActionCenterWidget", () => {
-  const result = {
-    data: {
-      assessmentsToEvaluate: [
-        {
-          assessmentId: "as-1",
-          applicationId: "app-1",
-          ownerId: "u1",
-          candidateName: "Ada Lovelace",
-          positionTitle: "Frontend",
-          quizTitle: "React",
-          completedAt: at,
-        },
-      ],
-      openApplications: [],
-      positionsWithIncompleteSetup: [
-        { positionId: "pos-1", title: "Backend", status: "draft", missing: ["quiz", "guide"] },
-      ],
-      interviewsWithoutKit: [
-        {
-          interviewId: "int-1",
-          applicationId: "app-2",
-          ownerId: null,
-          participantIds: [],
-          candidateName: "Alan Turing",
-          positionTitle: "Backend",
-          round: 2,
-          scheduledAt: at,
-        },
-      ],
-      feedbackToFill: [],
-    },
-    staleApplications: [
-      {
-        applicationId: "app-3",
-        ownerId: "u1",
-        candidateName: "Grace Hopper",
-        positionTitle: "Frontend",
-        stage: "screening",
-        stageChangedAt: at,
-      },
+  const data = {
+    triage: [
+      { applicationId: "app-1", positionId: "pos-1", ownerId: "u1", candidateName: "Elena Ricci", positionTitle: "Backend", createdAt: new Date() },
     ],
-  } as any;
+    readyForDecision: [],
+    withoutSession: [
+      { applicationId: "app-2", applicationPhaseId: "ap-2", positionId: "pos-1", ownerId: "u1", candidateName: "Luca Neri", positionTitle: "Backend", phaseName: "Tecnico", isPrepared: false },
+    ],
+    phasesToPrepare: [],
+    finalDecisions: [],
+    upcomingSessions: [],
+    feedbackToWrite: [],
+  };
 
-  it("lists the five queues in the dashboard order, with Italian titles", () => {
-    const widget = buildActionCenterWidget(result, true);
+  it("shows the owner's queues in board order, linking each row", () => {
+    const widget = buildActionCenterWidget({ actor: "owner", data });
 
-    expect(widget.kind).toBe("action-center");
-    expect(widget.mineOnly).toBe(true);
+    expect(widget.actorLabel).toBe("Responsabile");
     expect(widget.queues.map((queue) => queue.key)).toEqual([
-      "setup",
-      "tests",
-      "kits",
-      "scorecards",
-      "stale",
+      "triage",
+      "readyForDecision",
+      "withoutSession",
+      "phasesToPrepare",
+      "finalDecisions",
     ]);
-    expect(widget.url).toBe(`${APP_URL}/dashboard`);
+    const withoutSession = widget.queues[2].rows[0];
+    expect(withoutSession.badge).toEqual({ label: "da preparare", tone: "warning" });
+    expect(withoutSession.url).toContain("/dashboard/applications/app-2/sessions/new?phase=ap-2");
+    expect(actionCenterText(widget)).toContain("CV da valutare: 1");
   });
 
-  it("resolves labels, tones and deep links per row", () => {
-    const [setup, tests, kits, scorecards, stale] = buildActionCenterWidget(result, false).queues;
-
-    expect(setup.rows[0]).toMatchObject({
-      title: "Backend",
-      meta: "Manca: Test, Traccia del colloquio",
-      badge: { label: "Bozza", tone: "warning" },
-      url: `${APP_URL}/dashboard/positions/pos-1`,
-    });
-    expect(tests.rows[0]).toMatchObject({
-      title: "Ada Lovelace",
-      meta: `Frontend · React · completato ${formatDateTime(at)}`,
-      url: `${APP_URL}/dashboard/applications/app-1`,
-    });
-    expect(tests.rows[0].ask).toContain("applicationId app-1");
-    expect(kits.rows[0]).toMatchObject({
-      meta: `Backend · Round 2 · ${formatDateTime(at)}`,
-      url: `${APP_URL}/dashboard/applications/app-2/interviews/int-1/prepare`,
-    });
-    expect(scorecards.rows).toEqual([]);
-    expect(scorecards.empty).toBe("Tutte compilate");
-    expect(stale.rows[0].badge).toEqual({ label: "Screening", tone: "progress" });
-  });
-});
-
-describe("buildPositionWidget", () => {
-  const position = {
-    id: "pos-1",
-    title: "Frontend",
-    status: "open",
-    experienceLevel: "Senior",
-    contractType: null,
-    skills: ["React"],
-    softSkills: [],
-  } as any;
-
-  const application = (id: string, stage: string, name: string) =>
-    ({
-      id,
-      stage,
-      stageChangedAt: at,
-      owner: { id: "u1", name: "Paola" },
-      candidate: { id: `c-${id}`, firstName: name, lastName: "", email: "", doNotContact: false },
-      assessmentCount: 0,
-    }) as any;
-
-  it("counts applications per open stage and keeps closed ones apart", () => {
-    const widget = buildPositionWidget(position, null, [
-      application("a1", "interview", "Ada"),
-      application("a2", "applied", "Alan"),
-      application("a3", "interview", "Grace"),
-      application("a4", "rejected", "Linus"),
+  it("shows the interviewer's queues", () => {
+    const widget = buildActionCenterWidget({ actor: "interviewer", data });
+    expect(widget.queues.map((queue) => queue.key)).toEqual([
+      "phasesToPrepare",
+      "upcomingSessions",
+      "feedbackToWrite",
     ]);
-
-    expect(widget.status).toEqual({ label: "Aperta", tone: "done" });
-    expect(widget.pipeline.map((station) => [station.label, station.count, station.state])).toEqual([
-      ["Candidato", 1, "current"],
-      ["Screening", 0, "todo"],
-      ["Test", 0, "todo"],
-      ["Colloquio", 2, "current"],
-      ["Decisione", 0, "todo"],
-      ["Offerta", 0, "todo"],
-    ]);
-    expect(widget.closedCount).toBe(1);
-    // Rows by stage order: applied first, rejected last
-    expect(widget.applications.map((row) => row.title)).toEqual(["Alan", "Ada", "Grace", "Linus"]);
-    expect(widget.applications[0].meta).toContain("responsabile Paola");
-    expect(widget.facts).toEqual([
-      { label: "Livello", value: "Senior" },
-      { label: "Candidature", value: "4" },
-    ]);
-    expect(widget.setup).toBeNull();
-  });
-
-  it("links every setup step to its tab", () => {
-    const widget = buildPositionWidget(
-      position,
-      {
-        steps: [
-          { key: "details", done: true },
-          { key: "scorecard", done: false },
-        ],
-        missing: ["scorecard"],
-        complete: false,
-      },
-      [],
-    );
-
-    expect(widget.setup).toEqual({
-      complete: false,
-      steps: [
-        { label: "Dettagli", done: true, url: `${APP_URL}/dashboard/positions/pos-1?tab=dettagli` },
-        {
-          label: "Criteri",
-          done: false,
-          url: `${APP_URL}/dashboard/positions/pos-1?tab=criteri`,
-        },
-      ],
-    });
   });
 });
 
 describe("buildApplicationFlowWidget", () => {
-  const view: McpApplicationView = {
+  const detail = {
     id: "app-1",
-    candidate: { id: "c1", name: "Ada Lovelace", doNotContact: true },
-    position: { id: "pos-1", title: "Frontend" },
-    stage: "assessment",
-    stageChangedAt: at,
-    owner: null,
-    evaluations: [
-      { kind: "resume", fitScore: 8, quizScore: null, recommendation: "Procedere", createdAt: at, aiModel: null },
-      { kind: "assessment", fitScore: null, quizScore: 72, recommendation: null, createdAt: at, aiModel: null },
-    ],
-    decision: { outcome: null, decidedAt: null, overallScore: null, hidden: true },
-    interviews: [
+    stage: "in_phases",
+    stageChangedAt: new Date("2026-11-20T10:00:00.000Z"),
+    candidate: { firstName: "Elena", lastName: "Ricci", doNotContact: false },
+    position: { title: "Backend", ownerName: "Anna Conti" },
+    phases: [
       {
-        id: "int-1",
-        applicationId: "app-1",
-        candidateName: "Ada Lovelace",
-        positionTitle: "Frontend",
-        status: "scheduled",
-        scheduledAt: at,
-        round: 1,
-        kitStatus: null,
-        participants: [{ userId: "u1", name: "Paola", role: "lead" as any }],
-        url: `${APP_URL}/dashboard/applications/app-1/interviews/int-1/prepare`,
+        name: "Conoscitivo",
+        status: "advanced",
+        sessions: [
+          { id: "s1", status: "completed", scheduledAt: new Date(), interviewers: [{ userId: "other", name: "Giulia" }] },
+        ],
+      },
+      {
+        name: "Tecnico",
+        status: "session_planned",
+        sessions: [
+          { id: "s2", status: "scheduled", scheduledAt: new Date(), interviewers: [{ userId: "me", name: "Marco" }] },
+        ],
       },
     ],
-    cvRequested: false,
-    cvText: null,
-    url: `${APP_URL}/dashboard/applications/app-1`,
-    decisionUrl: `${APP_URL}/dashboard/applications/app-1/decision`,
-  };
+    futurePhases: [{ name: "Finale" }],
+    decision: { outcome: "hired" },
+  } as never;
 
-  it("draws the stage line with done, current and todo stations", () => {
-    const widget = buildApplicationFlowWidget(view);
+  it("gives the responsible every session and the decision link", () => {
+    const widget = buildApplicationFlowWidget(detail, "owner", "u1");
+    expect(widget.track.map((station) => station.state)).toEqual(["done", "current", "todo"]);
+    expect(widget.sessions).toHaveLength(2);
+    expect(widget.decisionUrl).toContain("/dashboard/applications/app-1/decision");
+  });
 
-    expect(widget.track.map((station) => station.state)).toEqual([
-      "done",
-      "done",
-      "current",
-      "todo",
-      "todo",
-      "todo",
-      "todo",
+  it("gives an interviewer only their sessions and no decision", () => {
+    const widget = buildApplicationFlowWidget(detail, "interviewer", "me");
+    expect(widget.sessions.map((row) => row.url)).toEqual([
+      expect.stringContaining("/dashboard/sessions/s2"),
     ]);
-    expect(widget.stage).toEqual({ label: "Test", tone: "progress" });
-    expect(widget.owner).toBe("Nessuno");
-    expect(widget.doNotContact).toBe(true);
-  });
-
-  it("keeps scores advisory and the hidden decision hidden", () => {
-    const widget = buildApplicationFlowWidget(view);
-
-    expect(widget.evaluations).toEqual([
-      { label: "CV", value: "8/10", note: "Procedere" },
-      { label: "Test", value: "72%", note: "" },
-    ]);
-    expect(widget.decision).toEqual({
-      outcome: "Nessun esito registrato",
-      score: HIDDEN_DECISION_TEXT,
-      hidden: true,
-      url: view.decisionUrl,
-    });
-    expect(widget.interviews[0]).toMatchObject({
-      meta: "Nessuna preparazione · Paola",
-      url: view.interviews[0].url,
-    });
-    expect(widget.interviews[0].ask).toContain("interviewId int-1");
-  });
-
-  it("has no stage line for a closed application", () => {
-    expect(buildApplicationFlowWidget({ ...view, stage: "withdrawn" }).track).toEqual([]);
-  });
-
-  it("never carries the CV text", () => {
-    const widget = buildApplicationFlowWidget({ ...view, cvRequested: true, cvText: "testo del CV" });
-    expect(JSON.stringify(widget)).not.toContain("testo del CV");
+    expect(widget.decisionUrl).toBeNull();
   });
 });

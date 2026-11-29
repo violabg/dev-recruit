@@ -6,35 +6,205 @@
  * failures; the callers invalidate the cache.
  */
 
+import { getPathTemplateById } from "@/lib/data/path-templates";
 import prisma from "@/lib/prisma";
-import { positionFormSchema, type PositionFormData } from "@/lib/schemas";
+import {
+  positionCreateSchema,
+  positionEditSchema,
+  positionFormSchema,
+  type PositionCreateData,
+  type PositionEditData,
+  type PositionFormData,
+} from "@/lib/schemas";
 import { assertActorEnabled, type Actor } from "./actor";
 import { UserError } from "./user-error";
 
-/** Creates a position in draft, authored by the actor. */
+type NormalizedPosition = {
+  title: string;
+  description: string | null;
+  engagementType: "internal" | "external";
+  pathTemplateId: string | null;
+  ownerId: string;
+  experienceLevel: string;
+  skills: string[];
+  softSkills: string[];
+  contractType: string | null;
+};
+
+/**
+ * Creates a position in draft, authored by the actor. With a path model it
+ * copies the template phases in the same transaction; the MCP draft creates
+ * the position without phases (D22).
+ */
 export async function createPosition(
   actor: Actor,
-  input: PositionFormData,
+  input: PositionCreateData | PositionFormData,
 ): Promise<{ positionId: string }> {
   await assertActorEnabled(prisma, actor);
-  const payload = positionFormSchema.parse(input);
 
-  const position = await prisma.position.create({
-    data: {
+  let normalized: NormalizedPosition;
+
+  if ("pathTemplateId" in input) {
+    const payload = positionCreateSchema.parse(input);
+    normalized = {
       title: payload.title,
       description: payload.description?.trim() || null,
+      engagementType: payload.engagementType,
+      pathTemplateId: payload.pathTemplateId,
+      ownerId: payload.ownerId ?? actor.userId,
+      // The extended fields are filled from the edit page (D7)
+      experienceLevel: "",
+      skills: [],
+      softSkills: [],
+      contractType: null,
+    };
+  } else {
+    const payload = positionFormSchema.parse(input);
+    normalized = {
+      title: payload.title,
+      description: payload.description?.trim() || null,
+      engagementType: "internal",
+      pathTemplateId: null,
+      ownerId: actor.userId,
       experienceLevel: payload.experienceLevel,
       skills: payload.skills,
       softSkills: payload.softSkills ?? [],
       contractType: payload.contractType?.trim() || null,
-      // A new position is set up as a draft and opened from its page
-      status: "draft",
-      createdBy: actor.userId,
+    };
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const template = normalized.pathTemplateId
+      ? await getPathTemplateById(normalized.pathTemplateId)
+      : null;
+
+    if (normalized.pathTemplateId && !template) {
+      throw new UserError("Modello di percorso non trovato");
+    }
+
+    const position = await tx.position.create({
+      data: {
+        title: normalized.title,
+        description: normalized.description,
+        experienceLevel: normalized.experienceLevel,
+        skills: normalized.skills,
+        softSkills: normalized.softSkills,
+        contractType: normalized.contractType,
+        engagementType: normalized.engagementType,
+        pathTemplateId: template?.id ?? null,
+        ownerId: normalized.ownerId,
+        // A new position is set up as a draft and opened from its page
+        status: "draft",
+        createdBy: actor.userId,
+        ...(template
+          ? {
+              phases: {
+                create: template.phases.map((phase) => ({
+                  name: phase.name,
+                  type: phase.type,
+                  order: phase.order,
+                })),
+              },
+            }
+          : {}),
+      },
+      select: { id: true },
+    });
+
+    return { positionId: position.id };
+  });
+}
+
+/**
+ * Updates the position. The engagement type can change only while the
+ * position has no application; the responsible and the optional fields are
+ * always editable.
+ */
+export async function updatePosition(
+  actor: Actor,
+  positionId: string,
+  input: PositionEditData,
+): Promise<void> {
+  await assertActorEnabled(prisma, actor);
+  const payload = positionEditSchema.parse(input);
+
+  const existing = await prisma.position.findUnique({
+    where: { id: positionId },
+    select: { engagementType: true },
+  });
+
+  if (!existing) {
+    throw new UserError("Posizione non trovata");
+  }
+
+  if (
+    payload.engagementType &&
+    payload.engagementType !== existing.engagementType
+  ) {
+    const applications = await prisma.application.count({
+      where: { positionId },
+    });
+
+    if (applications > 0) {
+      throw new UserError(
+        "Il tipo di ingaggio non si cambia dopo la prima candidatura",
+      );
+    }
+  }
+
+  await prisma.position.update({
+    where: { id: positionId },
+    data: {
+      title: payload.title,
+      description: payload.description?.trim() || null,
+      ownerId: payload.ownerId,
+      ...(payload.engagementType
+        ? { engagementType: payload.engagementType }
+        : {}),
+      ...(payload.experienceLevel !== undefined
+        ? { experienceLevel: payload.experienceLevel }
+        : {}),
+      ...(payload.skills !== undefined ? { skills: payload.skills } : {}),
+      ...(payload.softSkills !== undefined
+        ? { softSkills: payload.softSkills }
+        : {}),
+      ...(payload.contractType !== undefined
+        ? { contractType: payload.contractType.trim() || null }
+        : {}),
     },
+  });
+}
+
+/**
+ * Deletes a position and, by cascade, its phases, their preparations and
+ * tests. A position with applications is closed, never deleted.
+ */
+export async function deletePosition(
+  actor: Actor,
+  positionId: string,
+): Promise<void> {
+  await assertActorEnabled(prisma, actor);
+
+  const position = await prisma.position.findUnique({
+    where: { id: positionId },
     select: { id: true },
   });
 
-  return { positionId: position.id };
+  if (!position) {
+    throw new UserError("Posizione non trovata");
+  }
+
+  const applications = await prisma.application.count({
+    where: { positionId },
+  });
+
+  if (applications > 0) {
+    throw new UserError(
+      "La posizione ha candidature: chiudila invece di eliminarla",
+    );
+  }
+
+  await prisma.position.delete({ where: { id: positionId } });
 }
 
 /** Opens a position that is still a draft. */

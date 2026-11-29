@@ -4,19 +4,19 @@ import { z } from "zod";
 // USER MANAGEMENT SCHEMAS
 // ====================
 
-export const USER_ROLE_VALUES = ["user", "admin"] as const;
+export const ACTOR_TYPE_VALUES = ["owner", "interviewer", "admin"] as const;
 
-export const userRoleSchema = z.enum(USER_ROLE_VALUES, {
-  error: "Ruolo non valido",
+export const actorTypeSchema = z.enum(ACTOR_TYPE_VALUES, {
+  error: "Attore non valido",
 });
 
-export type UserRole = z.infer<typeof userRoleSchema>;
+export type ActorTypeValue = z.infer<typeof actorTypeSchema>;
 
 export const userIdSchema = z.string().trim().min(1, {
   error: "Utente non valido",
 });
 
-export const sessionIdSchema = z.string().trim().min(1, {
+export const authSessionIdSchema = z.string().trim().min(1, {
   error: "Sessione non valida",
 });
 
@@ -51,7 +51,7 @@ export const userDataSchema = z.object({
 
 export const createUserSchema = userDataSchema.extend({
   password: userPasswordSchema,
-  role: userRoleSchema,
+  actor: actorTypeSchema,
   emailVerified: z.boolean(),
 });
 
@@ -87,11 +87,6 @@ export type BanUserFormData = z.infer<typeof banUserSchema>;
 // ====================
 // HELPERS
 // ====================
-
-/** Narrows a stored role to a known one: `admin` only when it is exactly `admin`. */
-export function toUserRole(role: string | null | undefined): UserRole {
-  return role === "admin" ? "admin" : "user";
-}
 
 /** Full name shown for a user, built from first and last name. */
 export function buildDisplayName(firstName: string, lastName: string): string {

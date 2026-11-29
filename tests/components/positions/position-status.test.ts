@@ -1,4 +1,6 @@
 import {
+  ENGAGEMENT_TYPE_LABEL,
+  ENGAGEMENT_TYPE_OPTIONS,
   getPositionStatusPresentation,
   POSITION_STATUS_PRESENTATION,
 } from "@/components/positions/position-status";
@@ -26,5 +28,21 @@ describe("getPositionStatusPresentation", () => {
       label: "archived",
       badge: "bg-muted text-muted-foreground",
     });
+  });
+});
+
+describe("engagement type presentation", () => {
+  it("labels internal and external", () => {
+    expect(ENGAGEMENT_TYPE_LABEL).toEqual({
+      internal: "Assunzione interna",
+      external: "Risorsa esterna",
+    });
+  });
+
+  it("offers internal before external, with the same labels", () => {
+    expect(ENGAGEMENT_TYPE_OPTIONS).toEqual([
+      { value: "internal", label: "Assunzione interna" },
+      { value: "external", label: "Risorsa esterna" },
+    ]);
   });
 });

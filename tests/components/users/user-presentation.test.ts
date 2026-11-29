@@ -1,28 +1,43 @@
 import {
+  ACTOR_BADGE_CLASS,
+  ACTOR_TYPE_LABEL,
+  ACTOR_TYPE_OPTIONS,
   EMAIL_VERIFIED_PRESENTATION,
   getEmailVerifiedPresentation,
   getUserStatusPresentation,
-  ROLE_BADGE_CLASS,
-  USER_ROLE_LABEL,
-  USER_ROLE_OPTIONS,
   USER_STATUS_PRESENTATION,
 } from "@/components/users/user-presentation";
 import { describe, expect, it } from "vitest";
 
-describe("user role presentation", () => {
-  it("labels both roles in Italian", () => {
-    expect(USER_ROLE_LABEL).toEqual({
-      user: "Utente",
+describe("actor presentation", () => {
+  it("labels the three actors in Italian", () => {
+    expect(ACTOR_TYPE_LABEL).toEqual({
+      owner: "Responsabile",
+      interviewer: "Intervistatore",
       admin: "Amministratore",
     });
-    expect(ROLE_BADGE_CLASS.user).toBe("bg-muted text-muted-foreground");
-    expect(ROLE_BADGE_CLASS.admin).toBe("bg-primary/10 text-primary");
+    expect(ACTOR_BADGE_CLASS.owner).toBe(
+      "bg-secondary/10 text-secondary-foreground"
+    );
+    expect(ACTOR_BADGE_CLASS.interviewer).toBe(
+      "bg-muted text-muted-foreground"
+    );
+    expect(ACTOR_BADGE_CLASS.admin).toBe("bg-primary/10 text-primary");
   });
 
-  it("offers the roles in a fixed order", () => {
-    expect(USER_ROLE_OPTIONS).toEqual([
-      { value: "user", label: "Utente" },
+  it("offers the actors in a fixed order", () => {
+    expect(ACTOR_TYPE_OPTIONS).toEqual([
+      { value: "owner", label: "Responsabile" },
+      { value: "interviewer", label: "Intervistatore" },
       { value: "admin", label: "Amministratore" },
+    ]);
+  });
+
+  it("defines a tint for every actor", () => {
+    expect(Object.keys(ACTOR_BADGE_CLASS)).toEqual([
+      "owner",
+      "interviewer",
+      "admin",
     ]);
   });
 });

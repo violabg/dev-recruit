@@ -1,7 +1,6 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { EntityActionsMenu } from "@/components/ui/entity-actions-menu";
 import {
   Table,
@@ -15,7 +14,7 @@ import { TableRowLink } from "@/components/ui/table-row-link";
 import { deleteQuizAction } from "@/lib/actions/quizzes";
 import { Quiz } from "@/lib/data/quizzes";
 import { formatDate } from "@/lib/utils";
-import { ArrowUpDown, Clock, Link2 } from "lucide-react";
+import { ArrowUpDown, Clock } from "lucide-react";
 import Link from "next/link";
 
 interface QuizTableProps {
@@ -88,16 +87,7 @@ export function QuizTable({ quizzes }: QuizTableProps) {
                   deleteTitle="Elimina test"
                   deleteDescription="Sei sicuro di voler eliminare questo test? Questa azione non può essere annullata."
                   deleteErrorMessage="Errore durante l'eliminazione del test"
-                >
-                  <DropdownMenuItem
-                    render={
-                      <Link href={`/dashboard/quizzes/${quiz.id}/invite`} />
-                    }
-                  >
-                    <Link2 className="mr-1 size-4" />
-                    Associa candidato
-                  </DropdownMenuItem>
-                </EntityActionsMenu>
+                />
               </TableCell>
             </TableRow>
           ))}

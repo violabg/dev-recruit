@@ -11,10 +11,8 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  DEFAULT_PAGE_SIZE,
-  UrlPagination,
-} from "@/components/ui/url-pagination";
+import { UrlPagination } from "@/components/ui/url-pagination";
+import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getFilteredCandidates } from "@/lib/data/candidates";
 import { APPLICATION_STAGE_VALUES, type ApplicationStage } from "@/lib/schemas";
 import { Plus, Users } from "lucide-react";

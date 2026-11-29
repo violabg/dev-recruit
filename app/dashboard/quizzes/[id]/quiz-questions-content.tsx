@@ -5,11 +5,9 @@ import {
   OpenQuestionDisplay,
 } from "@/components/quiz/question-display";
 import { SaveFavoriteButton } from "@/components/quiz/save-favorite-button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { BlockLabel } from "@/components/detail-blocks";
 import { getQuizById } from "@/lib/data/quizzes";
-import { getScorecardByPositionId } from "@/lib/data/scorecards";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -27,23 +25,6 @@ export async function QuizQuestionsContent({ params }: Props) {
     );
   }
 
-  // Names of the criteria of the quiz position; ids of deleted criteria are
-  // not found and skipped
-  const scorecard = await getScorecardByPositionId(quiz.positionId);
-  const criterionLabels = new Map<string, string>([
-    ...(scorecard?.criteria ?? []).map(
-      (criterion) => [criterion.id, criterion.name] as const,
-    ),
-    ...(scorecard?.archivedCriteria ?? []).map(
-      (criterion) => [criterion.id, `${criterion.name} (archiviato)`] as const,
-    ),
-  ]);
-  const criterionNamesOf = (criterionIds: string[] | undefined) =>
-    (criterionIds ?? []).flatMap((criterionId) => {
-      const label = criterionLabels.get(criterionId);
-      return label ? [{ id: criterionId, label }] : [];
-    });
-
   const TYPE_LABEL: Record<string, string> = {
     multiple_choice: "Risposta multipla",
     open_question: "Domanda aperta",
@@ -54,7 +35,6 @@ export async function QuizQuestionsContent({ params }: Props) {
   return (
     <>
       {quiz.questions.map((question, index) => {
-        const criteria = criterionNamesOf(question.criterionIds);
         return (
           <Card key={index}>
             <CardContent className="flex flex-col gap-4">
@@ -87,16 +67,6 @@ export async function QuizQuestionsContent({ params }: Props) {
                 <BehavioralScenarioDisplay question={question} />
               )}
 
-              {criteria.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-3 border-t">
-                  <BlockLabel>Criteri</BlockLabel>
-                  {criteria.map((criterion) => (
-                    <Badge key={criterion.id} variant="secondary">
-                      {criterion.label}
-                    </Badge>
-                  ))}
-                </div>
-              )}
             </CardContent>
           </Card>
         );

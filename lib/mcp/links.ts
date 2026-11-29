@@ -8,18 +8,24 @@ export const links = {
   actionCenter: () => url("/dashboard"),
   newPosition: () => url("/dashboard/positions/new"),
   position: (positionId: string) => url(`/dashboard/positions/${positionId}`),
-  positionQuiz: (positionId: string) =>
-    url(`/dashboard/positions/${positionId}?tab=criteri`),
+  /** The Percorso tab: the phases of the position with their preparation */
+  positionPath: (positionId: string) =>
+    url(`/dashboard/positions/${positionId}?tab=percorso`),
+  phasePreparation: (positionId: string, positionPhaseId: string) =>
+    url(`/dashboard/positions/${positionId}/phases/${positionPhaseId}`),
   quiz: (quizId: string) => url(`/dashboard/quizzes/${quizId}`),
   application: (applicationId: string) =>
     url(`/dashboard/applications/${applicationId}`),
   applicationDecision: (applicationId: string) =>
     url(`/dashboard/applications/${applicationId}/decision`),
-  newInterview: (applicationId: string) =>
-    url(`/dashboard/applications/${applicationId}/interviews/new`),
-  interviewPrepare: (applicationId: string, interviewId: string) =>
+  newSession: (applicationId: string, applicationPhaseId: string) =>
     url(
-      `/dashboard/applications/${applicationId}/interviews/${interviewId}/prepare`,
+      `/dashboard/applications/${applicationId}/sessions/new?phase=${applicationPhaseId}`,
     ),
+  session: (sessionId: string) => url(`/dashboard/sessions/${sessionId}`),
+  sessionLive: (sessionId: string) =>
+    url(`/dashboard/sessions/${sessionId}/live`),
+  sessionFeedback: (sessionId: string) =>
+    url(`/dashboard/sessions/${sessionId}/feedback`),
   agenda: () => url("/dashboard/agenda"),
 };

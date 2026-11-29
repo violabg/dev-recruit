@@ -1,32 +1,38 @@
 /**
- * Scheduling form widget: the dashboard's scheduling fields, prefilled by
- * the assistant. "Pianifica colloquio" saves the proposal
- * (propose_interview_slot) and confirms it (publish_draft, app-only): a
- * person presses the button, the server checks scope and permissions. No
- * email is sent.
+ * Scheduling form widget: the session of one application phase, with the
+ * dashboard's fields (date and time, duration, meeting link, interviewers),
+ * prefilled by the assistant. "Pianifica" schedules it (schedule_session,
+ * app-only): a call a person makes with a button, checked again by the
+ * server. No email is sent.
  */
 
 import {
-  InterviewGuideFields,
-  InterviewWhenFields,
+  SessionWhenFields,
   toDateTimeLocalValue,
   withLocalScheduledAt,
-} from "@/components/interviews/interview-when-fields";
+} from "@/components/sessions/session-when-fields";
 import { Button } from "@/components/ui/button";
 import type { ScheduleFormWidget } from "@/lib/mcp/widgets/types";
-import { scheduleInterviewSchema, type ScheduleInterviewInput } from "@/lib/schemas/interview";
+import {
+  scheduleSessionSchema,
+  type ScheduleSessionInput,
+} from "@/lib/schemas/session";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarCheck, CalendarPlus, ExternalLink, Loader2 } from "lucide-react";
+import { CalendarPlus, CircleCheck, ExternalLink, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { DoneLine, ErrorLine, WidgetHeader } from "./chrome";
 import type { McpAppActions } from "./use-mcp-app";
 
 type Phase =
-  | { step: "editing"; error: string | null; proposalId: string | null }
-  | { step: "scheduled"; url: string | null };
+  | { step: "editing"; error: string | null }
+  | { step: "scheduled"; sessionUrl: string | null };
 
-const UNREACHABLE = "Impossibile raggiungere dev-recruit. Riprova.";
+/** Session page of the result, from the structured content */
+function sessionUrl(structured: Record<string, unknown> | undefined): string | null {
+  const url = structured?.url;
+  return typeof url === "string" ? url : null;
+}
 
 export function ScheduleFormWidgetView({
   model,
@@ -35,84 +41,73 @@ export function ScheduleFormWidgetView({
   model: ScheduleFormWidget;
   actions: McpAppActions;
 }) {
-  const [phase, setPhase] = useState<Phase>({ step: "editing", error: null, proposalId: null });
-  const form = useForm<ScheduleInterviewInput>({
-    resolver: withLocalScheduledAt(zodResolver(scheduleInterviewSchema)),
+  const [phase, setPhase] = useState<Phase>({ step: "editing", error: null });
+  const form = useForm<ScheduleSessionInput>({
+    resolver: withLocalScheduledAt(zodResolver(scheduleSessionSchema)),
     defaultValues: {
-      applicationId: model.application.id,
-      ...model.prefill,
-      scheduledAt: model.prefill.scheduledAt ? toDateTimeLocalValue(model.prefill.scheduledAt) : "",
+      applicationPhaseId: model.phase.applicationPhaseId,
+      scheduledAt: model.prefill.scheduledAt
+        ? toDateTimeLocalValue(model.prefill.scheduledAt)
+        : "",
+      durationMinutes: model.prefill.durationMinutes,
+      meetingUrl: model.prefill.meetingUrl,
+      interviewerIds: model.prefill.interviewerIds,
     },
   });
-  const { control, handleSubmit, setValue, formState } = form;
-  const users = model.teamMembers.map((member) => ({ ...member, email: "" }));
-  const noGuides = model.guides.length === 0;
+  const { control, handleSubmit, formState, setValue } = form;
+  const title = `${model.phase.name} · ${model.application.candidateName}`;
 
-  /** Saves the proposal once, then confirms it: a retry only confirms */
-  async function schedule(values: ScheduleInterviewInput) {
-    let proposalId = phase.step === "editing" ? phase.proposalId : null;
+  async function schedule(values: ScheduleSessionInput) {
+    setPhase({ step: "editing", error: null });
     try {
-      if (!proposalId) {
-        const proposed = await actions.call(model.tools.propose, values);
-        const id = proposed.structured?.proposalId;
-        if (!proposed.ok || typeof id !== "string") {
-          setPhase({ step: "editing", error: proposed.text || "Salvataggio non riuscito.", proposalId: null });
-          return;
-        }
-        proposalId = id;
-      }
-      const confirmed = await actions.call(model.tools.confirm, { kind: "proposal", id: proposalId });
-      if (!confirmed.ok) {
-        setPhase({
-          step: "editing",
-          error: `${confirmed.text || "Pianificazione non riuscita."} La proposta resta in attesa nella candidatura.`,
-          proposalId,
-        });
+      const outcome = await actions.call(model.tools.schedule, values);
+      if (!outcome.ok) {
+        setPhase({ step: "editing", error: outcome.text || "Pianificazione non riuscita." });
         return;
       }
-      const url = confirmed.structured?.url;
-      setPhase({ step: "scheduled", url: typeof url === "string" ? url : null });
+      setPhase({ step: "scheduled", sessionUrl: sessionUrl(outcome.structured) });
       actions.tellModel(
-        `La persona ha pianificato dal riquadro il colloquio di ${model.application.candidateName} (round ${values.round}, ${values.scheduledAt}). Nessuna email è stata inviata.`,
+        `La persona ha pianificato dal riquadro la sessione ${model.phase.name} di ${model.application.candidateName} (${model.application.positionTitle}). Nessuna email è stata inviata.`,
       );
     } catch {
-      setPhase({ step: "editing", error: UNREACHABLE, proposalId });
+      setPhase({ step: "editing", error: "Impossibile raggiungere dev-recruit. Riprova." });
     }
   }
-
-  const header = (
-    <WidgetHeader
-      icon={CalendarPlus}
-      section="candidates"
-      eyebrow={`Nuovo colloquio · ${model.application.positionTitle}`}
-      title={model.application.candidateName}
-    >
-      {phase.step === "editing" && (
-        <p className="text-muted-foreground text-sm">
-          Controlla traccia, data e partecipanti proposti dall&apos;assistente e pianifica.
-          L&apos;app non invia email.
-        </p>
-      )}
-    </WidgetHeader>
-  );
 
   if (phase.step === "scheduled") {
     return (
       <article className="bg-card border rounded-xl overflow-hidden text-card-foreground">
-        {header}
+        <WidgetHeader icon={CalendarPlus} section="candidates" eyebrow="Sessione" title={title} />
         <div className="flex flex-col gap-4 p-5">
-          <DoneLine icon={CalendarCheck} title="Colloquio pianificato">
-            Nessuna email è stata inviata: dalla preparazione puoi copiare il riepilogo o
-            scaricare il file .ics da condividere.
+          <DoneLine icon={CircleCheck} title="Sessione pianificata">
+            L&apos;app non invia email: il riepilogo e il file .ics si condividono a mano dalla
+            pagina della sessione.
           </DoneLine>
-          {phase.url && (
+          {phase.sessionUrl && (
             <div className="flex justify-end">
-              <Button variant="outline" onClick={() => actions.open(phase.url!)}>
+              <Button variant="outline" onClick={() => actions.open(phase.sessionUrl!)}>
                 <ExternalLink aria-hidden />
-                Apri la preparazione
+                Apri la sessione
               </Button>
             </div>
           )}
+        </div>
+      </article>
+    );
+  }
+
+  if (model.activeSessionUrl) {
+    return (
+      <article className="bg-card border rounded-xl overflow-hidden text-card-foreground">
+        <WidgetHeader icon={CalendarPlus} section="candidates" eyebrow="Sessione" title={title} />
+        <div className="flex flex-col gap-4 p-5">
+          <p className="text-sm">La fase ha già una sessione attiva.</p>
+          <div className="flex justify-end">
+            <Button variant="outline" onClick={() => actions.open(model.activeSessionUrl!)}>
+              <ExternalLink aria-hidden />
+              Apri la sessione
+            </Button>
+          </div>
         </div>
       </article>
     );
@@ -126,61 +121,55 @@ export function ScheduleFormWidgetView({
       noValidate
       className="bg-card border rounded-xl overflow-hidden text-card-foreground"
     >
-      {header}
+      <WidgetHeader
+        icon={CalendarPlus}
+        section="candidates"
+        eyebrow={`Pianifica sessione · ${model.application.positionTitle}`}
+        title={title}
+      >
+        <p className="text-muted-foreground text-sm">
+          Controlla data, durata, link e intervistatori proposti dall&apos;assistente.
+        </p>
+      </WidgetHeader>
 
-      <div className="flex flex-col gap-6 p-5">
-        {noGuides ? (
-          <ErrorLine>
-            La posizione non ha guide colloquio: creane una dalla pagina della posizione, poi
-            torna a pianificare.
-          </ErrorLine>
-        ) : (
-          <>
-            <InterviewGuideFields
-              control={control}
-              setValue={setValue}
-              guides={model.guides}
-              disabled={saving}
-            />
-            <InterviewWhenFields
-              control={control}
-              setValue={setValue}
-              errors={formState.errors}
-              users={users}
-              disabled={saving}
-            />
-          </>
+      <div className="flex flex-col gap-5 p-5">
+        {model.preparationUrl && (
+          <p className="bg-warning/10 px-3 py-2 rounded-md text-warning text-sm">
+            La fase non è ancora preparata.{" "}
+            <button
+              type="button"
+              className="font-medium underline"
+              onClick={() => actions.open(model.preparationUrl!)}
+            >
+              Prepara la fase
+            </button>
+          </p>
         )}
 
-        {model.pending.length > 0 && (
-          <div className="flex flex-col gap-1 bg-muted/40 px-3 py-2 rounded-md text-sm">
-            <p className="font-medium">Proposte già in attesa</p>
-            <ul className="text-muted-foreground">
-              {model.pending.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <SessionWhenFields
+          control={control}
+          setValue={setValue}
+          errors={formState.errors}
+          users={model.interviewerOptions}
+          disabled={saving}
+        />
+
+        <p className="text-muted-foreground text-sm">
+          L&apos;app non invia email: il riepilogo e il file .ics si condividono a mano.
+        </p>
 
         {phase.error && <ErrorLine>{phase.error}</ErrorLine>}
       </div>
 
       <footer className="flex flex-wrap justify-end gap-2 bg-muted/40 px-5 py-3 border-t">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => actions.open(noGuides ? model.guidesUrl : model.url)}
-        >
+        <Button type="button" variant="outline" onClick={() => actions.open(model.url)}>
           <ExternalLink aria-hidden />
-          {noGuides ? "Apri la posizione" : "Apri nella dashboard"}
+          Apri nella dashboard
         </Button>
-        {!noGuides && (
-          <Button type="submit" disabled={saving}>
-            {saving ? <Loader2 aria-hidden className="animate-spin" /> : <CalendarPlus aria-hidden />}
-            {saving ? "Pianificazione…" : "Pianifica colloquio"}
-          </Button>
-        )}
+        <Button type="submit" disabled={saving}>
+          {saving && <Loader2 aria-hidden className="animate-spin" />}
+          {saving ? "Pianificazione…" : "Pianifica"}
+        </Button>
       </footer>
     </form>
   );

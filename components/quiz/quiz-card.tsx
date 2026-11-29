@@ -12,7 +12,7 @@ import { EntityActionsMenu } from "@/components/ui/entity-actions-menu";
 import { deleteQuizAction } from "@/lib/actions/quizzes";
 import { Quiz } from "@/lib/data/quizzes";
 import { formatDate } from "@/lib/utils";
-import { Clock, Eye, Link2 } from "lucide-react";
+import { Clock, Eye } from "lucide-react";
 import Link from "next/link";
 
 type Props = {
@@ -72,16 +72,6 @@ export function QuizCard({
           >
             <Eye className="mr-1 size-4 text-primary" />
             Visualizza
-          </Link>
-          <Link
-            href={`/dashboard/quizzes/${id}/invite`}
-            className={buttonVariants({
-              size: "sm",
-              variant: "secondary",
-            })}
-          >
-            <Link2 className="mr-1 size-4" />
-            Associa candidato
           </Link>
         </div>
       </CardFooter>

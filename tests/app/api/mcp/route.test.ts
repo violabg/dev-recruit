@@ -14,6 +14,7 @@ import { createDevRecruitMcpHandler, guardMcpRequest } from "@/lib/mcp/server";
 const actor: McpActor = {
   userId: "u1",
   role: "user",
+  actorType: "owner",
   clientId: "c1",
   scopes: ["recruit:read"],
   tokenId: "t1",

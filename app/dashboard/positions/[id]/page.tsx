@@ -1,22 +1,16 @@
 import { TabsContent } from "@/components/ui/tabs";
-import {
-  getAllPositions,
-  getPositionById,
-  getPositionSetupStatus,
-} from "@/lib/data/positions";
-import { resolvePositionTab } from "@/lib/utils/position-setup";
+import { getAllPositions, getPositionById } from "@/lib/data/positions";
 import { Suspense } from "react";
-import { CriteriaAndQuestions } from "./components/criteria-and-questions";
 import Selection from "./components/selection";
 import {
-  CriteriaAndQuestionsSkeleton,
   PositionDetailsSkeleton,
   PositionHeaderSkeleton,
   PositionSelectionSkeleton,
 } from "./fallbacks";
 import { PositionDetailsContent } from "./position-details-content";
 import { PositionHeader } from "./position-header";
-import { PositionTabs } from "./position-tabs";
+import { PositionPathContent } from "./position-path-content";
+import { PositionTabs, type PositionTab } from "./position-tabs";
 
 type PositionParams = Promise<{ id: string }>;
 type PositionSearchParams = Promise<{ tab?: string }>;
@@ -44,16 +38,13 @@ export default async function PositionDetailPage({
       </Suspense>
 
       <Suspense fallback={<PositionDetailsSkeleton />}>
-        <PositionTabsSection
-          params={params}
-          searchParams={searchParams}
-        />
+        <PositionTabsSection params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-/** The three tabs; the URL param `tab` chooses the one opened first. */
+/** The tabs; the URL param `tab` chooses the one opened first. */
 async function PositionTabsSection({
   params,
   searchParams,
@@ -64,27 +55,25 @@ async function PositionTabsSection({
   const { id } = await params;
   const { tab: rawTab } = await searchParams;
 
-  const [position, setup] = await Promise.all([
-    getPositionById(id),
-    getPositionSetupStatus(id),
-  ]);
+  const position = await getPositionById(id);
 
   // The header already renders "Posizione non trovata": no tabs for a
   // position that does not exist
   if (!position) return null;
 
-  const tab = resolvePositionTab(rawTab, setup?.complete ?? true);
+  const tab: PositionTab =
+    rawTab === "dettagli" || rawTab === "percorso" ? rawTab : "candidati";
 
   return (
-    <PositionTabs tab={tab} incomplete={!!setup && !setup.complete}>
+    <PositionTabs tab={tab}>
       <TabsContent value="candidati" className="flex flex-col gap-4 pt-4">
         <Suspense fallback={<PositionSelectionSkeleton />}>
           <Selection params={params} />
         </Suspense>
       </TabsContent>
-      <TabsContent value="criteri" className="flex flex-col gap-4 pt-4">
-        <Suspense fallback={<CriteriaAndQuestionsSkeleton />}>
-          <CriteriaAndQuestions params={params} />
+      <TabsContent value="percorso" className="flex flex-col gap-4 pt-4">
+        <Suspense fallback={<PositionDetailsSkeleton />}>
+          <PositionPathContent params={params} />
         </Suspense>
       </TabsContent>
       <TabsContent value="dettagli" className="flex flex-col gap-4 pt-4">

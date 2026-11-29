@@ -53,10 +53,8 @@ export type LLMTaskType =
   | "evaluation" // Answer evaluation and scoring
   | "overall_evaluation" // Comprehensive candidate assessment
   | "resume_evaluation" // Resume-based candidate evaluation against position
-  | "scorecard_generation" // Proposal of the scorecard criteria of a position
-  | "guide_generation" // Interview guide generation from the scorecard
-  | "kit_generation" // Personalized interview kit from CV, test and previous rounds
-  | "decision_review" // Devil's advocate on a hiring decision
+  | "phase_preparation_generation" // Checklist and questions of a phase from the position description
+  | "session_questions_generation" // Personalized questions of a session from the candidate's CV
   | "simple_task"; // Basic text processing
 
 // Type for available model names
@@ -141,10 +139,8 @@ export const getOptimalModel = (
       // Full resume + position requirements fit easily in 131K context
       return LLM_MODELS.GPT_OSS_120B;
 
-    case "scorecard_generation":
-    case "guide_generation":
-    case "kit_generation":
-    case "decision_review":
+    case "phase_preparation_generation":
+    case "session_questions_generation":
       // Structured Italian content tied to the position requirements
       return LLM_MODELS.GPT_OSS_120B;
 

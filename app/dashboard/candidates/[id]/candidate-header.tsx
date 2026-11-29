@@ -13,7 +13,7 @@ import { SECTIONS } from "@/components/dashboard/sections";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
 import { sectionTrail } from "@/lib/utils/breadcrumbs";
 import { furthestApplication } from "@/lib/utils/application-stage";
-import { ClipboardCheck, Edit, Link2 } from "lucide-react";
+import { Edit } from "lucide-react";
 import Link from "next/link";
 
 type Props = {
@@ -69,20 +69,6 @@ export async function CandidateHeader({ params }: Props) {
       }
       actionBtns={
         <>
-          <Link
-            href={`/dashboard/candidates/${candidate.id}/quiz`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "inline-flex")}
-          >
-            <Link2 className="mr-1 size-4" />
-            Associa test
-          </Link>
-          <Link
-            href={`/dashboard/candidates/${candidate.id}/evaluations`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "inline-flex")}
-          >
-            <ClipboardCheck className="mr-1 size-4" />
-            Valutazioni
-          </Link>
           <Link
             href={`/dashboard/candidates/${candidate.id}/edit`}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }), "inline-flex")}

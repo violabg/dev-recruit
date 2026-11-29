@@ -1,22 +1,25 @@
-import type { UserRole } from "@/lib/schemas/user";
+import type { ActorType } from "@/lib/prisma/client";
 
 /**
- * The single presentation module for user role, status and email
+ * The single presentation module for user actor, status and email
  * verification: labels and tint classes used by every users component.
  */
 
-export const USER_ROLE_LABEL: Record<UserRole, string> = {
-  user: "Utente",
+export const ACTOR_TYPE_LABEL: Record<ActorType, string> = {
+  owner: "Responsabile",
+  interviewer: "Intervistatore",
   admin: "Amministratore",
 };
 
-export const USER_ROLE_OPTIONS: { value: UserRole; label: string }[] = [
-  { value: "user", label: USER_ROLE_LABEL.user },
-  { value: "admin", label: USER_ROLE_LABEL.admin },
+export const ACTOR_TYPE_OPTIONS: { value: ActorType; label: string }[] = [
+  { value: "owner", label: ACTOR_TYPE_LABEL.owner },
+  { value: "interviewer", label: ACTOR_TYPE_LABEL.interviewer },
+  { value: "admin", label: ACTOR_TYPE_LABEL.admin },
 ];
 
-export const ROLE_BADGE_CLASS: Record<UserRole, string> = {
-  user: "bg-muted text-muted-foreground",
+export const ACTOR_BADGE_CLASS: Record<ActorType, string> = {
+  owner: "bg-secondary/10 text-secondary-foreground",
+  interviewer: "bg-muted text-muted-foreground",
   admin: "bg-primary/10 text-primary",
 };
 

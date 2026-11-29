@@ -33,16 +33,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { addExistingQuizzesToPositionAction } from "@/lib/actions/quizzes";
+import { upsertQuizAction } from "@/lib/actions/quizzes";
 import type { QuizPickerOption } from "@/lib/data/quizzes";
 import type { QuestionType } from "@/lib/prisma/client";
-import { MAX_QUIZZES_PER_ADD } from "@/lib/schemas";
+import {
+  MAX_QUIZZES_PER_ADD,
+  type FlexibleQuestion,
+  type SaveQuizInput,
+} from "@/lib/schemas";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import {
   DEFAULT_QUIZ_PICKER_FILTERS,
   filterQuizPickerOptions,
-  formatQuizAddSummary,
-  getAddableQuizOptions,
   getQuizPickerLevelItems,
   getQuizPickerPositionItems,
   hasTitleOnPosition,
@@ -74,23 +76,28 @@ const SORT_ITEMS = [
   { value: "title", label: "Titolo A-Z" },
 ];
 
+/** A test of the library with its questions, ready to be copied */
+export type QuizCopyOption = QuizPickerOption & {
+  questions: FlexibleQuestion[];
+};
+
 type AddExistingQuizzesDialogProps = {
-  positionId: string;
-  /** Every quiz, read on the server; resolved with `use()` inside Suspense */
-  quizzesPromise: Promise<QuizPickerOption[]>;
-  /** Titles of the quizzes already on this position (title-conflict hint) */
-  positionQuizTitles: string[];
+  positionPhaseId: string;
+  /** Every quiz with its questions, read on the server; resolved with `use()` */
+  quizzesPromise: Promise<QuizCopyOption[]>;
+  /** Titles already used in this position (title-conflict hint) */
+  positionQuizTitles?: string[];
 };
 
 /**
- * Adds copies of existing quizzes of other positions to the position:
- * filters, a multi-select dropdown and the confirm button. Available on every
- * position status.
+ * Adds copies of existing tests of the library to a phase: filters, a
+ * multi-select dropdown and the confirm button. Each copy is independent of
+ * the original.
  */
 export function AddExistingQuizzesDialog({
-  positionId,
+  positionPhaseId,
   quizzesPromise,
-  positionQuizTitles,
+  positionQuizTitles = [],
 }: AddExistingQuizzesDialogProps) {
   const [open, setOpen] = useState(false);
 
@@ -100,14 +107,14 @@ export function AddExistingQuizzesDialog({
         render={<Button type="button" variant="outline" size="sm" />}
       >
         <CopyPlus className="mr-1 size-4" />
-        Aggiungi test esistenti
+        Copia un test esistente
       </DialogTrigger>
       <DialogContent className="flex flex-col sm:max-w-2xl max-h-[85vh] overflow-hidden">
         <DialogHeader>
-          <DialogTitle>Aggiungi test esistenti</DialogTitle>
+          <DialogTitle>Copia un test esistente</DialogTitle>
           <DialogDescription>
-            Scegli i test già presenti da copiare in questa posizione: ogni
-            test viene aggiunto come copia indipendente.
+            Scegli i test già presenti da copiare in questa fase: ogni test
+            viene aggiunto come copia indipendente.
           </DialogDescription>
         </DialogHeader>
 
@@ -121,7 +128,7 @@ export function AddExistingQuizzesDialog({
           }
         >
           <AddExistingQuizzesContent
-            positionId={positionId}
+            positionPhaseId={positionPhaseId}
             quizzesPromise={quizzesPromise}
             positionQuizTitles={positionQuizTitles}
             onClose={() => setOpen(false)}
@@ -137,16 +144,13 @@ type AddExistingQuizzesContentProps = AddExistingQuizzesDialogProps & {
 };
 
 function AddExistingQuizzesContent({
-  positionId,
+  positionPhaseId,
   quizzesPromise,
-  positionQuizTitles,
+  positionQuizTitles = [],
   onClose,
 }: AddExistingQuizzesContentProps) {
   const all = use(quizzesPromise);
-  const options = useMemo(
-    () => getAddableQuizOptions(all, positionId),
-    [all, positionId],
-  );
+  const options = useMemo(() => all, [all]);
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [filters, setFilters] = useState<QuizPickerFilters>(
@@ -199,16 +203,31 @@ function AddExistingQuizzesContent({
       };
     });
 
+  const copyInput = (option: QuizCopyOption): SaveQuizInput => ({
+    title: option.title,
+    positionPhaseId,
+    timeLimit: option.timeLimit,
+    // Copies carry no dbId and no favorite: each question is created fresh
+    questions: option.questions.map(
+      ({ dbId: _dbId, isFavorite: _isFavorite, ...question }) => question,
+    ),
+  });
+
   const handleSubmit = () => {
     startTransition(async () => {
       try {
-        const result = unwrap(
-          await addExistingQuizzesToPositionAction({
-            positionId,
-            quizIds: selected,
-          }),
+        let copied = 0;
+        for (const quizId of selected) {
+          const option = byId.get(quizId);
+          if (!option) continue;
+          unwrap(await upsertQuizAction(copyInput(option)));
+          copied += 1;
+        }
+        toast.success(
+          copied === 1
+            ? "1 test aggiunto alla fase"
+            : `${copied} test aggiunti alla fase`,
         );
-        toast.success(formatQuizAddSummary(result.count));
         setSelected([]);
         onClose();
         router.refresh();

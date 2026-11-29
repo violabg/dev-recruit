@@ -1,72 +1,117 @@
 import {
-  NAV_FOOTER,
-  NAV_GROUPS,
+  NAV_BY_ACTOR,
+  navGroupsFor,
   SECTIONS,
-  visibleNavItems,
 } from "@/components/dashboard/sections";
 import { describe, expect, it } from "vitest";
 
-describe("visibleNavItems", () => {
-  it("shows the admin-only users entry to an administrator", () => {
-    expect(visibleNavItems(NAV_FOOTER, "admin").map((item) => item.key)).toEqual(
-      ["settings", "users"]
-    );
-  });
-
-  it("hides the users entry from a regular user", () => {
-    expect(visibleNavItems(NAV_FOOTER, "user").map((item) => item.key)).toEqual([
-      "settings",
-    ]);
-  });
-
-  it("hides the users entry while the role is not known yet", () => {
-    expect(visibleNavItems(NAV_FOOTER, null).map((item) => item.key)).toEqual([
-      "settings",
-    ]);
-    expect(
-      visibleNavItems(NAV_FOOTER, undefined).map((item) => item.key)
-    ).toEqual(["settings"]);
-  });
-});
-
-describe("users section", () => {
-  it("points at the users page and is admin only", () => {
-    expect(SECTIONS.users.href).toBe("/dashboard/settings/users");
-    expect(SECTIONS.users.adminOnly).toBe(true);
+describe("sections", () => {
+  it("points the users entry at the admin area", () => {
+    expect(SECTIONS.users.href).toBe("/admin/users");
     expect(SECTIONS.users.label).toBe("Utenti");
   });
+
+  it("labels the shared configuration entries", () => {
+    expect(SECTIONS.settings.label).toBe("Dati di riferimento");
+    expect(SECTIONS.settings.href).toBe("/dashboard/settings/reference-data");
+    expect(SECTIONS.mcp.label).toBe("MCP");
+    expect(SECTIONS.mcp.href).toBe("/dashboard/settings/mcp");
+    expect(SECTIONS.quizzes.label).toBe("Test");
+    expect(SECTIONS.agenda.label).toBe("Agenda");
+    expect(SECTIONS.applications.label).toBe("Candidature");
+  });
+
+  it("labels the admin lists in Italian", () => {
+    expect(SECTIONS.adminHome.label).toBe("Area admin");
+    expect(SECTIONS.adminPathTemplates.label).toBe("Modelli di percorso");
+    expect(SECTIONS.adminSessions.label).toBe("Sessioni");
+    expect(SECTIONS.adminFeedbacks.label).toBe("Riscontri");
+    expect(SECTIONS.adminDecisions.label).toBe("Decisioni");
+    expect(SECTIONS.adminQuestions.label).toBe("Domande");
+    expect(SECTIONS.adminReasons.label).toBe("Motivi");
+    expect(SECTIONS.adminReasons.href).toBe("/admin/reasons");
+  });
 });
 
-describe("sidebar groups", () => {
-  it("has an untitled flow group and a Gestione group", () => {
-    expect(NAV_GROUPS).toHaveLength(2);
-    expect(NAV_GROUPS[0].label).toBeUndefined();
-    expect(NAV_GROUPS[0].items.map((item) => item.key)).toEqual([
+describe("sidebar per actor", () => {
+  it("gives the Responsabile the work-area flow", () => {
+    const groups = navGroupsFor("owner");
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].label).toBeUndefined();
+    expect(groups[0].items.map((item) => item.key)).toEqual([
       "overview",
       "positions",
       "candidates",
       "agenda",
     ]);
-    expect(NAV_GROUPS[1].label).toBe("Gestione");
-    expect(NAV_GROUPS[1].items.map((item) => item.key)).toEqual([
-      "applications",
-      "quizzes",
-      "assessments",
-      "presets",
+  });
+
+  it("gives the Intervistatore his actions, the positions and the agenda", () => {
+    const groups = navGroupsFor("interviewer");
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].items.map((item) => item.key)).toEqual([
+      "overview",
+      "positions",
+      "agenda",
     ]);
   });
 
-  it("lists every entry in exactly one group", () => {
-    const keys = NAV_GROUPS.flatMap((group) =>
+  it("gives the Amministratore the admin lists and the configuration", () => {
+    const groups = navGroupsFor("admin");
+
+    expect(groups).toHaveLength(2);
+    expect(groups[0].label).toBe("Elenchi");
+    expect(groups[0].items.map((item) => item.key)).toEqual([
+      "users",
+      "adminPositions",
+      "adminPathTemplates",
+      "adminCandidates",
+      "adminApplications",
+      "adminSessions",
+      "adminFeedbacks",
+      "adminDecisions",
+      "adminQuizzes",
+      "adminQuestions",
+      "adminReasons",
+    ]);
+    expect(groups[1].label).toBe("Configurazione");
+    expect(groups[1].items.map((item) => item.key)).toEqual([
+      "presets",
+      "settings",
+      "mcp",
+    ]);
+  });
+
+  it("lists every entry of an actor in exactly one group", () => {
+    for (const groups of Object.values(NAV_BY_ACTOR)) {
+      const keys = groups.flatMap((group) =>
+        group.items.map((item) => item.key),
+      );
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+
+  it("keeps the admin area out of the work-area actors", () => {
+    const ownerKeys = NAV_BY_ACTOR.owner.flatMap((group) =>
+      group.items.map((item) => item.key),
+    );
+    const interviewerKeys = NAV_BY_ACTOR.interviewer.flatMap((group) =>
       group.items.map((item) => item.key),
     );
 
-    expect(new Set(keys).size).toBe(keys.length);
+    for (const key of ownerKeys) {
+      expect(key.startsWith("admin")).toBe(false);
+    }
+    for (const key of interviewerKeys) {
+      expect(key.startsWith("admin")).toBe(false);
+    }
   });
 
-  it("uses the current labels of the managed sections", () => {
-    expect(SECTIONS.quizzes.label).toBe("Test");
-    expect(SECTIONS.agenda.label).toBe("Agenda");
-    expect(SECTIONS.applications.label).toBe("Candidature");
+  it("no longer marks a section as admin only", () => {
+    for (const section of Object.values(SECTIONS)) {
+      expect(section).not.toHaveProperty("adminOnly");
+    }
   });
 });

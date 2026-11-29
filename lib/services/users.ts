@@ -1,4 +1,5 @@
-import type { UserRole } from "@/lib/schemas/user";
+import type { ActorType, Prisma, PrismaClient } from "@/lib/prisma/client";
+import { buildDisplayName, type UserDataFormData } from "@/lib/schemas/user";
 import { authLogger } from "@/lib/services/logger";
 import { UserError } from "@/lib/services/user-error";
 
@@ -6,12 +7,18 @@ import { UserError } from "@/lib/services/user-error";
 // TYPES
 // ====================
 
-/** The user a role removal or a ban is about to touch. */
-export type AdminRuleTarget = { id: string; role: string; banned: boolean | null };
+/** The user an actor change or a ban is about to touch. */
+export type AdminRuleTarget = {
+  id: string;
+  actor: ActorType;
+  banned: boolean | null;
+};
 
 export type UserCountClient = {
   user: {
-    count(args: { where: { role: string; banned: boolean } }): Promise<number>;
+    count(args: {
+      where: { actor: ActorType; banned: boolean };
+    }): Promise<number>;
   };
 };
 
@@ -28,17 +35,18 @@ export type MakeAdminClient = {
   user: {
     findUnique(args: {
       where: { email: string };
-      select: { id: true; role: true; banned: true; emailVerified: true };
+      select: { id: true; actor: true; banned: true; emailVerified: true };
     }): Promise<{
       id: string;
-      role: string;
+      actor: ActorType;
       banned: boolean | null;
       emailVerified: boolean;
     } | null>;
     update(args: {
       where: { id: string };
       data: {
-        role: UserRole;
+        actor: ActorType;
+        role: "admin";
         emailVerified: boolean;
         banned: boolean;
         banReason: null;
@@ -73,7 +81,7 @@ export function assertNotSelf(
 }
 
 /**
- * Refuses a role removal or a ban that would leave no active administrator
+ * Refuses an actor removal or a ban that would leave no active administrator
  * (an `admin` that is not banned). No-op when the target is not an active
  * administrator.
  */
@@ -81,17 +89,87 @@ export async function assertKeepsActiveAdmin(
   client: UserCountClient,
   target: AdminRuleTarget
 ): Promise<void> {
-  if (target.role !== "admin" || target.banned === true) {
+  if (target.actor !== "admin" || target.banned === true) {
     return;
   }
 
   const count = await client.user.count({
-    where: { role: "admin", banned: false },
+    where: { actor: "admin", banned: false },
   });
 
   if (count <= 1) {
     throw new UserError(LAST_ACTIVE_ADMIN_MESSAGE);
   }
+}
+
+// ====================
+// USER WRITES
+// ====================
+
+/**
+ * The only writer of a user's actor. Role always follows it, so the login
+ * behind the POC flag and the MCP actor (which read the role) stay consistent.
+ */
+export async function setUserActor(
+  client: Prisma.TransactionClient | PrismaClient,
+  userId: string,
+  actor: ActorType
+): Promise<void> {
+  await client.user.update({
+    where: { id: userId },
+    data: { actor, role: actor === "admin" ? "admin" : "user" },
+  });
+}
+
+/** Editable data of a user; the display name follows first and last name. */
+export async function updateUserData(
+  client: Prisma.TransactionClient | PrismaClient,
+  userId: string,
+  data: UserDataFormData
+): Promise<void> {
+  const other = await client.user.findFirst({
+    where: { email: data.email, id: { not: userId } },
+    select: { id: true },
+  });
+
+  if (other) {
+    throw new UserError("Email già in uso da un altro utente");
+  }
+
+  await client.user.update({
+    where: { id: userId },
+    data: {
+      firstName: data.firstName,
+      lastName: data.lastName,
+      email: data.email,
+      name: buildDisplayName(data.firstName, data.lastName),
+    },
+  });
+}
+
+/** Permanent ban with a reason; it also ends every session of the user. */
+export async function banUser(
+  client: Prisma.TransactionClient | PrismaClient,
+  userId: string,
+  reason: string
+): Promise<void> {
+  await client.user.update({
+    where: { id: userId },
+    data: { banned: true, banReason: reason, banExpires: null },
+  });
+
+  await client.session.deleteMany({ where: { userId } });
+}
+
+/** Lifts a ban: the account is active again. */
+export async function unbanUser(
+  client: Prisma.TransactionClient | PrismaClient,
+  userId: string
+): Promise<void> {
+  await client.user.update({
+    where: { id: userId },
+    data: { banned: false, banReason: null, banExpires: null },
+  });
 }
 
 // ====================
@@ -196,7 +274,7 @@ export async function makeAdmin(
 
   const existing = await client.user.findUnique({
     where: { email: normalized },
-    select: { id: true, role: true, banned: true, emailVerified: true },
+    select: { id: true, actor: true, banned: true, emailVerified: true },
   });
 
   if (!existing) {
@@ -204,13 +282,14 @@ export async function makeAdmin(
   }
 
   const wasAdmin =
-    existing.role === "admin" &&
+    existing.actor === "admin" &&
     existing.banned !== true &&
     existing.emailVerified === true;
 
   await client.user.update({
     where: { id: existing.id },
     data: {
+      actor: "admin",
       role: "admin",
       emailVerified: true,
       banned: false,

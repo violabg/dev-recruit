@@ -1,0 +1,293 @@
+/**
+ * Session feedback
+ *
+ * One interviewer's own record of one session: one draft per panel member,
+ * created when the session starts, edited live and on the feedback page, then
+ * submitted on a completed session.
+ * Domain logic only: no Next.js import and no cache call.
+ */
+
+import prisma from "@/lib/prisma";
+import { Prisma } from "@/lib/prisma/client";
+import type {
+  ApplicationPhaseStatus,
+  PracticalInfo,
+  SaveSessionFeedbackInput,
+  SessionFeedbackStatus,
+  TestOutcome,
+} from "@/lib/schemas";
+import type { Actor } from "./actor";
+import { refreshPhaseStatus } from "./application-phases";
+import type { ApplicationRef } from "./applications";
+import {
+  assertSessionStatus,
+  loadSession,
+  requireSessionInterviewer,
+} from "./sessions";
+import { UserError } from "./user-error";
+
+export type FeedbackDraft = {
+  id: string;
+  status: SessionFeedbackStatus;
+  notes: string | null;
+  testOutcome: TestOutcome | null;
+  practicalInfo: PracticalInfo | null;
+  items: {
+    id: string;
+    source: "phase" | "session";
+    kind: "checklist" | "question";
+    text: string;
+    order: number;
+    checked: boolean;
+    note: string | null;
+  }[];
+};
+
+/**
+ * Creates one draft per panel member on start, with a snapshot of the phase
+ * preparation items and the session's personalized questions. Existing drafts
+ * are kept untouched.
+ */
+export async function createFeedbackDrafts(
+  tx: Prisma.TransactionClient,
+  sessionId: string,
+): Promise<string[]> {
+  const session = await tx.phaseSession.findUnique({
+    where: { id: sessionId },
+    select: {
+      id: true,
+      applicationPhase: { select: { positionPhaseId: true } },
+      interviewers: { select: { userId: true } },
+      questions: {
+        orderBy: { order: "asc" },
+        select: { id: true, text: true },
+      },
+    },
+  });
+
+  if (!session) {
+    throw new UserError("Sessione non trovata");
+  }
+
+  const preparation = await tx.phasePreparation.findUnique({
+    where: { positionPhaseId: session.applicationPhase.positionPhaseId },
+    select: {
+      items: {
+        orderBy: { order: "asc" },
+        select: { id: true, kind: true, text: true },
+      },
+    },
+  });
+
+  const snapshot = [
+    ...(preparation?.items ?? []).map((item) => ({
+      source: "phase" as const,
+      sourceItemId: item.id,
+      kind: item.kind,
+      text: item.text,
+    })),
+    ...session.questions.map((question) => ({
+      source: "session" as const,
+      sourceItemId: question.id,
+      kind: "question" as const,
+      text: question.text,
+    })),
+  ];
+
+  const ids: string[] = [];
+
+  for (const interviewer of session.interviewers) {
+    const existing = await tx.sessionFeedback.findUnique({
+      where: {
+        sessionId_interviewerId: {
+          sessionId: session.id,
+          interviewerId: interviewer.userId,
+        },
+      },
+      select: { id: true },
+    });
+
+    if (existing) {
+      ids.push(existing.id);
+      continue;
+    }
+
+    const created = await tx.sessionFeedback.create({
+      data: {
+        sessionId: session.id,
+        interviewerId: interviewer.userId,
+        status: "draft",
+        items: {
+          create: snapshot.map((item, order) => ({
+            source: item.source,
+            sourceItemId: item.sourceItemId,
+            kind: item.kind,
+            text: item.text,
+            order,
+          })),
+        },
+      },
+      select: { id: true },
+    });
+    ids.push(created.id);
+  }
+
+  return ids;
+}
+
+function practicalInfoJson(value: PracticalInfo | undefined) {
+  return value
+    ? (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue)
+    : Prisma.JsonNull;
+}
+
+const toRef = (session: {
+  applicationId: string;
+  candidateId: string;
+  positionId: string;
+}): ApplicationRef => ({
+  applicationId: session.applicationId,
+  candidateId: session.candidateId,
+  positionId: session.positionId,
+});
+
+async function ownFeedback(
+  tx: Prisma.TransactionClient,
+  sessionId: string,
+  userId: string,
+) {
+  const feedback = await tx.sessionFeedback.findUnique({
+    where: {
+      sessionId_interviewerId: { sessionId, interviewerId: userId },
+    },
+    select: { id: true, status: true },
+  });
+
+  if (!feedback) {
+    throw new UserError("La sessione non è ancora iniziata");
+  }
+
+  if (feedback.status === "submitted") {
+    throw new UserError("I riscontri sono già stati inviati");
+  }
+
+  return feedback;
+}
+
+/** Saves the interviewer's draft: notes, test outcome, practical information, item ticks. */
+export async function saveFeedbackDraft(
+  actor: Actor,
+  input: SaveSessionFeedbackInput,
+): Promise<
+  ApplicationRef & {
+    sessionId: string;
+    applicationPhaseId: string;
+    feedbackId: string;
+  }
+> {
+  return prisma.$transaction(async (tx) => {
+    const session = await loadSession(tx, input.sessionId);
+    await requireSessionInterviewer(tx, session.id, actor.userId);
+    const feedback = await ownFeedback(tx, session.id, actor.userId);
+
+    assertSessionStatus(session, ["in_progress", "completed"]);
+
+    const data: Prisma.SessionFeedbackUpdateInput = {};
+    if (input.notes !== undefined) data.notes = input.notes ?? null;
+    if (input.testOutcome !== undefined) {
+      data.testOutcome = input.testOutcome ?? null;
+    }
+    if (input.practicalInfo !== undefined) {
+      data.practicalInfo = practicalInfoJson(input.practicalInfo);
+    }
+
+    await tx.sessionFeedback.update({
+      where: { id: feedback.id },
+      data,
+    });
+
+    for (const item of input.items) {
+      await tx.sessionFeedbackItem.updateMany({
+        where: { id: item.id, feedbackId: feedback.id },
+        data: { checked: item.checked, note: item.note ?? null },
+      });
+    }
+
+    return {
+      ...toRef(session),
+      sessionId: session.id,
+      applicationPhaseId: session.applicationPhaseId,
+      feedbackId: feedback.id,
+    };
+  });
+}
+
+/** Submits the interviewer's feedback on a completed session and refreshes the phase. */
+export async function submitFeedback(
+  actor: Actor,
+  input: SaveSessionFeedbackInput,
+): Promise<
+  ApplicationRef & {
+    sessionId: string;
+    applicationPhaseId: string;
+    feedbackId: string;
+    phaseStatus: ApplicationPhaseStatus;
+  }
+> {
+  return prisma.$transaction(async (tx) => {
+    const session = await loadSession(tx, input.sessionId);
+    await requireSessionInterviewer(tx, session.id, actor.userId);
+    const feedback = await ownFeedback(tx, session.id, actor.userId);
+
+    assertSessionStatus(
+      session,
+      ["completed"],
+      "Puoi inviare i riscontri solo a sessione conclusa",
+    );
+
+    const hasTest =
+      (await tx.assessment.findUnique({
+        where: { phaseSessionId: session.id },
+        select: { id: true },
+      })) !== null ||
+      (await tx.quiz.findUnique({
+        where: { positionPhaseId: session.positionPhaseId },
+        select: { id: true },
+      })) !== null;
+
+    if (hasTest && !input.testOutcome) {
+      throw new UserError("Indica l'esito del test");
+    }
+
+    await tx.sessionFeedback.update({
+      where: { id: feedback.id },
+      data: {
+        notes: input.notes ?? null,
+        testOutcome: input.testOutcome ?? null,
+        practicalInfo: practicalInfoJson(input.practicalInfo),
+        status: "submitted",
+        submittedAt: new Date(),
+      },
+    });
+
+    for (const item of input.items) {
+      await tx.sessionFeedbackItem.updateMany({
+        where: { id: item.id, feedbackId: feedback.id },
+        data: { checked: item.checked, note: item.note ?? null },
+      });
+    }
+
+    const phaseStatus = await refreshPhaseStatus(
+      tx,
+      session.applicationPhaseId,
+    );
+
+    return {
+      ...toRef(session),
+      sessionId: session.id,
+      applicationPhaseId: session.applicationPhaseId,
+      feedbackId: feedback.id,
+      phaseStatus,
+    };
+  });
+}

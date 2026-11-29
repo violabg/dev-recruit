@@ -3,13 +3,15 @@
  * Never reads cookies. The access token is a JWT of the OAuth provider
  * (typ at+jwt) signed with the jwt plugin keys; it is accepted only for the
  * MCP resource, while the consent of its grant exists (revocation and ban
- * delete it) and while its user can use MCP. The role is read from the
- * database on every call.
+ * delete it) and while its user can use MCP. The role and the actor of the
+ * person (Responsabile, Intervistatore, Amministratore) are read from the
+ * database on every call: every tool acts as that actor, never another one.
  */
 
 import { verifyJwsAccessToken } from "better-auth/oauth2";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { ActorType } from "@/lib/prisma/client";
 import { toActor, type Actor } from "@/lib/services/actor";
 import { isMcpEnabledGlobally } from "@/lib/services/mcp-access";
 import { APP_URL, MCP_RESOURCE_URL, MCP_SCOPES, type McpScope } from "./config";
@@ -17,6 +19,8 @@ import { APP_URL, MCP_RESOURCE_URL, MCP_SCOPES, type McpScope } from "./config";
 export type { McpScope };
 
 export interface McpActor extends Actor {
+  /** The fixed actor of the token user (`User.actor`) */
+  readonly actorType: ActorType;
   readonly clientId: string;
   readonly scopes: readonly McpScope[];
   readonly tokenId: string;
@@ -116,6 +120,7 @@ export async function requireMcpActor(request: Request): Promise<McpActor> {
     select: {
       id: true,
       role: true,
+      actor: true,
       emailVerified: true,
       banned: true,
       mcpDisabled: true,
@@ -134,6 +139,7 @@ export async function requireMcpActor(request: Request): Promise<McpActor> {
 
   return {
     ...toActor(user),
+    actorType: user.actor,
     clientId: claims.clientId,
     scopes: claims.scope.split(" ").filter(isMcpScope),
     tokenId: claims.tokenId,

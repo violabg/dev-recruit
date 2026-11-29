@@ -8,7 +8,7 @@ import type { McpScope } from "@/lib/mcp/config";
 export const MCP_SCOPE_LABEL: Record<McpScope, string> = {
   "recruit:read": "Leggere i dati della selezione",
   "recruit:draft": "Creare e modificare bozze",
-  "recruit:write": "Pubblicare bozze confermate",
+  "recruit:write": "Confermare bozze: pubblicare posizioni, pianificare sessioni",
 };
 
 /** Labels of the granted MCP scopes; other scopes (offline_access) are omitted */

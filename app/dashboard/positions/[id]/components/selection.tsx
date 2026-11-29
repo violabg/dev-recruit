@@ -1,121 +1,96 @@
-import { ApplicationKanban } from "@/components/applications/application-kanban";
+import { ApplicationBoard } from "@/components/applications/application-board";
 import { AssociateCandidatesDialog } from "@/components/positions/associate-candidates-dialog";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { getViewerId } from "@/lib/auth-server";
+import { buttonVariants } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth-server";
 import {
   getActionCenterForUser,
   getApplicationsByPosition,
+  waitingApplicationIds,
 } from "@/lib/data/applications";
 import { getCandidatePickerOptions } from "@/lib/data/candidates";
-import {
-  getPositionById,
-  getPositionItemsForSelect,
-} from "@/lib/data/positions";
-import { waitingApplicationIds } from "@/lib/utils/action-center";
+import { getPositionById, getPositionItemsForSelect } from "@/lib/data/positions";
+import { getPositionPhases } from "@/lib/data/position-phases";
 import { cn } from "cn";
-import { Plus, Users } from "lucide-react";
+import { ExternalLink, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense } from "react";
-import { CoverageAlert } from "./coverage-alert";
 
 type Props = {
   params: Promise<{ id: string }>;
 };
 
-const DISABLED_HINT = "Disponibile solo per posizioni aperte";
-
 /**
- * Tab Candidati: the applications of the position by stage. New and existing
- * candidates are added only while the position is open; the cards waiting for
- * the viewer are highlighted.
+ * Tab Candidati: the board of the position, one column per step of its path.
+ * The candidates of the pool are added in triage; the public form is linked
+ * only for an open position.
  */
 export default async function Selection({ params }: Props) {
   const { id } = await params;
 
   await connection();
-  const viewerId = await getViewerId();
-  const { data } = await getActionCenterForUser(viewerId, {
-    mineOnly: true,
-    now: new Date(),
-  });
-  const waitingIds = [...waitingApplicationIds(data)];
+  const user = await getCurrentUser();
+  const waitingIds = user
+    ? waitingApplicationIds(
+        await getActionCenterForUser(
+          { id: user.id, actor: user.actor },
+          { now: new Date() },
+        ),
+      )
+    : new Set<string>();
 
-  const [applications, position, positionItems] = await Promise.all([
+  const [applications, phases, position, positionItems] = await Promise.all([
     getApplicationsByPosition(id),
+    getPositionPhases(id),
     getPositionById(id),
     getPositionItemsForSelect(),
   ]);
+
   const isOpen = position?.status === "open";
-  // Not awaited: the dialog resolves it with use()
   const candidatesPromise = getCandidatePickerOptions().catch(() => []);
   const newCandidateHref = `/dashboard/candidates/new?positionId=${id}`;
 
-  const renderActions = (variant: "header" | "empty") => {
-    const Icon = variant === "empty" ? Users : Plus;
-
-    return (
-      <div
-        className={cn(
-          "flex flex-wrap gap-2",
-          variant === "empty" && "justify-center mt-2",
-        )}
-      >
-        {isOpen ? (
-          <Link
-            href={newCandidateHref as never}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <Icon className="mr-1 size-4" />
-            Aggiungi Candidato
-          </Link>
-        ) : (
-          <Button size="sm" variant="outline" disabled title={DISABLED_HINT}>
-            <Icon className="mr-1 size-4" />
-            Aggiungi Candidato
-          </Button>
-        )}
-        <AssociateCandidatesDialog
-          positionId={id}
-          candidatesPromise={candidatesPromise}
-          positionItems={positionItems}
-          disabled={!isOpen}
-        />
-      </div>
-    );
-  };
-
   return (
     <>
-      <Suspense fallback={null}>
-        <CoverageAlert params={params} />
-      </Suspense>
-
       <div className="flex flex-wrap justify-between gap-2">
         <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">
           Candidati
         </h2>
-        {renderActions("header")}
+        <div className="flex flex-wrap gap-2">
+          {isOpen && (
+            <Link
+              href={newCandidateHref as never}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <Plus className="mr-1 size-4" />
+              Aggiungi candidato
+            </Link>
+          )}
+          <AssociateCandidatesDialog
+            positionId={id}
+            candidatesPromise={candidatesPromise}
+            positionItems={positionItems}
+            disabled={!isOpen}
+          />
+          {isOpen && (
+            <Link
+              href={`/recruiting/positions/${id}` as never}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <ExternalLink className="mr-1 size-4" />
+              Modulo pubblico
+            </Link>
+          )}
+        </div>
       </div>
 
-      {!isOpen && (
-        <p className="text-muted-foreground text-sm">
-          Le candidature si aggiungono solo quando la posizione è aperta.
-        </p>
-      )}
-
-      {applications.length === 0 ? (
-        <div className="flex flex-col justify-center items-center border border-dashed rounded-lg h-[200px]">
-          <div className="text-center">
-            <p className="text-muted-foreground text-sm">
-              Nessuna candidatura per questa posizione
-            </p>
-            {renderActions("empty")}
-          </div>
-        </div>
-      ) : (
-        <ApplicationKanban applications={applications} waitingIds={waitingIds} />
-      )}
+      <ApplicationBoard
+        positionId={id}
+        applications={applications}
+        phases={phases}
+        waitingIds={waitingIds}
+      />
     </>
   );
 }

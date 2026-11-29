@@ -1,4 +1,10 @@
-import { ReactNode, RefAttributes } from "react";
+import {
+  Fragment,
+  isValidElement,
+  type ComponentProps,
+  type ReactNode,
+  type RefAttributes,
+} from "react";
 import { FieldValues } from "react-hook-form";
 import {
   Select,
@@ -16,6 +22,40 @@ type SelectOption = {
   label: string;
   leading?: ReactNode;
 };
+
+type SelectItems = NonNullable<ComponentProps<typeof Select>["items"]>;
+
+/**
+ * Base UI renders the raw value unless the items map is provided. With
+ * `options` the map is built from the list; with `children` it is read back
+ * from the `SelectItem` elements, so the trigger shows their label too.
+ * Children that are not plain items (a Suspense boundary, another component)
+ * are skipped: their labels are not known until they render.
+ */
+function itemsFromChildren(children: ReactNode): SelectItems | undefined {
+  const items: { value: unknown; label: ReactNode }[] = [];
+
+  const visit = (node: ReactNode) => {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (!isValidElement<{ value?: unknown; children?: ReactNode }>(node)) {
+      return;
+    }
+    if (node.type === Fragment) {
+      visit(node.props.children);
+      return;
+    }
+    if (node.type === SelectItem) {
+      items.push({ value: node.props.value, label: node.props.children });
+    }
+  };
+
+  visit(children);
+
+  return items.length > 0 ? (items as SelectItems) : undefined;
+}
 
 type FieldSelectProps<T extends FieldValues> = {
   placeholder?: string;
@@ -63,10 +103,12 @@ export function SelectField<T extends FieldValues>({
       {({ field, fieldState }) => {
         // Base UI renders the raw value unless the items map is provided:
         // without it the trigger shows the option id instead of its label
-        const items = options?.map((option) => ({
-          value: option.value,
-          label: option.label,
-        }));
+        const items = options
+          ? options.map((option) => ({
+              value: option.value,
+              label: option.label,
+            }))
+          : itemsFromChildren(children);
 
         return (
           <Select

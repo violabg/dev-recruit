@@ -2,7 +2,6 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Preset } from "@/lib/data/presets";
-import type { CriterionOption } from "@/lib/data/scorecards";
 import type { QuestionWithMetadata } from "@/lib/data/questions";
 import { QuizForEdit } from "@/lib/data/quizzes";
 import { FlexibleQuestion, QuestionType } from "@/lib/schemas";
@@ -50,28 +49,25 @@ type EditQuizFormProps = {
     skills: string[];
   };
   mode?: "edit" | "create";
+  /** The phase the new test belongs to (create mode only) */
+  positionPhaseId?: string;
   onSaveSuccess?: (result?: SaveQuizResult) => void;
   languageOptions?: React.ReactNode;
   /** Un-awaited server promise of presets (see getAllPresets) */
   presetsPromise: Promise<Preset[]>;
   /** Un-awaited server promise of favorite questions (see getFavoriteQuestions) */
   favoriteQuestionsPromise: Promise<QuestionWithMetadata[]>;
-  /**
-   * Criteria of the position scorecard the questions can verify. Archived
-   * criteria are flagged: they are shown only where already selected.
-   */
-  criteria: (CriterionOption & { archived?: boolean })[];
 };
 
 export function EditQuizForm({
   quiz,
   position,
   mode = "edit",
+  positionPhaseId,
   onSaveSuccess,
   languageOptions,
   presetsPromise,
   favoriteQuestionsPromise,
-  criteria,
 }: EditQuizFormProps) {
   const router = useRouter();
 
@@ -89,7 +85,7 @@ export function EditQuizForm({
     addBlankQuestion,
     isDirty,
     hasQuestionChanges,
-  } = useEditQuizForm({ quiz, position, mode, onSaveSuccess });
+  } = useEditQuizForm({ quiz, position, mode, positionPhaseId, onSaveSuccess });
 
   const handleCancel = () => {
     if (isDirty) {
@@ -272,7 +268,6 @@ export function EditQuizForm({
                   aiLoading={aiLoading}
                   hasQuestionChanges={hasQuestionChanges}
                   languageOptions={languageOptions}
-                  criteria={criteria}
                 />
               </div>
             </div>

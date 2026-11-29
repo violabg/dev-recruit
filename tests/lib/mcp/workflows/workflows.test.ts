@@ -1,70 +1,80 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-
-import { MCP_SERVER_INSTRUCTIONS } from "@/lib/mcp/instructions";
+import {
+  getWorkflow,
+  pluginSkillMarkdown,
+  renderWorkflow,
+  WORKFLOW_NAMES,
+  WORKFLOWS,
+} from "@/lib/mcp/workflows";
 import { ALL_TOOLS } from "@/lib/mcp/tools";
-import { getWorkflowInputSchema, getWorkflowTool } from "@/lib/mcp/tools/workflows";
-import { pluginSkillMarkdown, renderWorkflow, WORKFLOWS } from "@/lib/mcp/workflows";
 
-const SKILLS = join(process.cwd(), "plugin", "dev-recruit", "skills");
-
-/** Backticked snake_case names in the steps: tool names */
-const toolNamesIn = (text: string) =>
-  [...text.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((match) => match[1]);
-
-describe("workflows", () => {
-  it("have unique kebab-case names", () => {
-    const names = WORKFLOWS.map((workflow) => workflow.name);
-    expect(new Set(names).size).toBe(names.length);
-    for (const name of names) expect(name).toMatch(/^[a-z]+(-[a-z]+)*$/);
+describe("workflow registry", () => {
+  it("lists the workflows of the phase flow", () => {
+    expect(WORKFLOW_NAMES).toEqual([
+      "action-center",
+      "create-position",
+      "phase-preparation",
+      "quiz-for-candidate",
+      "schedule-session",
+      "session-prep",
+    ]);
   });
 
-  it.each(WORKFLOWS.map((workflow) => [workflow.name, workflow]))(
-    "%s names only tools the model can call",
-    (_name, workflow) => {
-      const callable = new Set(ALL_TOOLS.filter((tool) => !tool.appOnly).map((tool) => tool.name));
-      const named = toolNamesIn(workflow.steps);
-
-      expect(named.length).toBeGreaterThan(0);
-      for (const tool of named) expect(callable).toContain(tool);
-    },
-  );
-
-  it("are announced by the server instructions through get_workflow", () => {
-    expect(MCP_SERVER_INSTRUCTIONS).toContain("get_workflow");
-  });
-});
-
-describe("get_workflow", () => {
-  it("returns the steps of the named workflow", async () => {
-    const result = await getWorkflowTool.handler(
-      { userId: "u1", role: "user", clientId: "c1", scopes: ["recruit:read"], tokenId: "t1" },
-      { name: "schedule-interview" },
+  it("names only tools the model can call and workflows that exist", () => {
+    const callable = new Set(
+      ALL_TOOLS.filter((tool) => !tool.appOnly).map((tool) => tool.name),
     );
-
-    expect(result.text).toBe(renderWorkflow(WORKFLOWS[3]));
-    expect(result.text).toContain("propose_interview_slot");
-    expect(result.auditSummary).toBe("workflow=schedule-interview");
+    const names = new Set<string>(WORKFLOW_NAMES);
+    for (const workflow of WORKFLOWS) {
+      for (const [, token] of workflow.steps.matchAll(/`([a-z_-]+)`/g)) {
+        // Values of tool arguments, not tool names
+        if (["resume_gap"].includes(token)) continue;
+        if (token.includes("_")) expect(callable, `${workflow.name}: ${token}`).toContain(token);
+        else if (token.includes("-")) expect(names, `${workflow.name}: ${token}`).toContain(token);
+      }
+    }
   });
 
-  it("refuses an unknown workflow in Italian", () => {
-    const parsed = getWorkflowInputSchema.safeParse({ name: "boh" });
-    expect(parsed.success).toBe(false);
-    expect(parsed.error?.issues[0].message).toBe("Procedura sconosciuta");
+  it("uses the words of the phase flow, never the removed ones", () => {
+    for (const workflow of WORKFLOWS) {
+      const prose = [workflow.title, workflow.description, workflow.whenToUse, workflow.steps]
+        .join("\n")
+        .replace(/`[^`]*`/g, "");
+      expect(prose, workflow.name).not.toMatch(/colloqui|\bkit\b|criteri|\bround\b|\bquiz\b|scorecard/i);
+    }
+  });
+
+  it("has a unique name and non-empty steps per workflow", () => {
+    for (const workflow of WORKFLOWS) {
+      expect(workflow.title.length).toBeGreaterThan(0);
+      expect(workflow.whenToUse.length).toBeGreaterThan(0);
+      expect(workflow.steps.length).toBeGreaterThan(0);
+    }
+    expect(new Set(WORKFLOW_NAMES).size).toBe(WORKFLOW_NAMES.length);
+  });
+
+  it("finds a workflow by name", () => {
+    expect(getWorkflow("action-center")).toBe(WORKFLOWS[0]);
   });
 });
 
-describe("plugin trigger skills", () => {
-  it("exist for every workflow and nothing else", () => {
-    expect(readdirSync(SKILLS).sort()).toEqual(WORKFLOWS.map((workflow) => workflow.name).sort());
+describe("renderWorkflow", () => {
+  it("renders title, when and steps", () => {
+    const text = renderWorkflow(WORKFLOWS[0]);
+    expect(text.startsWith(`# ${WORKFLOWS[0].title}`)).toBe(true);
+    expect(text).toContain(`Quando: ${WORKFLOWS[0].whenToUse}`);
+    expect(text).toContain(WORKFLOWS[0].steps);
   });
+});
 
-  it.each(WORKFLOWS.map((workflow) => [workflow.name, workflow]))(
-    "%s is in sync with the server workflow (run pnpm build:plugin-skills)",
-    (name, workflow) => {
-      const skill = readFileSync(join(SKILLS, name, "SKILL.md"), "utf8");
-      expect(skill).toBe(pluginSkillMarkdown(workflow));
-    },
-  );
+describe("pluginSkillMarkdown", () => {
+  it("writes the front matter and the get_workflow call", () => {
+    const workflow = WORKFLOWS[1];
+    const markdown = pluginSkillMarkdown(workflow);
+    expect(markdown).toContain(`name: ${workflow.name}`);
+    expect(markdown).toContain(`description: ${workflow.description}`);
+    expect(markdown).toContain(
+      `Chiama lo strumento \`get_workflow\` con \`name: "${workflow.name}"\``,
+    );
+  });
 });

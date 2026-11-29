@@ -11,11 +11,12 @@ import packageJson from "@/package.json";
 import { logger } from "@/lib/services/logger";
 import { UserError } from "@/lib/services/user-error";
 import {
+  invalidateApplicationPhaseCacheInRouteHandler,
   invalidateCandidateCacheInRouteHandler,
-  invalidateInterviewCacheInRouteHandler,
-  invalidateInterviewProposalCacheInRouteHandler,
+  invalidatePhasePreparationCacheInRouteHandler,
   invalidatePositionCacheInRouteHandler,
   invalidateQuizCacheInRouteHandler,
+  invalidateSessionCacheInRouteHandler,
 } from "@/lib/utils/cache-utils";
 import { recordMcpAudit, type McpAuditStatus } from "./audit";
 import { McpAuthError, requireMcpActor, requireScope, type McpActor } from "./auth";
@@ -52,7 +53,8 @@ type ToolCallResult = {
 // TOOL WRAPPER
 // ====================
 
-function applyInvalidation(request: InvalidationRequest): void {
+/** Applies one cache refresh of a tool result with the route-handler helpers */
+export function applyInvalidation(request: InvalidationRequest): void {
   switch (request.kind) {
     case "position":
       invalidatePositionCacheInRouteHandler(request.positionId);
@@ -63,12 +65,6 @@ function applyInvalidation(request: InvalidationRequest): void {
         positionId: request.positionId,
       });
       break;
-    case "interview":
-      invalidateInterviewCacheInRouteHandler({
-        interviewId: request.interviewId,
-        applicationId: request.applicationId,
-      });
-      break;
     case "candidate":
       invalidateCandidateCacheInRouteHandler({
         candidateId: request.candidateId,
@@ -76,9 +72,27 @@ function applyInvalidation(request: InvalidationRequest): void {
         applicationId: request.applicationId,
       });
       break;
-    case "interview_proposal":
-      invalidateInterviewProposalCacheInRouteHandler({
+    case "phase_preparation":
+      invalidatePhasePreparationCacheInRouteHandler(
+        request.positionId,
+        request.positionPhaseId,
+      );
+      break;
+    case "application_phase":
+      invalidateApplicationPhaseCacheInRouteHandler({
         applicationId: request.applicationId,
+        candidateId: request.candidateId,
+        positionId: request.positionId,
+        applicationPhaseId: request.applicationPhaseId,
+      });
+      break;
+    case "session":
+      invalidateSessionCacheInRouteHandler({
+        sessionId: request.sessionId,
+        applicationPhaseId: request.applicationPhaseId,
+        applicationId: request.applicationId,
+        candidateId: request.candidateId,
+        positionId: request.positionId,
       });
       break;
   }

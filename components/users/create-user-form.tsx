@@ -17,7 +17,7 @@ import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
-import { USER_ROLE_OPTIONS } from "./user-presentation";
+import { ACTOR_TYPE_OPTIONS } from "./user-presentation";
 
 type CreateUserFormInput = z.input<typeof createUserSchema>;
 
@@ -33,7 +33,7 @@ export function CreateUserForm() {
       lastName: "",
       email: "",
       password: "",
-      role: "user",
+      actor: "interviewer",
       emailVerified: true,
     },
   });
@@ -49,7 +49,7 @@ export function CreateUserForm() {
         }
 
         toast.success("Utente creato");
-        router.push(`/dashboard/settings/users/${result.userId}`);
+        router.push(`/admin/users/${result.userId}` as never);
       } catch {
         toast.error(GENERIC_ERROR);
       }
@@ -99,9 +99,9 @@ export function CreateUserForm() {
       />
       <SelectField
         control={form.control}
-        name="role"
-        label="Ruolo"
-        options={USER_ROLE_OPTIONS}
+        name="actor"
+        label="Attore"
+        options={ACTOR_TYPE_OPTIONS}
         triggerProps={{ disabled: isPending }}
         required
       />

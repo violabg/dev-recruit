@@ -1,6 +1,7 @@
 /**
- * Quiz form widget model: the dashboard's generation defaults of the
- * position, overridden by the parameters the assistant already knows.
+ * Test form widget model: the dashboard's generation defaults of the
+ * position, overridden by the parameters the assistant already knows, for
+ * one phase of the position.
  */
 
 import { quizGenerationDefaults } from "@/lib/schemas/quiz";
@@ -13,6 +14,7 @@ export const QUIZ_PREVIEW_TOOL = "save_quiz_draft";
 
 export function quizFormWidget(
   position: { id: string; title: string; experienceLevel: string; skills: string[] },
+  phase: { id: string; name: string; type: string },
   input: OpenQuizFormInput,
 ): QuizFormWidget {
   const defaults = quizGenerationDefaults(position);
@@ -25,6 +27,7 @@ export function quizFormWidget(
       experienceLevel: position.experienceLevel,
       skills: position.skills,
     },
+    phase,
     prefill: {
       quizTitle: input.quizTitle?.trim() || defaults.quizTitle,
       instructions: input.instructions?.trim() || defaults.instructions || "",
@@ -39,6 +42,6 @@ export function quizFormWidget(
       timeLimit: input.timeLimit ?? defaults.timeLimit,
     },
     previewTool: QUIZ_PREVIEW_TOOL,
-    url: links.positionQuiz(position.id),
+    url: links.phasePreparation(position.id, phase.id),
   };
 }

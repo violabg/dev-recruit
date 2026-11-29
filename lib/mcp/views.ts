@@ -1,432 +1,275 @@
 /**
- * Read models of the MCP tools, built from the cached data layer with the
- * same visibility as the dashboard: submitted scorecards only, never another
- * user's live notes or unsubmitted scorecard; overall score and decision
- * matrix closed to a participant who has not submitted their scorecard; CV
- * text only on request; interview preparation without candidate identity.
- * Scores are read-only.
+ * Structured payloads of the read tools, built from the data layer for the
+ * token user's actor. They follow the MCP rules of the project:
+ * - never a decision or a computed score (no final decision, no phase
+ *   outcome reason, no fit score, no test score): the person decides;
+ * - interviewer material follows the independence rule: an interviewer never
+ *   receives previous phases' feedbacks, outcomes, reasons, the triage note
+ *   or the practical information already recorded;
+ * - candidate-written text (the CV) is delimited as data;
+ * - the CV URL is never returned.
  */
 
+import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
+import { getApplicationStagePresentation } from "@/components/applications/application-stage";
+import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
+import { ENGAGEMENT_TYPE_LABEL } from "@/components/positions/position-status";
 import {
-  getApplicationDecision,
-  getApplicationDetail,
-} from "@/lib/data/applications";
-import {
-  getAgendaInterviews,
-  getInterviewForPreparation,
-  getInterviewsByApplication,
-} from "@/lib/data/interviews";
+  PREPARATION_ITEM_ORIGIN_LABEL,
+  SESSION_STATUS_PRESENTATION,
+  TEST_OUTCOME_LABEL,
+} from "@/components/sessions/session-presentation";
+import type { ApplicationDetail } from "@/lib/data/applications";
+import type { PhasePreparationRow } from "@/lib/data/phase-preparations";
 import type {
-  ApplicationStage,
-  InterviewParticipantRole,
-  InterviewStatus,
-  KitStatus,
-} from "@/lib/schemas";
-import type { Actor } from "@/lib/services/actor";
-import type { StoredKit } from "@/lib/services/interview-kit-patch";
-import { computeDecisionScore } from "@/lib/utils/decision-score";
+  SchedulingData,
+  SessionPreparationView,
+} from "@/lib/data/sessions";
+import type { ActorType } from "@/lib/prisma/client";
+import { isPhasePrepared } from "@/lib/utils/phase-readiness";
+import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import { links } from "./links";
-import { loadCandidateCvText, wrapUntrusted } from "./untrusted";
-
-export interface McpInterviewRow {
-  id: string;
-  applicationId: string;
-  candidateName: string;
-  positionTitle: string;
-  status: InterviewStatus;
-  scheduledAt: Date;
-  round: number;
-  kitStatus: KitStatus | null;
-  participants: { userId: string; name: string; role: InterviewParticipantRole }[];
-  url: string;
-}
-
-export interface McpApplicationView {
-  id: string;
-  candidate: { id: string; name: string; doNotContact: boolean };
-  position: { id: string; title: string };
-  stage: ApplicationStage;
-  stageChangedAt: Date;
-  owner: { id: string; name: string } | null;
-  evaluations: {
-    kind: "resume" | "assessment";
-    fitScore: number | null;
-    quizScore: number | null;
-    recommendation: string | null;
-    createdAt: Date;
-    aiModel: string | null;
-  }[];
-  decision: {
-    outcome: string | null;
-    decidedAt: Date | null;
-    overallScore: number | null;
-    hidden: boolean;
-  };
-  interviews: McpInterviewRow[];
-  /** Whether the CV text was asked for (cvText null then means unreadable or absent) */
-  cvRequested: boolean;
-  cvText: string | null;
-  url: string;
-  decisionUrl: string;
-}
-
-export interface McpInterviewPrepView {
-  id: string;
-  applicationId: string;
-  positionTitle: string;
-  status: InterviewStatus;
-  scheduledAt: Date;
-  durationMinutes: number;
-  round: number;
-  kitStatus: KitStatus | null;
-  participantRoles: InterviewParticipantRole[];
-  guideTitle: string | null;
-  briefing: string[];
-  sections: {
-    title: string;
-    kind: string;
-    items: {
-      text: string;
-      followUps: string[];
-      criteria: string[];
-      required: boolean;
-    }[];
-  }[];
-  hypotheses: { criterion: string; hypothesis: string; howToVerify: string }[];
-  checklist: { category: string; text: string; done: boolean }[];
-  url: string;
-}
+import { wrapUntrusted } from "./untrusted";
 
 const fullName = (person: { firstName: string; lastName: string }) =>
   `${person.firstName} ${person.lastName}`.trim();
 
+// ====================
+// APPLICATION
+// ====================
+
+export type McpApplicationView = ReturnType<typeof buildApplicationView>;
+
 /**
- * One application as the actor may see it, or null when it does not exist.
+ * One application for the token user. The responsible (and the
+ * administrator) receives the story of the phases with the submitted
+ * feedbacks; an interviewer receives only the path and their own sessions.
  */
-export async function buildApplicationView(
-  actor: Actor,
-  applicationId: string,
-  options: { includeCv: boolean },
-): Promise<McpApplicationView | null> {
-  const detail = await getApplicationDetail(applicationId);
-  if (!detail) return null;
-
-  const decision = await getApplicationDecision(applicationId);
-
-  // Same rule as the Decision page: a participant who has not submitted
-  // their scorecard does not see the score (outcome stays visible)
-  const hidden =
-    decision?.interviews.some(
-      (interview) =>
-        interview.participantIds.includes(actor.userId) &&
-        !interview.submittedInterviewerIds.includes(actor.userId),
-    ) ?? false;
-
-  const overallScore =
-    decision && !hidden
-      ? computeDecisionScore({
-          criteria: decision.criteria,
-          sources: decision.sources,
-          decisionWeights: decision.recorded.decidedAt
-            ? decision.recorded.weights
-            : null,
-        }).overall
-      : null;
-
-  const evaluations: McpApplicationView["evaluations"] = [];
-  if (detail.resumeEvaluation) {
-    evaluations.push({
-      kind: "resume",
-      fitScore: detail.resumeEvaluation.fitScore,
-      quizScore: null,
-      recommendation: detail.resumeEvaluation.recommendation,
-      createdAt: detail.resumeEvaluation.createdAt,
-      aiModel: null,
-    });
-  }
-  for (const assessment of detail.assessments) {
-    if (!assessment.evaluation) continue;
-    evaluations.push({
-      kind: "assessment",
-      fitScore: assessment.evaluation.fitScore,
-      quizScore: assessment.evaluation.quizScore,
-      recommendation: null,
-      createdAt: assessment.evaluation.createdAt,
-      aiModel: null,
-    });
-  }
-
-  let cvText: string | null = null;
-  if (options.includeCv) {
-    const text = await loadCandidateCvText(detail.candidate.id);
-    cvText = text ? wrapUntrusted("cv", text) : null;
-  }
-
-  return {
+export function buildApplicationView(
+  detail: ApplicationDetail,
+  actorType: ActorType,
+  userId: string,
+  cvText?: string | null,
+) {
+  const base = {
     id: detail.id,
+    stage: getApplicationStagePresentation(detail.stage).label,
     candidate: {
       id: detail.candidate.id,
       name: fullName(detail.candidate),
       doNotContact: detail.candidate.doNotContact,
     },
-    position: { id: detail.position.id, title: detail.position.title },
-    stage: detail.stage,
-    stageChangedAt: detail.stageChangedAt,
-    owner: detail.owner,
-    evaluations,
-    decision: {
-      outcome: decision?.recorded.outcome ?? null,
-      decidedAt: decision?.recorded.decidedAt ?? null,
-      overallScore,
-      hidden,
+    position: {
+      id: detail.position.id,
+      title: detail.position.title,
+      engagementType: ENGAGEMENT_TYPE_LABEL[detail.position.engagementType],
+      owner: detail.position.ownerName,
     },
-    interviews: await buildInterviewRows(actor, {
-      applicationId: detail.id,
-      mineOnly: false,
-    }),
-    cvRequested: options.includeCv,
-    cvText,
     url: links.application(detail.id),
+    ...(cvText !== undefined
+      ? { cv: cvText ? wrapUntrusted("cv", cvText) : "CV non disponibile o non leggibile." }
+      : {}),
+  };
+
+  if (actorType === "interviewer") {
+    return {
+      ...base,
+      phases: [
+        ...detail.phases.map((phase) => ({
+          name: phase.name,
+          type: PHASE_TYPE_LABEL[phase.type],
+        })),
+        ...detail.futurePhases.map((phase) => ({
+          name: phase.name,
+          type: PHASE_TYPE_LABEL[phase.type],
+        })),
+      ],
+      mySessions: detail.phases.flatMap((phase) =>
+        phase.sessions
+          .filter((session) =>
+            session.interviewers.some((person) => person.userId === userId),
+          )
+          .map((session) => ({
+            sessionId: session.id,
+            phaseName: phase.name,
+            status: SESSION_STATUS_PRESENTATION[session.status].label,
+            scheduledAt: formatSessionDateTime(session.scheduledAt),
+            url: links.session(session.id),
+          })),
+      ),
+    };
+  }
+
+  return {
+    ...base,
+    candidate: {
+      ...base.candidate,
+      doNotContactNote: detail.candidate.doNotContactNote,
+    },
+    triageNote: detail.triage.note,
+    practicalInfo: detail.practicalInfo,
+    resumeSummary: detail.resumeEvaluation
+      ? {
+          strengths: detail.resumeEvaluation.strengths,
+          weaknesses: detail.resumeEvaluation.weaknesses,
+        }
+      : null,
+    phases: detail.phases.map((phase) => ({
+      applicationPhaseId: phase.applicationPhaseId,
+      positionPhaseId: phase.positionPhaseId,
+      name: phase.name,
+      type: PHASE_TYPE_LABEL[phase.type],
+      status: APPLICATION_PHASE_STATUS_PRESENTATION[phase.status].label,
+      prepared: phase.isPrepared,
+      sessions: phase.sessions.map((session) => ({
+        sessionId: session.id,
+        status: SESSION_STATUS_PRESENTATION[session.status].label,
+        scheduledAt: formatSessionDateTime(session.scheduledAt),
+        interviewers: session.interviewers.map((person) => person.name),
+        feedbacks: session.feedbacks.map((feedback) => ({
+          interviewer: feedback.interviewerName,
+          notes: feedback.notes,
+          testOutcome: feedback.testOutcome
+            ? TEST_OUTCOME_LABEL[feedback.testOutcome]
+            : null,
+          items: feedback.items.map((item) => ({
+            text: item.text,
+            checked: item.checked,
+            note: item.note,
+          })),
+        })),
+        url: links.session(session.id),
+      })),
+    })),
+    futurePhases: detail.futurePhases.map((phase) => ({
+      positionPhaseId: phase.positionPhaseId,
+      name: phase.name,
+      type: PHASE_TYPE_LABEL[phase.type],
+      prepared: phase.isPrepared,
+    })),
+    decisionRecorded: detail.decision !== null,
     decisionUrl: links.applicationDecision(detail.id),
   };
 }
 
-/**
- * Interviews of one application (any status) or of the agenda (scheduled
- * and in progress), optionally only the actor's (participant or owner of the
- * application), within [from, to].
- */
-export async function buildInterviewRows(
-  actor: Actor,
-  filter: { applicationId?: string; mineOnly: boolean; from?: Date; to?: Date },
-): Promise<(McpInterviewRow & { ownerId: string | null })[]> {
-  let rows: (McpInterviewRow & { ownerId: string | null })[];
-
-  if (filter.applicationId) {
-    const detail = await getApplicationDetail(filter.applicationId);
-    if (!detail) return [];
-    const interviews = await getInterviewsByApplication(filter.applicationId);
-    rows = interviews.map((interview) => ({
-      id: interview.id,
-      applicationId: interview.applicationId,
-      candidateName: fullName(detail.candidate),
-      positionTitle: detail.position.title,
-      status: interview.status,
-      scheduledAt: interview.scheduledAt,
-      round: interview.round,
-      kitStatus: interview.kitStatus,
-      participants: interview.participants,
-      ownerId: detail.owner?.id ?? null,
-      url: links.interviewPrepare(interview.applicationId, interview.id),
-    }));
-  } else {
-    const agenda = await getAgendaInterviews();
-    rows = agenda.map((interview) => ({
-      id: interview.id,
-      applicationId: interview.applicationId,
-      candidateName: interview.candidateName,
-      positionTitle: interview.positionTitle,
-      status: interview.status,
-      scheduledAt: interview.scheduledAt,
-      round: interview.round,
-      kitStatus: interview.kitStatus,
-      participants: interview.participants,
-      ownerId: interview.ownerId,
-      url: links.interviewPrepare(interview.applicationId, interview.id),
-    }));
-  }
-
-  return rows.filter((row) => {
-    if (
-      filter.mineOnly &&
-      row.ownerId !== actor.userId &&
-      !row.participants.some((participant) => participant.userId === actor.userId)
-    ) {
-      return false;
-    }
-    const at = new Date(row.scheduledAt).getTime();
-    if (filter.from && at < filter.from.getTime()) return false;
-    if (filter.to && at > filter.to.getTime()) return false;
-    return true;
-  });
-}
+// ====================
+// SESSION
+// ====================
 
 /**
- * Interview preparation without candidate identity, CV text, interviewer
- * names or notes; null when the interview does not exist.
+ * The preparation of one session: only what the session page shows the
+ * interviewer (CV on request, checklist and questions of the phase, the
+ * session's personalized questions, test, meeting link).
  */
-export async function buildInterviewPrepView(
-  _actor: Actor,
-  interviewId: string,
-): Promise<McpInterviewPrepView | null> {
-  const interview = await getInterviewForPreparation(interviewId);
-  if (!interview) return null;
-
-  const criterionName = new Map(
-    interview.criteria.map((criterion) => [criterion.id, criterion.name]),
-  );
-  const names = (ids: string[]) =>
-    ids.flatMap((id) => {
-      const name = criterionName.get(id);
-      return name ? [name] : [];
-    });
-
-  const kit = interview.kit;
-  const sections = kit
-    ? [...kit.sections]
-        .sort((a, b) => a.order - b.order)
-        .map((section) => ({
-          title: section.title,
-          kind: section.kind,
-          items: kit.items
-            .filter((item) => item.sectionId === section.id)
-            .sort((a, b) => a.order - b.order)
-            .map((item) => ({
-              text: item.text,
-              followUps: item.followUps,
-              criteria: names(item.criterionIds),
-              required: item.required,
-            })),
-        }))
-    : [];
-
+export function buildSessionView(
+  session: SessionPreparationView,
+  cvText?: string | null,
+) {
   return {
-    id: interview.id,
-    applicationId: interview.applicationId,
-    positionTitle: interview.position.title,
-    status: interview.status,
-    scheduledAt: interview.scheduledAt,
-    durationMinutes: interview.durationMinutes,
-    round: interview.round,
-    kitStatus: interview.kitStatus,
-    participantRoles: interview.participants.map((participant) => participant.role),
-    guideTitle: interview.guideTitle,
-    briefing: kit?.briefing ?? [],
-    sections,
-    hypotheses: (kit?.hypotheses ?? []).map((hypothesis) => ({
-      criterion: criterionName.get(hypothesis.criterionId) ?? "",
-      hypothesis: hypothesis.hypothesis,
-      howToVerify: hypothesis.howToVerify,
+    id: session.id,
+    status: SESSION_STATUS_PRESENTATION[session.status].label,
+    editableQuestions: session.status === "scheduled",
+    scheduledAt: formatSessionDateTime(session.scheduledAt),
+    durationMinutes: session.durationMinutes,
+    meetingUrl: session.meetingUrl,
+    candidateName: fullName(session.candidate),
+    position: { id: session.position.id, title: session.position.title },
+    phase: {
+      id: session.phase.id,
+      name: session.phase.name,
+      type: PHASE_TYPE_LABEL[session.phase.type],
+    },
+    interviewers: session.interviewers.map((person) => person.name),
+    checklist: session.checklist.map((item) => item.text),
+    phaseQuestions: session.questions.map((item) => item.text),
+    personalizedQuestions: session.personalizedQuestions.map((item) => ({
+      text: item.text,
+      origin: item.origin,
+      originLabel:
+        PREPARATION_ITEM_ORIGIN_LABEL[
+          item.origin as keyof typeof PREPARATION_ITEM_ORIGIN_LABEL
+        ] ?? item.origin,
+      sourceRef: item.sourceRef,
     })),
-    checklist: (kit?.checklist ?? []).map((row) => ({
-      category: row.category,
-      text: row.text,
-      done: row.done,
-    })),
-    url: links.interviewPrepare(interview.applicationId, interview.id),
+    test: session.test
+      ? {
+          title: session.test.title,
+          timeLimit: session.test.timeLimit,
+          questionCount: session.test.questionCount,
+        }
+      : null,
+    url: links.session(session.id),
+    liveUrl: links.sessionLive(session.id),
+    ...(cvText !== undefined
+      ? { cv: cvText ? wrapUntrusted("cv", cvText) : "CV non disponibile o non leggibile." }
+      : {}),
   };
 }
 
-export interface McpInterviewKitView {
-  interviewId: string;
-  applicationId: string;
-  positionTitle: string;
-  round: number;
-  scheduledAt: Date;
-  status: InterviewStatus;
-  kitStatus: KitStatus;
-  /** Interview scheduled and kit in draft: save_interview_kit_draft accepts it */
-  editable: boolean;
-  sections: {
-    id: string;
-    title: string;
-    kind: string;
-    minutes: number;
-    items: {
-      id: string;
-      text: string;
-      followUps: string[];
-      criterionIds: string[];
-      required: boolean;
-      origin: string;
-    }[];
-  }[];
-  /** Active criteria only: the ones a question or hypothesis may cite */
-  criteria: { id: string; name: string; priority: string }[];
-  briefing: string[];
-  hypotheses: { criterionId: string; criterion: string; hypothesis: string; howToVerify: string }[];
-  checklist: { id: string; category: string; text: string; done: boolean }[];
-  url: string;
+// ====================
+// PHASE PREPARATION
+// ====================
+
+/** Readiness of a stored preparation: the same rule as the board */
+export function isPreparationRowPrepared(row: PhasePreparationRow): boolean {
+  return isPhasePrepared({
+    _count: {
+      items: row.items.filter((item) => item.kind === "checklist").length,
+      interviewers: row.interviewers.length,
+    },
+  });
 }
 
-/**
- * The editable structure of an interview kit (ids of sections, questions,
- * criteria and checklist entries) for save_interview_kit_draft. Same rule as
- * the preparation view: no candidate identity, no CV, no notes. Null when
- * the interview or its kit does not exist. With `stored` (the kit read fresh
- * right after a save) its content replaces the cached one; titles, criteria
- * and status come from the cached read, which a kit save does not change.
- */
-export async function buildInterviewKitView(
-  _actor: Actor,
-  interviewId: string,
-  stored?: StoredKit,
-): Promise<McpInterviewKitView | null> {
-  const interview = await getInterviewForPreparation(interviewId);
-  if (!interview?.kit) return null;
-  const kit = stored
-    ? {
-        ...interview.kit,
-        briefing: stored.briefing,
-        hypotheses: stored.hypotheses,
-        checklist: stored.checklist,
-        items: stored.items,
-      }
-    : interview.kit;
-
-  const criterionName = new Map(
-    interview.criteria.map((criterion) => [criterion.id, criterion.name]),
-  );
-
+export function buildPhasePreparationView(row: PhasePreparationRow) {
   return {
-    interviewId: interview.id,
-    applicationId: interview.applicationId,
-    positionTitle: interview.position.title,
-    round: interview.round,
-    scheduledAt: interview.scheduledAt,
-    status: interview.status,
-    kitStatus: kit.status,
-    editable: interview.status === "scheduled" && kit.status === "draft",
-    sections: [...kit.sections]
-      .sort((a, b) => a.order - b.order)
-      .map((section) => ({
-        id: section.id,
-        title: section.title,
-        kind: section.kind,
-        minutes: section.minutes,
-        items: kit.items
-          .filter((item) => item.sectionId === section.id)
-          .sort((a, b) => a.order - b.order)
-          .map((item) => ({
-            id: item.id,
-            text: item.text,
-            followUps: item.followUps,
-            criterionIds: item.criterionIds,
-            required: item.required,
-            origin: item.origin,
-          })),
-      })),
-    criteria: interview.criteria
-      .filter((criterion) => !criterion.archived)
-      .sort((a, b) => a.order - b.order)
-      .map((criterion) => ({
-        id: criterion.id,
-        name: criterion.name,
-        priority: criterion.priority,
-      })),
-    briefing: kit.briefing,
-    hypotheses: kit.hypotheses.map((hypothesis) => ({
-      criterionId: hypothesis.criterionId,
-      criterion: criterionName.get(hypothesis.criterionId) ?? "",
-      hypothesis: hypothesis.hypothesis,
-      howToVerify: hypothesis.howToVerify,
+    positionPhaseId: row.positionPhaseId,
+    positionId: row.positionId,
+    phaseName: row.phaseName,
+    phaseType: PHASE_TYPE_LABEL[row.phaseType],
+    version: row.version,
+    prepared: isPreparationRowPrepared(row),
+    checklist: row.items
+      .filter((item) => item.kind === "checklist")
+      .map((item) => item.text),
+    questions: row.items
+      .filter((item) => item.kind === "question")
+      .map((item) => item.text),
+    interviewers: row.interviewers.map((person) => ({
+      userId: person.userId,
+      name: person.name,
     })),
-    checklist: kit.checklist.map((row) => ({
-      id: row.id,
-      category: row.category,
-      text: row.text,
-      done: row.done,
+    test: row.test ? { id: row.test.id, title: row.test.title } : null,
+    url: links.phasePreparation(row.positionId, row.positionPhaseId),
+  };
+}
+
+// ====================
+// SCHEDULING
+// ====================
+
+export function buildSchedulingView(data: SchedulingData) {
+  const names = new Map(
+    data.interviewerOptions.map((option) => [option.id, option.name]),
+  );
+  return {
+    applicationPhaseId: data.applicationPhaseId,
+    applicationId: data.applicationId,
+    candidateName: data.candidateName,
+    positionTitle: data.positionTitle,
+    phaseName: data.phaseName,
+    prepared: data.isPrepared,
+    preparationUrl: links.phasePreparation(data.positionId, data.positionPhaseId),
+    defaultInterviewers: data.defaultInterviewerIds.map((id) => ({
+      userId: id,
+      name: names.get(id) ?? id,
     })),
-    url: links.interviewPrepare(interview.applicationId, interview.id),
+    interviewerOptions: data.interviewerOptions.map((option) => ({
+      userId: option.id,
+      name: option.name,
+    })),
+    activeSessionUrl: data.activeSessionId
+      ? links.session(data.activeSessionId)
+      : null,
+    url: links.newSession(data.applicationId, data.applicationPhaseId),
   };
 }

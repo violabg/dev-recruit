@@ -1,8 +1,11 @@
 import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
+import { DEFAULT_PAGE_SIZE } from "../constants";
 import prisma from "../prisma";
+import type { Prisma } from "../prisma/client";
+import type { FlexibleQuestion } from "../schemas";
 import type { QuestionType } from "../schemas/base";
-import { CacheTags } from "../utils/cache-utils";
+import { CacheTags, entityTag } from "../utils/cache-utils";
 
 /**
  * Question entity from database with metadata
@@ -43,3 +46,172 @@ export const getFavoriteQuestions = cache(
     return questions as QuestionWithMetadata[];
   },
 );
+
+// ====================
+// ADMIN READS
+// ====================
+
+export type AdminQuestionListItem = {
+  id: string;
+  type: QuestionType;
+  question: string;
+  isFavorite: boolean;
+  quizCount: number;
+  createdAt: Date;
+};
+
+/**
+ * Paginated questions, searched by their text: the admin question list.
+ * Tagged questions and tests: a test that drops or links a question expires
+ * both.
+ */
+export async function getQuestionsPage(
+  params: { search?: string; page?: number; pageSize?: number } = {},
+): Promise<{
+  questions: AdminQuestionListItem[];
+  totalCount: number;
+  currentPage: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CacheTags.QUESTIONS, CacheTags.QUIZZES);
+
+  const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params;
+  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
+  const normalizedPageSize =
+    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const searchTerm = search?.trim();
+
+  const where: Prisma.QuestionWhereInput = searchTerm
+    ? { question: { contains: searchTerm, mode: "insensitive" } }
+    : {};
+
+  const [rows, totalCount] = await Promise.all([
+    prisma.question.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (normalizedPage - 1) * normalizedPageSize,
+      take: normalizedPageSize,
+      select: {
+        id: true,
+        type: true,
+        question: true,
+        isFavorite: true,
+        createdAt: true,
+        _count: { select: { quizQuestions: true } },
+      },
+    }),
+    prisma.question.count({ where }),
+  ]);
+
+  const totalPages =
+    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
+
+  return {
+    questions: rows.map((row) => ({
+      id: row.id,
+      type: row.type as QuestionType,
+      question: row.question,
+      isFavorite: row.isFavorite,
+      quizCount: row._count.quizQuestions,
+      createdAt: row.createdAt,
+    })),
+    totalCount,
+    currentPage: normalizedPage,
+    totalPages,
+    hasNextPage: normalizedPage < totalPages,
+    hasPrevPage: normalizedPage > 1,
+  };
+}
+
+type QuestionRowForEditor = {
+  id: string;
+  type: string;
+  question: string;
+  keywords: string[];
+  explanation: string | null;
+  options: string[];
+  correctAnswer: number | null;
+  sampleAnswer: string | null;
+  codeSnippet: string | null;
+  sampleSolution: string | null;
+  language: string | null;
+  isFavorite: boolean;
+};
+
+/**
+ * Database row → question of the test editor: `dbId` is the row id and null
+ * strings are absent values.
+ */
+function toFlexibleQuestion(row: QuestionRowForEditor): FlexibleQuestion {
+  return {
+    dbId: row.id,
+    type: row.type as FlexibleQuestion["type"],
+    question: row.question,
+    keywords: row.keywords,
+    explanation: row.explanation || undefined,
+    options: row.options,
+    correctAnswer: row.correctAnswer ?? undefined,
+    sampleAnswer: row.sampleAnswer || undefined,
+    codeSnippet: row.codeSnippet || undefined,
+    sampleSolution: row.sampleSolution || undefined,
+    language: row.language || undefined,
+    isFavorite: row.isFavorite,
+  };
+}
+
+/**
+ * One question with the tests that contain it, or null when missing.
+ * Tagged questions and tests: invalidated by their change helpers.
+ */
+export async function getQuestionAdminDetail(
+  id: string,
+): Promise<
+  | (AdminQuestionListItem & {
+      quizzes: { id: string; title: string }[];
+      data: FlexibleQuestion;
+    })
+  | null
+> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CacheTags.QUESTIONS, CacheTags.QUIZZES, entityTag.question(id));
+
+  const row = await prisma.question.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      type: true,
+      question: true,
+      keywords: true,
+      explanation: true,
+      options: true,
+      correctAnswer: true,
+      sampleAnswer: true,
+      codeSnippet: true,
+      sampleSolution: true,
+      language: true,
+      isFavorite: true,
+      createdAt: true,
+      quizQuestions: {
+        select: { quiz: { select: { id: true, title: true } } },
+      },
+    },
+  });
+
+  if (!row) return null;
+
+  return {
+    id: row.id,
+    type: row.type as QuestionType,
+    question: row.question,
+    isFavorite: row.isFavorite,
+    quizCount: row.quizQuestions.length,
+    createdAt: row.createdAt,
+    quizzes: row.quizQuestions.map((link) => link.quiz),
+    data: toFlexibleQuestion(row),
+  };
+}

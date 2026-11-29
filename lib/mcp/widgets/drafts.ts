@@ -1,37 +1,32 @@
 /**
- * Draft-preview widget models: a position draft, a quiz preview and an
- * interview slot proposal, each with the confirmation a person gives in the
- * widget (an app-only tool). After the confirmation the same builders show
- * the confirmed state, without a confirm button.
+ * Draft-preview widget models: a position draft, a test preview, a phase
+ * preparation proposal and a set of personalized session questions, each
+ * with the confirmation a person gives in the widget.
  */
 
-import { PARTICIPANT_ROLE_LABEL } from "@/components/interviews/interview-presentation";
+import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
 import { getPositionStatusPresentation } from "@/components/positions/position-status";
+import { PREPARATION_ITEM_ORIGIN_LABEL } from "@/components/sessions/session-presentation";
+import type { PhaseType } from "@/lib/prisma/client";
 import type {
+  PhasePreparationFormData,
   PositionFormData,
   QuizDraftInput,
-  ScheduleInterviewInput,
+  SaveSessionQuestionsInput,
 } from "@/lib/schemas";
 import { getQuestionTypeLabel } from "@/lib/utils/quiz-form-utils";
 import { links } from "../links";
-import { formatDateTime } from "../render";
-import type { McpProposalContext } from "../scheduling";
-import type { McpInterviewKitView } from "../views";
 import { toneOf } from "./build";
 import type { DraftPreviewWidget } from "./types";
 
-/** Tool names of the confirmations (app-only tools) */
 export const CONFIRM_TOOLS = {
   publish: "publish_draft",
   saveQuiz: "save_quiz",
+  savePreparation: "save_phase_preparation",
+  saveSessionQuestions: "save_session_questions",
 } as const;
 
-/** Questions listed in a quiz preview before "e altre N" */
 const MAX_PREVIEW_QUESTIONS = 20;
-
-// ====================
-// POSITION
-// ====================
 
 export function positionDraftWidget(
   positionId: string,
@@ -39,16 +34,6 @@ export function positionDraftWidget(
   status: "draft" | "open",
 ): DraftPreviewWidget {
   const presentation = getPositionStatusPresentation(status);
-  const sections: DraftPreviewWidget["sections"] = [
-    { title: "Competenze", items: position.skills },
-  ];
-  if (position.softSkills?.length) {
-    sections.push({ title: "Soft skill", items: position.softSkills });
-  }
-  if (position.description?.trim()) {
-    sections.push({ title: "Descrizione", items: [position.description.trim()] });
-  }
-
   return {
     kind: "draft-preview",
     draft: "position",
@@ -61,10 +46,18 @@ export function positionDraftWidget(
         ? [{ label: "Contratto", value: position.contractType.trim() }]
         : []),
     ],
-    sections,
+    sections: [
+      { title: "Competenze", items: position.skills },
+      ...(position.softSkills?.length
+        ? [{ title: "Soft skill", items: position.softSkills }]
+        : []),
+      ...(position.description?.trim()
+        ? [{ title: "Descrizione", items: [position.description.trim()] }]
+        : []),
+    ],
     note:
       status === "draft"
-        ? "La posizione è salvata in bozza. Pubblica la apre: completa prima criteri, test e traccia dalla dashboard, se servono."
+        ? "La posizione è salvata in bozza."
         : "La posizione è aperta.",
     confirm:
       status === "draft"
@@ -78,13 +71,9 @@ export function positionDraftWidget(
   };
 }
 
-// ====================
-// QUIZ
-// ====================
-
 export function quizPreviewWidget(
   input: QuizDraftInput,
-  positionTitle: string,
+  context: { positionTitle: string; phaseName: string },
   saved: { quizId: string } | null,
 ): DraftPreviewWidget {
   const shown = input.questions.slice(0, MAX_PREVIEW_QUESTIONS);
@@ -105,7 +94,8 @@ export function quizPreviewWidget(
       ? { label: "Salvato", tone: "done" }
       : { label: "Non salvato", tone: "warning" },
     facts: [
-      { label: "Posizione", value: positionTitle },
+      { label: "Posizione", value: context.positionTitle },
+      { label: "Fase", value: context.phaseName },
       { label: "Domande", value: String(input.questions.length) },
       {
         label: "Tempo",
@@ -114,8 +104,8 @@ export function quizPreviewWidget(
     ],
     sections: [{ title: "Domande", items }],
     note: saved
-      ? "Il test è salvato nella posizione. Nessun candidato è stato invitato."
-      : "Il test non è ancora salvato. Salva lo aggiunge alla posizione; nessun candidato viene invitato.",
+      ? "Il test è salvato nella fase. Si apre durante la sessione: nessun candidato è stato invitato."
+      : "Il test non è ancora salvato.",
     confirm: saved
       ? null
       : {
@@ -128,141 +118,120 @@ export function quizPreviewWidget(
 }
 
 // ====================
-// INTERVIEW PROPOSAL
+// PHASE PREPARATION
 // ====================
 
-export function proposalWidget(
-  proposalId: string,
-  payload: ScheduleInterviewInput,
-  context: McpProposalContext,
-  scheduled: { interviewId: string } | null,
+export interface PreparationPreviewContext {
+  positionTitle: string;
+  phaseName: string;
+  phaseType: PhaseType;
+  /** Names of the default interviewers the save keeps or sets */
+  interviewerNames: string[];
+  /** Preparation page of the phase */
+  url: string;
+}
+
+/**
+ * The proposed checklist and questions of a phase. The confirmation saves
+ * them in place of the stored preparation, with the version read at preview
+ * time: a change made meanwhile from the dashboard refuses the save.
+ */
+export function preparationPreviewWidget(
+  save: PhasePreparationFormData,
+  context: PreparationPreviewContext,
+  saved: boolean,
 ): DraftPreviewWidget {
+  const checklist = save.items.filter((item) => item.kind === "checklist");
+  const questions = save.items.filter((item) => item.kind === "question");
+  const label = (item: PhasePreparationFormData["items"][number]) =>
+    `${item.text} (${PREPARATION_ITEM_ORIGIN_LABEL[item.origin]})`;
+
   return {
     kind: "draft-preview",
-    draft: "proposal",
-    eyebrow: scheduled ? "Colloquio pianificato" : "Proposta di colloquio",
-    title: `${context.candidateName} · Round ${payload.round}`,
-    status: scheduled
-      ? { label: "Pianificato", tone: "done" }
-      : { label: "In attesa di conferma", tone: "pending" },
+    draft: "preparation",
+    eyebrow: saved ? "Preparazione salvata" : "Proposta di preparazione",
+    title: `${context.phaseName} · ${context.positionTitle}`,
+    status: saved
+      ? { label: "Salvata", tone: "done" }
+      : { label: "Non salvata", tone: "warning" },
     facts: [
-      { label: "Posizione", value: context.positionTitle },
-      { label: "Quando", value: formatDateTime(payload.scheduledAt) },
-      { label: "Durata", value: `${payload.durationMinutes} minuti` },
-      { label: "Traccia", value: context.guideTitle },
+      { label: "Tipo di fase", value: PHASE_TYPE_LABEL[context.phaseType] },
+      { label: "Checklist", value: String(checklist.length) },
+      { label: "Domande", value: String(questions.length) },
+      {
+        label: "Intervistatori",
+        value: context.interviewerNames.length
+          ? context.interviewerNames.join(", ")
+          : "Nessuno",
+      },
     ],
     sections: [
-      {
-        title: "Partecipanti",
-        items: context.participants.map(
-          (participant) => `${participant.name} · ${PARTICIPANT_ROLE_LABEL[participant.role]}`,
-        ),
-      },
-      ...(payload.meetingUrl
-        ? [{ title: "Link della call", items: [payload.meetingUrl] }]
-        : []),
+      ...(checklist.length ? [{ title: "Checklist", items: checklist.map(label) }] : []),
+      ...(questions.length ? [{ title: "Domande", items: questions.map(label) }] : []),
     ],
-    note: scheduled
-      ? "Il colloquio è pianificato e la preparazione è in bozza. Nessuna email è stata inviata."
-      : "Niente è ancora pianificato. Pianifica crea il colloquio e la sua preparazione; nessuna email viene inviata.",
-    confirm: scheduled
+    note: saved
+      ? "La preparazione è salvata e vale per tutti i candidati della fase."
+      : "Salvare sostituisce la checklist e le domande della fase. Vale per tutti i candidati della fase.",
+    confirm: saved
       ? null
       : {
-          label: "Pianifica il colloquio",
-          tool: CONFIRM_TOOLS.publish,
-          arguments: { kind: "proposal", id: proposalId },
+          label: "Salva la preparazione",
+          tool: CONFIRM_TOOLS.savePreparation,
+          arguments: save as unknown as Record<string, unknown>,
         },
-    url: scheduled
-      ? links.interviewPrepare(payload.applicationId, scheduled.interviewId)
-      : links.application(payload.applicationId),
+    url: context.url,
   };
 }
 
 // ====================
-// INTERVIEW KIT
+// PERSONALIZED SESSION QUESTIONS
 // ====================
 
-/** Counts of a saved patch, shown in the kit preview */
-export interface KitChangeSummary {
-  added: number;
-  updated: number;
-  removed: number;
+export interface SessionQuestionsPreviewContext {
+  candidateName: string;
+  phaseName: string;
+  /** Session page */
+  url: string;
 }
 
-const changeLine = (changes: KitChangeSummary) =>
-  [
-    changes.added && `${changes.added} ${changes.added === 1 ? "domanda nuova" : "domande nuove"}`,
-    changes.updated && `${changes.updated} ${changes.updated === 1 ? "modificata" : "modificate"}`,
-    changes.removed && `${changes.removed} ${changes.removed === 1 ? "rimossa" : "rimosse"}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-export function kitDraftWidget(
-  view: McpInterviewKitView,
-  changes: KitChangeSummary | null,
+/**
+ * The personalized questions of one session, from that candidate's CV and
+ * its gaps. The confirmation replaces the saved ones; they stay editable
+ * until the session starts.
+ */
+export function sessionQuestionsPreviewWidget(
+  input: SaveSessionQuestionsInput,
+  context: SessionQuestionsPreviewContext,
+  saved: boolean,
 ): DraftPreviewWidget {
-  const ready = view.kitStatus === "ready";
-  const questionCount = view.sections.reduce((sum, part) => sum + part.items.length, 0);
-  const criterionName = new Map(view.criteria.map((criterion) => [criterion.id, criterion.name]));
-
-  const sections: DraftPreviewWidget["sections"] = [];
-  if (view.briefing.length) sections.push({ title: "Briefing", items: view.briefing });
-  for (const part of view.sections) {
-    sections.push({
-      title: `${part.title} · ${part.minutes} min`,
-      items: part.items.length
-        ? part.items.map((item) => {
-            const criteria = item.criterionIds
-              .map((id) => criterionName.get(id))
-              .filter(Boolean)
-              .join(", ");
-            return [
-              `${item.required ? "★ " : ""}${item.text}`,
-              ...item.followUps.map((followUp) => `  ↳ ${followUp}`),
-              ...(criteria ? [`  criteri: ${criteria}`] : []),
-            ].join("\n");
-          })
-        : ["Nessuna domanda"],
-    });
-  }
-  if (view.hypotheses.length) {
-    sections.push({
-      title: "Ipotesi da verificare",
-      items: view.hypotheses.map(
-        (hypothesis) =>
-          `${hypothesis.criterion ? `${hypothesis.criterion}: ` : ""}${hypothesis.hypothesis}\n  come verificarla: ${hypothesis.howToVerify}`,
-      ),
-    });
-  }
-
-  const summary = changes ? changeLine(changes) : "";
-
   return {
     kind: "draft-preview",
-    draft: "kit",
-    eyebrow: ready ? "Preparazione pronta" : "Preparazione in bozza",
-    title: `${view.positionTitle} · Round ${view.round}`,
-    status: ready ? { label: "Pronto", tone: "done" } : { label: "Bozza", tone: "warning" },
-    facts: [
-      { label: "Quando", value: formatDateTime(view.scheduledAt) },
-      { label: "Domande", value: String(questionCount) },
-      ...(summary ? [{ label: "Modifiche salvate", value: summary }] : []),
+    draft: "session-questions",
+    eyebrow: saved ? "Domande salvate" : "Domande personalizzate",
+    title: `${context.phaseName} · ${context.candidateName}`,
+    status: saved
+      ? { label: "Salvate", tone: "done" }
+      : { label: "Non salvate", tone: "warning" },
+    facts: [{ label: "Domande", value: String(input.questions.length) }],
+    sections: [
+      {
+        title: "Domande",
+        items: input.questions.map(
+          (question, index) =>
+            `${index + 1}. ${question.text} (${PREPARATION_ITEM_ORIGIN_LABEL[question.origin]})`,
+        ),
+      },
     ],
-    sections,
-    note: ready
-      ? "La preparazione è pronta per il colloquio."
-      : view.editable
-        ? "Le modifiche sono salvate nella preparazione in bozza. Segna come pronta quando è completa; si può riportare in bozza dalla dashboard."
-        : "La preparazione non si può più modificare: il colloquio non è pianificato.",
-    confirm:
-      !ready && view.status === "scheduled"
-        ? {
-            label: "Segna come pronta",
-            tool: CONFIRM_TOOLS.publish,
-            arguments: { kind: "kit", id: view.interviewId },
-          }
-        : null,
-    url: view.url,
+    note: saved
+      ? "Le domande sono salvate nella sessione."
+      : "Salvare sostituisce le domande personalizzate della sessione.",
+    confirm: saved
+      ? null
+      : {
+          label: "Salva le domande",
+          tool: CONFIRM_TOOLS.saveSessionQuestions,
+          arguments: input as unknown as Record<string, unknown>,
+        },
+    url: context.url,
   };
 }

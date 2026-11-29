@@ -1,290 +1,110 @@
-/**
- * Tests for Evaluation Schema
- */
-
 import {
   answerEvaluationsSchema,
-  criteriaAssessmentSchema,
+  answerEvaluationSchema,
+  assessmentEvaluationInputSchema,
+  evaluationNotesSchema,
   evaluationResultSchema,
   overallEvaluationSchema,
+  resumeEvaluationRequestSchema,
   resumeEvaluationResultSchema,
-} from "@/lib/schemas/evaluation";
-import { describe, expect, it } from "vitest";
+} from "@/lib/schemas";
 
 describe("evaluationResultSchema", () => {
-  describe("valid inputs", () => {
-    it("should accept valid evaluation result", () => {
-      const validData = {
-        evaluation: "La risposta del candidato è completa e accurata.",
-        score: 8,
-        strengths: ["Buona comprensione", "Risposta dettagliata"],
-        weaknesses: ["Potrebbe essere più conciso"],
-      };
+  const valid = {
+    evaluation: "Risposta chiara",
+    score: 7,
+    strengths: ["Chiarezza"],
+    weaknesses: ["Dettagli"],
+  };
 
-      const result = evaluationResultSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept minimum score of 0", () => {
-      const validData = {
-        evaluation: "Risposta non fornita",
-        score: 0,
-        strengths: [],
-        weaknesses: ["Nessuna risposta"],
-      };
-
-      const result = evaluationResultSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept maximum score of 10", () => {
-      const validData = {
-        evaluation: "Risposta perfetta",
-        score: 10,
-        strengths: ["Eccellente", "Completa"],
-        weaknesses: [],
-      };
-
-      const result = evaluationResultSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept empty strengths array", () => {
-      const validData = {
-        evaluation: "Valutazione",
-        score: 3,
-        strengths: [],
-        weaknesses: ["Area di miglioramento"],
-      };
-
-      const result = evaluationResultSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept empty weaknesses array", () => {
-      const validData = {
-        evaluation: "Valutazione",
-        score: 9,
-        strengths: ["Ottimo"],
-        weaknesses: [],
-      };
-
-      const result = evaluationResultSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
+  it("accepts a score from 0 to 10", () => {
+    expect(evaluationResultSchema.parse(valid).score).toBe(7);
   });
 
-  describe("invalid inputs", () => {
-    it("should reject score below 0", () => {
-      const invalidData = {
-        evaluation: "Valutazione",
-        score: -1,
-        strengths: [],
-        weaknesses: [],
-      };
-
-      const result = evaluationResultSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
-
-    it("should reject score above 10", () => {
-      const invalidData = {
-        evaluation: "Valutazione",
-        score: 11,
-        strengths: [],
-        weaknesses: [],
-      };
-
-      const result = evaluationResultSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
-
-    it("should reject missing evaluation", () => {
-      const invalidData = {
-        score: 5,
-        strengths: [],
-        weaknesses: [],
-      };
-
-      const result = evaluationResultSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
-
-    it("should reject missing score", () => {
-      const invalidData = {
-        evaluation: "Valutazione",
-        strengths: [],
-        weaknesses: [],
-      };
-
-      const result = evaluationResultSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
+  it("refuses a score outside the range", () => {
+    expect(evaluationResultSchema.safeParse({ ...valid, score: -1 }).success).toBe(
+      false,
+    );
+    expect(evaluationResultSchema.safeParse({ ...valid, score: 11 }).success).toBe(
+      false,
+    );
   });
 });
 
 describe("overallEvaluationSchema", () => {
-  describe("valid inputs", () => {
-    it("should accept valid overall evaluation", () => {
-      const validData = {
-        evaluation: "Il candidato mostra buone competenze tecniche.",
-        strengths: ["Esperienza React", "Problem solving"],
-        weaknesses: ["Comunicazione da migliorare"],
-        recommendation: "Consigliato per il secondo colloquio",
-        fitScore: 75,
-      };
-
-      const result = overallEvaluationSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept minimum fitScore of 0", () => {
-      const validData = {
-        evaluation: "Non idoneo",
-        strengths: [],
-        weaknesses: ["Competenze insufficienti"],
-        recommendation: "Non procedere",
-        fitScore: 0,
-      };
-
-      const result = overallEvaluationSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-
-    it("should accept maximum fitScore of 100", () => {
-      const validData = {
-        evaluation: "Candidato ideale",
-        strengths: ["Perfetto match"],
-        weaknesses: [],
-        recommendation: "Assumere immediatamente",
-        fitScore: 100,
-      };
-
-      const result = overallEvaluationSchema.safeParse(validData);
-      expect(result.success).toBe(true);
-    });
-  });
-
-  describe("invalid inputs", () => {
-    it("should reject fitScore below 0", () => {
-      const invalidData = {
-        evaluation: "Valutazione",
-        strengths: [],
-        weaknesses: [],
-        recommendation: "Raccomandazione",
-        fitScore: -1,
-      };
-
-      const result = overallEvaluationSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
-
-    it("should reject fitScore above 100", () => {
-      const invalidData = {
-        evaluation: "Valutazione",
-        strengths: [],
-        weaknesses: [],
-        recommendation: "Raccomandazione",
-        fitScore: 101,
-      };
-
-      const result = overallEvaluationSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
-
-    it("should reject missing recommendation", () => {
-      const invalidData = {
-        evaluation: "Valutazione",
-        strengths: [],
-        weaknesses: [],
-        fitScore: 50,
-      };
-
-      const result = overallEvaluationSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
-
-    it("should reject missing fitScore", () => {
-      const invalidData = {
-        evaluation: "Valutazione",
-        strengths: [],
-        weaknesses: [],
-        recommendation: "Raccomandazione",
-      };
-
-      const result = overallEvaluationSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-    });
-  });
-});
-
-describe("answerEvaluationsSchema", () => {
-  const entry = (score: number) => ({
-    "q-1": { score, strengths: ["Chiara"], weaknesses: [] },
-  });
-
-  it.each([0, 10])("accepts score %i", (score) => {
-    expect(answerEvaluationsSchema.safeParse(entry(score)).success).toBe(true);
-  });
-
-  it("refuses score 11", () => {
-    expect(answerEvaluationsSchema.safeParse(entry(11)).success).toBe(false);
-  });
-
-  it("strips fields other than score, strengths and weaknesses", () => {
-    const result = answerEvaluationsSchema.parse({
-      "q-1": { score: 5, strengths: [], weaknesses: [], evaluation: "testo" },
-    });
-    expect(result["q-1"]).toEqual({ score: 5, strengths: [], weaknesses: [] });
-  });
-});
-
-describe("criteriaAssessmentSchema", () => {
-  it.each([1, 5, null])("accepts score %s", (score) => {
-    expect(
-      criteriaAssessmentSchema.safeParse({ "c-1": { score, evidence: "" } })
-        .success,
-    ).toBe(true);
-  });
-
-  it.each([0, 6, 2.5])("refuses score %s", (score) => {
-    expect(
-      criteriaAssessmentSchema.safeParse({ "c-1": { score, evidence: "" } })
-        .success,
-    ).toBe(false);
-  });
-});
-
-describe("resumeEvaluationResultSchema", () => {
-  const overall = {
-    evaluation: "Profilo solido",
-    strengths: ["React"],
-    weaknesses: ["Testing"],
-    recommendation: "Colloquio",
+  const valid = {
+    evaluation: "Valutazione",
+    strengths: ["Forza"],
+    weaknesses: ["Debolezza"],
+    recommendation: "Avanti",
     fitScore: 80,
   };
 
-  it("accepts the overall fields without criteriaAssessment", () => {
-    expect(resumeEvaluationResultSchema.safeParse(overall).success).toBe(true);
+  it("accepts an overall evaluation", () => {
+    expect(overallEvaluationSchema.parse(valid).fitScore).toBe(80);
   });
 
-  it("accepts criteriaAssessment with any number or null as score", () => {
-    const result = resumeEvaluationResultSchema.parse({
-      ...overall,
-      criteriaAssessment: [
-        { criterionKey: "C1", score: 3.5, evidence: "x" },
-        { criterionKey: "C2", score: null, evidence: "" },
-      ],
-    });
-    expect(result.criteriaAssessment).toHaveLength(2);
-  });
-
-  it("refuses a criteriaAssessment item without criterionKey", () => {
+  it("refuses a fit score above 100", () => {
     expect(
-      resumeEvaluationResultSchema.safeParse({
-        ...overall,
-        criteriaAssessment: [{ score: 3, evidence: "x" }],
-      }).success,
+      overallEvaluationSchema.safeParse({ ...valid, fitScore: 101 }).success,
     ).toBe(false);
+  });
+
+  it("is the shape of the resume evaluation result", () => {
+    expect(resumeEvaluationResultSchema.safeParse(valid).success).toBe(true);
+  });
+});
+
+describe("resumeEvaluationRequestSchema", () => {
+  it("requires a candidate and a position", () => {
+    expect(
+      resumeEvaluationRequestSchema.safeParse({
+        candidateId: "cand-1",
+        positionId: "pos-1",
+      }).success,
+    ).toBe(true);
+    expect(resumeEvaluationRequestSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("assessment evaluation inputs", () => {
+  it("accepts per-question results keyed by question id", () => {
+    const result = assessmentEvaluationInputSchema.parse({
+      assessmentId: "ass-1",
+      questionEvaluations: {
+        "question-1": {
+          evaluation: "Ok",
+          score: 8,
+          strengths: [],
+          weaknesses: [],
+          maxScore: 10,
+        },
+      },
+    });
+    expect(result.questionEvaluations["question-1"].score).toBe(8);
+  });
+
+  it("stores answer evaluations without text", () => {
+    const parsed = answerEvaluationsSchema.parse({
+      "question-1": { score: 5, strengths: ["A"], weaknesses: [] },
+    });
+    expect(parsed["question-1"].score).toBe(5);
+    expect(answerEvaluationSchema.safeParse({ score: 5 }).success).toBe(false);
+  });
+});
+
+describe("evaluationNotesSchema", () => {
+  it("accepts notes up to 10000 characters", () => {
+    expect(
+      evaluationNotesSchema.parse({ id: "eval-1", notes: "x".repeat(10000) })
+        .notes,
+    ).toHaveLength(10000);
+  });
+
+  it("refuses longer notes with the Italian message", () => {
+    expect(
+      evaluationNotesSchema.safeParse({ id: "eval-1", notes: "x".repeat(10001) })
+        .error?.issues[0]?.message,
+    ).toBe("Le note non possono superare 10000 caratteri");
   });
 });

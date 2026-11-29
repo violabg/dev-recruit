@@ -86,7 +86,7 @@ async function loadAssessment(assessmentId: string) {
           title: true,
           quizQuestions: {
             orderBy: { order: "asc" },
-            select: { order: true, criterionIds: true, question: true },
+            select: { order: true, question: true },
           },
         },
       },

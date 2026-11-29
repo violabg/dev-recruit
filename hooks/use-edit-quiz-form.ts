@@ -27,6 +27,8 @@ type UseEditQuizFormProps = {
     skills: string[];
   };
   mode?: "edit" | "create";
+  /** The phase the new test belongs to (create mode only) */
+  positionPhaseId?: string;
   onSaveSuccess?: (result?: SaveQuizResult) => void;
 };
 
@@ -36,6 +38,7 @@ export const useEditQuizForm = ({
   quiz,
   position,
   mode = "edit",
+  positionPhaseId,
   onSaveSuccess,
 }: UseEditQuizFormProps) => {
   const isCreateMode = mode === "create";
@@ -88,7 +91,6 @@ export const useEditQuizForm = ({
       question: "",
       keywords: [],
       explanation: "",
-      criterionIds: [],
     };
 
     switch (type) {
@@ -133,7 +135,10 @@ export const useEditQuizForm = ({
         timeLimit: data.timeLimit,
         questions: data.questions,
         ...(isCreateMode
-          ? { positionId: data.positionId ?? position.id }
+          ? {
+              positionId: data.positionId ?? position.id,
+              ...(positionPhaseId ? { positionPhaseId } : {}),
+            }
           : { quizId: quiz.id }),
       }),
     );
@@ -202,8 +207,6 @@ export const useEditQuizForm = ({
         sampleSolution: q.sampleSolution || "",
         sampleAnswer: q.sampleAnswer || "",
         keywords: q.keywords || [],
-        // Order of the selected criteria does not matter
-        criterionIds: [...(q.criterionIds ?? [])].sort(),
       });
 
       const currentNormalized = normalizeQuestion(currentQuestion);

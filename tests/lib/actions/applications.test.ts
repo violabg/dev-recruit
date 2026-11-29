@@ -1,399 +1,229 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => {
-  const prismaMock: Record<string, unknown> = {
-    application: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-    },
-    assessment: {
-      findMany: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    interview: {
-      findMany: vi.fn(async () => []),
-      updateMany: vi.fn(async () => ({ count: 0 })),
-    },
-  };
-  // The transaction callback receives the same mock
-  prismaMock.$transaction = vi.fn((fn: (tx: unknown) => unknown) =>
-    fn(prismaMock),
-  );
-  return { default: prismaMock };
-});
+const prismaMock = vi.hoisted(() => ({
+  application: { findUnique: vi.fn() },
+  $transaction: vi.fn(),
+}));
+vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 
-// Only the association service is stubbed: setApplicationStage stays real
-vi.mock("@/lib/services/applications", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/services/applications")>()),
+const services = vi.hoisted(() => ({
+  triageApplication: vi.fn(),
+  addApplicationToPosition: vi.fn(),
   addCandidatesToPosition: vi.fn(),
+  updateApplicationPracticalInfo: vi.fn(),
 }));
+vi.mock("@/lib/services/applications", () => services);
 
-vi.mock("@/lib/utils/cache-utils", () => ({
+const cache = vi.hoisted(() => ({
   invalidateCandidateCache: vi.fn(),
-  invalidateAssessmentCache: vi.fn(),
-  invalidateInterviewCache: vi.fn(),
+  invalidateApplicationPhaseCache: vi.fn(),
 }));
+vi.mock("@/lib/utils/cache-utils", () => cache);
 
 import {
+  addApplicationToPositionAction,
   addCandidatesToPositionAction,
-  moveApplicationStageAction,
-  setApplicationOwnerAction,
+  triageApplicationAction,
+  updateApplicationPracticalInfoAction,
 } from "@/lib/actions/applications";
-import { UserError } from "@/lib/actions/run-action";
 import { requireUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
-import { addCandidatesToPosition } from "@/lib/services/applications";
-import {
-  invalidateAssessmentCache,
-  invalidateCandidateCache,
-  invalidateInterviewCache,
-} from "@/lib/utils/cache-utils";
+import { UserError } from "@/lib/services/user-error";
 
-const application = (overrides: Record<string, unknown> = {}) => ({
-  id: "app1",
-  candidateId: "cand1",
-  positionId: "pos1",
-  stage: "screening",
-  // Owned by someone else: ownership never limits a move
-  ownerId: "someone-else",
-  ...overrides,
-});
+const ref = {
+  applicationId: "app-1",
+  candidateId: "cand-1",
+  positionId: "pos-1",
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireUser).mockResolvedValue({ id: "user-123" } as any);
-  vi.mocked(prisma.application.update).mockResolvedValue({} as any);
-  vi.mocked(prisma.assessment.findMany).mockResolvedValue([]);
+  vi.mocked(requireUser).mockResolvedValue({ id: "user-owner" } as never);
 });
 
-describe("moveApplicationStageAction", () => {
-  it("requires a signed-in user", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    const result = await moveApplicationStageAction({
-      applicationId: "app1",
-      stage: "interview",
+describe("triageApplicationAction", () => {
+  it("enters the first phase and invalidates candidate and phase", async () => {
+    services.triageApplication.mockResolvedValue({
+      ...ref,
+      stage: "in_phases",
+      applicationPhaseId: "ap-1",
     });
 
-    expect(result).toMatchObject({ success: false });
-    expect(prisma.application.findUnique).not.toHaveBeenCalled();
-  });
-
-  it("refuses an unknown stage", async () => {
-    const result = await moveApplicationStageAction({
-      applicationId: "app1",
-      stage: "archived" as any,
+    const result = await triageApplicationAction({
+      applicationId: "app-1",
+      outcome: "in_selection",
     });
 
-    expect(result).toEqual({
-      success: false,
-      error: "Fase della candidatura non valida",
+    expect(result).toEqual({ success: true, stage: "in_phases" });
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
+      candidateId: "cand-1",
+      positionId: "pos-1",
+      applicationId: "app-1",
     });
-  });
-
-  it("reports a missing application", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(null);
-
-    const result = await moveApplicationStageAction({
-      applicationId: "nope",
-      stage: "interview",
-    });
-
-    expect(result).toEqual({
-      success: false,
-      error: "Candidatura non trovata",
+    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      candidateId: "cand-1",
+      positionId: "pos-1",
+      applicationPhaseId: "ap-1",
     });
   });
 
-  it("moves the stage and refreshes the candidate reads", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(
-      application() as any,
+  it("does not invalidate a phase when the application is rejected", async () => {
+    services.triageApplication.mockResolvedValue({
+      ...ref,
+      stage: "rejected",
+      applicationPhaseId: null,
+    });
+    await triageApplicationAction({
+      applicationId: "app-1",
+      outcome: "rejected",
+      reasonId: "reason-1",
+    });
+    expect(cache.invalidateApplicationPhaseCache).not.toHaveBeenCalled();
+  });
+
+  it("returns the service refusal", async () => {
+    services.triageApplication.mockRejectedValue(
+      new UserError("Solo il responsabile della posizione può decidere"),
     );
-
-    const result = await moveApplicationStageAction({
-      applicationId: "app1",
-      stage: "interview",
-    });
-
-    expect(result).toEqual({ success: true, stage: "interview", changed: true });
-    expect(prisma.application.update).toHaveBeenCalledWith({
-      where: { id: "app1" },
-      data: { stage: "interview", stageChangedAt: expect.any(Date) },
-    });
-    expect(invalidateCandidateCache).toHaveBeenCalledWith({
-      candidateId: "cand1",
-      positionId: "pos1",
-      applicationId: "app1",
-    });
-    expect(invalidateAssessmentCache).not.toHaveBeenCalled();
-  });
-
-  it("does nothing on the same stage", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(
-      application() as any,
-    );
-
-    const result = await moveApplicationStageAction({
-      applicationId: "app1",
-      stage: "screening",
-    });
-
-    expect(result).toEqual({ success: true, stage: "screening", changed: false });
-    expect(prisma.application.update).not.toHaveBeenCalled();
-    expect(invalidateCandidateCache).not.toHaveBeenCalled();
-  });
-
-  it("refreshes the tests when withdrawing cancels some", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(
-      application({ stage: "assessment" }) as any,
-    );
-    vi.mocked(prisma.assessment.findMany).mockResolvedValueOnce([
-      { id: "t1" },
-    ] as any);
-
-    const result = await moveApplicationStageAction({
-      applicationId: "app1",
-      stage: "withdrawn",
-    });
-
-    expect(result).toEqual({ success: true, stage: "withdrawn", changed: true });
-    expect(prisma.assessment.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["t1"] } },
-      data: { status: "cancelled" },
-    });
-    expect(invalidateAssessmentCache).toHaveBeenCalled();
-    expect(invalidateInterviewCache).not.toHaveBeenCalled();
-  });
-
-  it("refreshes the interviews when withdrawing cancels some", async () => {
-    const db = prisma as any;
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(
-      application({ stage: "interview" }) as any,
-    );
-    db.interview.findMany.mockResolvedValueOnce([{ id: "int-1" }]);
-
-    const result = await moveApplicationStageAction({
-      applicationId: "app1",
-      stage: "withdrawn",
-    });
-
-    expect(result).toEqual({ success: true, stage: "withdrawn", changed: true });
-    expect(db.interview.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["int-1"] } },
-      data: { status: "cancelled" },
-    });
-    expect(invalidateInterviewCache).toHaveBeenCalledWith({
-      applicationId: "app1",
-    });
-  });
-
-  it("reopens a rejected application", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(
-      application({ stage: "rejected" }) as any,
-    );
-
-    const result = await moveApplicationStageAction({
-      applicationId: "app1",
-      stage: "applied",
-    });
-
-    expect(result).toEqual({ success: true, stage: "applied", changed: true });
-  });
-
-  it("moves backwards by hand", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(
-      application({ stage: "offer" }) as any,
-    );
-
-    const result = await moveApplicationStageAction({
-      applicationId: "app1",
-      stage: "screening",
-    });
-
-    expect(result).toEqual({ success: true, stage: "screening", changed: true });
-  });
-});
-
-describe("setApplicationOwnerAction", () => {
-  it("requires a signed-in user", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
     expect(
-      await setApplicationOwnerAction({ applicationId: "app1", owner: "me" }),
-    ).toMatchObject({ success: false });
-    expect(prisma.application.update).not.toHaveBeenCalled();
-  });
-
-  it("takes the application for the current user", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(
-      application() as any,
-    );
-
-    const result = await setApplicationOwnerAction({
-      applicationId: "app1",
-      owner: "me",
-    });
-
-    expect(result).toEqual({ success: true, ownerId: "user-123" });
-    expect(prisma.application.update).toHaveBeenCalledWith({
-      where: { id: "app1" },
-      data: { ownerId: "user-123" },
-    });
-    expect(invalidateCandidateCache).toHaveBeenCalledWith({
-      candidateId: "cand1",
-      positionId: "pos1",
-      applicationId: "app1",
-    });
-  });
-
-  it("releases the application", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(
-      application({ ownerId: "user-123" }) as any,
-    );
-
-    const result = await setApplicationOwnerAction({
-      applicationId: "app1",
-      owner: "none",
-    });
-
-    expect(result).toEqual({ success: true, ownerId: null });
-    expect(prisma.application.update).toHaveBeenCalledWith({
-      where: { id: "app1" },
-      data: { ownerId: null },
-    });
-  });
-
-  it("refuses an unknown owner value", async () => {
-    expect(
-      await setApplicationOwnerAction({
-        applicationId: "app1",
-        owner: "everyone" as any,
+      await triageApplicationAction({
+        applicationId: "app-1",
+        outcome: "in_selection",
       }),
-    ).toEqual({ success: false, error: "Responsabile non valido" });
+    ).toEqual({
+      success: false,
+      error: "Solo il responsabile della posizione può decidere",
+    });
   });
 
-  it("reports a missing application", async () => {
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(null);
+  it("requires a reason for scartato", async () => {
+    const result = await triageApplicationAction({
+      applicationId: "app-1",
+      outcome: "rejected",
+    } as never);
+    expect(result.success).toBe(false);
+    expect(services.triageApplication).not.toHaveBeenCalled();
+  });
+});
 
-    expect(
-      await setApplicationOwnerAction({ applicationId: "nope", owner: "me" }),
-    ).toEqual({ success: false, error: "Candidatura non trovata" });
-    expect(invalidateCandidateCache).not.toHaveBeenCalled();
+describe("addApplicationToPositionAction", () => {
+  it("creates the new application and invalidates both positions", async () => {
+    services.addApplicationToPosition.mockResolvedValue({
+      applicationId: "app-2",
+      candidateId: "cand-1",
+      positionId: "pos-2",
+    });
+    prismaMock.application.findUnique.mockResolvedValue({ positionId: "pos-1" });
+
+    const result = await addApplicationToPositionAction({
+      applicationId: "app-1",
+      positionId: "pos-2",
+    });
+
+    expect(result).toEqual({ success: true, applicationId: "app-2" });
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
+      candidateId: "cand-1",
+      positionIds: ["pos-1", "pos-2"],
+      applicationIds: ["app-1", "app-2"],
+    });
+  });
+
+  it("falls back to the target position when the source is gone", async () => {
+    services.addApplicationToPosition.mockResolvedValue({
+      applicationId: "app-2",
+      candidateId: "cand-1",
+      positionId: "pos-2",
+    });
+    prismaMock.application.findUnique.mockResolvedValue(null);
+
+    await addApplicationToPositionAction({
+      applicationId: "app-1",
+      positionId: "pos-2",
+    });
+
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith(
+      expect.objectContaining({ positionIds: ["pos-2", "pos-2"] }),
+    );
+  });
+
+  it("returns the closed-source refusal", async () => {
+    services.addApplicationToPosition.mockRejectedValue(
+      new UserError(
+        "Si può aggiungere a un'altra posizione solo da una candidatura fermata o scartata",
+      ),
+    );
+    const result = await addApplicationToPositionAction({
+      applicationId: "app-1",
+      positionId: "pos-2",
+    });
+    expect(result).toEqual({
+      success: false,
+      error:
+        "Si può aggiungere a un'altra posizione solo da una candidatura fermata o scartata",
+    });
   });
 });
 
 describe("addCandidatesToPositionAction", () => {
-  const serviceResult = (overrides: Record<string, unknown> = {}) => ({
-    positionId: "pos1",
-    createdCandidateIds: [],
-    reopenedCandidateIds: [],
-    unchangedCandidateIds: [],
-    touchedApplicationIds: [],
-    ...overrides,
-  });
-
-  it("requires a signed-in user and calls nothing", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    const result = await addCandidatesToPositionAction({
-      positionId: "pos1",
-      candidateIds: ["cand1"],
-    });
-
-    expect(result).toEqual({
-      success: false,
-      error: "Sessione scaduta. Accedi di nuovo per continuare.",
-    });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(addCandidatesToPosition).not.toHaveBeenCalled();
-  });
-
-  it("refuses an empty selection", async () => {
-    const result = await addCandidatesToPositionAction({
-      positionId: "pos1",
-      candidateIds: [],
-    });
-
-    expect(result).toEqual({
-      success: false,
-      error: "Seleziona almeno un candidato.",
-    });
-    expect(addCandidatesToPosition).not.toHaveBeenCalled();
-  });
-
-  it("associates in one transaction, owned by the user, and refreshes each touched candidate", async () => {
-    vi.mocked(addCandidatesToPosition).mockResolvedValueOnce(
-      serviceResult({
-        createdCandidateIds: ["c-new"],
-        reopenedCandidateIds: ["c-reopen"],
-        unchangedCandidateIds: ["c-same"],
-        touchedApplicationIds: ["app-new", "app-w"],
-      }) as any,
+  it("counts the created and skipped candidates", async () => {
+    prismaMock.$transaction.mockImplementation(
+      (fn: (tx: unknown) => unknown) => fn({}),
     );
+    services.addCandidatesToPosition.mockResolvedValue({
+      created: [
+        { applicationId: "app-1", candidateId: "c1", positionId: "pos-1" },
+        { applicationId: "app-2", candidateId: "c2", positionId: "pos-1" },
+      ],
+      skipped: ["c3"],
+    });
 
     const result = await addCandidatesToPositionAction({
-      positionId: "pos1",
-      candidateIds: ["c-new", "c-reopen", "c-same"],
+      positionId: "pos-1",
+      candidateIds: ["c1", "c2", "c3"],
     });
 
-    expect(result).toEqual({
-      success: true,
-      createdCount: 1,
-      reopenedCount: 1,
-      unchangedCount: 1,
-    });
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(addCandidatesToPosition).toHaveBeenCalledWith(prisma, {
-      positionId: "pos1",
-      candidateIds: ["c-new", "c-reopen", "c-same"],
-      ownerId: "user-123",
-    });
-    expect(invalidateCandidateCache).toHaveBeenCalledTimes(2);
-    expect(invalidateCandidateCache).toHaveBeenCalledWith({
-      candidateId: "c-new",
-      positionId: "pos1",
-      applicationIds: ["app-new", "app-w"],
-    });
-    expect(invalidateCandidateCache).toHaveBeenCalledWith({
-      candidateId: "c-reopen",
-      positionId: "pos1",
-      applicationIds: ["app-new", "app-w"],
-    });
+    expect(result).toEqual({ success: true, created: 2, skipped: 1 });
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledTimes(2);
   });
 
-  it("refreshes nothing when every candidate was already in selection", async () => {
-    vi.mocked(addCandidatesToPosition).mockResolvedValueOnce(
-      serviceResult({ unchangedCandidateIds: ["c1", "c2"] }) as any,
+  it("returns the service refusal of an unknown candidate", async () => {
+    prismaMock.$transaction.mockImplementation(
+      (fn: (tx: unknown) => unknown) => fn({}),
     );
-
-    const result = await addCandidatesToPositionAction({
-      positionId: "pos1",
-      candidateIds: ["c1", "c2"],
-    });
-
-    expect(result).toEqual({
-      success: true,
-      createdCount: 0,
-      reopenedCount: 0,
-      unchangedCount: 2,
-    });
-    expect(invalidateCandidateCache).not.toHaveBeenCalled();
-  });
-
-  it("returns the service refusal as an Italian error", async () => {
-    vi.mocked(addCandidatesToPosition).mockRejectedValueOnce(
-      new UserError("Puoi associare candidati solo a una posizione aperta"),
+    services.addCandidatesToPosition.mockRejectedValue(
+      new UserError("Uno o più candidati selezionati non esistono"),
     );
-
-    const result = await addCandidatesToPositionAction({
-      positionId: "pos1",
-      candidateIds: ["cand1"],
-    });
-
-    expect(result).toEqual({
+    expect(
+      await addCandidatesToPositionAction({
+        positionId: "pos-1",
+        candidateIds: ["c1"],
+      }),
+    ).toEqual({
       success: false,
-      error: "Puoi associare candidati solo a una posizione aperta",
+      error: "Uno o più candidati selezionati non esistono",
     });
-    expect(invalidateCandidateCache).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateApplicationPracticalInfoAction", () => {
+  it("saves the practical information and invalidates the candidate", async () => {
+    services.updateApplicationPracticalInfo.mockResolvedValue(ref);
+
+    const result = await updateApplicationPracticalInfoAction({
+      applicationId: "app-1",
+      practicalInfo: { expectedCompensation: 40000 },
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith(ref);
+  });
+
+  it("returns the validation message", async () => {
+    const result = await updateApplicationPracticalInfoAction({
+      applicationId: "app-1",
+      practicalInfo: { expectedCompensation: -1 },
+    });
+    expect(result).toEqual({ success: false, error: "Valore non valido" });
+    expect(services.updateApplicationPracticalInfo).not.toHaveBeenCalled();
   });
 });

@@ -18,6 +18,13 @@ export type CandidateWithRelations = Prisma.CandidateGetPayload<{
             status: true;
           };
         };
+        phases: {
+          select: {
+            positionPhaseId: true;
+            status: true;
+            positionPhase: { select: { name: true; order: true } };
+          };
+        };
       };
     };
     assessments: {
@@ -40,6 +47,14 @@ const CANDIDATE_INCLUDE = {
           title: true,
           experienceLevel: true,
           status: true,
+        },
+      },
+      phases: {
+        orderBy: { positionPhase: { order: "desc" as const } },
+        select: {
+          positionPhaseId: true,
+          status: true,
+          positionPhase: { select: { name: true, order: true } },
         },
       },
     },
@@ -128,8 +143,13 @@ export async function getFilteredCandidates(
 ): Promise<PaginatedCandidates> {
   "use cache";
   cacheLife("hours");
-  // CANDIDATE_INCLUDE joins applications (positions) + assessments (status)
-  cacheTag(CacheTags.CANDIDATES, CacheTags.POSITIONS, CacheTags.ASSESSMENTS);
+  // CANDIDATE_INCLUDE joins applications (positions, phases) + assessments
+  cacheTag(
+    CacheTags.CANDIDATES,
+    CacheTags.POSITIONS,
+    CacheTags.APPLICATION_PHASES,
+    CacheTags.ASSESSMENTS,
+  );
 
   const {
     search = "",
@@ -173,7 +193,11 @@ export async function getFilteredCandidates(
 export const getCandidatesByPosition = async (positionId: string) => {
   "use cache";
   cacheLife("hours");
-  cacheTag(CacheTags.CANDIDATES, entityTag.position(positionId));
+  cacheTag(
+    CacheTags.CANDIDATES,
+    CacheTags.APPLICATION_PHASES,
+    entityTag.position(positionId),
+  );
 
   return prisma.candidate.findMany({
     where: {
@@ -195,6 +219,7 @@ export const getCandidateWithDetails = async (
   cacheTag(
     CacheTags.CANDIDATES,
     CacheTags.POSITIONS,
+    CacheTags.APPLICATION_PHASES,
     CacheTags.ASSESSMENTS,
     entityTag.candidate(id),
   );
@@ -247,8 +272,12 @@ export async function getCandidatePickerOptions(): Promise<
 > {
   "use cache";
   cacheLife("hours");
-  // Reads candidates + applications (covered by candidates) + position titles
-  cacheTag(CacheTags.CANDIDATES, CacheTags.POSITIONS);
+  // Reads candidates + applications (positions, stages) + position titles
+  cacheTag(
+    CacheTags.CANDIDATES,
+    CacheTags.POSITIONS,
+    CacheTags.APPLICATION_PHASES,
+  );
 
   const rows = await prisma.candidate.findMany({
     select: {

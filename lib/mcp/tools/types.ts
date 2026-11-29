@@ -7,7 +7,6 @@ export type WidgetId =
   | "position"
   | "application-flow"
   | "draft-preview"
-  | "interview-prep"
   | "position-form"
   | "quiz-form"
   | "schedule-form";
@@ -16,14 +15,28 @@ export type WidgetId =
 export type InvalidationRequest =
   | { kind: "position"; positionId: string }
   | { kind: "quiz"; quizId?: string; positionId: string }
-  | { kind: "interview"; interviewId?: string; applicationId: string }
   | {
       kind: "candidate";
       candidateId: string;
       positionId: string;
       applicationId: string;
     }
-  | { kind: "interview_proposal"; applicationId: string };
+  | { kind: "phase_preparation"; positionId: string; positionPhaseId: string }
+  | {
+      kind: "application_phase";
+      applicationId: string;
+      candidateId: string;
+      positionId: string;
+      applicationPhaseId: string;
+    }
+  | {
+      kind: "session";
+      sessionId: string;
+      applicationPhaseId: string;
+      applicationId: string;
+      candidateId: string;
+      positionId: string;
+    };
 
 export interface McpToolResult {
   /** Italian plain text, usable without any widget */

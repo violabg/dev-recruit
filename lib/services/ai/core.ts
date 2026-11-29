@@ -13,10 +13,6 @@ import {
   questionSchemas,
   type QuestionType,
 } from "../../schemas";
-import {
-  buildCriterionKeys,
-  resolveCriterionKeys,
-} from "../../utils/criterion-keys";
 import { aiLogger } from "../logger";
 import { generateStructured } from "./generate";
 import { questionOutputSchema, quizOutputSchema } from "./question-output";
@@ -95,10 +91,6 @@ export class AIQuizService {
   async generateQuiz(
     params: GenerateQuizParams,
   ): Promise<{ questions: Question[] }> {
-    // Criteria are listed to the AI by key (C1, C2, ...), never by id
-    const keyed = buildCriterionKeys(params.criteria ?? []);
-    const withCriteria = keyed.length > 0;
-
     const types = [
       params.includeMultipleChoice && "multiple_choice",
       params.includeOpenQuestions && "open_question",
@@ -129,9 +121,9 @@ export class AIQuizService {
       const output = await generateStructured({
         task: "quiz_generation",
         schema: aiQuizGenerationSchema,
-        outputSchema: quizOutputSchema(types, withCriteria),
-        system: buildQuizSystemPrompt(withCriteria),
-        prompt: buildQuizPrompt(request, keyed),
+        outputSchema: quizOutputSchema(types),
+        system: buildQuizSystemPrompt(),
+        prompt: buildQuizPrompt(request),
         specificModel: params.specificModel,
         temperature: 0.7,
         maxOutputTokens: QUIZ_MAX_OUTPUT_TOKENS,
@@ -146,18 +138,8 @@ export class AIQuizService {
         );
       }
 
-      // Map the proposed keys back to criterion ids (unknown keys are
-      // dropped) and remove criterionKeys from the questions
-      const generated: FlexibleQuestion[] = output.questions.map(
-        ({ criterionKeys, ...question }) =>
-          shuffleOptions(
-            withCriteria
-              ? {
-                  ...question,
-                  criterionIds: resolveCriterionKeys(keyed, criterionKeys),
-                }
-              : question,
-          ),
+      const generated: FlexibleQuestion[] = output.questions.map((question) =>
+        shuffleOptions(question),
       );
 
       // Repeated questions do not bring the quiz closer to the count: a

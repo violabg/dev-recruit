@@ -13,7 +13,7 @@ describe("MCP presentation", () => {
     expect(MCP_SCOPE_LABEL).toEqual({
       "recruit:read": "Leggere i dati della selezione",
       "recruit:draft": "Creare e modificare bozze",
-      "recruit:write": "Pubblicare bozze confermate",
+      "recruit:write": "Confermare bozze: pubblicare posizioni, pianificare sessioni",
     });
     for (const scope of MCP_SCOPES) {
       expect(MCP_SCOPE_LABEL[scope]).toBeTruthy();
@@ -23,7 +23,7 @@ describe("MCP presentation", () => {
   it("labels the granted MCP scopes and omits the others", () => {
     expect(mcpScopeLabels(["recruit:read", "offline_access", "recruit:write"])).toEqual([
       "Leggere i dati della selezione",
-      "Pubblicare bozze confermate",
+      "Confermare bozze: pubblicare posizioni, pianificare sessioni",
     ]);
   });
 

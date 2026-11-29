@@ -1,4 +1,19 @@
+import type { EngagementType } from "@/lib/prisma/client";
 import type { PositionStatus } from "@/lib/schemas";
+
+/** Label of every engagement type, defined once */
+export const ENGAGEMENT_TYPE_LABEL: Record<EngagementType, string> = {
+  internal: "Assunzione interna",
+  external: "Risorsa esterna",
+};
+
+export const ENGAGEMENT_TYPE_OPTIONS: {
+  value: EngagementType;
+  label: string;
+}[] = [
+  { value: "internal", label: ENGAGEMENT_TYPE_LABEL.internal },
+  { value: "external", label: ENGAGEMENT_TYPE_LABEL.external },
+];
 
 type PositionStatusPresentation = {
   /** Italian label shown to the recruiter */

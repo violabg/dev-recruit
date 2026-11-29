@@ -19,13 +19,15 @@ import { toActor } from "../services/actor";
 import { aiQuizService, GenerateQuestionParams } from "../services/ai-service";
 import { QuizErrorCode, QuizSystemError } from "../services/error-handler";
 import { logger } from "../services/logger";
-import { invalidateQuizCache } from "../utils/cache-utils";
+import {
+  invalidatePhasePreparationCache,
+  invalidateQuizCache,
+} from "../utils/cache-utils";
 import {
   addExistingQuizzesToPosition,
   copyQuizToPosition,
   saveQuiz,
 } from "../services/quizzes";
-import { getActiveCriteria } from "../services/scorecards";
 import { runAction, UserError } from "./run-action";
 
 /**
@@ -56,16 +58,11 @@ export async function generateNewQuizAction(input: GenerateQuizInput) {
       );
     }
 
-    // Active criteria of the position scorecard: the AI proposes for each
-    // question the criteria it verifies (none when the list is empty)
-    const criteria = await getActiveCriteria(position.id);
-
     return aiQuizService.generateQuiz({
       positionTitle: position.title,
       experienceLevel: position.experienceLevel,
       skills: position.skills,
       description: position.description || undefined,
-      criteria,
       ...config,
     });
   });
@@ -136,6 +133,9 @@ export async function upsertQuizAction(input: SaveQuizInput) {
     const { quizId, positionId } = await saveQuiz(toActor(user), input);
 
     invalidateQuizCache({ quizId, positionId });
+    if (input.positionPhaseId) {
+      invalidatePhasePreparationCache(positionId, input.positionPhaseId);
+    }
 
     return { id: quizId };
   });

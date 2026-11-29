@@ -15,16 +15,9 @@ import { questionSchemas } from "./question";
 
 // AI Generation schema - only includes fields that the AI should generate
 // This schema excludes backend-managed fields like IDs, timestamps, etc.
-// Each question may carry the keys (C1, C2, ...) of the criteria it verifies:
-// the AI answers with keys, never ids. Intersection because the flexible
-// schema is refined and cannot be extended.
 export const aiQuizGenerationSchema = z.object({
   title: baseSchemas.title,
-  questions: z.array(
-    questionSchemas.flexible.and(
-      z.object({ criterionKeys: z.array(z.string()).optional() }),
-    ),
-  ),
+  questions: z.array(questionSchemas.flexible),
   timeLimit: z.number().nullable().optional(),
   difficulty: baseSchemas.difficulty.optional(),
   instructions: baseSchemas.instructions.optional(),
@@ -95,12 +88,16 @@ export const quizEditorSchema = z.object({
     .min(1, "Almeno una domanda è obbligatoria"),
 });
 
-// Input of upsertQuizAction: with quizId it updates, without it creates
+// Input of upsertQuizAction: with quizId it updates, without it creates. The
+// phase is required for a new test.
 export const saveQuizSchema = quizEditorSchema
-  .extend({ quizId: baseSchemas.id.optional() })
-  .refine((data) => Boolean(data.quizId || data.positionId), {
-    message: "La posizione è obbligatoria per creare un test",
-    path: ["positionId"],
+  .extend({
+    quizId: baseSchemas.id.optional(),
+    positionPhaseId: z.string().min(1).optional(),
+  })
+  .refine((data) => Boolean(data.quizId || data.positionPhaseId), {
+    message: "La fase è obbligatoria per creare un test",
+    path: ["positionPhaseId"],
   });
 
 // Duplicate dialog form

@@ -1,0 +1,150 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/prisma", () => ({
+  default: {
+    user: {
+      findUnique: vi.fn(),
+      update: vi.fn(),
+      create: vi.fn(),
+      delete: vi.fn(),
+    },
+  },
+}));
+
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn(),
+  notFound: vi.fn(),
+  unstable_rethrow: vi.fn(),
+}));
+
+vi.mock("@/lib/services/logger", () => ({
+  logger: { error: vi.fn() },
+  aiLogger: { warn: vi.fn(), error: vi.fn() },
+  authLogger: { error: vi.fn() },
+}));
+
+import { selectPocUserAction } from "@/lib/actions/poc";
+import { requireUser } from "@/lib/auth-server";
+import prisma from "@/lib/prisma";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+const cookieStore = {
+  get: vi.fn(),
+  set: vi.fn(),
+  delete: vi.fn(),
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(requireUser).mockResolvedValue({ id: "user-1" } as any);
+  vi.mocked(cookies).mockReturnValue(cookieStore as any);
+  vi.stubEnv("POC_MODE", "true");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  delete process.env.POC_MODE;
+});
+
+describe("selectPocUserAction", () => {
+  it("refuses when the flag is off", async () => {
+    vi.stubEnv("POC_MODE", "false");
+
+    const result = await selectPocUserAction("u-2");
+
+    expect(result).toEqual({
+      success: false,
+      error: "Selettore utente disponibile solo nella modalità POC",
+    });
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("refuses an id that does not exist", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null);
+
+    const result = await selectPocUserAction("missing");
+
+    expect(result).toEqual({
+      success: false,
+      error: "Utente non disponibile",
+    });
+    expect(cookieStore.set).not.toHaveBeenCalled();
+  });
+
+  it("refuses a banned user", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+      id: "u-2",
+      actor: "interviewer",
+      banned: true,
+    } as any);
+
+    const result = await selectPocUserAction("u-2");
+
+    expect(result).toEqual({
+      success: false,
+      error: "Utente non disponibile",
+    });
+    expect(cookieStore.set).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("writes the cookie and sends a Responsabile to the work area", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+      id: "u-2",
+      actor: "owner",
+      banned: false,
+    } as any);
+
+    const result = await selectPocUserAction("u-2");
+
+    expect(result).toEqual({ success: true });
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: "u-2" },
+      select: { id: true, actor: true, banned: true },
+    });
+    expect(cookieStore.set).toHaveBeenCalledWith(
+      "dr-poc-user",
+      "u-2",
+      expect.objectContaining({
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 30,
+      }),
+    );
+    expect(redirect).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("sends an Amministratore to the admin area", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+      id: "u-3",
+      actor: "admin",
+      banned: false,
+    } as any);
+
+    await selectPocUserAction("u-3");
+
+    expect(cookieStore.set).toHaveBeenCalledWith(
+      "dr-poc-user",
+      "u-3",
+      expect.any(Object),
+    );
+    expect(redirect).toHaveBeenCalledWith("/admin");
+  });
+
+  it("writes no data row", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+      id: "u-2",
+      actor: "owner",
+      banned: false,
+    } as any);
+
+    await selectPocUserAction("u-2");
+
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.user.delete).not.toHaveBeenCalled();
+  });
+});

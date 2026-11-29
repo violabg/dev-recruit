@@ -3,18 +3,18 @@
 import prisma from "@/lib/prisma";
 import { transcriptionRequestSchema } from "@/lib/schemas";
 import { transcribeAudio } from "@/lib/services/ai/transcription";
+import { assertTokenLive } from "@/lib/services/session-tests";
 import { acceptsAnswers } from "@/lib/utils/assessment-utils";
+import { MAX_AUDIO_BYTES } from "@/lib/utils/audio";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { runAction, UserError } from "./run-action";
-
-/** Longest accepted recording (about 25 MB, the provider's own limit) */
-const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 /**
  * Transcribe a spoken answer.
  *
  * Candidate-facing, so there is no signed-in user: the assessment token is the
- * credential, and it only works while that assessment still accepts answers.
+ * credential, and it only works while its session is live and the assessment
+ * still accepts answers.
  */
 export async function transcribeAudioAction(
   formData: FormData,
@@ -25,18 +25,7 @@ export async function transcribeAudioAction(
       token: formData.get("token") ?? "",
     });
 
-    const assessment = await prisma.assessment.findUnique({
-      where: { token },
-      select: {
-        status: true,
-        startedAt: true,
-        quiz: { select: { timeLimit: true } },
-      },
-    });
-
-    if (!assessment) {
-      throw new UserError("Test non valido");
-    }
+    const assessment = await assertTokenLive(prisma, token);
 
     if (!audio || !(audio instanceof Blob)) {
       throw new UserError("Nessun file audio fornito");
@@ -50,7 +39,7 @@ export async function transcribeAudioAction(
       !acceptsAnswers({
         status: assessment.status,
         startedAt: assessment.startedAt,
-        timeLimit: assessment.quiz.timeLimit,
+        timeLimit: assessment.timeLimit,
       })
     ) {
       throw new UserError("Il test non è più attivo");

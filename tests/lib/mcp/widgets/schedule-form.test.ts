@@ -1,71 +1,53 @@
 import { describe, expect, it } from "vitest";
 import { scheduleFormWidget } from "@/lib/mcp/widgets/schedule-form";
 
-const options = {
-  application: {
-    id: "app-1",
-    candidateName: "Ada Lovelace",
-    positionId: "pos-1",
-    positionTitle: "Frontend",
-    stage: "screening",
-  },
-  nextRound: 2,
-  guides: [
-    { id: "g1", title: "Tecnico", round: 1, durationMinutes: 60 },
-    { id: "g2", title: "Culturale", round: 2, durationMinutes: 45 },
+const data = {
+  applicationPhaseId: "ap-1",
+  applicationId: "app-1",
+  candidateName: "Elena Ricci",
+  positionTitle: "Backend",
+  phaseName: "Tecnico",
+  positionId: "pos-1",
+  positionPhaseId: "ph-1",
+  isPrepared: true,
+  defaultInterviewerIds: ["u1"],
+  interviewerOptions: [
+    { id: "u1", name: "Marco", email: "marco@example.com" },
+    { id: "u2", name: "Giulia", email: "giulia@example.com" },
   ],
-  teamMembers: [
-    { id: "u1", name: "Paola" },
-    { id: "u2", name: "Marco" },
-  ],
-  pendingProposals: [],
+  hasActiveSession: false,
+  activeSessionId: null,
 };
 
 describe("scheduleFormWidget", () => {
-  it("prefills as the dashboard: guide of the next round, the person as lead", () => {
-    const widget = scheduleFormWidget(options, { applicationId: "app-1" }, "u2");
+  it("defaults to the phase interviewers and one hour", () => {
+    const widget = scheduleFormWidget(data, { applicationPhaseId: "ap-1" });
 
     expect(widget.prefill).toEqual({
-      guideId: "g2",
-      round: 2,
       scheduledAt: "",
-      durationMinutes: 45,
+      durationMinutes: 60,
       meetingUrl: "",
-      participants: [{ userId: "u2", role: "lead" }],
+      interviewerIds: ["u1"],
     });
-    expect(widget.url).toMatch(/\/dashboard\/applications\/app-1\/interviews\/new$/);
-    expect(widget.guidesUrl).toMatch(/\/dashboard\/positions\/pos-1$/);
+    expect(widget.preparationUrl).toBeNull();
+    expect(widget.activeSessionUrl).toBeNull();
+    expect(widget.tools).toEqual({ schedule: "schedule_session" });
   });
 
-  it("keeps the proposed values and drops unknown or repeated participants", () => {
+  it("keeps only proposed interviewers that can be chosen", () => {
+    const widget = scheduleFormWidget(data, {
+      applicationPhaseId: "ap-1",
+      interviewerIds: ["u2", "unknown", "u2"],
+    });
+    expect(widget.prefill.interviewerIds).toEqual(["u2"]);
+  });
+
+  it("warns about an unprepared phase and points to an active session", () => {
     const widget = scheduleFormWidget(
-      options,
-      {
-        applicationId: "app-1",
-        guideId: "g1",
-        round: 1,
-        scheduledAt: "2026-11-25T10:00:00+01:00",
-        durationMinutes: 30,
-        participants: [
-          { userId: "u1", role: "lead" },
-          { userId: "ghost", role: "observer" },
-          { userId: "u1", role: "observer" },
-        ],
-      },
-      "u2",
+      { ...data, isPrepared: false, hasActiveSession: true, activeSessionId: "sess-1" },
+      { applicationPhaseId: "ap-1" },
     );
-
-    expect(widget.prefill).toMatchObject({
-      guideId: "g1",
-      round: 1,
-      scheduledAt: "2026-11-25T10:00:00+01:00",
-      durationMinutes: 30,
-      participants: [{ userId: "u1", role: "lead" }],
-    });
-  });
-
-  it("falls back to the first guide when the proposed one does not exist", () => {
-    const widget = scheduleFormWidget(options, { applicationId: "app-1", guideId: "nope", round: 5 }, "u1");
-    expect(widget.prefill).toMatchObject({ guideId: "g1", durationMinutes: 60 });
+    expect(widget.preparationUrl).toContain("/dashboard/positions/pos-1/phases/ph-1");
+    expect(widget.activeSessionUrl).toContain("/dashboard/sessions/sess-1");
   });
 });

@@ -19,7 +19,6 @@ export const ENABLED_WIDGETS: readonly WidgetId[] = [
   "position",
   "application-flow",
   "draft-preview",
-  "interview-prep",
   "position-form",
   "quiz-form",
   "schedule-form",
@@ -36,10 +35,9 @@ const WIDGET_TITLE: Record<WidgetId, string> = {
   position: "Posizione",
   "application-flow": "Candidatura",
   "draft-preview": "Anteprima bozza",
-  "interview-prep": "Preparazione colloquio",
   "position-form": "Nuova posizione",
   "quiz-form": "Nuovo test",
-  "schedule-form": "Nuovo colloquio",
+  "schedule-form": "Pianifica sessione",
 };
 
 export const widgetUri = (id: WidgetId) => `ui://dev-recruit/${id}.html`;

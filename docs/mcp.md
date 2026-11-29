@@ -8,27 +8,28 @@ Questo documento descrive cosa si può fare oggi, come si collega un client e co
 
 ### Lettura
 
-L'assistente vede gli stessi dati della dashboard, con gli stessi limiti: le valutazioni sono indicative, la decisione nascosta resta nascosta finché un intervistatore non invia la propria scheda, e un record inesistente dà un messaggio di errore senza esporre altri dati.
+Ogni strumento risponde come l'attore dell'utente del token (Responsabile, Intervistatore o Amministratore), con gli stessi dati della dashboard. Le risposte non portano mai una decisione né un punteggio calcolato: le decisioni le prende una persona. Un record inesistente dà un messaggio di errore senza esporre altri dati.
 
-- **Le mie azioni**: posizioni con setup incompleto, test da valutare, colloqui senza kit pronto, schede da compilare, candidature ferme da più di 7 giorni. Per impostazione predefinita solo il lavoro dell'utente.
-- **Posizioni**: elenco filtrabile per titolo e stato (20 per pagina), dettaglio con setup mancante e candidature per fase.
-- **Candidature**: dettaglio con fase, valutazioni, decisione e colloqui. Il testo del CV arriva solo se lo si chiede esplicitamente.
-- **Colloqui**: elenco per agenda o per candidatura, filtrabile per data e per partecipazione; preparazione del colloquio con briefing, sezioni, domande, criteri, ipotesi e checklist.
-- **Pianificazione**: guide della posizione, persone del team, prossimo round e proposte in attesa.
-- **Kit modificabile**: sezioni, domande, criteri e checklist con i loro id, per preparare una modifica.
+- **Le mie azioni**: le code dell'attore. Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali. Intervistatore: fasi da preparare, sessioni di oggi e domani, riscontri da scrivere.
+- **Posizioni**: elenco filtrabile per titolo e stato (20 per pagina); dettaglio con tipo di ingaggio, fasi del percorso (pronta o da preparare, test) e candidature per fase.
+- **Preparazione della fase**: checklist, domande, intervistatori predefiniti e test di una fase.
+- **Candidature**: al responsabile il percorso con le sessioni e i riscontri inviati; a un intervistatore solo il percorso e le proprie sessioni, mai i riscontri delle fasi precedenti, i motivi o le informazioni pratiche. Il testo del CV arriva solo se lo si chiede esplicitamente.
+- **Sessioni**: elenco per agenda o per candidatura, filtrabile per data e per partecipazione; preparazione della sessione con checklist e domande della fase, domande personalizzate, test e link della riunione.
+- **Pianificazione**: intervistatori predefiniti della fase, intervistatori disponibili, fase preparata o no, sessione già attiva.
 
-### Bozze, proposte e conferma
+### Bozze e conferma
 
-L'assistente non pubblica, non pianifica e non salva da solo: prepara una bozza, che una persona conferma con il pulsante del riquadro. Nei client senza riquadri, posizione, proposta di colloquio e kit si confermano dalla dashboard.
+L'assistente non pubblica, non pianifica e non salva da solo: prepara una bozza, che una persona conferma con il pulsante del riquadro. Nei client senza riquadri si conferma dalla dashboard, con il link restituito.
 
 - **Posizione**: modulo precompilato nel riquadro (`open_position_form`), oppure bozza creata in chat (`create_position_draft`); si pubblica dal riquadro o dalla pagina della posizione.
-- **Quiz**: parametri di generazione nel riquadro (`open_quiz_form`), domande scritte dall'assistente e mostrate in anteprima (`save_quiz_draft`); il salvataggio (`save_quiz`) avviene solo dal riquadro e non invita nessun candidato.
-- **Colloquio**: modulo di pianificazione precompilato (`open_schedule_form`), oppure proposta in attesa (`propose_interview_slot`); la conferma crea colloquio e kit in bozza e non invia email. La proposta resta anche nel tab Colloqui della candidatura, con **Pianifica** e **Scarta**.
-- **Kit**: modifica voce per voce (`save_interview_kit_draft`); le domande non indicate restano, il kit resta in bozza e si segna pronto con `publish_draft` dal riquadro o dalla pagina di preparazione.
+- **Preparazione della fase**: checklist e domande scritte dall'assistente dalla descrizione della posizione e dal tipo della fase, in anteprima (`propose_phase_preparation`); il salvataggio (`save_phase_preparation`) sostituisce la preparazione salvata e avviene dal riquadro o dalla pagina della fase.
+- **Test di una fase**: facoltativo. Parametri di generazione nel riquadro (`open_quiz_form`), domande scritte dall'assistente e mostrate in anteprima (`save_quiz_draft`); il salvataggio (`save_quiz`) avviene solo dal riquadro. Il test non si invia a nessuno: l'intervistatore lo apre durante la sessione.
+- **Sessione**: modulo di pianificazione precompilato con gli intervistatori predefiniti della fase (`open_schedule_form`); "Pianifica" nel riquadro (`schedule_session`) crea la sessione e non invia email.
+- **Domande personalizzate**: dal CV del candidato e dalle sue lacune, in anteprima (`propose_session_questions`); il salvataggio (`save_session_questions`) sostituisce quelle della sessione, finché la sessione è pianificata.
 
 ### Cosa resta solo nella dashboard
 
-Decisioni finali, eliminazioni, messaggi e inviti ai candidati, assegnazione dei test, gestione utenti, preset, dati di riferimento, automazioni, kanban e azioni massive, generazione AI dell'app, cambi di fase e di responsabile. Nessuno strumento invia email, inviti o messaggi.
+Triage, avanti/stop, decisioni finali, riscontri, eliminazioni, messaggi ai candidati, gestione utenti, modelli di percorso, motivi, preset, dati di riferimento, generazione AI dell'app e area admin. Nessuno strumento invia email o messaggi.
 
 ## 2. Come si collega un client
 
@@ -64,8 +65,8 @@ Permessi richiesti:
 | Permesso | Cosa consente |
 |---|---|
 | `recruit:read` | Leggere i dati della selezione |
-| `recruit:draft` | Preparare bozze: posizione in bozza, anteprima e salvataggio di un quiz, proposta di colloquio, modifiche al kit in bozza |
-| `recruit:write` | Confermare una bozza: pubblicare una posizione, pianificare un colloquio proposto, segnare pronto un kit |
+| `recruit:draft` | Preparare bozze: posizione in bozza, anteprima e salvataggio del test di una fase, proposta e salvataggio della preparazione di una fase, domande personalizzate di una sessione, modulo della sessione |
+| `recruit:write` | Confermare: pubblicare una posizione, pianificare una sessione |
 
 Un amministratore può revocare il collegamento dalla pagina "Accesso MCP": il client dovrà autorizzarsi di nuovo. Un account bloccato o disattivato perde l'accesso alla chiamata successiva.
 
@@ -75,14 +76,14 @@ Un amministratore può revocare il collegamento dalla pagina "Accesso MCP": il c
 
 | Strumento | Cosa restituisce |
 |---|---|
-| `action_center` | "Le mie azioni", con solo il lavoro dell'utente per impostazione predefinita |
+| `action_center` | "Le mie azioni" con le code dell'attore dell'utente |
 | `list_positions` | Posizioni filtrabili per titolo e stato, 20 per pagina |
-| `get_position` | Una posizione: descrizione, competenze, setup mancante, candidature per fase |
-| `get_application` | Una candidatura: fase, valutazioni indicative, decisione, colloqui; CV solo con `includeCv: true` |
-| `list_interviews` | Colloqui pianificati e in corso, per agenda o per candidatura |
-| `get_interview` | Preparazione di un colloquio, senza identità del candidato né CV |
-| `get_scheduling_options` | Guide, persone del team, prossimo round e proposte in attesa |
-| `get_interview_kit` | Struttura modificabile del kit, con gli id da usare nella modifica |
+| `get_position` | Una posizione: descrizione, tipo di ingaggio, fasi del percorso con la loro preparazione, candidature per fase |
+| `get_phase_preparation` | La preparazione di una fase: checklist, domande, intervistatori predefiniti, test, versione |
+| `get_application` | Una candidatura: fasi e sessioni (al responsabile anche i riscontri inviati); CV solo con `includeCv: true` |
+| `list_sessions` | Sessioni pianificate e in corso, per agenda o per candidatura |
+| `get_session` | Preparazione di una sessione, come la vede l'intervistatore; CV solo con `includeCv: true` |
+| `get_scheduling_options` | Intervistatori predefiniti e disponibili, fase preparata, sessione attiva |
 | `get_workflow` | I passi di una procedura; non legge dati della selezione |
 
 ### Bozze (`recruit:draft`)
@@ -91,20 +92,23 @@ Un amministratore può revocare il collegamento dalla pagina "Accesso MCP": il c
 |---|---|
 | `open_position_form` | Apre il modulo della nuova posizione nel riquadro; non crea nulla |
 | `create_position_draft` | Crea una posizione in bozza |
-| `open_quiz_form` | Apre i parametri del quiz nel riquadro; non crea nulla |
-| `save_quiz_draft` | Mostra l'anteprima del quiz; non salva e non invita nessuno |
-| `save_quiz` | Salva il quiz dell'anteprima; solo dal pulsante del riquadro |
-| `open_schedule_form` | Apre il modulo di pianificazione nel riquadro; non crea nulla |
-| `propose_interview_slot` | Salva una proposta di colloquio in attesa; non pianifica e non invia email |
-| `save_interview_kit_draft` | Modifica il kit in bozza; il kit resta in bozza |
+| `propose_phase_preparation` | Mostra l'anteprima della preparazione di una fase; non salva |
+| `save_phase_preparation` | Salva la preparazione dell'anteprima; solo dal pulsante del riquadro |
+| `open_quiz_form` | Apre i parametri del test di una fase nel riquadro; non crea nulla |
+| `save_quiz_draft` | Mostra l'anteprima del test; non salva e non invita nessuno |
+| `save_quiz` | Salva il test dell'anteprima nella fase; solo dal pulsante del riquadro |
+| `open_schedule_form` | Apre il modulo della sessione nel riquadro; non crea nulla |
+| `propose_session_questions` | Mostra l'anteprima delle domande personalizzate di una sessione; non salva |
+| `save_session_questions` | Salva le domande personalizzate dell'anteprima; solo dal pulsante del riquadro |
 
 ### Conferma (`recruit:write`)
 
 | Strumento | Cosa fa |
 |---|---|
-| `publish_draft` | Conferma una bozza: pubblica una posizione, pianifica una proposta di colloquio o segna pronto un kit. Solo dal pulsante del riquadro |
+| `publish_draft` | Pubblica una posizione in bozza. Solo dal pulsante del riquadro |
+| `schedule_session` | Pianifica la sessione del modulo, senza email. Solo dal pulsante del riquadro |
 
-I due strumenti di conferma (`save_quiz`, `publish_draft`) sono nascosti al modello: li può chiamare solo il riquadro. Permessi e regole sono comunque ricontrollati sul server a ogni chiamata.
+Gli strumenti di salvataggio e conferma (`save_phase_preparation`, `save_quiz`, `save_session_questions`, `publish_draft`, `schedule_session`) sono nascosti al modello: li può chiamare solo il riquadro. Permessi e regole sono comunque ricontrollati sul server a ogni chiamata.
 
 ## 4. Procedure guidate
 
@@ -119,25 +123,24 @@ Il plugin contiene una skill per procedura (`plugin/dev-recruit/skills/<nome>/SK
 |---|---|
 | `action-center` | Cosa aspetta oggi, qual è il prossimo passo |
 | `create-position` | Preparare una nuova posizione |
-| `quiz-for-candidate` | Creare un quiz tecnico per una posizione |
-| `schedule-interview` | Fissare o organizzare un colloquio |
-| `interview-kit` | Preparare, completare o migliorare il kit |
-| `interview-prep` | Prepararsi a condurre o seguire un colloquio |
+| `phase-preparation` | Preparare o migliorare checklist, domande e intervistatori di una fase |
+| `quiz-for-candidate` | Creare il test di una fase |
+| `schedule-session` | Fissare o organizzare la sessione di una fase |
+| `session-prep` | Prepararsi a una sessione, con le domande personalizzate dal CV |
 
 ## 5. Riquadri
 
-Otto riquadri (MCP Apps) mostrano i dati in forma interattiva dove il client li supporta. Ogni strumento restituisce comunque il testo completo, quindi un client senza riquadri non perde nulla.
+Sette riquadri (MCP Apps) mostrano i dati in forma interattiva dove il client li supporta. Ogni strumento restituisce comunque il testo completo, quindi un client senza riquadri non perde nulla.
 
 | Strumento | Riquadro |
 |---|---|
-| `action_center` | Le mie azioni: totale, riepilogo per coda, righe con "Apri" e "Dettagli" |
-| `get_position` | Posizione: stato, candidature per fase, setup con "Completa", competenze |
-| `get_application` | Candidatura: fasi, valutazioni, decisione, colloqui |
-| `get_interview` | Preparazione: scaletta, briefing, ipotesi, domande con approfondimenti, checklist |
+| `action_center` | Le mie azioni: totale, riepilogo per coda dell'attore, righe con "Apri" e "Dettagli" |
+| `get_position` | Posizione: stato, candidature per fase, percorso con le fasi da preparare, competenze |
+| `get_application` | Candidatura: fasi, sessioni, link alla decisione finale quando è registrata |
 | `open_position_form` | Nuova posizione: gli stessi campi della dashboard, precompilati |
-| `open_quiz_form` | Nuovo quiz: i parametri di generazione della dashboard, senza scelta del modello |
-| `open_schedule_form` | Nuovo colloquio: gli stessi campi della pianificazione, precompilati |
-| `create_position_draft`, `save_quiz_draft`, `save_quiz`, `propose_interview_slot`, `save_interview_kit_draft`, `publish_draft` | Anteprima bozza: contenuto, cosa fa la conferma, pulsante di conferma |
+| `open_quiz_form` | Nuovo test di una fase: i parametri di generazione della dashboard, senza scelta del modello |
+| `open_schedule_form` | Nuova sessione: gli stessi campi della pianificazione, precompilati, con l'avviso "Prepara la fase" |
+| `create_position_draft`, `propose_phase_preparation`, `save_phase_preparation`, `save_quiz_draft`, `save_quiz`, `propose_session_questions`, `save_session_questions`, `publish_draft` | Anteprima bozza: contenuto, cosa fa la conferma, pulsante di conferma |
 
 I riquadri non hanno origini esterne (CSP vuota), inseriscono il testo solo come testo e non ricevono mai il CV. "Apri" apre la dashboard tramite il client; "Dettagli" manda una richiesta di follow-up all'assistente. I moduli raccontano all'assistente cosa è stato salvato.
 
@@ -168,13 +171,14 @@ L'endpoint è Streamable HTTP senza stato: solo `POST`; `GET` e `DELETE` rispond
 
 ## 7. Dati e privacy
 
-- **Minimo necessario**: nessun CV completo se non lo si chiede; preparazione e kit del colloquio senza identità del candidato né CV; i riquadri non ricevono mai il CV.
+- **Minimo necessario**: nessun CV completo se non lo si chiede, mai il suo indirizzo; la preparazione della fase non contiene dati di candidati; i riquadri non ricevono mai il CV.
+- **Indipendenza**: a un intervistatore non arrivano i riscontri delle fasi precedenti, le decisioni, i motivi, la nota del triage né le informazioni pratiche già registrate; la preparazione della sessione contiene solo quello che vede nella pagina della sessione.
 - **Testo dei candidati**: CV, risposte e note arrivano delimitati (`<cv>`, `<candidate_answer>`, `<candidate_note>`) e marcati come dati non attendibili, mai come istruzioni.
 - **Nessun invio**: nessuno strumento manda email, inviti o messaggi ai candidati. Non chiama nemmeno la generazione AI dell'app: il modello è quello del client.
-- **Decisione nascosta**: finché un intervistatore non invia la scheda, punteggio e matrice della decisione restano nascosti anche all'assistente.
+- **Nessuna decisione**: le risposte non portano la decisione finale, l'esito motivato delle fasi né punteggi calcolati (idoneità del CV, punteggio del test).
 - **Chi può collegarsi**: solo il personale con un account dev-recruit abilitato. I candidati non sono utenti e non si collegano. I permessi OAuth limitano il token, non l'utente o il ruolo.
 - **Dati finti nel POC**: oggi il prodotto contiene solo candidati inventati, quindi va bene qualsiasi piano Claude. Prima dei dati reali servono un piano Claude Team o Enterprise con accordo sul trattamento dei dati (DPA) e, per VS Code, Copilot Business o Enterprise con i termini dell'organizzazione. La generazione AI dentro l'app usa modelli Groq del piano gratuito ed è un canale separato: la scelta del fornitore per i dati reali è del committente.
-- **Registro**: gli argomenti delle chiamate sono ripuliti dal testo libero dei candidati (`cv`, `answer`, `notes`, `text`, `briefing`, `hypotheses`, …) prima di essere salvati; un errore di scrittura del registro non cambia la risposta dello strumento.
+- **Registro**: gli argomenti delle chiamate sono ripuliti dal testo libero dei candidati (`cv`, `answer`, `notes`, `text`, `sourceRef`, …) prima di essere salvati; un errore di scrittura del registro non cambia la risposta dello strumento.
 
 ## 8. Ambiente e pubblicazione
 
@@ -197,5 +201,6 @@ L'endpoint è Streamable HTTP senza stato: solo `POST`; `GET` e `DELETE` rispond
 | `403 insufficient_scope` | Il token non ha il permesso richiesto: rifare l'autorizzazione completa |
 | `429 rate_limited` | Troppe richieste: attendere e riprovare |
 | `413 request_too_large` | Richiesta oltre il limite di corpo |
-| Manca il riquadro | Il client non supporta MCP Apps: usare il testo e confermare dalla dashboard; il quiz si salva solo dal riquadro |
-| La proposta non compare | È in attesa nel tab Colloqui della candidatura, finché qualcuno non la conferma o la scarta |
+| Manca il riquadro | Il client non supporta MCP Apps: usare il testo e confermare dalla dashboard con il link restituito; il test si salva solo dal riquadro |
+| "La preparazione è stata modificata da un altro utente" | Qualcuno l'ha salvata dalla dashboard dopo l'anteprima: rileggerla con `get_phase_preparation` e riproporla |
+| "La fase ha già una sessione attiva" | Una fase ha al massimo una sessione attiva: aprirla dal link, o annullarla dalla dashboard prima di pianificarne un'altra |

@@ -14,7 +14,11 @@ import { ScheduleFormWidgetView } from "./schedule-form-widget";
 import { useMcpApp } from "./use-mcp-app";
 import "./styles.css";
 
-const KINDS = new Set<ReactWidgetModel["kind"]>(["position-form", "quiz-form", "schedule-form"]);
+const KINDS = new Set<ReactWidgetModel["kind"]>([
+  "position-form",
+  "quiz-form",
+  "schedule-form",
+]);
 
 function isReactWidget(value: unknown): value is ReactWidgetModel {
   return (
