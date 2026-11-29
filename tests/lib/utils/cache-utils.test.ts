@@ -1,15 +1,18 @@
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CacheTags,
   entityTag,
   invalidateApplicationPhaseCache,
+  invalidateApplicationPhaseCacheInRouteHandler,
   invalidateAssessmentCache,
   invalidateCandidateCache,
   invalidatePositionCache,
+  invalidatePhasePreparationCacheInRouteHandler,
   invalidatePositionPhaseCache,
   invalidateQuizCache,
   invalidateSessionCache,
+  invalidateSessionCacheInRouteHandler,
   invalidateSessionFeedbackCache,
 } from "@/lib/utils/cache-utils";
 
@@ -157,5 +160,77 @@ describe("application phase and session helpers", () => {
   it("expires the cascaded evaluations when an assessment is deleted", () => {
     invalidateAssessmentCache({ assessmentId: "ass-1", deleted: true });
     expect(updateTag).toHaveBeenCalledWith(CacheTags.EVALUATIONS);
+  });
+});
+
+describe("route-handler variants used by MCP tools", () => {
+  const expired = () =>
+    vi.mocked(revalidateTag).mock.calls.map(([tag, profile]) => {
+      expect(profile).toEqual({ expire: 0 });
+      return tag;
+    });
+
+  it("expires the preparation tags and paths without updateTag", () => {
+    invalidatePhasePreparationCacheInRouteHandler("pos-1", "ph-1");
+
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(expired()).toEqual([
+      CacheTags.PHASE_PREPARATIONS,
+      CacheTags.QUIZZES,
+      CacheTags.USERS,
+      CacheTags.POSITION_PHASES,
+      entityTag.positionPhase("ph-1"),
+      entityTag.position("pos-1"),
+    ]);
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard/positions/pos-1/phases/ph-1");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("expires the application phase tags and paths", () => {
+    invalidateApplicationPhaseCacheInRouteHandler({
+      applicationId: "app-1",
+      candidateId: "cand-1",
+      positionId: "pos-1",
+      applicationPhaseId: "ap-1",
+    });
+
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(expired()).toEqual([
+      CacheTags.APPLICATION_PHASES,
+      CacheTags.CANDIDATES,
+      CacheTags.POSITIONS,
+      CacheTags.POSITION_PHASES,
+      entityTag.candidate("cand-1"),
+      entityTag.position("pos-1"),
+      entityTag.applicationPhase("ap-1"),
+    ]);
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard/applications/app-1");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard/positions/pos-1");
+  });
+
+  it("expires the session tags and the session, agenda and application pages", () => {
+    invalidateSessionCacheInRouteHandler({
+      sessionId: "sess-1",
+      applicationPhaseId: "ap-1",
+      applicationId: "app-1",
+      candidateId: "cand-1",
+      positionId: "pos-1",
+    });
+
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(expired()).toEqual([
+      CacheTags.PHASE_SESSIONS,
+      CacheTags.SESSION_FEEDBACKS,
+      entityTag.phaseSession("sess-1"),
+    ]);
+    for (const path of [
+      "/dashboard/sessions/sess-1",
+      "/dashboard/sessions/sess-1/live",
+      "/dashboard/agenda",
+      "/dashboard/applications/app-1",
+      "/admin/sessions",
+    ]) {
+      expect(revalidatePath).toHaveBeenCalledWith(path);
+    }
   });
 });

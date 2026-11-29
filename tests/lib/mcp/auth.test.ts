@@ -50,6 +50,7 @@ const claims = (overrides: Record<string, unknown> = {}) => ({
 const enabledUser = {
   id: "user-1",
   role: "user",
+  actor: "interviewer",
   emailVerified: true,
   banned: false,
   mcpDisabled: false,
@@ -73,19 +74,25 @@ async function expectAuthError(promise: Promise<unknown>, code: string, message?
 }
 
 describe("requireMcpActor", () => {
-  it("returns the actor of a valid token with the role read from the database", async () => {
-    db.user.findUnique.mockResolvedValue({ ...enabledUser, role: "admin" });
+  it("returns the actor of a valid token with the role and actor read from the database", async () => {
+    db.user.findUnique.mockResolvedValue({ ...enabledUser, role: "admin", actor: "admin" });
 
     const actor = await requireMcpActor(request("Bearer token-abc"));
 
     expect(actor).toEqual({
       userId: "user-1",
       role: "admin",
+      actorType: "admin",
       clientId: "client-1",
       // offline_access is not an MCP scope
       scopes: ["recruit:read", "recruit:draft"],
       tokenId: "jti-1",
     });
+    expect(db.user.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({ actor: true }),
+      }),
+    );
     expect(verifyJwsAccessToken).toHaveBeenCalledWith(
       "token-abc",
       expect.objectContaining({
@@ -163,10 +170,16 @@ describe("requireMcpActor", () => {
   });
 });
 
+it("keeps the interviewer actor of the token user", async () => {
+  const actor = await requireMcpActor(request("Bearer token-abc"));
+  expect(actor.actorType).toBe("interviewer");
+});
+
 describe("requireScope", () => {
   const actor: McpActor = {
     userId: "u1",
     role: "user",
+    actorType: "owner",
     clientId: "c1",
     scopes: ["recruit:read"],
     tokenId: "t1",

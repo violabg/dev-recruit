@@ -23,12 +23,13 @@ export const chosenQuestionTypes = (values: QuizRequestValues) =>
 
 export function quizRequest(
   position: QuizFormWidget["position"],
+  phase: QuizFormWidget["phase"],
   values: QuizRequestValues,
   previewTool: string,
 ): string {
   const instructions = values.instructions.trim();
   return [
-    `Genera un test per la posizione "${position.title}" (${position.experienceLevel}, positionId ${position.id}) con questi parametri:`,
+    `Genera un test per la fase "${phase.name}" (${phase.type}, positionPhaseId ${phase.id}) della posizione "${position.title}" (${position.experienceLevel}) con questi parametri:`,
     `- titolo: "${values.quizTitle.trim()}"`,
     `- ${values.questionCount} domande, difficoltà ${values.difficulty}/5 (${DIFFICULTY[values.difficulty - 1] ?? "media"})`,
     `- tipi di domande: ${chosenQuestionTypes(values).join(", ")}`,
@@ -36,7 +37,7 @@ export function quizRequest(
       ? `- limite di tempo: ${values.timeLimit} minuti`
       : "- nessun limite di tempo",
     instructions && `- istruzioni: ${instructions}`,
-    `Basa le domande sulle competenze della posizione${position.skills.length ? ` (${position.skills.join(", ")})` : ""} e sui criteri della posizione (get_position).`,
+    `Basa le domande sulle competenze della posizione${position.skills.length ? ` (${position.skills.join(", ")})` : ""} e sulla checklist della fase (get_phase_preparation).`,
     `Poi mostrami l'anteprima con ${previewTool} (timeLimit ${values.enableTimeLimit ? values.timeLimit : "null"}): la salvo io dal riquadro.`,
   ]
     .filter(Boolean)

@@ -1,11 +1,11 @@
 # Fase 6 — Attori e percorso a fasi
 
 **Data:** 28 novembre 2026
-**Stato:** flusso e decisioni (§7) chiusi; knowledge e `CONTEXT.md` allineati alla Fase 6 (§8 passo 1 fatto). Il passo 2 (identità POC e aree) è fatto il 28 novembre 2026. Il passo 3 (Posizione e percorso) è implementato il 28 novembre 2026. I passi 4 (Candidatura), 5 (Sessione di fase), 6 (Decisioni) e 7 (Le mie azioni e pulizia) sono implementati il 28 novembre 2026 in un unico job di design. Il 29 novembre 2026 una revisione UX ha riordinato pagina della posizione, sidebar e sessione (§8, nota "Revisione UX"). Prossimo passo: §8 passo 8 (MCP).
+**Stato:** flusso e decisioni (§7) chiusi; knowledge e `CONTEXT.md` allineati alla Fase 6 (§8 passo 1 fatto). Il passo 2 (identità POC e aree) è fatto il 28 novembre 2026. Il passo 3 (Posizione e percorso) è implementato il 28 novembre 2026. I passi 4 (Candidatura), 5 (Sessione di fase), 6 (Decisioni) e 7 (Le mie azioni e pulizia) sono implementati il 28 novembre 2026 in un unico job di design. Il 29 novembre 2026 una revisione UX ha riordinato pagina della posizione, sidebar e sessione (§8, nota "Revisione UX"). Il passo 8 (MCP) è implementato il 29 novembre 2026. Prossimo passo: §8 passo 9 (Guida).
 
 Ripensa l'app partendo dagli attori, non dalle funzioni AI. Le funzioni AI esistenti possono restare, ma non sono il centro del flusso. Obiettivo: un POC semplice da mostrare, con login sempre richiesto e senza permessi reali: il flag POC aggiunge solo il selettore dell'attore.
 
-Fuori da questa fase: la guida in-app `/guida` (sessione separata, dopo l'implementazione) e il server MCP (allineamento in coda, §8 passo 8).
+Fuori da questa fase: la guida in-app `/guida` (sessione separata, dopo l'implementazione).
 
 ---
 
@@ -222,7 +222,7 @@ Branch da `main` aggiornato, `DATABASE_URL` sul ramo Neon `development`. Validaz
 | 5 | Sessione di fase | Pianificazione con panel, pagina dell'intervistatore senza fasi precedenti, checklist live, link del test durante la call, riscontri per intervistatore e indipendenza nel panel | `orchestrator` `DESIGN` (fatto) |
 | 6 | Decisioni | Avanti/stop del responsabile per fase, decisione finale interna/esterna, esiti nuovi | `orchestrator` `DESIGN` (fatto) |
 | 7 | Le mie azioni e pulizia | Code nuove per responsabile e intervistatore; rimozione di scorecard, matrice, test inviato da solo, tracce e preparazioni dei colloqui, con le migrazioni | `orchestrator` `DESIGN` (fatto) |
-| 8 | MCP | Allinea tool, istruzioni e widget di `lib/mcp` al nuovo flusso | `orchestrator` `DESIGN` |
+| 8 | MCP | Allinea tool, istruzioni e widget di `lib/mcp` al nuovo flusso | `orchestrator` `FAST_IMPLEMENTATION` (fatto) |
 | 9 | Guida | Riscrive `/guida` e `docs/guida-poc.md` sul nuovo flusso (`docs/guida-poc.md` cita ancora la Fase 5) | sessione separata |
 | 10 | Verifica finale della knowledge | Riallinea knowledge e `CONTEXT.md` al codice reale; toglie l'avviso di §6.3 | `knowledge-builder` |
 
@@ -232,6 +232,7 @@ Branch da `main` aggiornato, `DATABASE_URL` sul ramo Neon `development`. Validaz
 - Passo 2: l'area admin ha gli elenchi di utenti, posizioni, modelli di percorso, candidati, candidature, sessioni, riscontri, decisioni, test, domande e motivi; il login resta obbligatorio e il flag POC aggiunge solo il selettore dell'attore; sessioni e riscontri mostrano per ora i dati di oggi e il passo 5 li riallinea alle sessioni di fase; le fasi della posizione entrano nell'elenco delle posizioni al passo 3. Il seed crea utenti, motivi e modelli di percorso; i passi 3–6 lo estendono fino allo scenario demo completo (§7.1).
 - Passo 3: i punti aperti chiusi in questo design sono le decisioni da D1 a D21 del job di design `fase6-passo3-posizione-percorso`; le lacune note sono elencate nella panoramica del design.
 - Passi 4–7: i punti aperti chiusi sono le decisioni da D1 a D29 del job di design `fase6-passi4-7`; l'MCP espone per ora solo i tool di lettura e di bozza ancora coerenti (il passo 8 lo riallinea); la mappa della guida punta ancora a "Test inviati", che il passo 9 riscrive.
+- Passo 8 (29 novembre 2026, job `fase6-passo8-mcp`): ogni strumento MCP risponde come l'attore dell'utente del token (`User.actor`), senza selettore POC; un intervistatore riceve le proprie code e solo il materiale che l'indipendenza consente. Le risposte non portano decisione finale né punteggi. Strumenti nuovi: `get_phase_preparation`, `get_scheduling_options`, `propose_phase_preparation`/`save_phase_preparation`, `open_schedule_form`/`schedule_session`, `propose_session_questions`/`save_session_questions`; `list_interviews` e `get_interview` diventano `list_sessions` e `get_session`; il test si crea per una fase (`positionPhaseId`). Procedure nuove: `phase-preparation`, `schedule-session`, `session-prep` (le skill del plugin si rigenerano con `pnpm build:plugin-skills`). Le conferme sono strumenti nascosti al modello, chiamati solo dal pulsante del riquadro.
 - Revisione UX (29 novembre 2026), dopo i passi 2–7: ogni passo deve essere evidente e modificabile dove è mostrato.
   - Pagina della posizione con il percorso prima di tutto (§4, Responsabile 3).
   - Regola "pronta" della fase (§2.1).

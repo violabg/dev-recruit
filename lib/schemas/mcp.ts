@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { baseSchemas } from "./base";
+import { phasePreparationProposalSchema } from "./phase-preparation";
 import { positionFormSchema } from "./position";
 import { quizEditorSchema } from "./quiz";
 
@@ -7,12 +8,8 @@ import { quizEditorSchema } from "./quiz";
 // MCP TOOL INPUTS (read tools)
 // ====================
 
-export const actionCenterInputSchema = z.object({
-  mineOnly: z
-    .boolean()
-    .default(true)
-    .describe("true: solo il lavoro dell'utente. false solo se l'utente chiede il lavoro di tutti."),
-});
+/** "Le mie azioni" of the token user, as their own actor: no argument */
+export const actionCenterInputSchema = z.object({});
 
 export const listPositionsInputSchema = z.object({
   search: z.string().max(100, "Ricerca di al massimo 100 caratteri").optional(),
@@ -26,12 +23,18 @@ export const getPositionInputSchema = z.object({
 
 export const getApplicationInputSchema = z.object({
   applicationId: baseSchemas.id,
-  includeCv: z.boolean().default(false),
+  includeCv: z
+    .boolean()
+    .default(false)
+    .describe("true solo se l'utente chiede esplicitamente il testo del CV."),
 });
 
-export const listInterviewsInputSchema = z.object({
+export const listSessionsInputSchema = z.object({
   applicationId: baseSchemas.id.optional(),
-  mineOnly: z.boolean().default(false),
+  mineOnly: z
+    .boolean()
+    .default(false)
+    .describe("true: solo le sessioni in cui l'utente è intervistatore."),
   from: z.iso
     .datetime({ offset: true, message: "Data di inizio non valida" })
     .optional(),
@@ -40,8 +43,22 @@ export const listInterviewsInputSchema = z.object({
     .optional(),
 });
 
-export const getInterviewInputSchema = z.object({
-  interviewId: baseSchemas.id,
+export const getSessionInputSchema = z.object({
+  sessionId: baseSchemas.id,
+  includeCv: z
+    .boolean()
+    .default(false)
+    .describe(
+      "true per leggere il testo del CV, per esempio per proporre le domande personalizzate.",
+    ),
+});
+
+export const getPhasePreparationInputSchema = z.object({
+  positionPhaseId: baseSchemas.id,
+});
+
+export const getSchedulingOptionsInputSchema = z.object({
+  applicationPhaseId: baseSchemas.id,
 });
 
 // ====================
@@ -98,8 +115,11 @@ export const openPositionFormInputSchema = z.object({
  */
 const QUIZ_TIME_LIMIT_HINT = "Minuti; null senza limite.";
 
+const PHASE_TEST_HINT =
+  "La fase che riceve il test (get_position: fasi del percorso). Il test è facoltativo e ogni fase ne ha al massimo uno.";
+
 export const openQuizFormInputSchema = z.object({
-  positionId: baseSchemas.id,
+  positionPhaseId: baseSchemas.id.describe(PHASE_TEST_HINT),
   quizTitle: z.string().max(200, "Titolo di al massimo 200 caratteri").optional(),
   instructions: baseSchemas.instructions,
   questionCount: z.int().min(3).max(20).optional(),
@@ -117,13 +137,13 @@ export const openQuizFormInputSchema = z.object({
     .describe(QUIZ_TIME_LIMIT_HINT),
 });
 
-/** A new quiz of a position: same fields as the quiz editor */
+/** A new test of a position phase: same fields as the quiz editor */
 export const quizDraftInputSchema = quizEditorSchema.extend({
-  positionId: baseSchemas.id,
+  positionPhaseId: baseSchemas.id.describe(PHASE_TEST_HINT),
   timeLimit: quizEditorSchema.shape.timeLimit.describe(QUIZ_TIME_LIMIT_HINT),
   questions: quizEditorSchema.shape.questions.describe(
     [
-      "Domande sulle competenze della posizione, al livello richiesto, senza riferimenti a candidati reali. Campi per tipo:",
+      "Domande sulle competenze della posizione e sul tipo della fase, al livello richiesto, senza riferimenti a candidati reali. Campi per tipo:",
       "- multiple_choice: question, options (almeno 4, ognuna di almeno 3 caratteri), correctAnswer (indice da 0 a 3), explanation facoltativa;",
       "- open_question: question, sampleAnswer, keywords facoltative;",
       "- code_snippet: question, codeSnippet, sampleSolution, language;",
@@ -132,12 +152,48 @@ export const quizDraftInputSchema = quizEditorSchema.extend({
   ),
 });
 
-/** The confirmed step of a draft: open a position, schedule a proposal, mark a kit ready */
+/** The confirmed step of a draft: open a position in draft status */
 export const publishDraftInputSchema = z.object({
-  kind: z.enum(["position", "proposal", "kit"], {
-    error: "Tipo di bozza non valido",
-  }),
+  kind: z.enum(["position"], { error: "Tipo di bozza non valido" }),
   id: baseSchemas.id,
+});
+
+/**
+ * The checklist and the questions the assistant proposes for a phase: the
+ * whole list, which replaces the saved one when a person confirms it. The
+ * preparation is shared by every candidate of the phase: nothing taken from
+ * a candidate.
+ */
+export const phasePreparationDraftInputSchema = z.object({
+  positionPhaseId: baseSchemas.id,
+  items: phasePreparationProposalSchema.shape.items.describe(
+    "L'elenco completo della preparazione: le voci da tenere e quelle nuove, in ordine. kind checklist = cosa verificare nella sessione, question = domanda da fare. Solo dalla descrizione della posizione e dal tipo della fase, mai da un candidato.",
+  ),
+  interviewerIds: z
+    .array(baseSchemas.id)
+    .max(10, "Al massimo 10 intervistatori")
+    .optional()
+    .describe(
+      "Intervistatori predefiniti della fase (get_scheduling_options o get_phase_preparation). Se manca restano quelli salvati.",
+    ),
+});
+
+/**
+ * What the assistant already knows of a session to schedule, to prefill the
+ * scheduling form widget: every field optional except the phase of the
+ * application (the form validates on confirm).
+ */
+export const openScheduleFormInputSchema = z.object({
+  applicationPhaseId: baseSchemas.id.describe(
+    "La fase della candidatura da pianificare (get_application).",
+  ),
+  scheduledAt: z.iso
+    .datetime({ offset: true, message: "Data e ora non valide" })
+    .optional()
+    .describe("Data e ora con fuso orario, per esempio 2026-12-01T10:00:00+01:00."),
+  durationMinutes: z.int().min(10).max(480).optional(),
+  meetingUrl: z.url({ message: "Link della riunione non valido" }).optional(),
+  interviewerIds: z.array(baseSchemas.id).max(10).optional(),
 });
 
 // ====================
@@ -161,8 +217,12 @@ export type ActionCenterInput = z.infer<typeof actionCenterInputSchema>;
 export type ListPositionsInput = z.infer<typeof listPositionsInputSchema>;
 export type GetPositionInput = z.infer<typeof getPositionInputSchema>;
 export type GetApplicationInput = z.infer<typeof getApplicationInputSchema>;
-export type ListInterviewsInput = z.infer<typeof listInterviewsInputSchema>;
-export type GetInterviewInput = z.infer<typeof getInterviewInputSchema>;
+export type ListSessionsInput = z.infer<typeof listSessionsInputSchema>;
+export type GetSessionInput = z.infer<typeof getSessionInputSchema>;
+export type GetPhasePreparationInput = z.infer<typeof getPhasePreparationInputSchema>;
+export type GetSchedulingOptionsInput = z.infer<typeof getSchedulingOptionsInputSchema>;
+export type PhasePreparationDraftInput = z.infer<typeof phasePreparationDraftInputSchema>;
+export type OpenScheduleFormInput = z.infer<typeof openScheduleFormInputSchema>;
 export type QuizDraftInput = z.infer<typeof quizDraftInputSchema>;
 export type OpenPositionFormInput = z.infer<typeof openPositionFormInputSchema>;
 export type OpenQuizFormInput = z.infer<typeof openQuizFormInputSchema>;

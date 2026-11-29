@@ -65,7 +65,8 @@ const QUEUE_ANCHOR: Record<QueueKey, string> = {
 
 export const QUEUE_KEYS = Object.keys(QUEUE_TITLES) as QueueKey[];
 
-function queuesForActor(actor: ActorType): readonly QueueKey[] {
+/** The queues of an actor, in board order (shared with the MCP widget) */
+export function queuesForActor(actor: ActorType): readonly QueueKey[] {
   return actor === "interviewer" ? INTERVIEWER_QUEUES : OWNER_QUEUES;
 }
 

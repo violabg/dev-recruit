@@ -1020,8 +1020,9 @@ export interface ActionCenterForUser {
 }
 
 /**
- * Phases a default interviewer has to prepare: the phase preparation has no
- * item, or the phase has no test. Not cached: it depends on the user.
+ * Phases a default interviewer has to prepare: the same `isPhasePrepared` rule
+ * as the board. The test is optional and never makes a phase unprepared. Not
+ * cached: it depends on the user.
  */
 export async function getInterviewerPhasesToPrepare(
   userId: string,
@@ -1035,17 +1036,12 @@ export async function getInterviewerPhasesToPrepare(
       id: true,
       name: true,
       position: { select: { id: true, title: true, ownerId: true } },
-      preparation: { select: { items: { take: 1, select: { id: true } } } },
-      quizzes: { take: 1, select: { id: true } },
+      preparation: preparationReadinessSelect,
     },
   });
 
   return phases
-    .filter(
-      (phase) =>
-        (phase.preparation?.items.length ?? 0) === 0 ||
-        phase.quizzes.length === 0,
-    )
+    .filter((phase) => !isPhasePrepared(phase.preparation))
     .map((phase) => ({
       positionId: phase.position.id,
       positionPhaseId: phase.id,

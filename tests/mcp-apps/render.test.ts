@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type {
   ActionCenterWidget,
+  ApplicationFlowWidget,
   DraftPreviewWidget,
 } from "@/lib/mcp/widgets/types";
 import {
@@ -19,7 +20,7 @@ const actions = (): WidgetActions => ({
 const actionCenter: ActionCenterWidget = {
   kind: "action-center",
   title: "Le mie azioni",
-  mineOnly: false,
+  actorLabel: "Responsabile",
   queues: [
     {
       key: "triage",
@@ -75,6 +76,7 @@ describe("isWidgetModel", () => {
         skills: [],
         softSkills: [],
         pipeline: [],
+        phases: [],
         closedCount: 0,
         applications: [],
         url: "",
@@ -82,8 +84,9 @@ describe("isWidgetModel", () => {
     ).toBe(true);
   });
 
-  it("refuses a removed or unknown kind", () => {
+  it("refuses a removed kind and the React widgets", () => {
     expect(isWidgetModel({ kind: "interview-prep" })).toBe(false);
+    // The scheduling form is drawn by the React bundle
     expect(isWidgetModel({ kind: "schedule-form" })).toBe(false);
     expect(isWidgetModel(null)).toBe(false);
     expect(isWidgetModel("action-center")).toBe(false);
@@ -97,6 +100,29 @@ describe("renderWidget", () => {
     expect(element.textContent).toContain("CV da valutare");
     expect(element.textContent).toContain("Elena Ricci");
     expect(element.textContent).toContain("A posto: riscontri da scrivere.");
+  });
+
+  it("names the actor in the action center band", () => {
+    expect(renderWidget(actionCenter, actions()).textContent).toContain("Responsabile");
+  });
+
+  it("links the final decision without showing it", () => {
+    const flow: ApplicationFlowWidget = {
+      kind: "application-flow",
+      candidateName: "Elena Ricci",
+      positionTitle: "Backend",
+      doNotContact: false,
+      stage: { label: "Assunto", tone: "done" },
+      stageSince: "lunedì 30 novembre 2026, 10:00",
+      owner: "Anna Conti",
+      track: [],
+      decisionUrl: "https://app.example.com/dashboard/applications/app-1/decision",
+      sessions: [],
+      url: "https://app.example.com/dashboard/applications/app-1",
+    };
+    const element = renderWidget(flow, actions());
+    expect(element.textContent).toContain("La decisione finale è registrata: si legge nella dashboard.");
+    expect(element.textContent).toContain("Apri la decisione");
   });
 
   it("renders the draft with its confirm button", () => {

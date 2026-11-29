@@ -194,7 +194,7 @@ function actionCenter(model: ActionCenterWidget, actions: WidgetActions) {
     "div",
     { class: "widget" },
     band(
-      model.mineOnly ? "Solo le mie" : "Tutto il team",
+      model.actorLabel,
       model.title,
       h("span", { class: "total" }, total === 1 ? "1 azione" : `${total} azioni`),
       h(
@@ -264,6 +264,11 @@ function position(model: PositionWidget, actions: WidgetActions) {
         model.closedCount > 0 &&
           h("p", { class: "note" }, `Chiuse: ${model.closedCount}`),
       ),
+      section(
+        "Percorso",
+        model.phases.length,
+        rows(model.phases, actions, "Nessuna fase", model.url),
+      ),
       (model.skills.length > 0 || model.softSkills.length > 0) &&
         section(
           "Competenze",
@@ -301,15 +306,15 @@ function applicationFlow(model: ApplicationFlowWidget, actions: WidgetActions) {
     h(
       "main",
       { class: "body" },
-      model.decision &&
+      model.decisionUrl &&
         section(
-          "Decisione",
+          "Decisione finale",
           null,
-          h("p", null, model.decision.outcome),
+          h("p", null, "La decisione finale è registrata: si legge nella dashboard."),
           h(
             "div",
             { class: "row-actions" },
-            openButton(actions, model.decision.url, "Apri la decisione"),
+            openButton(actions, model.decisionUrl, "Apri la decisione"),
           ),
         ),
       section(

@@ -324,6 +324,26 @@ export function invalidatePhasePreparationCache(
   revalidatePath("/dashboard");
 }
 
+/**
+ * Same tags and paths as invalidatePhasePreparationCache, from Route
+ * Handlers (MCP tools included).
+ */
+export function invalidatePhasePreparationCacheInRouteHandler(
+  positionId: string,
+  phaseId: string,
+) {
+  revalidateTag(CacheTags.PHASE_PREPARATIONS, { expire: 0 });
+  revalidateTag(CacheTags.QUIZZES, { expire: 0 });
+  revalidateTag(CacheTags.USERS, { expire: 0 });
+  revalidateTag(CacheTags.POSITION_PHASES, { expire: 0 });
+  revalidateTag(entityTag.positionPhase(phaseId), { expire: 0 });
+  revalidateTag(entityTag.position(positionId), { expire: 0 });
+
+  revalidatePath(`/dashboard/positions/${positionId}/phases/${phaseId}`);
+  revalidatePath(`/dashboard/positions/${positionId}`);
+  revalidatePath("/dashboard");
+}
+
 // ============================================================================
 // Application Phase Cache Invalidation
 // ============================================================================
@@ -360,6 +380,39 @@ export function invalidateApplicationPhaseCache(options: {
   revalidatePath("/dashboard");
 }
 
+/**
+ * Same tags and paths as invalidateApplicationPhaseCache, from Route
+ * Handlers (MCP tools included).
+ */
+export function invalidateApplicationPhaseCacheInRouteHandler(options: {
+  applicationId: string;
+  candidateId: string;
+  positionId: string;
+  applicationPhaseId?: string;
+  phaseIds?: string[];
+}) {
+  revalidateTag(CacheTags.APPLICATION_PHASES, { expire: 0 });
+  revalidateTag(CacheTags.CANDIDATES, { expire: 0 });
+  revalidateTag(CacheTags.POSITIONS, { expire: 0 });
+  revalidateTag(CacheTags.POSITION_PHASES, { expire: 0 });
+  revalidateTag(entityTag.candidate(options.candidateId), { expire: 0 });
+  revalidateTag(entityTag.position(options.positionId), { expire: 0 });
+
+  if (options.applicationPhaseId) {
+    revalidateTag(entityTag.applicationPhase(options.applicationPhaseId), {
+      expire: 0,
+    });
+  }
+
+  for (const phaseId of options.phaseIds ?? []) {
+    revalidateTag(entityTag.applicationPhase(phaseId), { expire: 0 });
+  }
+
+  revalidatePath(`/dashboard/applications/${options.applicationId}`);
+  revalidatePath(`/dashboard/positions/${options.positionId}`);
+  revalidatePath("/dashboard");
+}
+
 // ============================================================================
 // Session Cache Invalidation
 // ============================================================================
@@ -387,6 +440,33 @@ export function invalidateSessionCache(options: {
 
   if (options.sessionId) {
     updateTag(entityTag.phaseSession(options.sessionId));
+    revalidatePath(`/dashboard/sessions/${options.sessionId}`);
+    revalidatePath(`/dashboard/sessions/${options.sessionId}/live`);
+    revalidatePath(`/dashboard/sessions/${options.sessionId}/feedback`);
+  }
+
+  revalidatePath("/dashboard/agenda");
+  revalidatePath(`/dashboard/applications/${options.applicationId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/admin/sessions");
+}
+
+/**
+ * Same tags and paths as invalidateSessionCache (no deletion: MCP never
+ * deletes a session), from Route Handlers (MCP tools included).
+ */
+export function invalidateSessionCacheInRouteHandler(options: {
+  sessionId?: string;
+  applicationPhaseId: string;
+  applicationId: string;
+  candidateId: string;
+  positionId: string;
+}) {
+  revalidateTag(CacheTags.PHASE_SESSIONS, { expire: 0 });
+  revalidateTag(CacheTags.SESSION_FEEDBACKS, { expire: 0 });
+
+  if (options.sessionId) {
+    revalidateTag(entityTag.phaseSession(options.sessionId), { expire: 0 });
     revalidatePath(`/dashboard/sessions/${options.sessionId}`);
     revalidatePath(`/dashboard/sessions/${options.sessionId}/live`);
     revalidatePath(`/dashboard/sessions/${options.sessionId}/feedback`);

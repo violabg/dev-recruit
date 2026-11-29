@@ -11,9 +11,12 @@ import packageJson from "@/package.json";
 import { logger } from "@/lib/services/logger";
 import { UserError } from "@/lib/services/user-error";
 import {
+  invalidateApplicationPhaseCacheInRouteHandler,
   invalidateCandidateCacheInRouteHandler,
+  invalidatePhasePreparationCacheInRouteHandler,
   invalidatePositionCacheInRouteHandler,
   invalidateQuizCacheInRouteHandler,
+  invalidateSessionCacheInRouteHandler,
 } from "@/lib/utils/cache-utils";
 import { recordMcpAudit, type McpAuditStatus } from "./audit";
 import { McpAuthError, requireMcpActor, requireScope, type McpActor } from "./auth";
@@ -50,7 +53,8 @@ type ToolCallResult = {
 // TOOL WRAPPER
 // ====================
 
-function applyInvalidation(request: InvalidationRequest): void {
+/** Applies one cache refresh of a tool result with the route-handler helpers */
+export function applyInvalidation(request: InvalidationRequest): void {
   switch (request.kind) {
     case "position":
       invalidatePositionCacheInRouteHandler(request.positionId);
@@ -66,6 +70,29 @@ function applyInvalidation(request: InvalidationRequest): void {
         candidateId: request.candidateId,
         positionId: request.positionId,
         applicationId: request.applicationId,
+      });
+      break;
+    case "phase_preparation":
+      invalidatePhasePreparationCacheInRouteHandler(
+        request.positionId,
+        request.positionPhaseId,
+      );
+      break;
+    case "application_phase":
+      invalidateApplicationPhaseCacheInRouteHandler({
+        applicationId: request.applicationId,
+        candidateId: request.candidateId,
+        positionId: request.positionId,
+        applicationPhaseId: request.applicationPhaseId,
+      });
+      break;
+    case "session":
+      invalidateSessionCacheInRouteHandler({
+        sessionId: request.sessionId,
+        applicationPhaseId: request.applicationPhaseId,
+        applicationId: request.applicationId,
+        candidateId: request.candidateId,
+        positionId: request.positionId,
       });
       break;
   }

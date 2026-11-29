@@ -3,10 +3,11 @@ import { quizFormWidget } from "@/lib/mcp/widgets/quiz-form";
 import { chosenQuestionTypes, quizRequest } from "@/lib/mcp/widgets/quiz-request";
 
 const position = { id: "pos-1", title: "Frontend", experienceLevel: "Senior", skills: ["React", "CSS"] };
+const phase = { id: "ph-1", name: "Tecnico", type: "Tecnico" };
 
 describe("quizFormWidget", () => {
   it("starts from the dashboard defaults of the position", () => {
-    const widget = quizFormWidget(position, { positionId: "pos-1" });
+    const widget = quizFormWidget(position, phase, { positionPhaseId: "ph-1" });
 
     expect(widget.prefill).toEqual({
       quizTitle: "Test per Frontend (Senior)",
@@ -21,11 +22,13 @@ describe("quizFormWidget", () => {
       timeLimit: 30,
     });
     expect(widget.previewTool).toBe("save_quiz_draft");
+    expect(widget.phase).toEqual(phase);
+    expect(widget.url).toContain("/dashboard/positions/pos-1/phases/ph-1");
   });
 
   it("applies what the assistant knows; null time limit turns the limit off", () => {
-    const widget = quizFormWidget(position, {
-      positionId: "pos-1",
+    const widget = quizFormWidget(position, phase, {
+      positionPhaseId: "ph-1",
       quizTitle: "  Quiz CSS ",
       instructions: " solo layout ",
       difficulty: 5,
@@ -45,12 +48,14 @@ describe("quizFormWidget", () => {
 });
 
 describe("quizRequest", () => {
-  const values = quizFormWidget(position, { positionId: "pos-1" }).prefill;
+  const values = quizFormWidget(position, phase, { positionPhaseId: "ph-1" }).prefill;
 
   it("lists the chosen parameters and the preview tool", () => {
-    const text = quizRequest(position, { ...values, instructions: "hook" }, "save_quiz_draft");
+    const text = quizRequest(position, phase, { ...values, instructions: "hook" }, "save_quiz_draft");
 
-    expect(text).toContain("positionId pos-1");
+    expect(text).toContain("positionPhaseId ph-1");
+    expect(text).toContain("checklist della fase (get_phase_preparation)");
+    expect(text).not.toContain("criteri");
     expect(text).toContain("10 domande, difficoltà 3/5 (media)");
     expect(text).toContain("code_snippet");
     expect(text).not.toContain("behavioral_scenario");
@@ -61,7 +66,7 @@ describe("quizRequest", () => {
   });
 
   it("asks for no time limit and leaves out empty instructions", () => {
-    const text = quizRequest(position, { ...values, enableTimeLimit: false }, "save_quiz_draft");
+    const text = quizRequest(position, phase, { ...values, enableTimeLimit: false }, "save_quiz_draft");
 
     expect(text).toContain("nessun limite di tempo");
     expect(text).toContain("(timeLimit null)");

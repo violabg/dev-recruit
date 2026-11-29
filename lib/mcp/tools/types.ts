@@ -8,7 +8,8 @@ export type WidgetId =
   | "application-flow"
   | "draft-preview"
   | "position-form"
-  | "quiz-form";
+  | "quiz-form"
+  | "schedule-form";
 
 /** A cache refresh the MCP wrapper applies with the route-handler helpers */
 export type InvalidationRequest =
@@ -19,6 +20,22 @@ export type InvalidationRequest =
       candidateId: string;
       positionId: string;
       applicationId: string;
+    }
+  | { kind: "phase_preparation"; positionId: string; positionPhaseId: string }
+  | {
+      kind: "application_phase";
+      applicationId: string;
+      candidateId: string;
+      positionId: string;
+      applicationPhaseId: string;
+    }
+  | {
+      kind: "session";
+      sessionId: string;
+      applicationPhaseId: string;
+      applicationId: string;
+      candidateId: string;
+      positionId: string;
     };
 
 export interface McpToolResult {

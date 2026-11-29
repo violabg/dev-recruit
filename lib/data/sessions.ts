@@ -131,6 +131,7 @@ export type SessionPreparationView = {
   meetingUrl: string | null;
   sequence: number;
   candidate: {
+    id: string;
     firstName: string;
     lastName: string;
     resumeUrl: string | null;
@@ -205,6 +206,7 @@ async function readSessionPreparation(
             select: {
               candidate: {
                 select: {
+                  id: true,
                   firstName: true,
                   lastName: true,
                   resumeUrl: true,
@@ -235,6 +237,7 @@ async function readSessionPreparation(
     meetingUrl: session.meetingUrl,
     sequence: session.sequence,
     candidate: {
+      id: session.applicationPhase.application.candidate.id,
       firstName: session.applicationPhase.application.candidate.firstName,
       lastName: session.applicationPhase.application.candidate.lastName,
       resumeUrl: session.applicationPhase.application.candidate.resumeUrl,
@@ -476,6 +479,7 @@ export async function getSessionFeedbackPage(
 
 export type AgendaSession = {
   sessionId: string;
+  applicationId: string;
   scheduledAt: Date;
   durationMinutes: number;
   status: SessionStatus;
@@ -517,6 +521,7 @@ export async function getAgendaSessions(): Promise<AgendaSession[]> {
       },
       applicationPhase: {
         select: {
+          applicationId: true,
           positionPhase: { select: { name: true } },
           application: {
             select: {
@@ -531,6 +536,7 @@ export async function getAgendaSessions(): Promise<AgendaSession[]> {
 
   return rows.map((row) => ({
     sessionId: row.id,
+    applicationId: row.applicationPhase.applicationId,
     scheduledAt: row.scheduledAt,
     durationMinutes: row.durationMinutes,
     status: row.status,

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
-  actionCenterInputSchema,
   createPositionDraftInputSchema,
+  phasePreparationDraftInputSchema,
   openQuizFormInputSchema,
   quizDraftInputSchema,
 } from "@/lib/schemas/mcp";
@@ -32,9 +32,15 @@ describe("MCP tool input hints", () => {
     expect(
       json(createPositionDraftInputSchema).properties.description.description,
     ).toMatch(/discriminatori/);
-    expect(
-      json(actionCenterInputSchema).properties.mineOnly.description,
-    ).toBeTruthy();
+  });
+
+  it("carries the phase rules: test of a phase, shared preparation", () => {
+    expect(json(quizDraftInputSchema).properties.positionPhaseId.description).toMatch(
+      /al massimo uno/,
+    );
+    expect(json(phasePreparationDraftInputSchema).properties.items.description).toMatch(
+      /mai da un candidato/,
+    );
   });
 
   it("leaves the dashboard schemas without the assistant hints", () => {
@@ -46,7 +52,7 @@ describe("MCP tool input hints", () => {
 
   it("keeps the dashboard validation", () => {
     const result = quizDraftInputSchema.safeParse({
-      positionId: "pos-1",
+      positionPhaseId: "ph-1",
       title: "Test",
       timeLimit: null,
       questions: [mockOpenQuestion({})],
@@ -54,7 +60,7 @@ describe("MCP tool input hints", () => {
     expect(result.success).toBe(true);
 
     const invalid = quizDraftInputSchema.safeParse({
-      positionId: "pos-1",
+      positionPhaseId: "ph-1",
       title: "a",
       timeLimit: null,
       questions: [mockOpenQuestion({})],

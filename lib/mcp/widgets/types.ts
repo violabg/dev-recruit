@@ -46,12 +46,15 @@ export type ActionCenterQueueKey =
   | "withoutSession"
   | "phasesToPrepare"
   | "finalDecisions"
+  | "upcomingSessions"
   | "feedbackToWrite";
 
+/** "Le mie azioni" of the token user, with the queues of their actor */
 export interface ActionCenterWidget {
   kind: "action-center";
   title: string;
-  mineOnly: boolean;
+  /** Eyebrow of the band: the actor the queues belong to */
+  actorLabel: string;
   queues: {
     key: ActionCenterQueueKey;
     title: string;
@@ -72,6 +75,8 @@ export interface PositionWidget {
   softSkills: string[];
   /** The path of the position, with the applications in each phase */
   pipeline: WidgetStation[];
+  /** Phases of the path, each with its preparation state and link */
+  phases: WidgetRow[];
   /** Applications in a closed stage (hired, engaged, rejected) */
   closedCount: number;
   applications: WidgetRow[];
@@ -88,11 +93,11 @@ export interface ApplicationFlowWidget {
   owner: string;
   /** The phase line; empty for a closed application (the badge says it) */
   track: WidgetStation[];
-  /** The final decision, once recorded */
-  decision: {
-    outcome: string;
-    url: string;
-  } | null;
+  /**
+   * Dashboard page of the final decision, once recorded. The tool result
+   * never carries the decision itself: it is read in the dashboard.
+   */
+  decisionUrl: string | null;
   sessions: WidgetRow[];
   url: string;
 }
@@ -104,7 +109,7 @@ export interface ApplicationFlowWidget {
  */
 export interface DraftPreviewWidget {
   kind: "draft-preview";
-  draft: "position" | "quiz";
+  draft: "position" | "quiz" | "preparation" | "session-questions";
   /** Eyebrow of the band: "Bozza di posizione", "Anteprima test", … */
   eyebrow: string;
   title: string;
@@ -162,7 +167,7 @@ export interface PositionFormWidget {
 }
 
 /**
- * Generation parameters of a quiz for a position, the dashboard's fields
+ * Generation parameters of the test of a position phase, the dashboard's fields
  * without the model choice (the assistant writes the questions). The widget
  * sends them to the assistant, which shows the preview (save_quiz_draft);
  * a person saves it from there.
@@ -170,6 +175,8 @@ export interface PositionFormWidget {
 export interface QuizFormWidget {
   kind: "quiz-form";
   position: { id: string; title: string; experienceLevel: string; skills: string[] };
+  /** The phase that receives the test */
+  phase: { id: string; name: string; type: string };
   prefill: {
     quizTitle: string;
     instructions: string;
@@ -184,8 +191,35 @@ export interface QuizFormWidget {
   };
   /** Tool the assistant calls with the questions */
   previewTool: string;
-  /** Quiz tab of the position */
+  /** Preparation page of the phase, where its test lives */
   url: string;
 }
 
-export type ReactWidgetModel = PositionFormWidget | QuizFormWidget;
+/**
+ * Scheduling form of a session for one phase of an application, prefilled
+ * with what the assistant knows and the default interviewers of the phase.
+ * A person confirms it with "Pianifica" (schedule_session, app-only). No
+ * email is sent.
+ */
+export interface ScheduleFormWidget {
+  kind: "schedule-form";
+  application: { id: string; candidateName: string; positionTitle: string };
+  phase: { applicationPhaseId: string; name: string };
+  prefill: {
+    /** ISO with offset, or "" when not proposed */
+    scheduledAt: string;
+    durationMinutes: number;
+    meetingUrl: string;
+    interviewerIds: string[];
+  };
+  interviewerOptions: { id: string; name: string; email: string }[];
+  /** Phase preparation page when the phase is not prepared yet (a warning, never a block) */
+  preparationUrl: string | null;
+  /** Session page when the phase already has an active session */
+  activeSessionUrl: string | null;
+  tools: { schedule: string };
+  /** Scheduling page of the dashboard */
+  url: string;
+}
+
+export type ReactWidgetModel = PositionFormWidget | QuizFormWidget | ScheduleFormWidget;

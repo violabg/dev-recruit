@@ -6,15 +6,42 @@ import {
   WORKFLOW_NAMES,
   WORKFLOWS,
 } from "@/lib/mcp/workflows";
+import { ALL_TOOLS } from "@/lib/mcp/tools";
 
 describe("workflow registry", () => {
-  it("lists the three workflows of the reduced surface", () => {
+  it("lists the workflows of the phase flow", () => {
     expect(WORKFLOW_NAMES).toEqual([
       "action-center",
       "create-position",
+      "phase-preparation",
       "quiz-for-candidate",
+      "schedule-session",
+      "session-prep",
     ]);
-    expect(WORKFLOWS).toHaveLength(3);
+  });
+
+  it("names only tools the model can call and workflows that exist", () => {
+    const callable = new Set(
+      ALL_TOOLS.filter((tool) => !tool.appOnly).map((tool) => tool.name),
+    );
+    const names = new Set<string>(WORKFLOW_NAMES);
+    for (const workflow of WORKFLOWS) {
+      for (const [, token] of workflow.steps.matchAll(/`([a-z_-]+)`/g)) {
+        // Values of tool arguments, not tool names
+        if (["resume_gap"].includes(token)) continue;
+        if (token.includes("_")) expect(callable, `${workflow.name}: ${token}`).toContain(token);
+        else if (token.includes("-")) expect(names, `${workflow.name}: ${token}`).toContain(token);
+      }
+    }
+  });
+
+  it("uses the words of the phase flow, never the removed ones", () => {
+    for (const workflow of WORKFLOWS) {
+      const prose = [workflow.title, workflow.description, workflow.whenToUse, workflow.steps]
+        .join("\n")
+        .replace(/`[^`]*`/g, "");
+      expect(prose, workflow.name).not.toMatch(/colloqui|\bkit\b|criteri|\bround\b|\bquiz\b|scorecard/i);
+    }
   });
 
   it("has a unique name and non-empty steps per workflow", () => {

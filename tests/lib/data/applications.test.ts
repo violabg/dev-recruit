@@ -422,8 +422,7 @@ describe("getActionCenterForUser", () => {
         id: "phase-1",
         name: "Tecnico",
         position: { id: "pos-1", title: "Backend", ownerId: "user-owner" },
-        preparation: { items: [] },
-        quizzes: [{ id: "quiz-1" }],
+        preparation: { _count: { items: 0, interviewers: 1 } },
       },
     ]);
 
@@ -487,35 +486,29 @@ describe("waitingApplicationIds", () => {
 });
 
 describe("getInterviewerPhasesToPrepare", () => {
-  it("keeps a phase without items or without a test and drops the prepared one", async () => {
+  const readiness = (items: number, interviewers = 1) => ({
+    _count: { items, interviewers },
+  });
+
+  it("keeps a phase without checklist items and ignores the test", async () => {
     prismaMock.positionPhase.findMany.mockResolvedValue([
       {
         id: "phase-empty",
         name: "Conoscitivo",
         position: { id: "pos-1", title: "Backend", ownerId: "user-owner" },
-        preparation: { items: [] },
-        quizzes: [{ id: "quiz-1" }],
+        preparation: readiness(0),
       },
       {
         id: "phase-no-test",
         name: "Tecnico",
         position: { id: "pos-1", title: "Backend", ownerId: "user-owner" },
-        preparation: { items: [{ id: "item-1" }] },
-        quizzes: [],
+        preparation: readiness(2),
       },
       {
         id: "phase-no-preparation",
         name: "Finale",
         position: { id: "pos-2", title: "DevOps", ownerId: "user-owner" },
         preparation: null,
-        quizzes: [{ id: "quiz-2" }],
-      },
-      {
-        id: "phase-ready",
-        name: "Tecnico",
-        position: { id: "pos-2", title: "DevOps", ownerId: "user-owner" },
-        preparation: { items: [{ id: "item-2" }] },
-        quizzes: [{ id: "quiz-3" }],
       },
     ]);
 
@@ -523,7 +516,6 @@ describe("getInterviewerPhasesToPrepare", () => {
 
     expect(result.map((row) => row.positionPhaseId)).toEqual([
       "phase-empty",
-      "phase-no-test",
       "phase-no-preparation",
     ]);
   });

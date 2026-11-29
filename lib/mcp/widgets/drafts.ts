@@ -1,10 +1,19 @@
 /**
- * Draft-preview widget models: a position draft and a quiz preview, each with
- * the confirmation a person gives in the widget. Compile-level adaptation.
+ * Draft-preview widget models: a position draft, a test preview, a phase
+ * preparation proposal and a set of personalized session questions, each
+ * with the confirmation a person gives in the widget.
  */
 
+import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
 import { getPositionStatusPresentation } from "@/components/positions/position-status";
-import type { PositionFormData, QuizDraftInput } from "@/lib/schemas";
+import { PREPARATION_ITEM_ORIGIN_LABEL } from "@/components/sessions/session-presentation";
+import type { PhaseType } from "@/lib/prisma/client";
+import type {
+  PhasePreparationFormData,
+  PositionFormData,
+  QuizDraftInput,
+  SaveSessionQuestionsInput,
+} from "@/lib/schemas";
 import { getQuestionTypeLabel } from "@/lib/utils/quiz-form-utils";
 import { links } from "../links";
 import { toneOf } from "./build";
@@ -13,6 +22,8 @@ import type { DraftPreviewWidget } from "./types";
 export const CONFIRM_TOOLS = {
   publish: "publish_draft",
   saveQuiz: "save_quiz",
+  savePreparation: "save_phase_preparation",
+  saveSessionQuestions: "save_session_questions",
 } as const;
 
 const MAX_PREVIEW_QUESTIONS = 20;
@@ -62,7 +73,7 @@ export function positionDraftWidget(
 
 export function quizPreviewWidget(
   input: QuizDraftInput,
-  positionTitle: string,
+  context: { positionTitle: string; phaseName: string },
   saved: { quizId: string } | null,
 ): DraftPreviewWidget {
   const shown = input.questions.slice(0, MAX_PREVIEW_QUESTIONS);
@@ -83,7 +94,8 @@ export function quizPreviewWidget(
       ? { label: "Salvato", tone: "done" }
       : { label: "Non salvato", tone: "warning" },
     facts: [
-      { label: "Posizione", value: positionTitle },
+      { label: "Posizione", value: context.positionTitle },
+      { label: "Fase", value: context.phaseName },
       { label: "Domande", value: String(input.questions.length) },
       {
         label: "Tempo",
@@ -92,7 +104,7 @@ export function quizPreviewWidget(
     ],
     sections: [{ title: "Domande", items }],
     note: saved
-      ? "Il test è salvato nella posizione."
+      ? "Il test è salvato nella fase. Si apre durante la sessione: nessun candidato è stato invitato."
       : "Il test non è ancora salvato.",
     confirm: saved
       ? null
@@ -102,5 +114,124 @@ export function quizPreviewWidget(
           arguments: input as unknown as Record<string, unknown>,
         },
     url: saved ? links.quiz(saved.quizId) : null,
+  };
+}
+
+// ====================
+// PHASE PREPARATION
+// ====================
+
+export interface PreparationPreviewContext {
+  positionTitle: string;
+  phaseName: string;
+  phaseType: PhaseType;
+  /** Names of the default interviewers the save keeps or sets */
+  interviewerNames: string[];
+  /** Preparation page of the phase */
+  url: string;
+}
+
+/**
+ * The proposed checklist and questions of a phase. The confirmation saves
+ * them in place of the stored preparation, with the version read at preview
+ * time: a change made meanwhile from the dashboard refuses the save.
+ */
+export function preparationPreviewWidget(
+  save: PhasePreparationFormData,
+  context: PreparationPreviewContext,
+  saved: boolean,
+): DraftPreviewWidget {
+  const checklist = save.items.filter((item) => item.kind === "checklist");
+  const questions = save.items.filter((item) => item.kind === "question");
+  const label = (item: PhasePreparationFormData["items"][number]) =>
+    `${item.text} (${PREPARATION_ITEM_ORIGIN_LABEL[item.origin]})`;
+
+  return {
+    kind: "draft-preview",
+    draft: "preparation",
+    eyebrow: saved ? "Preparazione salvata" : "Proposta di preparazione",
+    title: `${context.phaseName} · ${context.positionTitle}`,
+    status: saved
+      ? { label: "Salvata", tone: "done" }
+      : { label: "Non salvata", tone: "warning" },
+    facts: [
+      { label: "Tipo di fase", value: PHASE_TYPE_LABEL[context.phaseType] },
+      { label: "Checklist", value: String(checklist.length) },
+      { label: "Domande", value: String(questions.length) },
+      {
+        label: "Intervistatori",
+        value: context.interviewerNames.length
+          ? context.interviewerNames.join(", ")
+          : "Nessuno",
+      },
+    ],
+    sections: [
+      ...(checklist.length ? [{ title: "Checklist", items: checklist.map(label) }] : []),
+      ...(questions.length ? [{ title: "Domande", items: questions.map(label) }] : []),
+    ],
+    note: saved
+      ? "La preparazione è salvata e vale per tutti i candidati della fase."
+      : "Salvare sostituisce la checklist e le domande della fase. Vale per tutti i candidati della fase.",
+    confirm: saved
+      ? null
+      : {
+          label: "Salva la preparazione",
+          tool: CONFIRM_TOOLS.savePreparation,
+          arguments: save as unknown as Record<string, unknown>,
+        },
+    url: context.url,
+  };
+}
+
+// ====================
+// PERSONALIZED SESSION QUESTIONS
+// ====================
+
+export interface SessionQuestionsPreviewContext {
+  candidateName: string;
+  phaseName: string;
+  /** Session page */
+  url: string;
+}
+
+/**
+ * The personalized questions of one session, from that candidate's CV and
+ * its gaps. The confirmation replaces the saved ones; they stay editable
+ * until the session starts.
+ */
+export function sessionQuestionsPreviewWidget(
+  input: SaveSessionQuestionsInput,
+  context: SessionQuestionsPreviewContext,
+  saved: boolean,
+): DraftPreviewWidget {
+  return {
+    kind: "draft-preview",
+    draft: "session-questions",
+    eyebrow: saved ? "Domande salvate" : "Domande personalizzate",
+    title: `${context.phaseName} · ${context.candidateName}`,
+    status: saved
+      ? { label: "Salvate", tone: "done" }
+      : { label: "Non salvate", tone: "warning" },
+    facts: [{ label: "Domande", value: String(input.questions.length) }],
+    sections: [
+      {
+        title: "Domande",
+        items: input.questions.map(
+          (question, index) =>
+            `${index + 1}. ${question.text} (${PREPARATION_ITEM_ORIGIN_LABEL[question.origin]})`,
+        ),
+      },
+    ],
+    note: saved
+      ? "Le domande sono salvate nella sessione."
+      : "Salvare sostituisce le domande personalizzate della sessione.",
+    confirm: saved
+      ? null
+      : {
+          label: "Salva le domande",
+          tool: CONFIRM_TOOLS.saveSessionQuestions,
+          arguments: input as unknown as Record<string, unknown>,
+        },
+    url: context.url,
   };
 }

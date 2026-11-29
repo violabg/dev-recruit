@@ -1,6 +1,9 @@
 import { actionCenterWorkflow } from "./action-center";
 import { createPositionWorkflow } from "./create-position";
+import { phasePreparationWorkflow } from "./phase-preparation";
 import { quizForCandidateWorkflow } from "./quiz-for-candidate";
+import { scheduleSessionWorkflow } from "./schedule-session";
+import { sessionPrepWorkflow } from "./session-prep";
 import type { McpWorkflow } from "./types";
 
 export type { McpWorkflow } from "./types";
@@ -9,7 +12,10 @@ export type { McpWorkflow } from "./types";
 export const WORKFLOWS = [
   actionCenterWorkflow,
   createPositionWorkflow,
+  phasePreparationWorkflow,
   quizForCandidateWorkflow,
+  scheduleSessionWorkflow,
+  sessionPrepWorkflow,
 ] as const satisfies readonly McpWorkflow[];
 
 export type WorkflowName = (typeof WORKFLOWS)[number]["name"];
