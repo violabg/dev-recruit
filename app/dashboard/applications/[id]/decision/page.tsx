@@ -10,6 +10,8 @@ import { applicationTrail } from "@/lib/utils/breadcrumbs";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { DecisionPageSkeleton } from "./fallbacks";
 
 type DecisionParams = Promise<{ id: string }>;
 
@@ -18,12 +20,19 @@ export async function generateStaticParams() {
   return [{ id: "placeholder" }];
 }
 
-/** Final decision page: the outcomes of every phase and the decision form. */
-export default async function DecisionPage({
-  params,
-}: {
-  params: DecisionParams;
-}) {
+/**
+ * Final decision page: the outcomes of every phase and the decision form. The
+ * path is read inside Suspense so the navigation stays instant.
+ */
+export default function DecisionPage({ params }: { params: DecisionParams }) {
+  return (
+    <Suspense fallback={<DecisionPageSkeleton />}>
+      <DecisionContent params={params} />
+    </Suspense>
+  );
+}
+
+async function DecisionContent({ params }: { params: DecisionParams }) {
   const { id } = await params;
   const [detail, reasons, fieldOptions] = await Promise.all([
     getFinalDecisionPage(id),

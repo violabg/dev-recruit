@@ -5,14 +5,27 @@ import { getSchedulingData } from "@/lib/data/sessions";
 import { positionTrail } from "@/lib/utils/breadcrumbs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { NewSessionSkeleton } from "./fallbacks";
 
 type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ phase?: string }>;
 };
 
-/** Scheduling page of one application phase. No email is sent. */
-export default async function NewSessionPage({ params, searchParams }: Props) {
+/**
+ * Scheduling page of one application phase. No email is sent. The promises are
+ * read inside Suspense: the band and the form only depend on the phase.
+ */
+export default function NewSessionPage({ params, searchParams }: Props) {
+  return (
+    <Suspense fallback={<NewSessionSkeleton />}>
+      <NewSessionContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function NewSessionContent({ params, searchParams }: Props) {
   const [{ id }, { phase }] = await Promise.all([params, searchParams]);
 
   if (!phase) notFound();

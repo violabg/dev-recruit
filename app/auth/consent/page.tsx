@@ -14,6 +14,8 @@ import { ACCOUNT_NOT_ENABLED_MESSAGE } from "@/lib/mcp/oauth-registration";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
+import { ConsentSkeleton } from "./fallbacks";
 
 type ConsentSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -71,9 +73,22 @@ function ConsentCard({
 
 /**
  * Consent of an MCP authorization: names the client, the requested scopes
- * and the signed-in user. An account that cannot sign in gets no buttons.
+ * and the signed-in user. An account that cannot sign in gets no buttons. The
+ * request values are read inside Suspense so the page shell stays static.
  */
-export default async function ConsentPage({
+export default function ConsentPage({
+  searchParams,
+}: {
+  searchParams: ConsentSearchParams;
+}) {
+  return (
+    <Suspense fallback={<ConsentSkeleton />}>
+      <ConsentContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function ConsentContent({
   searchParams,
 }: {
   searchParams: ConsentSearchParams;
