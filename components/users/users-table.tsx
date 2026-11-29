@@ -10,10 +10,9 @@ import { TableRowLink } from "@/components/ui/table-row-link";
 import type { UserActivity, UserListItem } from "@/lib/data/users";
 import { cn } from "cn";
 import {
+  ACTOR_TYPE_LABEL,
   getEmailVerifiedPresentation,
   getUserStatusPresentation,
-  ROLE_BADGE_CLASS,
-  USER_ROLE_LABEL,
 } from "./user-presentation";
 
 type UsersTableProps = {
@@ -40,7 +39,7 @@ export function UsersTable({ users, activity }: UsersTableProps) {
           <TableRow>
             <TableHead>Nome</TableHead>
             <TableHead>Email</TableHead>
-            <TableHead>Ruolo</TableHead>
+            <TableHead>Attore</TableHead>
             <TableHead>Email verificata</TableHead>
             <TableHead>Stato</TableHead>
             <TableHead>Creato il</TableHead>
@@ -58,7 +57,7 @@ export function UsersTable({ users, activity }: UsersTableProps) {
               <TableRow key={user.id} className="group">
                 <TableCell className="relative font-medium">
                   <TableRowLink
-                    href={`/dashboard/settings/users/${user.id}`}
+                    href={`/admin/users/${user.id}`}
                     aria-label={`Apri ${user.name}`}
                   />
                   {user.name}
@@ -66,15 +65,11 @@ export function UsersTable({ users, activity }: UsersTableProps) {
                 <TableCell className="text-muted-foreground">
                   {user.email}
                 </TableCell>
-                <TableCell>
-                  <span className={cn(BADGE_CLASS, ROLE_BADGE_CLASS[user.role])}>
-                    {USER_ROLE_LABEL[user.role]}
-                  </span>
+                <TableCell className="text-muted-foreground">
+                  {ACTOR_TYPE_LABEL[user.actor]}
                 </TableCell>
-                <TableCell>
-                  <span className={cn(BADGE_CLASS, verified.className)}>
-                    {verified.label}
-                  </span>
+                <TableCell className="text-muted-foreground">
+                  {verified.label}
                 </TableCell>
                 <TableCell>
                   <span className={cn(BADGE_CLASS, status.className)}>

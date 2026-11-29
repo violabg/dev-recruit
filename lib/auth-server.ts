@@ -1,19 +1,47 @@
-import { cacheLife } from "next/cache";
-import { headers } from "next/headers";
+import type { ActorType } from "@/lib/prisma/client";
+import prisma from "@/lib/prisma";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { UserError } from "@/lib/services/user-error";
 import { auth } from "./auth";
+import { isPocMode, POC_USER_COOKIE } from "./poc";
+import {
+  POC_USER_SELECT,
+  resolvePocUser,
+  type PocUser,
+} from "./services/poc-identity";
 import { authLogger } from "./services/logger";
 
 /**
- * Get current user session from Better Auth
- * Use this in server actions to authorize requests
- * Note: This requires headers() to be available (not during prerendering)
+ * The user an operation runs for: the better-auth session user, with the
+ * actor of the person. Under the POC flag the header selector may change
+ * which user the app acts as, never whether there is a session.
+ */
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  actor: ActorType;
+  role?: string | null;
+  banned?: boolean | null;
+  emailVerified: boolean;
+  image?: string | null;
+};
+
+/**
+ * Get current user
+ *
+ * The session is always required: with the flag off it is the current user,
+ * with the POC flag on it is the signed-in user unless the header selector
+ * picked another one (cookie `dr-poc-user`). A missing or banned selection
+ * falls back to the signed-in user, so the cookie can never take the session
+ * away. Note: this requires headers() and cookies() to be available (not
+ * during prerendering).
  *
  * Better Auth will automatically refresh the session token if it's stale
  * (see session.updateAge config in lib/auth.ts)
  */
-export async function getCurrentUser() {
+export async function getCurrentUser(): Promise<CurrentUser | null> {
   try {
     // Check if headers() is available (will throw during prerendering)
     const headersList = await headers();
@@ -31,7 +59,40 @@ export async function getCurrentUser() {
       return null;
     }
 
-    return response.user;
+    const row = await prisma.user.findUnique({
+      where: { id: response.user.id },
+      select: { actor: true },
+    });
+
+    if (!row) {
+      authLogger.debug("Session user not found", {
+        userId: response.user.id,
+      });
+      return null;
+    }
+
+    if (!isPocMode()) {
+      return { ...response.user, actor: row.actor };
+    }
+
+    const signedIn: PocUser | null = await prisma.user.findUnique({
+      where: { id: response.user.id },
+      select: POC_USER_SELECT,
+    });
+
+    if (!signedIn) {
+      authLogger.debug("Signed-in user not found", {
+        userId: response.user.id,
+      });
+      return null;
+    }
+
+    const store = await cookies();
+    return await resolvePocUser(
+      prisma,
+      store.get(POC_USER_COOKIE)?.value,
+      signedIn,
+    );
   } catch (error) {
     // Log only if it's not a prerendering error
     if (error instanceof Error && !error.message.includes("prerendering")) {
@@ -45,16 +106,15 @@ export async function getCurrentUser() {
 
 /**
  * Viewer id used only to arrange the view: which ownership button to offer,
- * whether a score is still hidden. The value is cached in the browser for the
- * session, so the session-dependent part of a page can ship in the App Shell
- * and in prefetches instead of streaming behind a fallback.
+ * whether a score is still hidden.
+ *
+ * The current actor is a request value: a server component that reads it must
+ * first await a request value (`await connection()` or `await searchParams`),
+ * because it is never read inside a "use cache" scope.
  *
  * Never use it to authorize: guards and server actions call getCurrentUser().
  */
-export async function getViewerId() {
-  "use cache: private";
-  cacheLife("minutes");
-
+export async function getViewerId(): Promise<string> {
   return (await getCurrentUser())?.id ?? "";
 }
 
@@ -66,7 +126,7 @@ export async function getViewerId() {
  * When this throws, the error should be handled by the caller
  * to provide appropriate UI feedback (e.g., redirect to login)
  */
-export async function requireUser() {
+export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -80,21 +140,21 @@ export async function requireUser() {
 }
 
 /**
- * Whether the user has the `admin` role. The only role check in the app:
- * it guards user management and nothing else.
+ * Whether the user is an Amministratore. The only actor check in the app:
+ * it guards the admin area and nothing else.
  */
 export function isAdmin(
-  user: { role?: string | null } | null | undefined
+  user: { actor?: ActorType | null } | null | undefined
 ): boolean {
-  return user?.role === "admin";
+  return user?.actor === "admin";
 }
 
 /**
- * Require an authenticated administrator. Use it in user-management server
+ * Require an authenticated administrator. Use it in admin-area server
  * actions only, before parsing any input: the session is checked first
- * (Error("UNAUTHENTICATED") as requireUser), then the role (UserError).
+ * (Error("UNAUTHENTICATED") as requireUser), then the actor (UserError).
  */
-export async function requireAdmin() {
+export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser();
 
   if (!isAdmin(user)) {
@@ -105,11 +165,11 @@ export async function requireAdmin() {
 }
 
 /**
- * Require an administrator in a user-management server component; anyone
- * else gets the not-found page. Call it after awaiting a request value
+ * Require an administrator in an admin-area server component; anyone else
+ * gets the not-found page. Call it after awaiting a request value
  * (`await connection()` or `await searchParams`), never inside "use cache".
  */
-export async function requireAdminPage() {
+export async function requireAdminPage(): Promise<CurrentUser> {
   const user = await getCurrentUser();
 
   if (!isAdmin(user)) {

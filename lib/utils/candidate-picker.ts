@@ -1,12 +1,12 @@
 import type { CandidatePickerOption } from "@/lib/data/candidates";
 import type { ApplicationStage } from "@/lib/prisma/client";
+import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 
 /** A candidate has 1–10 positions: the 11th is refused. */
 export const MAX_CANDIDATE_POSITIONS = 10;
 
 export type CandidatePickerEligibility =
   | { status: "eligible" }
-  | { status: "reopen" }
   | { status: "already_in_position"; stage: ApplicationStage }
   | { status: "max_positions" };
 
@@ -37,20 +37,15 @@ export function getCandidatePickerEligibility(
 ): CandidatePickerEligibility {
   const current = option.applications.find((a) => a.positionId === positionId);
 
-  if (current && current.stage !== "withdrawn") {
+  if (current) {
     return { status: "already_in_position", stage: current.stage };
   }
 
   const active = option.applications.filter(
-    (a) => a.stage !== "withdrawn"
+    (a) => !CLOSED_STAGES.includes(a.stage),
   ).length;
   if (active >= MAX_CANDIDATE_POSITIONS) {
     return { status: "max_positions" };
-  }
-
-  if (current) {
-    // Withdrawn on this position
-    return { status: "reopen" };
   }
 
   return { status: "eligible" };

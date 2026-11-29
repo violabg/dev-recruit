@@ -1,12 +1,5 @@
 import { z } from "zod";
 import { baseSchemas } from "./base";
-import {
-  INTERVIEW_PARTICIPANT_ROLE_VALUES,
-  interviewKitEditorSchema,
-  kitChecklistItemSchema,
-  kitItemInputSchema,
-  scheduleInterviewSchema,
-} from "./interview";
 import { positionFormSchema } from "./position";
 import { quizEditorSchema } from "./quiz";
 
@@ -139,119 +132,6 @@ export const quizDraftInputSchema = quizEditorSchema.extend({
   ),
 });
 
-export const getSchedulingOptionsInputSchema = z.object({
-  applicationId: baseSchemas.id,
-});
-
-const SCHEDULE_HINTS = {
-  guideId: "Una delle tracce della posizione (get_scheduling_options).",
-  scheduledAt:
-    "ISO con il fuso, per esempio 2026-11-25T10:00:00+01:00. Ripeti all'utente data e ora in italiano.",
-  participants:
-    "Persone del team (get_scheduling_options): esattamente un conduttore (lead), gli altri osservatori (observer).",
-} as const;
-
-/**
- * What the assistant already knows of an interview to schedule, to prefill
- * the scheduling form widget: every field optional, checked on save by the
- * scheduling schema.
- */
-export const openScheduleFormInputSchema = z.object({
-  applicationId: baseSchemas.id,
-  guideId: z.string().max(100).optional().describe(SCHEDULE_HINTS.guideId),
-  round: z.int().min(1).max(10).optional(),
-  scheduledAt: z.iso
-    .datetime({ offset: true, message: "Data e ora non valide" })
-    .optional()
-    .describe(SCHEDULE_HINTS.scheduledAt),
-  durationMinutes: z.int().min(10).max(480).optional(),
-  meetingUrl: z.string().max(500).optional(),
-  participants: z
-    .array(
-      z.object({
-        userId: z.string().max(100),
-        role: z.enum(INTERVIEW_PARTICIPANT_ROLE_VALUES),
-      }),
-    )
-    .max(10)
-    .optional()
-    .describe(SCHEDULE_HINTS.participants),
-});
-
-/** Same fields as the scheduling form */
-export const proposeInterviewSlotInputSchema = scheduleInterviewSchema.extend({
-  guideId: scheduleInterviewSchema.shape.guideId.describe(SCHEDULE_HINTS.guideId),
-  scheduledAt: scheduleInterviewSchema.shape.scheduledAt.describe(
-    SCHEDULE_HINTS.scheduledAt,
-  ),
-  participants: scheduleInterviewSchema.shape.participants.describe(
-    SCHEDULE_HINTS.participants,
-  ),
-});
-
-export const getInterviewKitInputSchema = z.object({
-  interviewId: baseSchemas.id,
-});
-
-const KIT_ID_HINT = "Id restituiti da get_interview_kit.";
-const KIT_QUESTION_HINT =
-  "Domanda aperta, pertinente al ruolo e ai criteri, senza riferimenti a età, genere, provenienza, salute, famiglia o altri dati personali non pertinenti.";
-const KIT_CRITERIA_HINT = "Solo criteri attivi della preparazione (get_interview_kit).";
-
-const kitItemText = kitItemInputSchema.shape.text;
-const kitItemFollowUps = kitItemInputSchema.shape.followUps.unwrap();
-const kitItemCriteria = kitItemInputSchema.shape.criterionIds.unwrap();
-
-/**
- * Changes to an interview kit, one by one: questions not mentioned stay as
- * they are. Field rules are the kit editor's.
- */
-export const kitPatchInputSchema = z.object({
-  interviewId: baseSchemas.id,
-  briefing: interviewKitEditorSchema.shape.briefing
-    .unwrap()
-    .optional()
-    .describe("Sostituisce il briefing: al massimo 5 punti."),
-  hypotheses: interviewKitEditorSchema.shape.hypotheses
-    .unwrap()
-    .optional()
-    .describe(
-      "Sostituisce le ipotesi da verificare: ognuna legata a un criterio attivo della preparazione, con come verificarla.",
-    ),
-  addItems: z
-    .array(
-      z.object({
-        sectionId: z.string().min(1),
-        text: kitItemText.describe(KIT_QUESTION_HINT),
-        followUps: kitItemFollowUps.optional(),
-        criterionIds: kitItemCriteria.optional().describe(KIT_CRITERIA_HINT),
-        required: z.boolean().optional(),
-        rationale: z.string().max(1000).nullish(),
-      }),
-    )
-    .max(30, "Al massimo 30 domande nuove per volta")
-    .optional()
-    .describe("Domande nuove. Le domande non indicate restano come sono."),
-  updateItems: z
-    .array(
-      z.object({
-        id: z.string().min(1).describe(KIT_ID_HINT),
-        text: kitItemText.optional().describe(KIT_QUESTION_HINT),
-        followUps: kitItemFollowUps.optional(),
-        criterionIds: kitItemCriteria.optional().describe(KIT_CRITERIA_HINT),
-        required: z.boolean().optional(),
-      }),
-    )
-    .max(80)
-    .optional(),
-  removeItemIds: z.array(z.string().min(1)).max(80).optional().describe(KIT_ID_HINT),
-  addChecklist: z
-    .array(kitChecklistItemSchema.pick({ category: true, text: true }))
-    .max(30)
-    .optional(),
-  removeChecklistIds: z.array(z.string().min(1)).max(30).optional(),
-});
-
 /** The confirmed step of a draft: open a position, schedule a proposal, mark a kit ready */
 export const publishDraftInputSchema = z.object({
   kind: z.enum(["position", "proposal", "kit"], {
@@ -284,8 +164,6 @@ export type GetApplicationInput = z.infer<typeof getApplicationInputSchema>;
 export type ListInterviewsInput = z.infer<typeof listInterviewsInputSchema>;
 export type GetInterviewInput = z.infer<typeof getInterviewInputSchema>;
 export type QuizDraftInput = z.infer<typeof quizDraftInputSchema>;
-export type KitPatchInput = z.infer<typeof kitPatchInputSchema>;
 export type OpenPositionFormInput = z.infer<typeof openPositionFormInputSchema>;
 export type OpenQuizFormInput = z.infer<typeof openQuizFormInputSchema>;
-export type OpenScheduleFormInput = z.infer<typeof openScheduleFormInputSchema>;
 export type PublishDraftInput = z.infer<typeof publishDraftInputSchema>;

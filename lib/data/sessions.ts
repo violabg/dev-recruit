@@ -1,0 +1,838 @@
+import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import prisma from "@/lib/prisma";
+import type { EngagementType, PhaseType } from "@/lib/prisma/client";
+import { Prisma } from "@/lib/prisma/client";
+import {
+  practicalInfoSchema,
+  type PracticalInfo,
+  type SavedQuestion,
+  type SessionFeedbackStatus,
+  type SessionStatus,
+  type TestOutcome,
+} from "@/lib/schemas";
+import { CLOSED_STAGES } from "@/lib/utils/application-stage";
+import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
+import { mapQuizQuestionsToFlexible } from "@/lib/utils/question-utils";
+import { cacheLife, cacheTag } from "next/cache";
+import type { UserOption } from "./users";
+
+/**
+ * Session reads. The preparation is cached; the live and feedback reads are
+ * uncached because they show the current draft and the test of one session.
+ * Never another interviewer's draft before their submission.
+ */
+
+const fullName = (candidate: { firstName: string; lastName: string }) =>
+  `${candidate.firstName} ${candidate.lastName}`.trim();
+
+const parsePracticalInfo = (
+  raw: Prisma.JsonValue | null,
+): PracticalInfo | null => {
+  if (raw === null) return null;
+  const parsed = practicalInfoSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+};
+
+export type SchedulingData = {
+  applicationPhaseId: string;
+  applicationId: string;
+  candidateName: string;
+  positionTitle: string;
+  phaseName: string;
+  positionId: string;
+  positionPhaseId: string;
+  isPrepared: boolean;
+  defaultInterviewerIds: string[];
+  interviewerOptions: UserOption[];
+  hasActiveSession: boolean;
+  activeSessionId: string | null;
+};
+
+/** Data of the scheduling form of an application phase. */
+export async function getSchedulingData(
+  applicationPhaseId: string,
+): Promise<SchedulingData | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(
+    CacheTags.APPLICATION_PHASES,
+    CacheTags.PHASE_SESSIONS,
+    CacheTags.PHASE_PREPARATIONS,
+    CacheTags.POSITION_PHASES,
+    CacheTags.USERS,
+    CacheTags.CANDIDATES,
+    CacheTags.POSITIONS,
+  );
+
+  const phase = await prisma.applicationPhase.findUnique({
+    where: { id: applicationPhaseId },
+    select: {
+      id: true,
+      applicationId: true,
+      positionPhaseId: true,
+      application: {
+        select: {
+          candidate: { select: { firstName: true, lastName: true } },
+          position: { select: { id: true, title: true } },
+        },
+      },
+      positionPhase: {
+        select: {
+          name: true,
+          preparation: {
+            select: {
+              items: { where: { kind: "checklist" }, select: { id: true } },
+              interviewers: { select: { userId: true } },
+            },
+          },
+        },
+      },
+      sessions: {
+        where: { status: { in: ["scheduled", "in_progress"] } },
+        select: { id: true },
+      },
+    },
+  });
+
+  if (!phase) return null;
+
+  const interviewerOptions = await prisma.user.findMany({
+    where: { banned: false, actor: "interviewer" },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, email: true },
+  });
+
+  return {
+    applicationPhaseId: phase.id,
+    applicationId: phase.applicationId,
+    candidateName: fullName(phase.application.candidate),
+    positionTitle: phase.application.position.title,
+    phaseName: phase.positionPhase.name,
+    positionId: phase.application.position.id,
+    positionPhaseId: phase.positionPhaseId,
+    isPrepared:
+      (phase.positionPhase.preparation?.items.length ?? 0) > 0 &&
+      (phase.positionPhase.preparation?.interviewers.length ?? 0) > 0,
+    defaultInterviewerIds:
+      phase.positionPhase.preparation?.interviewers.map(
+        (interviewer) => interviewer.userId,
+      ) ?? [],
+    interviewerOptions,
+    hasActiveSession: phase.sessions.length > 0,
+    activeSessionId: phase.sessions[0]?.id ?? null,
+  };
+}
+
+export type SessionPreparationView = {
+  id: string;
+  status: SessionStatus;
+  scheduledAt: Date;
+  durationMinutes: number;
+  meetingUrl: string | null;
+  sequence: number;
+  candidate: {
+    firstName: string;
+    lastName: string;
+    resumeUrl: string | null;
+  };
+  applicationForm: { email: string };
+  position: { id: string; title: string; engagementType: EngagementType };
+  phase: { id: string; name: string; type: PhaseType };
+  checklist: { id: string; text: string; order: number }[];
+  questions: { id: string; text: string; order: number }[];
+  personalizedQuestions: {
+    id: string;
+    text: string;
+    order: number;
+    origin: string;
+    sourceRef: string | null;
+  }[];
+  test: {
+    quizId: string;
+    title: string;
+    timeLimit: number | null;
+    questionCount: number;
+  } | null;
+  interviewers: { userId: string; name: string }[];
+};
+
+/** Uncached preparation read: never other phases, decisions, reasons or practical info. */
+async function readSessionPreparation(
+  sessionId: string,
+): Promise<SessionPreparationView | null> {
+  const session = await prisma.phaseSession.findUnique({
+    where: { id: sessionId },
+    select: {
+      id: true,
+      status: true,
+      scheduledAt: true,
+      durationMinutes: true,
+      meetingUrl: true,
+      sequence: true,
+      interviewers: {
+        select: { userId: true, user: { select: { name: true } } },
+      },
+      questions: {
+        orderBy: { order: "asc" },
+        select: { id: true, text: true, order: true, origin: true, sourceRef: true },
+      },
+      applicationPhase: {
+        select: {
+          positionPhase: {
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              preparation: {
+                select: {
+                  items: {
+                    orderBy: { order: "asc" },
+                    select: { id: true, kind: true, text: true, order: true },
+                  },
+                },
+              },
+              quizzes: {
+                select: {
+                  id: true,
+                  title: true,
+                  timeLimit: true,
+                  _count: { select: { quizQuestions: true } },
+                },
+              },
+            },
+          },
+          application: {
+            select: {
+              candidate: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  resumeUrl: true,
+                  email: true,
+                },
+              },
+              position: {
+                select: { id: true, title: true, engagementType: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!session) return null;
+
+  const phase = session.applicationPhase.positionPhase;
+  const quiz = phase.quizzes[0] ?? null;
+  const items = phase.preparation?.items ?? [];
+
+  return {
+    id: session.id,
+    status: session.status,
+    scheduledAt: session.scheduledAt,
+    durationMinutes: session.durationMinutes,
+    meetingUrl: session.meetingUrl,
+    sequence: session.sequence,
+    candidate: {
+      firstName: session.applicationPhase.application.candidate.firstName,
+      lastName: session.applicationPhase.application.candidate.lastName,
+      resumeUrl: session.applicationPhase.application.candidate.resumeUrl,
+    },
+    applicationForm: {
+      email: session.applicationPhase.application.candidate.email,
+    },
+    position: session.applicationPhase.application.position,
+    phase: { id: phase.id, name: phase.name, type: phase.type },
+    checklist: items
+      .filter((item) => item.kind === "checklist")
+      .map((item) => ({ id: item.id, text: item.text, order: item.order })),
+    questions: items
+      .filter((item) => item.kind === "question")
+      .map((item) => ({ id: item.id, text: item.text, order: item.order })),
+    personalizedQuestions: session.questions.map((question) => ({
+      id: question.id,
+      text: question.text,
+      order: question.order,
+      origin: question.origin,
+      sourceRef: question.sourceRef,
+    })),
+    test: quiz
+      ? {
+          quizId: quiz.id,
+          title: quiz.title,
+          timeLimit: quiz.timeLimit,
+          questionCount: quiz._count.quizQuestions,
+        }
+      : null,
+    interviewers: session.interviewers.map((interviewer) => ({
+      userId: interviewer.userId,
+      name: interviewer.user.name,
+    })),
+  };
+}
+
+/** Preparation of a session: cached, safe for every panel member. */
+export async function getSessionPreparation(
+  sessionId: string,
+): Promise<SessionPreparationView | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(
+    CacheTags.PHASE_SESSIONS,
+    CacheTags.PHASE_PREPARATIONS,
+    CacheTags.QUIZZES,
+    CacheTags.CANDIDATES,
+    CacheTags.POSITIONS,
+    entityTag.phaseSession(sessionId),
+  );
+
+  return readSessionPreparation(sessionId);
+}
+
+export type SessionLiveView = SessionPreparationView & {
+  myFeedback: {
+    id: string;
+    status: SessionFeedbackStatus;
+    notes: string | null;
+    testOutcome: TestOutcome | null;
+    practicalInfo: PracticalInfo | null;
+    items: {
+      id: string;
+      source: "phase" | "session";
+      kind: "checklist" | "question";
+      text: string;
+      order: number;
+      checked: boolean;
+      note: string | null;
+    }[];
+  } | null;
+  isInterviewer: boolean;
+  assessment: {
+    id: string;
+    token: string;
+    status: string;
+    answers: Prisma.JsonValue;
+    questions: SavedQuestion[];
+    evaluation: {
+      quizScore: number | null;
+      answerEvaluations: Prisma.JsonValue;
+      evaluation: string | null;
+    } | null;
+  } | null;
+  otherFeedbacks: {
+    interviewerName: string;
+    submittedAt: Date;
+    notes: string | null;
+    testOutcome: TestOutcome | null;
+    items: { text: string; checked: boolean; note: string | null }[];
+  }[];
+};
+
+/** Live session: uncached, current data and only the viewer's own draft. */
+export async function getSessionLive(
+  sessionId: string,
+  userId: string,
+): Promise<SessionLiveView | null> {
+  const preparation = await readSessionPreparation(sessionId);
+  if (!preparation) return null;
+
+  const [myFeedbackRow, assessmentRow] = await Promise.all([
+    prisma.sessionFeedback.findUnique({
+      where: {
+        sessionId_interviewerId: { sessionId, interviewerId: userId },
+      },
+      select: {
+        id: true,
+        status: true,
+        notes: true,
+        testOutcome: true,
+        practicalInfo: true,
+        items: {
+          orderBy: { order: "asc" },
+          select: {
+            id: true,
+            source: true,
+            kind: true,
+            text: true,
+            order: true,
+            checked: true,
+            note: true,
+          },
+        },
+      },
+    }),
+    prisma.assessment.findUnique({
+      where: { phaseSessionId: sessionId },
+      select: {
+        id: true,
+        token: true,
+        status: true,
+        answers: true,
+        quiz: {
+          select: {
+            quizQuestions: {
+              orderBy: { order: "asc" },
+              include: { question: true },
+            },
+          },
+        },
+        evaluation: {
+          select: {
+            quizScore: true,
+            answerEvaluations: true,
+            evaluation: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  const myFeedback = myFeedbackRow
+    ? {
+        id: myFeedbackRow.id,
+        status: myFeedbackRow.status,
+        notes: myFeedbackRow.notes,
+        testOutcome: myFeedbackRow.testOutcome,
+        practicalInfo: parsePracticalInfo(myFeedbackRow.practicalInfo),
+        items: myFeedbackRow.items.map((item) => ({
+          ...item,
+          source: item.source as "phase" | "session",
+          kind: item.kind as "checklist" | "question",
+        })),
+      }
+    : null;
+
+  const others =
+    myFeedback?.status === "submitted"
+      ? await prisma.sessionFeedback.findMany({
+          where: {
+            sessionId,
+            interviewerId: { not: userId },
+            status: "submitted",
+          },
+          orderBy: { submittedAt: "asc" },
+          select: {
+            notes: true,
+            testOutcome: true,
+            submittedAt: true,
+            interviewer: { select: { name: true } },
+            items: {
+              orderBy: { order: "asc" },
+              select: { text: true, checked: true, note: true },
+            },
+          },
+        })
+      : [];
+
+  return {
+    ...preparation,
+    myFeedback,
+    isInterviewer: preparation.interviewers.some(
+      (interviewer) => interviewer.userId === userId,
+    ),
+    assessment: assessmentRow
+      ? {
+          id: assessmentRow.id,
+          token: assessmentRow.token,
+          status: assessmentRow.status,
+          answers: assessmentRow.answers ?? null,
+          questions: mapQuizQuestionsToFlexible(
+            assessmentRow.quiz.quizQuestions,
+          ),
+          evaluation: assessmentRow.evaluation
+            ? {
+                quizScore: assessmentRow.evaluation.quizScore,
+                answerEvaluations:
+                  assessmentRow.evaluation.answerEvaluations ?? null,
+                evaluation: assessmentRow.evaluation.evaluation,
+              }
+            : null,
+        }
+      : null,
+    otherFeedbacks: others.flatMap((feedback) =>
+      feedback.submittedAt === null
+        ? []
+        : [
+            {
+              interviewerName: feedback.interviewer.name,
+              submittedAt: feedback.submittedAt,
+              notes: feedback.notes,
+              testOutcome: feedback.testOutcome,
+              items: feedback.items,
+            },
+          ],
+    ),
+  };
+}
+
+/** Feedback page: same uncached read as the live page. */
+export async function getSessionFeedbackPage(
+  sessionId: string,
+  userId: string,
+): Promise<SessionLiveView | null> {
+  return getSessionLive(sessionId, userId);
+}
+
+export type AgendaSession = {
+  sessionId: string;
+  scheduledAt: Date;
+  durationMinutes: number;
+  status: SessionStatus;
+  meetingUrl: string | null;
+  candidateName: string;
+  positionTitle: string;
+  phaseName: string;
+  ownerId: string;
+  interviewers: { userId: string; name: string }[];
+};
+
+/** Scheduled and in-progress sessions of open applications, by date. */
+export async function getAgendaSessions(): Promise<AgendaSession[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(
+    CacheTags.PHASE_SESSIONS,
+    CacheTags.APPLICATION_PHASES,
+    CacheTags.CANDIDATES,
+    CacheTags.POSITIONS,
+  );
+
+  const rows = await prisma.phaseSession.findMany({
+    where: {
+      status: { in: ["scheduled", "in_progress"] },
+      applicationPhase: {
+        application: { stage: { notIn: [...CLOSED_STAGES] } },
+      },
+    },
+    orderBy: { scheduledAt: "asc" },
+    select: {
+      id: true,
+      scheduledAt: true,
+      durationMinutes: true,
+      status: true,
+      meetingUrl: true,
+      interviewers: {
+        select: { userId: true, user: { select: { name: true } } },
+      },
+      applicationPhase: {
+        select: {
+          positionPhase: { select: { name: true } },
+          application: {
+            select: {
+              candidate: { select: { firstName: true, lastName: true } },
+              position: { select: { title: true, ownerId: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return rows.map((row) => ({
+    sessionId: row.id,
+    scheduledAt: row.scheduledAt,
+    durationMinutes: row.durationMinutes,
+    status: row.status,
+    meetingUrl: row.meetingUrl,
+    candidateName: fullName(row.applicationPhase.application.candidate),
+    positionTitle: row.applicationPhase.application.position.title,
+    phaseName: row.applicationPhase.positionPhase.name,
+    ownerId: row.applicationPhase.application.position.ownerId,
+    interviewers: row.interviewers.map((interviewer) => ({
+      userId: interviewer.userId,
+      name: interviewer.user.name,
+    })),
+  }));
+}
+
+// ====================
+// ADMIN READS (uncached: drafts and live data never in a cached read)
+// ====================
+
+export type AdminSessionListItem = {
+  id: string;
+  scheduledAt: Date;
+  status: SessionStatus;
+  candidateName: string;
+  positionTitle: string;
+  phaseName: string;
+  interviewerNames: string[];
+  applicationId: string;
+};
+
+export type AdminFeedbackListItem = {
+  id: string;
+  status: SessionFeedbackStatus;
+  interviewerName: string;
+  candidateName: string;
+  positionTitle: string;
+  phaseName: string;
+  sessionId: string;
+  submittedAt: Date | null;
+};
+
+const adminSessionSelect = {
+  id: true,
+  scheduledAt: true,
+  status: true,
+  interviewers: { select: { user: { select: { name: true } } } },
+  applicationPhase: {
+    select: {
+      applicationId: true,
+      positionPhase: { select: { name: true } },
+      application: {
+        select: {
+          candidate: { select: { firstName: true, lastName: true } },
+          position: { select: { title: true } },
+        },
+      },
+    },
+  },
+} as const;
+
+type AdminSessionRow = {
+  id: string;
+  scheduledAt: Date;
+  status: SessionStatus;
+  interviewers: { user: { name: string } }[];
+  applicationPhase: {
+    applicationId: string;
+    positionPhase: { name: string };
+    application: {
+      candidate: { firstName: string; lastName: string };
+      position: { title: string };
+    };
+  };
+};
+
+function toAdminSessionItem(row: AdminSessionRow): AdminSessionListItem {
+  return {
+    id: row.id,
+    scheduledAt: row.scheduledAt,
+    status: row.status,
+    candidateName: fullName(row.applicationPhase.application.candidate),
+    positionTitle: row.applicationPhase.application.position.title,
+    phaseName: row.applicationPhase.positionPhase.name,
+    interviewerNames: row.interviewers.map(
+      (interviewer) => interviewer.user.name,
+    ),
+    applicationId: row.applicationPhase.applicationId,
+  };
+}
+
+export async function getAdminSessions(params?: {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  sessions: AdminSessionListItem[];
+  totalCount: number;
+  currentPage: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}> {
+  const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
+  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
+  const normalizedPageSize =
+    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const searchTerm = search?.trim();
+
+  const where: Prisma.PhaseSessionWhereInput = {};
+
+  if (searchTerm) {
+    where.OR = [
+      {
+        applicationPhase: {
+          application: {
+            candidate: {
+              OR: [
+                { firstName: { contains: searchTerm, mode: "insensitive" } },
+                { lastName: { contains: searchTerm, mode: "insensitive" } },
+              ],
+            },
+          },
+        },
+      },
+      {
+        applicationPhase: {
+          application: {
+            position: {
+              title: { contains: searchTerm, mode: "insensitive" },
+            },
+          },
+        },
+      },
+    ];
+  }
+
+  const [rows, totalCount] = await Promise.all([
+    prisma.phaseSession.findMany({
+      where,
+      orderBy: { scheduledAt: "desc" },
+      skip: (normalizedPage - 1) * normalizedPageSize,
+      take: normalizedPageSize,
+      select: adminSessionSelect,
+    }),
+    prisma.phaseSession.count({ where }),
+  ]);
+
+  const totalPages =
+    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
+
+  return {
+    sessions: rows.map(toAdminSessionItem),
+    totalCount,
+    currentPage: normalizedPage,
+    totalPages,
+    hasNextPage: normalizedPage < totalPages,
+    hasPrevPage: normalizedPage > 1,
+  };
+}
+
+export async function getAdminSessionDetail(
+  id: string,
+): Promise<
+  (AdminSessionListItem & {
+    durationMinutes: number;
+    meetingUrl: string | null;
+  }) | null
+> {
+  const row = await prisma.phaseSession.findUnique({
+    where: { id },
+    select: {
+      ...adminSessionSelect,
+      durationMinutes: true,
+      meetingUrl: true,
+    },
+  });
+
+  if (!row) return null;
+
+  return {
+    ...toAdminSessionItem(row),
+    durationMinutes: row.durationMinutes,
+    meetingUrl: row.meetingUrl,
+  };
+}
+
+const adminFeedbackSelect = {
+  id: true,
+  status: true,
+  submittedAt: true,
+  interviewer: { select: { name: true } },
+  session: {
+    select: {
+      id: true,
+      applicationPhase: {
+        select: {
+          positionPhase: { select: { name: true } },
+          application: {
+            select: {
+              candidate: { select: { firstName: true, lastName: true } },
+              position: { select: { title: true } },
+            },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+type AdminFeedbackRow = {
+  id: string;
+  status: SessionFeedbackStatus;
+  submittedAt: Date | null;
+  interviewer: { name: string };
+  session: {
+    id: string;
+    applicationPhase: {
+      positionPhase: { name: string };
+      application: {
+        candidate: { firstName: string; lastName: string };
+        position: { title: string };
+      };
+    };
+  };
+};
+
+function toAdminFeedbackItem(row: AdminFeedbackRow): AdminFeedbackListItem {
+  return {
+    id: row.id,
+    status: row.status,
+    interviewerName: row.interviewer.name,
+    candidateName: fullName(
+      row.session.applicationPhase.application.candidate,
+    ),
+    positionTitle: row.session.applicationPhase.application.position.title,
+    phaseName: row.session.applicationPhase.positionPhase.name,
+    sessionId: row.session.id,
+    submittedAt: row.submittedAt,
+  };
+}
+
+export async function getAdminFeedbacks(params?: {
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  feedbacks: AdminFeedbackListItem[];
+  totalCount: number;
+  currentPage: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}> {
+  const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
+  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
+  const normalizedPageSize =
+    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+
+  const [rows, totalCount] = await Promise.all([
+    prisma.sessionFeedback.findMany({
+      orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
+      skip: (normalizedPage - 1) * normalizedPageSize,
+      take: normalizedPageSize,
+      select: adminFeedbackSelect,
+    }),
+    prisma.sessionFeedback.count(),
+  ]);
+
+  const totalPages =
+    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
+
+  return {
+    feedbacks: rows.map(toAdminFeedbackItem),
+    totalCount,
+    currentPage: normalizedPage,
+    totalPages,
+    hasNextPage: normalizedPage < totalPages,
+    hasPrevPage: normalizedPage > 1,
+  };
+}
+
+export async function getAdminFeedbackDetail(
+  id: string,
+): Promise<
+  (AdminFeedbackListItem & {
+    notes: string | null;
+    testOutcome: TestOutcome | null;
+  }) | null
+> {
+  const row = await prisma.sessionFeedback.findUnique({
+    where: { id },
+    select: {
+      ...adminFeedbackSelect,
+      notes: true,
+      testOutcome: true,
+    },
+  });
+
+  if (!row) return null;
+
+  return {
+    ...toAdminFeedbackItem(row),
+    notes: row.notes,
+    testOutcome: row.testOutcome,
+  };
+}

@@ -6,9 +6,13 @@
 import {
   assertKeepsActiveAdmin,
   assertNotSelf,
+  banUser,
   callAdminApi,
   makeAdmin,
   recordLastLogin,
+  setUserActor,
+  unbanUser,
+  updateUserData,
 } from "@/lib/services/users";
 import { UserError } from "@/lib/services/user-error";
 import { describe, expect, it, vi } from "vitest";
@@ -43,7 +47,11 @@ describe("assertKeepsActiveAdmin", () => {
     const client = countClient();
 
     await expect(
-      assertKeepsActiveAdmin(client, { id: "u-1", role: "user", banned: false })
+      assertKeepsActiveAdmin(client, {
+        id: "u-1",
+        actor: "interviewer",
+        banned: false,
+      })
     ).resolves.toBeUndefined();
 
     expect(client.user.count).not.toHaveBeenCalled();
@@ -53,7 +61,7 @@ describe("assertKeepsActiveAdmin", () => {
     const client = countClient();
 
     await expect(
-      assertKeepsActiveAdmin(client, { id: "u-1", role: "admin", banned: true })
+      assertKeepsActiveAdmin(client, { id: "u-1", actor: "admin", banned: true })
     ).resolves.toBeUndefined();
 
     expect(client.user.count).not.toHaveBeenCalled();
@@ -63,11 +71,11 @@ describe("assertKeepsActiveAdmin", () => {
     const client = countClient(vi.fn().mockResolvedValue(1));
 
     await expect(
-      assertKeepsActiveAdmin(client, { id: "u-1", role: "admin", banned: false })
+      assertKeepsActiveAdmin(client, { id: "u-1", actor: "admin", banned: false })
     ).rejects.toThrow("Deve restare almeno un amministratore attivo");
 
     expect(client.user.count).toHaveBeenCalledWith({
-      where: { role: "admin", banned: false },
+      where: { actor: "admin", banned: false },
     });
   });
 
@@ -77,13 +85,13 @@ describe("assertKeepsActiveAdmin", () => {
     await expect(
       assertKeepsActiveAdmin(client, {
         id: "u-1",
-        role: "admin",
+        actor: "admin",
         banned: null,
       })
     ).resolves.toBeUndefined();
 
     expect(client.user.count).toHaveBeenCalledWith({
-      where: { role: "admin", banned: false },
+      where: { actor: "admin", banned: false },
     });
   });
 });
@@ -191,7 +199,7 @@ describe("makeAdmin", () => {
     const client = makeAdminClient(
       vi.fn().mockResolvedValue({
         id: "u-1",
-        role: "user",
+        actor: "interviewer",
         banned: false,
         emailVerified: false,
       })
@@ -206,6 +214,7 @@ describe("makeAdmin", () => {
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },
       data: {
+        actor: "admin",
         role: "admin",
         emailVerified: true,
         banned: false,
@@ -219,7 +228,7 @@ describe("makeAdmin", () => {
     const client = makeAdminClient(
       vi.fn().mockResolvedValue({
         id: "u-1",
-        role: "admin",
+        actor: "admin",
         banned: false,
         emailVerified: true,
       })
@@ -236,7 +245,7 @@ describe("makeAdmin", () => {
     const client = makeAdminClient(
       vi.fn().mockResolvedValue({
         id: "u-1",
-        role: "user",
+        actor: "interviewer",
         banned: false,
         emailVerified: false,
       })
@@ -246,7 +255,7 @@ describe("makeAdmin", () => {
 
     expect(client.user.findUnique).toHaveBeenCalledWith({
       where: { email: "anna@x.it" },
-      select: { id: true, role: true, banned: true, emailVerified: true },
+      select: { id: true, actor: true, banned: true, emailVerified: true },
     });
     await expect(makeAdmin(client, " Anna@X.it ")).resolves.toMatchObject({
       email: "anna@x.it",
@@ -271,5 +280,136 @@ describe("makeAdmin", () => {
     );
 
     expect(client.user.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("setUserActor", () => {
+  function actorClient(update = vi.fn()) {
+    return { user: { update } };
+  }
+
+  it("writes the admin actor with the admin role", async () => {
+    const client = actorClient();
+
+    await setUserActor(client as any, "u-1", "admin");
+
+    expect(client.user.update).toHaveBeenCalledWith({
+      where: { id: "u-1" },
+      data: { actor: "admin", role: "admin" },
+    });
+  });
+
+  it("writes any other actor with the plain user role", async () => {
+    const client = actorClient();
+
+    await setUserActor(client as any, "u-1", "owner");
+
+    expect(client.user.update).toHaveBeenCalledWith({
+      where: { id: "u-1" },
+      data: { actor: "owner", role: "user" },
+    });
+  });
+
+  it("keeps the role in step for an interviewer", async () => {
+    const client = actorClient();
+
+    await setUserActor(client as any, "u-1", "interviewer");
+
+    expect(client.user.update).toHaveBeenCalledWith({
+      where: { id: "u-1" },
+      data: { actor: "interviewer", role: "user" },
+    });
+  });
+});
+
+describe("updateUserData", () => {
+  function dataClient(findFirst = vi.fn(), update = vi.fn()) {
+    return {
+      user: { findFirst, update, delete: vi.fn(), create: vi.fn() },
+    };
+  }
+
+  const data = {
+    firstName: " Anna ",
+    lastName: "Rossi",
+    email: "anna@x.it",
+  };
+
+  it("writes the names, the display name and the email", async () => {
+    const client = dataClient(vi.fn().mockResolvedValue(null));
+
+    await updateUserData(client as any, "u-1", data);
+
+    expect(client.user.findFirst).toHaveBeenCalledWith({
+      where: { email: "anna@x.it", id: { not: "u-1" } },
+      select: { id: true },
+    });
+    expect(client.user.update).toHaveBeenCalledWith({
+      where: { id: "u-1" },
+      data: {
+        firstName: " Anna ",
+        lastName: "Rossi",
+        email: "anna@x.it",
+        name: "Anna Rossi",
+      },
+    });
+    expect(client.user.delete).not.toHaveBeenCalled();
+    expect(client.user.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses the email of another user", async () => {
+    const client = dataClient(vi.fn().mockResolvedValue({ id: "u-2" }));
+
+    await expect(updateUserData(client as any, "u-1", data)).rejects.toThrow(
+      "Email già in uso da un altro utente",
+    );
+
+    expect(client.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("banUser", () => {
+  function banClient(update = vi.fn(), deleteMany = vi.fn()) {
+    return { user: { update }, session: { deleteMany } };
+  }
+
+  it("writes the permanent ban and ends the sessions of the user", async () => {
+    const client = banClient();
+
+    await banUser(client as any, "u-1", "abuso");
+
+    expect(client.user.update).toHaveBeenCalledWith({
+      where: { id: "u-1" },
+      data: { banned: true, banReason: "abuso", banExpires: null },
+    });
+    expect(client.session.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "u-1" },
+    });
+  });
+
+  it("touches only the targeted user", async () => {
+    const client = banClient();
+
+    await banUser(client as any, "u-1", "abuso");
+
+    expect(client.user.update).toHaveBeenCalledTimes(1);
+    expect(client.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "u-1" } }),
+    );
+  });
+});
+
+describe("unbanUser", () => {
+  it("lifts the ban and forgets its reason and expiry", async () => {
+    const update = vi.fn();
+    const client = { user: { update }, session: { deleteMany: vi.fn() } };
+
+    await unbanUser(client as any, "u-1");
+
+    expect(client.user.update).toHaveBeenCalledWith({
+      where: { id: "u-1" },
+      data: { banned: false, banReason: null, banExpires: null },
+    });
+    expect(client.session.deleteMany).not.toHaveBeenCalled();
   });
 });

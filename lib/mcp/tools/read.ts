@@ -1,12 +1,15 @@
 /**
- * Read tools (scope recruit:read). They read the cached data layer only:
- * no write, no message to candidates, no in-app AI call (model work happens
- * in the user's client). A missing record and a record the actor may not see
- * give the same message.
+ * Read tools (scope recruit:read). They read the data layer only.
+ * Compile-level adaptation: the full MCP redesign belongs to step 8.
  */
 
-import { getActionCenterForUser, getApplicationsByPosition } from "@/lib/data/applications";
-import { getPositionById, getPositions, getPositionSetupStatus } from "@/lib/data/positions";
+import {
+  getActionCenterForUser,
+  getApplicationDetail,
+  getApplicationsByPosition,
+} from "@/lib/data/applications";
+import { getPositionById, getPositions } from "@/lib/data/positions";
+import { getAgendaSessions, getSessionPreparation } from "@/lib/data/sessions";
 import {
   actionCenterInputSchema,
   getApplicationInputSchema,
@@ -16,25 +19,6 @@ import {
   listPositionsInputSchema,
 } from "@/lib/schemas";
 import { UserError } from "@/lib/services/user-error";
-import {
-  renderActionCenter,
-  renderApplication,
-  renderInterview,
-  renderInterviewList,
-  renderPosition,
-  renderPositionList,
-} from "../render";
-import {
-  buildApplicationView,
-  buildInterviewPrepView,
-  buildInterviewRows,
-} from "../views";
-import {
-  buildActionCenterWidget,
-  buildApplicationFlowWidget,
-  buildPositionWidget,
-} from "../widgets/build";
-import { buildInterviewPrepWidget } from "../widgets/interview-prep";
 import { defineTool } from "./types";
 
 const POSITIONS_PAGE_SIZE = 20;
@@ -43,26 +27,22 @@ export const actionCenterTool = defineTool({
   name: "action_center",
   title: "Le mie azioni",
   description:
-    "Il lavoro che aspetta l'utente: posizioni da preparare, test da valutare, colloqui senza preparazione pronta, feedback da inviare, candidature ferme. Con mineOnly (predefinito) solo le proprie.",
+    "Il lavoro che aspetta l'utente: CV da valutare, fasi pronte per avanti/stop, sessioni in arrivo e riscontri da scrivere.",
   scope: "recruit:read",
   group: "read",
   inputSchema: actionCenterInputSchema,
   widget: "action-center",
   readOnly: true,
-  async handler(actor, input) {
-    const result = await getActionCenterForUser(actor.userId, {
-      mineOnly: input.mineOnly,
-      now: new Date(),
-    });
-    const { data, staleApplications } = result;
+  async handler(actor) {
+    const result = await getActionCenterForUser(
+      { id: actor.userId, actor: "owner" },
+      { now: new Date() },
+    );
+
     return {
-      text: renderActionCenter(result),
-      structured: {
-        ...data,
-        staleApplications,
-        widget: buildActionCenterWidget(result, input.mineOnly),
-      },
-      auditSummary: `setup=${data.positionsWithIncompleteSetup.length} test=${data.assessmentsToEvaluate.length} kit=${data.interviewsWithoutKit.length} schede=${data.feedbackToFill.length} ferme=${staleApplications.length}`,
+      text: `Azioni: ${result.data.triage.length} CV da valutare, ${result.data.readyForDecision.length} fasi pronte, ${result.data.upcomingSessions.length} sessioni in arrivo.`,
+      structured: { data: result.data, actor: result.actor },
+      auditSummary: `triage=${result.data.triage.length} ready=${result.data.readyForDecision.length} sessions=${result.data.upcomingSessions.length}`,
     };
   },
 });
@@ -84,7 +64,9 @@ export const listPositionsTool = defineTool({
       pageSize: POSITIONS_PAGE_SIZE,
     });
     return {
-      text: renderPositionList(page),
+      text: page.positions
+        .map((position) => `${position.title} (${position.status})`)
+        .join("\n"),
       structured: {
         positions: page.positions.map((position) => ({
           id: position.id,
@@ -104,8 +86,7 @@ export const listPositionsTool = defineTool({
 export const getPositionTool = defineTool({
   name: "get_position",
   title: "Dettaglio posizione",
-  description:
-    "Una posizione: descrizione, competenze, setup mancante e candidature per fase.",
+  description: "Una posizione e le candidature sul tabellone.",
   scope: "recruit:read",
   group: "read",
   inputSchema: getPositionInputSchema,
@@ -115,13 +96,10 @@ export const getPositionTool = defineTool({
     const position = await getPositionById(input.positionId);
     if (!position) throw new UserError("Posizione non trovata");
 
-    const [setup, applications] = await Promise.all([
-      getPositionSetupStatus(position.id),
-      getApplicationsByPosition(position.id),
-    ]);
+    const applications = await getApplicationsByPosition(position.id);
 
     return {
-      text: renderPosition(position, setup, applications),
+      text: `${position.title}: ${applications.length} candidature.`,
       structured: {
         position: {
           id: position.id,
@@ -133,15 +111,7 @@ export const getPositionTool = defineTool({
           contractType: position.contractType,
           description: position.description,
         },
-        setup,
-        applications: applications.map((application) => ({
-          id: application.id,
-          stage: application.stage,
-          stageChangedAt: application.stageChangedAt,
-          candidateName:
-            `${application.candidate.firstName} ${application.candidate.lastName}`.trim(),
-        })),
-        widget: buildPositionWidget(position, setup, applications),
+        applications,
       },
       auditSummary: `position=${position.id} applications=${applications.length}`,
     };
@@ -152,71 +122,79 @@ export const getApplicationTool = defineTool({
   name: "get_application",
   title: "Dettaglio candidatura",
   description:
-    "Una candidatura: candidato, posizione, fase, valutazioni (punteggi indicativi, sola lettura), decisione e colloqui. Il CV completo solo con includeCv: true.",
+    "Una candidatura: candidato, posizione, fasi, sessioni e decisione. Il CV completo solo con includeCv: true.",
   scope: "recruit:read",
   group: "read",
   inputSchema: getApplicationInputSchema,
   widget: "application-flow",
   readOnly: true,
-  async handler(actor, input) {
-    const view = await buildApplicationView(actor, input.applicationId, {
-      includeCv: input.includeCv,
-    });
-    if (!view) throw new UserError("Candidatura non trovata");
+  async handler(_actor, input) {
+    const detail = await getApplicationDetail(input.applicationId);
+    if (!detail) throw new UserError("Candidatura non trovata");
 
     return {
-      text: renderApplication(view),
-      structured: {
-        application: view,
-        widget: buildApplicationFlowWidget(view),
-      },
-      auditSummary: `application=${view.id} cv=${input.includeCv ? (view.cvText ? "yes" : "unreadable") : "no"} hidden=${view.decision.hidden}`,
+      text: `${detail.candidate.firstName} ${detail.candidate.lastName} · ${detail.position.title} · ${detail.stage}`,
+      structured: { application: detail },
+      auditSummary: `application=${detail.id}`,
     };
   },
 });
 
 export const listInterviewsTool = defineTool({
   name: "list_interviews",
-  title: "Elenco colloqui",
+  title: "Elenco sessioni",
   description:
-    "I colloqui pianificati e in corso (o tutti quelli di una candidatura con applicationId), filtrabili per data; con mineOnly solo quelli in cui l'utente partecipa o è responsabile.",
+    "Le sessioni pianificate e in corso, filtrabili per data; con mineOnly solo quelle in cui l'utente partecipa.",
   scope: "recruit:read",
   group: "read",
   inputSchema: listInterviewsInputSchema,
   readOnly: true,
   async handler(actor, input) {
-    const rows = await buildInterviewRows(actor, {
-      applicationId: input.applicationId,
-      mineOnly: input.mineOnly,
-      from: input.from ? new Date(input.from) : undefined,
-      to: input.to ? new Date(input.to) : undefined,
+    const rows = await getAgendaSessions();
+    const from = input.from ? new Date(input.from) : undefined;
+    const to = input.to ? new Date(input.to) : undefined;
+
+    const filtered = rows.filter((row) => {
+      if (from && row.scheduledAt < from) return false;
+      if (to && row.scheduledAt > to) return false;
+      if (input.mineOnly) {
+        return row.interviewers.some(
+          (interviewer) => interviewer.userId === actor.userId,
+        );
+      }
+      return true;
     });
+
     return {
-      text: renderInterviewList(rows),
-      structured: { interviews: rows },
-      auditSummary: `count=${rows.length}`,
+      text: filtered
+        .map(
+          (row) =>
+            `${row.candidateName} · ${row.positionTitle} · ${row.phaseName}`,
+        )
+        .join("\n"),
+      structured: { sessions: filtered },
+      auditSummary: `count=${filtered.length}`,
     };
   },
 });
 
 export const getInterviewTool = defineTool({
   name: "get_interview",
-  title: "Preparazione colloquio",
+  title: "Preparazione sessione",
   description:
-    "La preparazione di un colloquio: quando, ruoli dei partecipanti, briefing, sezioni e domande della preparazione con criteri, ipotesi e checklist. Non contiene l'identità del candidato né il CV.",
+    "La preparazione di una sessione: quando, intervistatori, checklist, domande della fase, domande personalizzate e test.",
   scope: "recruit:read",
   group: "read",
   inputSchema: getInterviewInputSchema,
-  widget: "interview-prep",
   readOnly: true,
-  async handler(actor, input) {
-    const view = await buildInterviewPrepView(actor, input.interviewId);
-    if (!view) throw new UserError("Colloquio non trovato");
+  async handler(_actor, input) {
+    const session = await getSessionPreparation(input.interviewId);
+    if (!session) throw new UserError("Sessione non trovata");
 
     return {
-      text: renderInterview(view),
-      structured: { interview: view, widget: buildInterviewPrepWidget(view) },
-      auditSummary: `interview=${view.id} sections=${view.sections.length}`,
+      text: `${session.candidate.firstName} ${session.candidate.lastName} · ${session.phase.name}`,
+      structured: { session },
+      auditSummary: `session=${session.id}`,
     };
   },
 });

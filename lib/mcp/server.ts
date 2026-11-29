@@ -12,8 +12,6 @@ import { logger } from "@/lib/services/logger";
 import { UserError } from "@/lib/services/user-error";
 import {
   invalidateCandidateCacheInRouteHandler,
-  invalidateInterviewCacheInRouteHandler,
-  invalidateInterviewProposalCacheInRouteHandler,
   invalidatePositionCacheInRouteHandler,
   invalidateQuizCacheInRouteHandler,
 } from "@/lib/utils/cache-utils";
@@ -63,21 +61,10 @@ function applyInvalidation(request: InvalidationRequest): void {
         positionId: request.positionId,
       });
       break;
-    case "interview":
-      invalidateInterviewCacheInRouteHandler({
-        interviewId: request.interviewId,
-        applicationId: request.applicationId,
-      });
-      break;
     case "candidate":
       invalidateCandidateCacheInRouteHandler({
         candidateId: request.candidateId,
         positionId: request.positionId,
-        applicationId: request.applicationId,
-      });
-      break;
-    case "interview_proposal":
-      invalidateInterviewProposalCacheInRouteHandler({
         applicationId: request.applicationId,
       });
       break;

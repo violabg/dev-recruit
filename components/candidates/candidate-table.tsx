@@ -16,8 +16,7 @@ import { CandidateWithRelations } from "@/lib/data/candidates";
 import { furthestApplication } from "@/lib/utils/application-stage";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowUpDown, FileText, Link2 } from "lucide-react";
-import Link from "next/link";
+import { ArrowUpDown } from "lucide-react";
 import { EntityActionsMenu } from "../ui/entity-actions-menu";
 
 // Props for the candidate table
@@ -52,9 +51,7 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
         </TableHeader>
         <TableBody>
           {candidates.map((candidate) => {
-            const activeApplications = candidate.applications.filter(
-              (application) => application.stage !== "withdrawn",
-            );
+            const activeApplications = candidate.applications;
             const furthest = furthestApplication(candidate.applications);
 
             return (
@@ -113,28 +110,7 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
                   deleteDescription="Sei sicuro di voler eliminare questo candidato? Questa azione non può essere annullata."
                   deleteErrorMessage="Errore durante l'eliminazione del candidato"
                 >
-                  <DropdownMenuItem
-                    render={
-                      <Link
-                        href={`/dashboard/candidates/${candidate.id}/quiz`}
-                      />
-                    }
-                  >
-                    <Link2 className="mr-1 size-4" />
-                    Associa test
-                  </DropdownMenuItem>
-                  {candidate.assessments && candidate.assessments.length > 0 && (
-                    <DropdownMenuItem
-                      render={
-                        <Link
-                          href={`/dashboard/assessments/${candidate.assessments[0].id}`}
-                        />
-                      }
-                    >
-                      <FileText className="mr-1 size-4" />
-                      Visualizza risultati
-                    </DropdownMenuItem>
-                  )}
+
                 </EntityActionsMenu>
               </TableCell>
             </TableRow>

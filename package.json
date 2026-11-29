@@ -14,6 +14,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
+    "db:reset": "prisma migrate reset",
     "db:seed": "tsx prisma/seed.ts",
     "user:make-admin": "tsx prisma/make-admin.ts",
     "build:mcp-apps": "vite build --config vite.mcp-apps.config.ts && vite build --config vite.mcp-apps.config.ts --mode react",

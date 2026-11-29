@@ -5,6 +5,18 @@ import { baseSchemas } from "./base";
 // POSITION SCHEMAS
 // ====================
 
+// Creation input: the four fields of the creation form (the responsible is
+// optional in the input and set by the service from the actor when absent).
+export const positionCreateSchema = z.object({
+  title: z.string().trim().min(2, "Il titolo deve avere almeno 2 caratteri"),
+  description: baseSchemas.description,
+  engagementType: z.enum(["internal", "external"]),
+  pathTemplateId: z.string().min(1, "Scegli un modello di percorso"),
+  ownerId: z.string().min(1).optional(),
+});
+
+// Dashboard form input, kept with its historical shape: the MCP draft tool
+// and its widget import it.
 export const positionFormSchema = z.object({
   title: z.string().min(2, {
     error: "Il titolo deve contenere almeno 2 caratteri.",
@@ -16,6 +28,19 @@ export const positionFormSchema = z.object({
   }),
   softSkills: z.array(z.string()).optional(),
   contractType: z.string().optional(),
+});
+
+// Edit input: the extended fields are optional and feed the AI description
+// draft when filled.
+export const positionEditSchema = z.object({
+  title: z.string().trim().min(2, "Il titolo deve avere almeno 2 caratteri"),
+  description: baseSchemas.description,
+  ownerId: z.string().min(1, "Scegli un responsabile"),
+  engagementType: z.enum(["internal", "external"]).optional(),
+  experienceLevel: z.string().trim().max(100).optional(),
+  skills: z.array(z.string().trim().min(1)).max(30).optional(),
+  softSkills: z.array(z.string().trim().min(1)).max(30).optional(),
+  contractType: z.string().trim().max(100).optional(),
 });
 
 // Generation of a position description: every detail is optional, so the
@@ -59,7 +84,9 @@ export type UpdatePositionStatusInput = z.infer<
 // TYPE EXPORTS
 // ====================
 
+export type PositionCreateData = z.infer<typeof positionCreateSchema>;
 export type PositionFormData = z.infer<typeof positionFormSchema>;
+export type PositionEditData = z.infer<typeof positionEditSchema>;
 export type PositionDescriptionInput = z.infer<
   typeof positionDescriptionSchema
 >;

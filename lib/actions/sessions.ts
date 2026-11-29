@@ -1,0 +1,276 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { requireUser } from "../auth-server";
+import prisma from "../prisma";
+import {
+  rescheduleSessionSchema,
+  saveSessionQuestionsSchema,
+  scheduleSessionSchema,
+  sessionIdSchema,
+  type RescheduleSessionInput,
+  type SaveSessionQuestionsInput,
+  type ScheduleSessionInput,
+  type SessionIdInput,
+} from "../schemas";
+import { toActor } from "../services/actor";
+import {
+  assertSessionStatus,
+  cancelSession,
+  completeSession,
+  loadSession,
+  markSessionNoShow,
+  rescheduleSession,
+  saveSessionQuestions,
+  scheduleSession,
+  startSession,
+} from "../services/sessions";
+import { openSessionTest } from "../services/session-tests";
+import { generateSessionQuestions } from "../services/ai/session-questions";
+import { extractTextFromPDF } from "../services/resume-evaluation";
+import { resumePublicUrl } from "../services/r2-storage";
+import type { ActionResult } from "../utils/action-result";
+import {
+  invalidateApplicationPhaseCache,
+  invalidateAssessmentCache,
+  invalidateCandidateCache,
+  invalidateSessionCache,
+} from "../utils/cache-utils";
+import { runAction, UserError } from "./run-action";
+
+type SessionRef = {
+  sessionId: string;
+  applicationPhaseId: string;
+  applicationId: string;
+  candidateId: string;
+  positionId: string;
+};
+
+function invalidateSession(
+  result: SessionRef,
+  options?: { assessmentId?: string | null },
+) {
+  invalidateSessionCache({
+    sessionId: result.sessionId,
+    applicationPhaseId: result.applicationPhaseId,
+    applicationId: result.applicationId,
+    candidateId: result.candidateId,
+    positionId: result.positionId,
+  });
+  invalidateApplicationPhaseCache({
+    applicationId: result.applicationId,
+    candidateId: result.candidateId,
+    positionId: result.positionId,
+    applicationPhaseId: result.applicationPhaseId,
+  });
+  invalidateCandidateCache({
+    candidateId: result.candidateId,
+    positionId: result.positionId,
+    applicationId: result.applicationId,
+  });
+
+  if (options?.assessmentId !== undefined) {
+    invalidateAssessmentCache({
+      assessmentId: options.assessmentId ?? undefined,
+      sessionId: result.sessionId,
+    });
+  }
+}
+
+/** Creates the session and opens its page. Any signed-in user may schedule. */
+export async function scheduleSessionAction(
+  input: ScheduleSessionInput,
+): Promise<ActionResult> {
+  return runAction("scheduleSessionAction", async () => {
+    const user = await requireUser();
+    const payload = scheduleSessionSchema.parse(input);
+
+    const result = await scheduleSession(toActor(user), payload);
+
+    invalidateSession(result);
+
+    redirect(`/dashboard/sessions/${result.sessionId}` as never);
+  });
+}
+
+/** Changes date, duration, link and panel of a scheduled session. */
+export async function rescheduleSessionAction(
+  input: RescheduleSessionInput,
+): Promise<ActionResult> {
+  return runAction("rescheduleSessionAction", async () => {
+    const user = await requireUser();
+    const payload = rescheduleSessionSchema.parse(input);
+
+    const result = await rescheduleSession(toActor(user), payload);
+
+    invalidateSession(result);
+  });
+}
+
+export async function cancelSessionAction(
+  input: SessionIdInput,
+): Promise<ActionResult> {
+  return runAction("cancelSessionAction", async () => {
+    const user = await requireUser();
+    const payload = sessionIdSchema.parse(input);
+
+    const result = await cancelSession(toActor(user), payload);
+
+    invalidateSession(result, { assessmentId: null });
+  });
+}
+
+export async function markSessionNoShowAction(
+  input: SessionIdInput,
+): Promise<ActionResult> {
+  return runAction("markSessionNoShowAction", async () => {
+    const user = await requireUser();
+    const payload = sessionIdSchema.parse(input);
+
+    const result = await markSessionNoShow(toActor(user), payload);
+
+    invalidateSession(result, { assessmentId: null });
+  });
+}
+
+export async function startSessionAction(
+  input: SessionIdInput,
+): Promise<ActionResult> {
+  return runAction("startSessionAction", async () => {
+    const user = await requireUser();
+    const payload = sessionIdSchema.parse(input);
+
+    const result = await startSession(toActor(user), payload);
+
+    invalidateSession(result);
+  });
+}
+
+export async function completeSessionAction(
+  input: SessionIdInput,
+): Promise<ActionResult> {
+  return runAction("completeSessionAction", async () => {
+    const user = await requireUser();
+    const payload = sessionIdSchema.parse(input);
+
+    const result = await completeSession(toActor(user), payload);
+
+    invalidateSession(result, { assessmentId: result.assessmentId });
+  });
+}
+
+/** Read-only proposal of personalized questions from the candidate's CV. */
+export async function generateSessionQuestionsAction(
+  input: SessionIdInput & { specificModel?: string },
+): Promise<ActionResult<{ questions: { text: string; origin: "cv" | "resume_gap"; sourceRef: string }[] }>> {
+  return runAction("generateSessionQuestionsAction", async () => {
+    await requireUser();
+    const { sessionId } = sessionIdSchema.parse({
+      sessionId: input.sessionId,
+    });
+
+    const session = await loadSession(prisma, sessionId);
+    assertSessionStatus(
+      session,
+      ["scheduled"],
+      "Le domande personalizzate si modificano solo prima della sessione",
+    );
+
+    const candidate = await prisma.candidate.findUnique({
+      where: { id: session.candidateId },
+      select: { resumeUrl: true },
+    });
+
+    if (!candidate?.resumeUrl) {
+      throw new UserError("Il candidato non ha un CV");
+    }
+
+    let resumeText: string;
+    try {
+      resumeText = await extractTextFromPDF(
+        resumePublicUrl(candidate.resumeUrl),
+      );
+    } catch {
+      throw new UserError("Il CV non è leggibile");
+    }
+
+    const [phase, preparation] = await Promise.all([
+      prisma.positionPhase.findUnique({
+        where: { id: session.positionPhaseId },
+        select: { name: true, type: true },
+      }),
+      prisma.phasePreparation.findUnique({
+        where: { positionPhaseId: session.positionPhaseId },
+        select: {
+          items: {
+            orderBy: { order: "asc" },
+            select: { text: true },
+          },
+        },
+      }),
+    ]);
+
+    if (!phase) {
+      throw new UserError("Fase non trovata");
+    }
+
+    const result = await generateSessionQuestions({
+      resumeText,
+      phaseType: phase.type,
+      phaseName: phase.name,
+      existingItems: preparation?.items.map((item) => item.text) ?? [],
+      specificModel: input.specificModel,
+    });
+
+    return { questions: result.questions };
+  });
+}
+
+/** Replaces the personalized questions while the session is scheduled. */
+export async function saveSessionQuestionsAction(
+  input: SaveSessionQuestionsInput,
+): Promise<ActionResult> {
+  return runAction("saveSessionQuestionsAction", async () => {
+    const user = await requireUser();
+    const payload = saveSessionQuestionsSchema.parse(input);
+
+    const result = await saveSessionQuestions(toActor(user), payload);
+
+    invalidateSession(result);
+  });
+}
+
+/** Opens (or reuses) the live test of the session and returns its link. */
+export async function openSessionTestAction(
+  input: SessionIdInput,
+): Promise<ActionResult<{ url: string }>> {
+  return runAction("openSessionTestAction", async () => {
+    const user = await requireUser();
+    const payload = sessionIdSchema.parse(input);
+
+    const result = await openSessionTest(toActor(user), payload);
+
+    const session = await loadSession(prisma, result.sessionId);
+
+    invalidateAssessmentCache({
+      assessmentId: result.assessmentId,
+      sessionId: result.sessionId,
+    });
+    invalidateSessionCache({
+      sessionId: result.sessionId,
+      applicationPhaseId: session.applicationPhaseId,
+      applicationId: result.applicationId,
+      candidateId: result.candidateId,
+      positionId: result.positionId,
+    });
+
+    const requestHeaders = await headers();
+    const host = requestHeaders.get("host") ?? "localhost:3000";
+    const protocol = requestHeaders.get("x-forwarded-proto") ?? "http";
+
+    return {
+      url: `${protocol}://${host}/recruiting/${result.token}`,
+    };
+  });
+}

@@ -3,54 +3,46 @@ import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
 import prisma from "../prisma";
 import {
-  PositionFormData,
-  positionFormSchema,
+  PositionCreateData,
+  positionCreateSchema,
+  PositionEditData,
+  positionEditSchema,
   UpdatePositionStatusInput,
   updatePositionStatusSchema,
 } from "../schemas";
 import { toActor } from "../services/actor";
-import { createPosition } from "../services/positions";
-import { invalidatePositionCache } from "../utils/cache-utils";
+import {
+  createPosition,
+  deletePosition,
+  updatePosition,
+} from "../services/positions";
+import {
+  invalidatePositionCache,
+  invalidatePositionPhaseCache,
+} from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
-export async function createPositionAction(values: PositionFormData) {
+export async function createPositionAction(values: PositionCreateData) {
   return runAction("createPositionAction", async () => {
     const user = await requireUser();
-    const { positionId } = await createPosition(toActor(user), values);
+    const payload = positionCreateSchema.parse(values);
+    const { positionId } = await createPosition(toActor(user), payload);
 
     invalidatePositionCache(positionId);
+    invalidatePositionPhaseCache(positionId);
 
-    redirect(`/dashboard/positions/${positionId}`);
+    redirect(`/dashboard/positions/${positionId}?tab=percorso`);
   });
 }
 
-export async function updatePositionAction(id: string, values: PositionFormData) {
+export async function updatePositionAction(id: string, values: PositionEditData) {
   return runAction("updatePositionAction", async () => {
-    await requireUser();
-    const payload = positionFormSchema.parse(values);
-
-    const existing = await prisma.position.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-
-    if (!existing) {
-      throw new UserError("Posizione non trovata");
-    }
-
-    await prisma.position.update({
-      where: { id },
-      data: {
-        title: payload.title,
-        description: payload.description?.trim() || null,
-        experienceLevel: payload.experienceLevel,
-        skills: payload.skills,
-        softSkills: payload.softSkills ?? [],
-        contractType: payload.contractType?.trim() || null,
-      },
-    });
+    const user = await requireUser();
+    const payload = positionEditSchema.parse(values);
+    await updatePosition(toActor(user), id, payload);
 
     invalidatePositionCache(id);
+    invalidatePositionPhaseCache(id);
 
     redirect(`/dashboard/positions/${id}`);
   });
@@ -89,35 +81,14 @@ export async function updatePositionStatusAction(
 
 export async function deletePositionAction(id: string) {
   return runAction("deletePositionAction", async () => {
-    await requireUser();
+    const user = await requireUser();
+    await deletePosition(toActor(user), id);
 
-    const position = await prisma.position.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-
-    if (!position) {
-      throw new UserError("Posizione non trovata");
-    }
-
-    // A position with applications keeps them: it is closed, never deleted
-    const applications = await prisma.application.count({
-      where: { positionId: id },
-    });
-
-    if (applications > 0) {
-      throw new UserError(
-        "Impossibile eliminare una posizione con candidature: chiudila",
-      );
-    }
-
-    await prisma.position.delete({ where: { id } });
-
-    // Pass the id so getPositionById(id) is expired too, and cascade to the
-    // quizzes/assessments/evaluations removed by onDelete: Cascade.
+    // The id makes getPositionById(id) expire too; the delete flag expires
+    // the phases and everything the database cascade removed with them.
     invalidatePositionCache(id, { deleted: true });
+    invalidatePositionPhaseCache(id, undefined, { deleted: true });
 
     redirect("/dashboard/positions");
   });
 }
-

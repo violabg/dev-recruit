@@ -17,12 +17,10 @@ import {
 import { mapQuizQuestionsToFlexible } from "@/lib/utils/question-utils";
 import { assertActorEnabled, type Actor } from "./actor";
 import { syncQuizQuestions } from "./quiz-questions";
-import { assertActiveCriteria } from "./scorecards";
 import { UserError } from "./user-error";
 
 /**
- * A quiz loaded to be copied: its questions ordered by `order` ascending,
- * each link carrying its criterionIds.
+ * A quiz loaded to be copied: its questions ordered by `order` ascending.
  */
 export type QuizCopySource = {
   id: string;
@@ -35,61 +33,9 @@ export type QuizCopySource = {
 };
 
 /**
- * Check the criteria linked to the questions of a quiz before it is saved.
- * Ids that are neither active nor archived criteria of the position belong to
- * deleted criteria: they are dropped. Every other id must be an active
- * criterion, unless it is already stored on a link of the same quiz (an
- * archived criterion stays where it was).
- */
-async function checkQuestionCriteria(
-  positionId: string,
-  quizId: string | undefined,
-  questions: FlexibleQuestion[],
-): Promise<FlexibleQuestion[]> {
-  const knownIds = new Set(
-    (
-      await prisma.scorecardCriterion.findMany({
-        where: { scorecard: { positionId } },
-        select: { id: true },
-      })
-    ).map((criterion) => criterion.id),
-  );
-
-  const cleaned = questions.map((question) =>
-    question.criterionIds
-      ? {
-          ...question,
-          criterionIds: question.criterionIds.filter((id) => knownIds.has(id)),
-        }
-      : question,
-  );
-
-  const requested = new Set(cleaned.flatMap((q) => q.criterionIds ?? []));
-  if (requested.size === 0) return cleaned;
-
-  const alreadyStored = new Set<string>();
-  if (quizId) {
-    const links = await prisma.quizQuestion.findMany({
-      where: { quizId },
-      select: { criterionIds: true },
-    });
-    for (const link of links) {
-      for (const id of link.criterionIds) alreadyStored.add(id);
-    }
-  }
-
-  await assertActiveCriteria(
-    positionId,
-    [...requested].filter((id) => !alreadyStored.has(id)),
-  );
-
-  return cleaned;
-}
-
-/**
  * Create or update a quiz together with its ordered question set.
- * With `quizId` it updates that quiz; without it, it creates one for
- * `positionId`, authored by the actor.
+ * With `quizId` it updates that quiz, keeping its links; without it, it
+ * creates the test of `positionPhaseId`, authored by the actor.
  */
 export async function saveQuiz(
   actor: Actor,
@@ -103,7 +49,7 @@ export async function saveQuiz(
       parsed.error.issues[0]?.message ?? "Dati del test non validi",
     );
   }
-  const { quizId, positionId, title, timeLimit } = parsed.data;
+  const { quizId, positionPhaseId, title, timeLimit } = parsed.data;
 
   if (quizId) {
     const quiz = await prisma.quiz.findUnique({
@@ -115,87 +61,81 @@ export async function saveQuiz(
       throw new UserError("Test non trovato o accesso negato.");
     }
 
-    const questions = await checkQuestionCriteria(
-      quiz.positionId,
-      quizId,
-      parsed.data.questions,
-    );
-
     await prisma.$transaction(async (tx) => {
       await tx.quiz.update({
         where: { id: quizId },
         data: { title, timeLimit },
       });
-      await syncQuizQuestions(tx, quizId, questions, actor.userId);
+      await syncQuizQuestions(tx, quizId, parsed.data.questions, actor.userId);
     });
 
     return { quizId, positionId: quiz.positionId, created: false };
   }
 
-  const position = await prisma.position.findUnique({
-    where: { id: positionId },
-    select: { id: true },
-  });
-
-  if (!position) {
-    throw new UserError("Posizione non trovata o accesso negato.");
+  if (!positionPhaseId) {
+    throw new UserError("La fase è obbligatoria per creare un test");
   }
 
-  const questions = await checkQuestionCriteria(
-    position.id,
-    undefined,
-    parsed.data.questions,
-  );
+  const phase = await prisma.positionPhase.findUnique({
+    where: { id: positionPhaseId },
+    select: { id: true, positionId: true },
+  });
+
+  if (!phase) {
+    throw new UserError("Fase non trovata");
+  }
 
   const quiz = await prisma.$transaction(async (tx) => {
     const newQuiz = await tx.quiz.create({
       data: {
         title,
-        positionId: position.id,
+        positionId: phase.positionId,
+        positionPhaseId: phase.id,
         timeLimit,
         createdBy: actor.userId,
       },
       select: { id: true },
     });
-    await syncQuizQuestions(tx, newQuiz.id, questions, actor.userId);
+    await syncQuizQuestions(
+      tx,
+      newQuiz.id,
+      parsed.data.questions,
+      actor.userId,
+    );
     return newQuiz;
   });
 
-  return { quizId: quiz.id, positionId: position.id, created: true };
+  return { quizId: quiz.id, positionId: phase.positionId, created: true };
 }
 
 /**
- * Create on `positionId` a copy of a quiz with fresh copies of its questions,
- * in the same order. Runs inside the caller's transaction.
+ * Create on `positionId` (and optionally on one of its phases) a copy of a
+ * quiz with fresh copies of its questions, in the same order. Runs inside the
+ * caller's transaction.
  */
 export async function copyQuizToPosition(
   tx: Prisma.TransactionClient,
   params: {
     source: QuizCopySource;
     positionId: string;
+    positionPhaseId?: string;
     title: string;
     userId: string;
   },
 ): Promise<{ id: string }> {
   // Copies carry no dbId, so every question is created fresh for the new
-  // quiz. Favorite status stays with the original. The criteria belong to
-  // the scorecard of the position: kept only when the copy stays on it.
-  const samePosition = params.positionId === params.source.positionId;
+  // quiz. Favorite status stays with the original.
   const copies: FlexibleQuestion[] = mapQuizQuestionsToFlexible(
     params.source.quizQuestions,
-  ).map(
-    ({
-      dbId: _dbId,
-      isFavorite: _isFavorite,
-      criterionIds,
-      ...question
-    }) => (samePosition ? { ...question, criterionIds } : question),
-  );
+  ).map(({ dbId: _dbId, isFavorite: _isFavorite, ...question }) => question);
 
   const quiz = await tx.quiz.create({
     data: {
       title: params.title,
       positionId: params.positionId,
+      ...(params.positionPhaseId
+        ? { positionPhaseId: params.positionPhaseId }
+        : {}),
       timeLimit: params.source.timeLimit,
       createdBy: params.userId,
     },

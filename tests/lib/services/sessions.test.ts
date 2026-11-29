@@ -1,0 +1,514 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const prismaMock = vi.hoisted(() => ({
+  phaseSession: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
+  sessionInterviewer: {
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    delete: vi.fn(),
+  },
+  user: { count: vi.fn() },
+  sessionFeedback: { count: vi.fn() },
+  assessment: { findUnique: vi.fn(), update: vi.fn() },
+  quiz: { findUnique: vi.fn() },
+  applicationPhase: { findUnique: vi.fn(), update: vi.fn() },
+  sessionPreparationItem: { deleteMany: vi.fn(), createMany: vi.fn() },
+  $transaction: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+
+const refreshPhaseStatus = vi.hoisted(() => vi.fn());
+const createFeedbackDrafts = vi.hoisted(() => vi.fn());
+const cancelSessionTest = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/services/application-phases", () => ({ refreshPhaseStatus }));
+vi.mock("@/lib/services/session-feedback", () => ({ createFeedbackDrafts }));
+vi.mock("@/lib/services/session-tests", () => ({ cancelSessionTest }));
+
+import {
+  assertInterviewersExist,
+  assertSessionStatus,
+  cancelSession,
+  completeSession,
+  loadSession,
+  markSessionNoShow,
+  requireSessionInterviewer,
+  rescheduleSession,
+  saveSessionQuestions,
+  scheduleSession,
+  startSession,
+} from "@/lib/services/sessions";
+
+type Tx = typeof prismaMock;
+const asTx = (tx: Tx) => tx as never;
+const actor = { userId: "user-1", role: "user" as const };
+
+const sessionRow = (overrides: Record<string, unknown> = {}) => ({
+  id: "sess-1",
+  status: "scheduled",
+  applicationPhaseId: "ap-1",
+  scheduledAt: new Date("2026-11-18T10:00:00.000Z"),
+  interviewers: [{ userId: "user-1" }, { userId: "user-2" }],
+  applicationPhase: {
+    applicationId: "app-1",
+    positionPhaseId: "phase-1",
+    application: { candidateId: "cand-1", positionId: "pos-1" },
+  },
+  ...overrides,
+});
+
+const when = {
+  scheduledAt: "2026-11-18T10:00:00+01:00",
+  durationMinutes: 60,
+  interviewerIds: ["user-1"],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  prismaMock.$transaction.mockImplementation((fn: (tx: Tx) => unknown) =>
+    fn(prismaMock),
+  );
+  refreshPhaseStatus.mockResolvedValue("session_planned");
+  createFeedbackDrafts.mockResolvedValue(["fb-1"]);
+  cancelSessionTest.mockResolvedValue("ass-1");
+});
+
+describe("loadSession", () => {
+  it("loads the session with its application ids", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+    const session = await loadSession(asTx(prismaMock), "sess-1");
+    expect(session).toEqual({
+      id: "sess-1",
+      status: "scheduled",
+      applicationPhaseId: "ap-1",
+      applicationId: "app-1",
+      candidateId: "cand-1",
+      positionId: "pos-1",
+      positionPhaseId: "phase-1",
+      interviewerIds: ["user-1", "user-2"],
+      scheduledAt: new Date("2026-11-18T10:00:00.000Z"),
+    });
+  });
+
+  it("refuses an unknown session", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(null);
+    await expect(loadSession(asTx(prismaMock), "missing")).rejects.toThrow(
+      "Sessione non trovata",
+    );
+  });
+});
+
+describe("assertSessionStatus", () => {
+  it("accepts an allowed status", () => {
+    expect(() => assertSessionStatus({ status: "scheduled" }, ["scheduled"])).not.toThrow();
+  });
+
+  it("refuses a status outside the list with the default message", () => {
+    expect(() => assertSessionStatus({ status: "completed" }, ["scheduled"])).toThrow(
+      "Operazione non consentita nello stato attuale della sessione",
+    );
+  });
+
+  it("uses the caller's message", () => {
+    expect(() =>
+      assertSessionStatus({ status: "completed" }, ["scheduled"], "Messaggio"),
+    ).toThrow("Messaggio");
+  });
+});
+
+describe("requireSessionInterviewer", () => {
+  it("passes for a panel member", async () => {
+    prismaMock.sessionInterviewer.findUnique.mockResolvedValue({ id: "si-1" });
+    await expect(
+      requireSessionInterviewer(asTx(prismaMock), "sess-1", "user-1"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("refuses a user outside the panel", async () => {
+    prismaMock.sessionInterviewer.findUnique.mockResolvedValue(null);
+    await expect(
+      requireSessionInterviewer(asTx(prismaMock), "sess-1", "other"),
+    ).rejects.toThrow("Non partecipi a questa sessione");
+  });
+});
+
+describe("assertInterviewersExist", () => {
+  it("passes when every user exists and is not banned", async () => {
+    prismaMock.user.count.mockResolvedValue(2);
+    await expect(
+      assertInterviewersExist(asTx(prismaMock), ["u1", "u2"]),
+    ).resolves.toBeUndefined();
+    expect(prismaMock.user.count).toHaveBeenCalledWith({
+      where: { id: { in: ["u1", "u2"] }, banned: false },
+    });
+  });
+
+  it("deduplicates the ids before checking", async () => {
+    prismaMock.user.count.mockResolvedValue(1);
+    await assertInterviewersExist(asTx(prismaMock), ["u1", "u1"]);
+    expect(prismaMock.user.count).toHaveBeenCalledWith({
+      where: { id: { in: ["u1"] }, banned: false },
+    });
+  });
+
+  it("refuses a missing or banned user", async () => {
+    prismaMock.user.count.mockResolvedValue(1);
+    await expect(
+      assertInterviewersExist(asTx(prismaMock), ["u1", "u2"]),
+    ).rejects.toThrow("Uno o più intervistatori non sono utenti dell'app");
+  });
+});
+
+describe("scheduleSession", () => {
+  it("refuses invalid input before any query", async () => {
+    await expect(
+      scheduleSession(actor, {
+        applicationPhaseId: "ap-1",
+        ...when,
+        durationMinutes: 5,
+      }),
+    ).rejects.toThrow("Durata minima 10 minuti");
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing or closed phase", async () => {
+    prismaMock.applicationPhase.findUnique.mockResolvedValue(null);
+    await expect(
+      scheduleSession(actor, { applicationPhaseId: "ap-1", ...when }),
+    ).rejects.toThrow("Candidatura non trovata o chiusa");
+  });
+
+  it("refuses a closed application", async () => {
+    prismaMock.applicationPhase.findUnique.mockResolvedValue({
+      id: "ap-1",
+      status: "pending",
+      application: {
+        id: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+        stage: "rejected",
+      },
+    });
+    await expect(
+      scheduleSession(actor, { applicationPhaseId: "ap-1", ...when }),
+    ).rejects.toThrow("Candidatura non trovata o chiusa");
+  });
+
+  it("refuses an advanced or stopped phase", async () => {
+    for (const status of ["advanced", "stopped"]) {
+      prismaMock.applicationPhase.findUnique.mockResolvedValue({
+        id: "ap-1",
+        status,
+        application: {
+          id: "app-1",
+          candidateId: "cand-1",
+          positionId: "pos-1",
+          stage: "in_phases",
+        },
+      });
+      await expect(
+        scheduleSession(actor, { applicationPhaseId: "ap-1", ...when }),
+      ).rejects.toThrow("Candidatura non trovata o chiusa");
+    }
+  });
+
+  it("refuses a phase that already has an active session", async () => {
+    prismaMock.applicationPhase.findUnique.mockResolvedValue({
+      id: "ap-1",
+      status: "session_planned",
+      application: {
+        id: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+        stage: "in_phases",
+      },
+    });
+    prismaMock.phaseSession.findFirst.mockResolvedValue({ id: "sess-old" });
+    await expect(
+      scheduleSession(actor, { applicationPhaseId: "ap-1", ...when }),
+    ).rejects.toThrow("La fase ha già una sessione attiva");
+  });
+
+  it("creates the session with its panel and refreshes the phase", async () => {
+    prismaMock.applicationPhase.findUnique.mockResolvedValue({
+      id: "ap-1",
+      status: "pending",
+      application: {
+        id: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+        stage: "in_phases",
+      },
+    });
+    prismaMock.phaseSession.findFirst.mockResolvedValue(null);
+    prismaMock.user.count.mockResolvedValue(2);
+    prismaMock.phaseSession.create.mockResolvedValue({ id: "sess-new" });
+
+    const result = await scheduleSession(actor, {
+      applicationPhaseId: "ap-1",
+      ...when,
+      interviewerIds: ["user-1", "user-2"],
+      meetingUrl: "",
+    });
+
+    expect(prismaMock.phaseSession.create).toHaveBeenCalledWith({
+      data: {
+        applicationPhaseId: "ap-1",
+        scheduledAt: new Date("2026-11-18T10:00:00+01:00"),
+        durationMinutes: 60,
+        meetingUrl: null,
+        createdBy: "user-1",
+        interviewers: {
+          create: [{ userId: "user-1" }, { userId: "user-2" }],
+        },
+      },
+      select: { id: true },
+    });
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
+    expect(result).toMatchObject({
+      applicationId: "app-1",
+      sessionId: "sess-new",
+      applicationPhaseId: "ap-1",
+    });
+  });
+});
+
+describe("rescheduleSession", () => {
+  it("refuses a session that is not scheduled", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(
+      sessionRow({ status: "in_progress" }),
+    );
+    await expect(
+      rescheduleSession(actor, { sessionId: "sess-1", ...when }),
+    ).rejects.toThrow(
+      "Operazione non consentita nello stato attuale della sessione",
+    );
+  });
+
+  it("refuses to remove an interviewer who has already written", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+    prismaMock.user.count.mockResolvedValue(1);
+    prismaMock.sessionInterviewer.findMany.mockResolvedValue([
+      { id: "si-1", userId: "user-1" },
+      { id: "si-2", userId: "user-2" },
+    ]);
+    prismaMock.sessionFeedback.count.mockResolvedValue(1);
+
+    await expect(
+      rescheduleSession(actor, { sessionId: "sess-1", ...when }),
+    ).rejects.toThrow(
+      "Un intervistatore che ha già scritto i riscontri non si può togliere",
+    );
+  });
+
+  it("removes and adds panel members and increments the sequence", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+    prismaMock.user.count.mockResolvedValue(2);
+    prismaMock.sessionInterviewer.findMany.mockResolvedValue([
+      { id: "si-1", userId: "user-1" },
+      { id: "si-2", userId: "user-2" },
+    ]);
+    prismaMock.sessionFeedback.count.mockResolvedValue(0);
+
+    const result = await rescheduleSession(actor, {
+      sessionId: "sess-1",
+      scheduledAt: "2026-11-20T09:00:00+01:00",
+      durationMinutes: 90,
+      meetingUrl: "https://example.com/meet",
+      interviewerIds: ["user-1", "user-3"],
+    });
+
+    expect(prismaMock.sessionInterviewer.delete).toHaveBeenCalledWith({
+      where: { id: "si-2" },
+    });
+    expect(prismaMock.sessionInterviewer.create).toHaveBeenCalledWith({
+      data: { sessionId: "sess-1", userId: "user-3" },
+    });
+    expect(prismaMock.phaseSession.update).toHaveBeenCalledWith({
+      where: { id: "sess-1" },
+      data: {
+        scheduledAt: new Date("2026-11-20T09:00:00+01:00"),
+        durationMinutes: 90,
+        meetingUrl: "https://example.com/meet",
+        sequence: { increment: 1 },
+      },
+    });
+    expect(result).toMatchObject({ sessionId: "sess-1", applicationPhaseId: "ap-1" });
+  });
+});
+
+describe("cancelSession and markSessionNoShow", () => {
+  it("refuse a session that is not scheduled", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(
+      sessionRow({ status: "in_progress" }),
+    );
+    await expect(
+      cancelSession(actor, { sessionId: "sess-1" }),
+    ).rejects.toThrow("Operazione non consentita nello stato attuale della sessione");
+    await expect(
+      markSessionNoShow(actor, { sessionId: "sess-1" }),
+    ).rejects.toThrow("Operazione non consentita nello stato attuale della sessione");
+  });
+
+  it("closes the session, cancels its test and refreshes the phase", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+
+    await cancelSession(actor, { sessionId: "sess-1" });
+
+    expect(prismaMock.phaseSession.update).toHaveBeenCalledWith({
+      where: { id: "sess-1" },
+      data: { status: "cancelled" },
+    });
+    expect(cancelSessionTest).toHaveBeenCalledWith(prismaMock, "sess-1");
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
+  });
+
+  it("marks the no show", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+    await markSessionNoShow(actor, { sessionId: "sess-1" });
+    expect(prismaMock.phaseSession.update).toHaveBeenCalledWith({
+      where: { id: "sess-1" },
+      data: { status: "no_show" },
+    });
+  });
+});
+
+describe("startSession", () => {
+  it("refuses a session that is not scheduled", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(
+      sessionRow({ status: "completed" }),
+    );
+    await expect(startSession(actor, { sessionId: "sess-1" })).rejects.toThrow(
+      "Operazione non consentita nello stato attuale della sessione",
+    );
+  });
+
+  it("starts the session and creates the feedback drafts", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+
+    await startSession(actor, { sessionId: "sess-1" });
+
+    expect(prismaMock.phaseSession.update).toHaveBeenCalledWith({
+      where: { id: "sess-1" },
+      data: { status: "in_progress", startedAt: expect.any(Date) },
+    });
+    expect(createFeedbackDrafts).toHaveBeenCalledWith(prismaMock, "sess-1");
+  });
+});
+
+describe("completeSession", () => {
+  it("refuses a session that is not in progress", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+    await expect(
+      completeSession(actor, { sessionId: "sess-1" }),
+    ).rejects.toThrow("Operazione non consentita nello stato attuale della sessione");
+  });
+
+  it("completes an in-progress test with the answers given", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(
+      sessionRow({ status: "in_progress" }),
+    );
+    prismaMock.assessment.findUnique.mockResolvedValue({
+      id: "ass-1",
+      status: "in_progress",
+    });
+
+    const result = await completeSession(actor, { sessionId: "sess-1" });
+
+    expect(prismaMock.assessment.update).toHaveBeenCalledWith({
+      where: { id: "ass-1" },
+      data: { status: "completed", completedAt: expect.any(Date) },
+    });
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
+    expect(result.assessmentId).toBe("ass-1");
+  });
+
+  it("cancels a pending test", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(
+      sessionRow({ status: "in_progress" }),
+    );
+    prismaMock.assessment.findUnique.mockResolvedValue({
+      id: "ass-2",
+      status: "pending",
+    });
+
+    await completeSession(actor, { sessionId: "sess-1" });
+
+    expect(prismaMock.assessment.update).toHaveBeenCalledWith({
+      where: { id: "ass-2" },
+      data: { status: "cancelled" },
+    });
+  });
+
+  it("returns no assessment when the session has no test", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(
+      sessionRow({ status: "in_progress" }),
+    );
+    prismaMock.assessment.findUnique.mockResolvedValue(null);
+
+    const result = await completeSession(actor, { sessionId: "sess-1" });
+
+    expect(prismaMock.assessment.update).not.toHaveBeenCalled();
+    expect(result.assessmentId).toBeNull();
+  });
+});
+
+describe("saveSessionQuestions", () => {
+  it("refuses a session that is not scheduled", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(
+      sessionRow({ status: "in_progress" }),
+    );
+    await expect(
+      saveSessionQuestions(actor, { sessionId: "sess-1", questions: [] }),
+    ).rejects.toThrow(
+      "Le domande personalizzate si modificano solo prima della sessione",
+    );
+  });
+
+  it("replaces the questions of a scheduled session", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+
+    await saveSessionQuestions(actor, {
+      sessionId: "sess-1",
+      questions: [
+        { text: "Perché Node.js?", origin: "cv", sourceRef: "CV" },
+        { text: "Come gestisci i conflitti?", origin: "manual" },
+      ],
+    });
+
+    expect(prismaMock.sessionPreparationItem.deleteMany).toHaveBeenCalledWith({
+      where: { sessionId: "sess-1" },
+    });
+    expect(prismaMock.sessionPreparationItem.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          sessionId: "sess-1",
+          text: "Perché Node.js?",
+          order: 0,
+          origin: "cv",
+          sourceRef: "CV",
+        },
+        {
+          sessionId: "sess-1",
+          text: "Come gestisci i conflitti?",
+          order: 1,
+          origin: "manual",
+          sourceRef: null,
+        },
+      ],
+    });
+  });
+
+  it("clears the questions when the list is empty", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
+    await saveSessionQuestions(actor, { sessionId: "sess-1", questions: [] });
+    expect(prismaMock.sessionPreparationItem.createMany).not.toHaveBeenCalled();
+  });
+});

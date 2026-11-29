@@ -1,7 +1,6 @@
 import {
   BadgeSkeleton,
   ButtonSkeleton,
-  FieldSkeleton,
   PageHeaderSkeleton,
   TextSkeleton,
 } from "@/components/skeletons";
@@ -122,86 +121,6 @@ function PositionTabCardsSkeleton({
     </>
   );
 }
-
-/** Mirrors CoverageTable: heading, then the criteria rows. */
-export function CoverageTableSkeleton() {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">
-        Copertura dei criteri
-      </h2>
-      <Card>
-        <CardContent>
-          <div className="flex flex-col gap-3">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className="flex justify-between items-center gap-4">
-                <TextSkeleton className="w-48" />
-                <TextSkeleton className="w-16" />
-                <TextSkeleton className="w-16" />
-                <TextSkeleton className="w-10" />
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
-
-/** Mirrors CriteriaAndQuestions: criteria, coverage, tests, traces. */
-export function CriteriaAndQuestionsSkeleton() {
-  return (
-    <div className="flex flex-col gap-10">
-      <PositionScorecardSkeleton />
-      <CoverageTableSkeleton />
-      <PositionQuizzesSkeleton />
-      <PositionGuidesSkeleton />
-    </div>
-  );
-}
-
-/** Mirrors ScorecardSummary: heading + button, then a category card. */
-export function PositionScorecardSkeleton() {
-  return (
-    <>
-      <div className="flex justify-between">
-        <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">
-          Criteri della posizione
-        </h2>
-        <ButtonSkeleton size="sm" className="w-36" />
-      </div>
-      <Card>
-        <CardHeader>
-          <TextSkeleton lineClassName="h-7" className="w-24 h-5" />
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col gap-3">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className="flex flex-col gap-1">
-                <div className="flex justify-between items-center">
-                  <TextSkeleton className="w-40" />
-                  <BadgeSkeleton className="w-24" />
-                </div>
-                <TextSkeleton className="w-3/4" />
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </>
-  );
-}
-
-export function PositionGuidesSkeleton() {
-  return (
-    <PositionTabCardsSkeleton
-      title="Tracce del colloquio"
-      actionClassName="w-28"
-      metaRight={<TextSkeleton className="w-20" />}
-    />
-  );
-}
-
 export function PositionQuizzesSkeleton() {
   return (
     <PositionTabCardsSkeleton
@@ -212,93 +131,7 @@ export function PositionQuizzesSkeleton() {
   );
 }
 
-/**
- * Mirrors the scorecard editor page: page header, the
- * toolbar (model select, AI proposal, add) and a few criterion rows.
- */
-export function ScorecardEditorSkeleton() {
-  return (
-    <>
-      <PageHeaderSkeleton
-        title="Criteri della posizione"
-        description
-        actions={<ButtonSkeleton size="sm" className="w-40" />}
-      />
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap justify-between items-end gap-4">
-          <div className="flex flex-wrap items-end gap-2">
-            <ButtonSkeleton className="w-80" />
-            <ButtonSkeleton className="w-48" />
-          </div>
-          <ButtonSkeleton className="w-40" />
-        </div>
-        {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="flex flex-col gap-4 p-4 border rounded-lg">
-            <FieldSkeleton label="Nome" />
-            <FieldSkeleton label="Descrizione" controlClassName="h-16" />
-            <div className="gap-4 grid md:grid-cols-2">
-              <FieldSkeleton label="Categoria" />
-              <FieldSkeleton label="Priorità" />
-            </div>
-          </div>
-        ))}
-        <div className="flex justify-end">
-          <ButtonSkeleton className="w-32" />
-        </div>
-      </div>
-    </>
-  );
-}
-
-/**
- * Mirrors the interview guide editor pages: page header, the guide fields
- * (title, round, duration), the toolbar and a few section cards.
- */
-export function GuideEditorSkeleton() {
-  return (
-    <>
-      <PageHeaderSkeleton
-        description
-        actions={
-          <>
-            <ButtonSkeleton size="sm" className="w-40" />
-            <ButtonSkeleton size="sm" />
-          </>
-        }
-      />
-      <div className="flex flex-col gap-6">
-        <div className="gap-4 grid md:grid-cols-[1fr_8rem_10rem]">
-          <FieldSkeleton label="Titolo" />
-          <FieldSkeleton label="Round" />
-          <FieldSkeleton label="Durata (minuti)" />
-        </div>
-        <div className="flex flex-wrap justify-between items-center gap-4">
-          <TextSkeleton className="w-48" />
-          <div className="flex gap-2">
-            <ButtonSkeleton className="w-44" />
-            <ButtonSkeleton className="w-40" />
-          </div>
-        </div>
-        {Array.from({ length: 2 }, (_, i) => (
-          <div key={i} className="flex flex-col gap-4 p-4 border rounded-lg">
-            <div className="gap-4 grid md:grid-cols-[1fr_14rem_8rem]">
-              <FieldSkeleton label="Titolo sezione" />
-              <FieldSkeleton label="Tipo" />
-              <FieldSkeleton label="Minuti" />
-            </div>
-            <Skeleton className="rounded-lg w-full h-40" />
-            <ButtonSkeleton size="sm" className="w-36" />
-          </div>
-        ))}
-        <div className="flex justify-end">
-          <ButtonSkeleton className="w-32" />
-        </div>
-      </div>
-    </>
-  );
-}
-
-/** Mirrors Selection: heading, add button and a row of kanban columns. */
+/** Mirrors Selection: heading, add button and a row of board columns. */
 export function PositionSelectionSkeleton() {
   return (
     <>
@@ -313,36 +146,6 @@ export function PositionSelectionSkeleton() {
           <div key={i} className="flex flex-col gap-3 min-w-56 shrink-0">
             <TextSkeleton className="w-24" />
             <Skeleton className="rounded-lg w-full h-28" />
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-/** Mirrors the read-only guide: header, outline + criteria, section chapters. */
-export function GuideViewSkeleton() {
-  return (
-    <>
-      <PageHeaderSkeleton
-        description
-        actions={
-          <>
-            <ButtonSkeleton size="sm" className="w-32" />
-            <ButtonSkeleton size="sm" className="w-40" />
-            <ButtonSkeleton size="sm" />
-          </>
-        }
-      />
-      <div className="flex flex-col gap-8">
-        <div className="items-start gap-6 grid xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <Skeleton className="rounded-xl w-full h-72" />
-          <Skeleton className="rounded-xl w-full h-72" />
-        </div>
-        {Array.from({ length: 2 }, (_, i) => (
-          <div key={i} className="flex flex-col gap-3">
-            <TextSkeleton className="w-56" />
-            <Skeleton className="rounded-xl w-full h-48" />
           </div>
         ))}
       </div>

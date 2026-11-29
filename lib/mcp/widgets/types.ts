@@ -35,16 +35,25 @@ export interface WidgetRow {
 export interface WidgetStation {
   label: string;
   state: "done" | "current" | "todo";
-  /** Count shown under the station (positions: applications per stage) */
+  /** Count shown under the station (positions: applications per phase) */
   count?: number;
 }
+
+/** The queues of Le mie azioni, in the order the board shows them */
+export type ActionCenterQueueKey =
+  | "triage"
+  | "readyForDecision"
+  | "withoutSession"
+  | "phasesToPrepare"
+  | "finalDecisions"
+  | "feedbackToWrite";
 
 export interface ActionCenterWidget {
   kind: "action-center";
   title: string;
   mineOnly: boolean;
   queues: {
-    key: "setup" | "tests" | "kits" | "scorecards" | "stale";
+    key: ActionCenterQueueKey;
     title: string;
     /** Short label of the summary strip */
     short: string;
@@ -61,13 +70,9 @@ export interface PositionWidget {
   facts: { label: string; value: string }[];
   skills: string[];
   softSkills: string[];
-  setup: {
-    complete: boolean;
-    steps: { label: string; done: boolean; url: string }[];
-  } | null;
-  /** Open stages in order, with the applications in each */
+  /** The path of the position, with the applications in each phase */
   pipeline: WidgetStation[];
-  /** Applications in a closed stage (rejected, withdrawn) */
+  /** Applications in a closed stage (hired, engaged, rejected) */
   closedCount: number;
   applications: WidgetRow[];
   url: string;
@@ -81,16 +86,14 @@ export interface ApplicationFlowWidget {
   stage: WidgetBadge;
   stageSince: string;
   owner: string;
-  /** The stage line; empty for a closed application (the badge says it) */
+  /** The phase line; empty for a closed application (the badge says it) */
   track: WidgetStation[];
-  evaluations: { label: string; value: string; note: string }[];
+  /** The final decision, once recorded */
   decision: {
     outcome: string;
-    score: string;
-    hidden: boolean;
     url: string;
-  };
-  interviews: WidgetRow[];
+  } | null;
+  sessions: WidgetRow[];
   url: string;
 }
 
@@ -101,8 +104,8 @@ export interface ApplicationFlowWidget {
  */
 export interface DraftPreviewWidget {
   kind: "draft-preview";
-  draft: "position" | "quiz" | "proposal" | "kit";
-  /** Eyebrow of the band: "Bozza di posizione", "Anteprima quiz", … */
+  draft: "position" | "quiz";
+  /** Eyebrow of the band: "Bozza di posizione", "Anteprima test", … */
   eyebrow: string;
   title: string;
   status: WidgetBadge;
@@ -119,33 +122,7 @@ export interface DraftPreviewWidget {
   url: string | null;
 }
 
-/**
- * Preparation of an interview: no candidate identity, no CV (same rule as
- * get_interview). Mark ready is an app-only confirmation.
- */
-export interface InterviewPrepWidget {
-  kind: "interview-prep";
-  title: string;
-  status: WidgetBadge;
-  kit: WidgetBadge;
-  facts: { label: string; value: string }[];
-  /** Scaletta: one entry per section */
-  outline: { title: string; questions: number; required: number }[];
-  briefing: string[];
-  sections: {
-    title: string;
-    items: { text: string; followUps: string[]; criteria: string[]; required: boolean }[];
-  }[];
-  hypotheses: { criterion: string; hypothesis: string; howToVerify: string }[];
-  checklist: { title: string; items: { text: string; done: boolean }[] }[];
-  /** Follow-up request to improve the kit with the assistant, while editable */
-  improve: string | null;
-  markReady: { label: string; tool: string; arguments: Record<string, unknown> } | null;
-  url: string;
-}
-
 export type WidgetModel =
-  | InterviewPrepWidget
   | ActionCenterWidget
   | PositionWidget
   | ApplicationFlowWidget
@@ -211,33 +188,4 @@ export interface QuizFormWidget {
   url: string;
 }
 
-/**
- * Scheduling form of an interview, the dashboard's fields prefilled with
- * what the assistant proposed. "Pianifica colloquio" saves the proposal
- * (propose_interview_slot) and confirms it (publish_draft, app-only). No
- * email is sent.
- */
-export interface ScheduleFormWidget {
-  kind: "schedule-form";
-  application: { id: string; candidateName: string; positionTitle: string };
-  prefill: {
-    guideId: string;
-    round: number;
-    /** ISO with offset, or "" when not proposed */
-    scheduledAt: string;
-    durationMinutes: number;
-    meetingUrl: string;
-    participants: { userId: string; role: "lead" | "observer" }[];
-  };
-  guides: { id: string; title: string; round: number; durationMinutes: number }[];
-  teamMembers: { id: string; name: string }[];
-  /** Pending proposals of the application, already formatted */
-  pending: string[];
-  tools: { propose: string; confirm: string };
-  /** Scheduling page of the dashboard */
-  url: string;
-  /** Position page, where the interview guides are created */
-  guidesUrl: string;
-}
-
-export type ReactWidgetModel = PositionFormWidget | QuizFormWidget | ScheduleFormWidget;
+export type ReactWidgetModel = PositionFormWidget | QuizFormWidget;

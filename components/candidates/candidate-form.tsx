@@ -95,7 +95,7 @@ export const CandidateForm = (props: CandidateFormProps) => {
             lastName: props.candidate.lastName,
             email: props.candidate.email,
             dateOfBirth: formatDateForInput(props.candidate.dateOfBirth),
-            positionIds: props.candidate.positionIds,
+            positionIds: [] as string[],
             doNotContact: props.candidate.doNotContact,
             doNotContactNote: props.candidate.doNotContactNote ?? "",
           }
@@ -166,7 +166,11 @@ export const CandidateForm = (props: CandidateFormProps) => {
       formData.append("email", String(values.email));
     }
 
-    if (values.positionIds !== undefined && Array.isArray(values.positionIds)) {
+    if (
+      !isEditMode &&
+      values.positionIds !== undefined &&
+      Array.isArray(values.positionIds)
+    ) {
       formData.append("positionIds", JSON.stringify(values.positionIds));
     }
 
@@ -309,24 +313,26 @@ export const CandidateForm = (props: CandidateFormProps) => {
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-6">
-              <MultiSelectField
-                control={form.control}
-                name="positionIds"
-                label="Posizioni"
-                required
-                disabled={props.disabled}
-                placeholder="Seleziona posizioni"
-                showClear
-                options={props.positions.map((position) => ({
-                  value: position.id,
-                  label: position.title,
-                }))}
-                onChange={(values) => {
-                  if (props.onPositionSelect) {
-                    props.onPositionSelect(values);
-                  }
-                }}
-              />
+              {!isEditMode && (
+                <MultiSelectField
+                  control={form.control}
+                  name="positionIds"
+                  label="Posizioni"
+                  required
+                  disabled={props.disabled}
+                  placeholder="Seleziona posizioni"
+                  showClear
+                  options={props.positions.map((position) => ({
+                    value: position.id,
+                    label: position.title,
+                  }))}
+                  onChange={(values) => {
+                    if (props.onPositionSelect) {
+                      props.onPositionSelect(values);
+                    }
+                  }}
+                />
+              )}
 
               {isEditMode && (
                 <SwitchField

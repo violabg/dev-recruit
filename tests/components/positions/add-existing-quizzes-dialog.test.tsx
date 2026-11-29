@@ -8,53 +8,60 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/actions/quizzes", () => ({
-  addExistingQuizzesToPositionAction: vi.fn(),
+  upsertQuizAction: vi.fn(),
 }));
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { AddExistingQuizzesDialog } from "@/components/positions/add-existing-quizzes-dialog";
-import { addExistingQuizzesToPositionAction } from "@/lib/actions/quizzes";
-import type { QuizPickerOption } from "@/lib/data/quizzes";
+import {
+  AddExistingQuizzesDialog,
+  type QuizCopyOption,
+} from "@/components/positions/add-existing-quizzes-dialog";
+import { upsertQuizAction } from "@/lib/actions/quizzes";
+import { mockOpenQuestion } from "@/tests/mocks";
 import { toast } from "sonner";
 
-const options: QuizPickerOption[] = [
+const openQuestion = mockOpenQuestion();
+
+const options: QuizCopyOption[] = [
   {
     id: "quiz-own",
     title: "Quiz della posizione",
     timeLimit: 20,
     createdAt: new Date("2026-03-01T00:00:00Z"),
-    questionCount: 4,
-    questionTypes: ["multiple_choice"],
+    questionCount: 1,
+    questionTypes: ["open_question"],
     position: {
       id: "pos-1",
       title: "Frontend",
       experienceLevel: "senior",
       status: "open",
     },
+    questions: [{ ...openQuestion, dbId: "q-own", isFavorite: true }],
   },
   {
     id: "quiz-react",
     title: "Quiz React",
     timeLimit: 30,
     createdAt: new Date("2026-02-01T00:00:00Z"),
-    questionCount: 5,
-    questionTypes: ["multiple_choice", "code_snippet"],
+    questionCount: 1,
+    questionTypes: ["open_question"],
     position: {
       id: "pos-2",
       title: "Fullstack",
       experienceLevel: "mid",
       status: "open",
     },
+    questions: [{ ...openQuestion, dbId: "q-react", isFavorite: false }],
   },
   {
     id: "quiz-node",
     title: "Quiz Node",
     timeLimit: null,
     createdAt: new Date("2026-01-01T00:00:00Z"),
-    questionCount: 3,
+    questionCount: 1,
     questionTypes: ["open_question"],
     position: {
       id: "pos-3",
@@ -62,13 +69,14 @@ const options: QuizPickerOption[] = [
       experienceLevel: "junior",
       status: "closed",
     },
+    questions: [{ ...openQuestion, dbId: "q-node", isFavorite: true }],
   },
 ];
 
 const renderDialog = () =>
   render(
     <AddExistingQuizzesDialog
-      positionId="pos-1"
+      positionPhaseId="phase-1"
       quizzesPromise={Promise.resolve(options)}
       positionQuizTitles={["Quiz della posizione"]}
     />,
@@ -78,9 +86,9 @@ const renderDialog = () =>
 const openDialog = async () => {
   renderDialog();
   fireEvent.click(
-    screen.getByRole("button", { name: "Aggiungi test esistenti" }),
+    screen.getByRole("button", { name: "Copia un test esistente" }),
   );
-  expect(await screen.findByText("2 test")).toBeTruthy();
+  expect(await screen.findByText("3 test")).toBeTruthy();
 };
 
 /** Opens the dropdown and picks the quiz with this title */
@@ -106,7 +114,7 @@ const pickQuiz = async (title: string) => {
 };
 
 beforeEach(() => {
-  vi.mocked(addExistingQuizzesToPositionAction).mockReset();
+  vi.mocked(upsertQuizAction).mockReset();
   refresh.mockClear();
 });
 
@@ -115,15 +123,15 @@ describe("AddExistingQuizzesDialog", () => {
     renderDialog();
 
     const trigger = screen.getByRole("button", {
-      name: "Aggiungi test esistenti",
+      name: "Copia un test esistente",
     });
     expect(trigger.hasAttribute("disabled")).toBe(false);
   });
 
-  it("offers only the quizzes of other positions", async () => {
+  it("offers every quiz of the library, marking a title already on the position", async () => {
     await openDialog();
 
-    expect(screen.getByText("Aggiungi test esistenti", { selector: "h2" }))
+    expect(screen.getByText("Copia un test esistente", { selector: "h2" }))
       .toBeTruthy();
     const input = screen.getByRole("combobox", { name: "Seleziona test" });
     await act(async () => {
@@ -135,8 +143,12 @@ describe("AddExistingQuizzesDialog", () => {
       await screen.findByRole("option", { name: /Quiz React/ }),
     ).toBeTruthy();
     expect(screen.getByRole("option", { name: /Quiz Node/ })).toBeTruthy();
-    expect(screen.queryByRole("option", { name: /Quiz della posizione/ }))
-      .toBeNull();
+    expect(
+      screen.getByRole("option", { name: /Quiz della posizione/ }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Titolo già presente in questa posizione"),
+    ).toBeTruthy();
   });
 
   it("narrows the list when searching by title", async () => {
@@ -154,7 +166,7 @@ describe("AddExistingQuizzesDialog", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Aperta" }));
 
-    expect(await screen.findByText("1 test")).toBeTruthy();
+    expect(await screen.findByText("3 test")).toBeTruthy();
   });
 
   it("keeps the confirm button disabled until a quiz is selected", async () => {
@@ -164,11 +176,10 @@ describe("AddExistingQuizzesDialog", () => {
     expect(confirm.hasAttribute("disabled")).toBe(true);
   });
 
-  it("adds the selected quiz, confirms in Italian and refreshes the tab", async () => {
-    vi.mocked(addExistingQuizzesToPositionAction).mockResolvedValue({
+  it("copies the chosen test into the phase and refreshes the page", async () => {
+    vi.mocked(upsertQuizAction).mockResolvedValue({
       success: true,
-      count: 1,
-      quizIds: ["new"],
+      id: "new-quiz",
     } as never);
     await openDialog();
     await pickQuiz("Quiz React");
@@ -176,23 +187,25 @@ describe("AddExistingQuizzesDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi (1)" }));
 
     await waitFor(() =>
-      expect(addExistingQuizzesToPositionAction).toHaveBeenCalledWith({
-        positionId: "pos-1",
-        quizIds: ["quiz-react"],
+      expect(upsertQuizAction).toHaveBeenCalledWith({
+        title: "Quiz React",
+        positionPhaseId: "phase-1",
+        timeLimit: 30,
+        questions: [openQuestion],
       }),
     );
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "1 test aggiunto alla posizione",
+        "1 test aggiunto alla fase",
       ),
     );
     expect(refresh).toHaveBeenCalled();
   });
 
   it("shows the error and keeps the dialog open with the selection", async () => {
-    vi.mocked(addExistingQuizzesToPositionAction).mockResolvedValue({
+    vi.mocked(upsertQuizAction).mockResolvedValue({
       success: false,
-      error: "Uno o più test non esistono più",
+      error: "La fase è obbligatoria per creare un test",
     } as never);
     await openDialog();
     await pickQuiz("Quiz Node");
@@ -201,11 +214,11 @@ describe("AddExistingQuizzesDialog", () => {
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "Uno o più test non esistono più",
+        "La fase è obbligatoria per creare un test",
       ),
     );
     expect(refresh).not.toHaveBeenCalled();
-    expect(screen.getByText("Aggiungi test esistenti", { selector: "h2" }))
+    expect(screen.getByText("Copia un test esistente", { selector: "h2" }))
       .toBeTruthy();
     expect(screen.getByRole("button", { name: "Aggiungi (1)" })).toBeTruthy();
   });

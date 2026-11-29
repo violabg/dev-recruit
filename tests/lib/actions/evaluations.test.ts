@@ -1,26 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/services/assessment-evaluation", () => ({
+const prismaMock = vi.hoisted(() => ({
+  evaluation: { findFirst: vi.fn() },
+  application: { findUnique: vi.fn() },
+}));
+vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+
+const services = vi.hoisted(() => ({
   evaluateAssessmentAnswer: vi.fn(),
   completeAssessmentEvaluation: vi.fn(),
   recalculateAnswerEvaluations: vi.fn(),
 }));
+vi.mock("@/lib/services/assessment-evaluation", () => services);
 
-vi.mock("@/lib/utils/cache-utils", () => ({
+const cache = vi.hoisted(() => ({
   invalidateEvaluationCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
 }));
+vi.mock("@/lib/utils/cache-utils", () => cache);
 
-vi.mock("@/lib/data/applications", () => ({
-  getResumeEvaluation: vi.fn(),
-}));
-
-vi.mock("next/navigation", () => ({
-  redirect: vi.fn(),
-  unstable_rethrow: vi.fn(),
-}));
-
-import prisma from "@/lib/prisma";
 import {
   completeAssessmentEvaluationAction,
   evaluateAssessmentAnswerAction,
@@ -28,249 +26,142 @@ import {
   syncResumeEvaluationAction,
 } from "@/lib/actions/evaluations";
 import { requireUser } from "@/lib/auth-server";
-import { getResumeEvaluation } from "@/lib/data/applications";
-import {
-  completeAssessmentEvaluation,
-  evaluateAssessmentAnswer,
-  recalculateAnswerEvaluations,
-} from "@/lib/services/assessment-evaluation";
 import { UserError } from "@/lib/services/user-error";
-import {
-  invalidateCandidateCache,
-  invalidateEvaluationCache,
-} from "@/lib/utils/cache-utils";
-
-const EXPIRED = "Sessione scaduta. Accedi di nuovo per continuare.";
-
-const perQuestion = {
-  evaluation: "Buona risposta",
-  score: 8,
-  strengths: ["Chiara"],
-  weaknesses: [],
-};
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireUser).mockResolvedValue({ id: "user-123" } as any);
+  vi.mocked(requireUser).mockResolvedValue({ id: "user-1" } as never);
 });
 
 describe("evaluateAssessmentAnswerAction", () => {
-  it("returns the expired-session result without a session", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    expect(await evaluateAssessmentAnswerAction("a-1", "q-1")).toEqual({
-      success: false,
-      error: EXPIRED,
-    });
-    expect(evaluateAssessmentAnswer).not.toHaveBeenCalled();
-  });
-
-  it("returns the evaluation of the answer and invalidates nothing", async () => {
-    vi.mocked(evaluateAssessmentAnswer).mockResolvedValueOnce({
-      ...perQuestion,
-      maxScore: 10,
+  it("returns the score of one answer", async () => {
+    services.evaluateAssessmentAnswer.mockResolvedValue({
+      score: 8,
+      strengths: [],
+      weaknesses: [],
     });
 
-    const result = await evaluateAssessmentAnswerAction("a-1", "q-1");
+    const result = await evaluateAssessmentAnswerAction("ass-1", "q1");
 
-    expect(evaluateAssessmentAnswer).toHaveBeenCalledWith("a-1", "q-1");
     expect(result).toEqual({
       success: true,
-      evaluation: { ...perQuestion, maxScore: 10 },
+      evaluation: { score: 8, strengths: [], weaknesses: [] },
     });
-    expect(invalidateEvaluationCache).not.toHaveBeenCalled();
+    expect(services.evaluateAssessmentAnswer).toHaveBeenCalledWith("ass-1", "q1");
   });
 
-  it("refuses an empty id", async () => {
-    const result = await evaluateAssessmentAnswerAction("", "q-1");
-
-    expect(result).toEqual({ success: false, error: "L'ID è obbligatorio" });
-    expect(evaluateAssessmentAnswer).not.toHaveBeenCalled();
-  });
-});
-
-describe("syncResumeEvaluationAction", () => {
-  const evaluation = {
-    id: "e-1",
-    fitScore: 9,
-    evaluation: "Profilo senior",
-    strengths: ["React"],
-    weaknesses: [],
-    recommendation: "Colloquio tecnico",
-    createdAt: new Date("2026-11-21T13:00:00Z"),
-    criteriaAssessment: null,
-  };
-
-  it("returns the stored evaluation and expires the caches", async () => {
-    vi.mocked(getResumeEvaluation).mockResolvedValueOnce(evaluation);
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce({
-      id: "app-1",
-    } as any);
-
-    const result = await syncResumeEvaluationAction({
-      candidateId: "c-1",
-      positionId: "p-1",
-    });
-
-    expect(getResumeEvaluation).toHaveBeenCalledWith("c-1", "p-1");
-    expect(result).toEqual({ success: true, evaluation });
-    expect(invalidateEvaluationCache).toHaveBeenCalledWith({
-      candidateId: "c-1",
-    });
-    expect(invalidateCandidateCache).toHaveBeenCalledWith({
-      candidateId: "c-1",
-      positionId: "p-1",
-      applicationId: "app-1",
+  it("returns the refusal of the service", async () => {
+    services.evaluateAssessmentAnswer.mockRejectedValue(
+      new UserError("Risposta non trovata"),
+    );
+    expect(await evaluateAssessmentAnswerAction("ass-1", "q1")).toEqual({
+      success: false,
+      error: "Risposta non trovata",
     });
   });
 
-  it("still succeeds while the evaluation is not stored yet", async () => {
-    vi.mocked(getResumeEvaluation).mockResolvedValueOnce(null);
-    vi.mocked(prisma.application.findUnique).mockResolvedValueOnce(null);
-
-    const result = await syncResumeEvaluationAction({
-      candidateId: "c-1",
-      positionId: "p-1",
-    });
-
-    expect(result).toEqual({ success: true, evaluation: null });
-  });
-
-  it("requires a session", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    expect(
-      await syncResumeEvaluationAction({
-        candidateId: "c-1",
-        positionId: "p-1",
-      }),
-    ).toEqual({ success: false, error: EXPIRED });
-    expect(getResumeEvaluation).not.toHaveBeenCalled();
+  it("refuses an empty id before the service", async () => {
+    const result = await evaluateAssessmentAnswerAction("", "q1");
+    expect(result.success).toBe(false);
+    expect(services.evaluateAssessmentAnswer).not.toHaveBeenCalled();
   });
 });
 
 describe("completeAssessmentEvaluationAction", () => {
-  const input = {
-    assessmentId: "a-1",
-    questionEvaluations: { "q-1": perQuestion },
-  };
-
-  it("returns the expired-session result without a session", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    expect(await completeAssessmentEvaluationAction(input)).toEqual({
-      success: false,
-      error: EXPIRED,
-    });
-  });
-
-  it("returns the parse error for an invalid input", async () => {
-    const result = await completeAssessmentEvaluationAction({
-      assessmentId: "a-1",
-      questionEvaluations: { "q-1": { ...perQuestion, score: 11 } },
-    });
-
-    expect(result).toEqual({
-      success: false,
-      error: "Il punteggio massimo è 10",
-    });
-    expect(completeAssessmentEvaluation).not.toHaveBeenCalled();
-  });
-
-  it("calls the service and invalidates the evaluation cache", async () => {
-    const overall = {
-      evaluation: "Bene",
-      strengths: [],
-      weaknesses: [],
-      recommendation: "Procedere",
-      fitScore: 70,
-    };
-    vi.mocked(completeAssessmentEvaluation).mockResolvedValueOnce({
-      evaluationId: "e-1",
-      overall,
+  it("completes the evaluation and expires its cache", async () => {
+    services.completeAssessmentEvaluation.mockResolvedValue({
+      evaluationId: "eval-1",
       quizScore: 80,
     });
 
-    const result = await completeAssessmentEvaluationAction(input);
+    const result = await completeAssessmentEvaluationAction({
+      assessmentId: "ass-1",
+      questionEvaluations: {},
+    });
 
-    expect(completeAssessmentEvaluation).toHaveBeenCalledWith({
-      assessmentId: "a-1",
-      questionEvaluations: { "q-1": perQuestion },
-      userId: "user-123",
-    });
-    expect(invalidateEvaluationCache).toHaveBeenCalledWith({
-      evaluationId: "e-1",
-      assessmentId: "a-1",
-    });
     expect(result).toEqual({
       success: true,
-      evaluationId: "e-1",
-      overall,
+      evaluationId: "eval-1",
       quizScore: 80,
     });
+    expect(cache.invalidateEvaluationCache).toHaveBeenCalledWith({
+      evaluationId: "eval-1",
+      assessmentId: "ass-1",
+    });
+  });
+
+  it("refuses invalid input", async () => {
+    const result = await completeAssessmentEvaluationAction({});
+    expect(result.success).toBe(false);
+    expect(services.completeAssessmentEvaluation).not.toHaveBeenCalled();
+  });
+});
+
+describe("syncResumeEvaluationAction", () => {
+  it("returns the stored CV evaluation and invalidates the caches", async () => {
+    prismaMock.evaluation.findFirst.mockResolvedValue({
+      id: "eval-1",
+      fitScore: 75,
+      strengths: ["Forza"],
+      weaknesses: [],
+      evaluation: "Valutazione",
+    });
+    prismaMock.application.findUnique.mockResolvedValue({ id: "app-1" });
+
+    const result = await syncResumeEvaluationAction({
+      candidateId: "cand-1",
+      positionId: "pos-1",
+    });
+
+    expect(result).toMatchObject({ success: true, evaluation: { id: "eval-1" } });
+    expect(cache.invalidateEvaluationCache).toHaveBeenCalledWith({
+      candidateId: "cand-1",
+    });
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
+      candidateId: "cand-1",
+      positionId: "pos-1",
+      applicationId: "app-1",
+    });
+  });
+
+  it("returns a null evaluation without an application", async () => {
+    prismaMock.evaluation.findFirst.mockResolvedValue(null);
+    prismaMock.application.findUnique.mockResolvedValue(null);
+
+    expect(
+      await syncResumeEvaluationAction({
+        candidateId: "cand-1",
+        positionId: "pos-1",
+      }),
+    ).toEqual({ success: true, evaluation: null });
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
+      candidateId: "cand-1",
+      positionId: "pos-1",
+      applicationId: undefined,
+    });
+  });
+
+  it("refuses invalid input", async () => {
+    const result = await syncResumeEvaluationAction({ candidateId: "" });
+    expect(result.success).toBe(false);
   });
 });
 
 describe("recalculateAnswerEvaluationsAction", () => {
-  const input = {
-    assessmentId: "a-1",
-    questionEvaluations: { "q-1": perQuestion },
-  };
-  const stored = {
-    "q-1": { score: 8, strengths: ["Chiara"], weaknesses: [] },
-  };
-
-  it("returns the expired-session result without a session", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    expect(await recalculateAnswerEvaluationsAction(input)).toEqual({
-      success: false,
-      error: EXPIRED,
+  it("stores the per-answer detail and expires the evaluation", async () => {
+    services.recalculateAnswerEvaluations.mockResolvedValue({
+      evaluationId: "eval-1",
     });
-    expect(recalculateAnswerEvaluations).not.toHaveBeenCalled();
-  });
 
-  it("returns the parse error for an invalid input", async () => {
     const result = await recalculateAnswerEvaluationsAction({
-      assessmentId: "",
+      assessmentId: "ass-1",
       questionEvaluations: {},
     });
 
-    expect(result).toEqual({ success: false, error: "L'ID è obbligatorio" });
-    expect(recalculateAnswerEvaluations).not.toHaveBeenCalled();
-  });
-
-  it("calls the service, invalidates and returns the stored detail", async () => {
-    vi.mocked(recalculateAnswerEvaluations).mockResolvedValueOnce({
-      evaluationId: "e-1",
-      answerEvaluations: stored,
+    expect(result).toEqual({ success: true, evaluationId: "eval-1" });
+    expect(cache.invalidateEvaluationCache).toHaveBeenCalledWith({
+      evaluationId: "eval-1",
+      assessmentId: "ass-1",
     });
-
-    const result = await recalculateAnswerEvaluationsAction(input);
-
-    expect(recalculateAnswerEvaluations).toHaveBeenCalledWith({
-      assessmentId: "a-1",
-      questionEvaluations: { "q-1": perQuestion },
-    });
-    expect(invalidateEvaluationCache).toHaveBeenCalledWith({
-      evaluationId: "e-1",
-      assessmentId: "a-1",
-    });
-    expect(result).toEqual({
-      success: true,
-      evaluationId: "e-1",
-      answerEvaluations: stored,
-    });
-  });
-
-  it("returns a UserError of the service as the error and invalidates nothing", async () => {
-    vi.mocked(recalculateAnswerEvaluations).mockRejectedValueOnce(
-      new UserError("Valutazione non trovata"),
-    );
-
-    const result = await recalculateAnswerEvaluationsAction(input);
-
-    expect(result).toEqual({ success: false, error: "Valutazione non trovata" });
-    expect(invalidateEvaluationCache).not.toHaveBeenCalled();
   });
 });

@@ -279,7 +279,6 @@ export function buildOverallEvaluationPrompt(params: {
  *
  * The CV text loses the birth date (after a marker) and is sanitized; no
  * personal field of the candidate other than the name enters the prompt.
- * With `criteria` (not empty) the model also assesses each criterion by key.
  */
 export function buildResumeEvaluationPrompt(params: {
   candidateName: string;
@@ -291,12 +290,6 @@ export function buildResumeEvaluationPrompt(params: {
     skills: string[];
     softSkills: string[];
   };
-  criteria?: {
-    key: string;
-    name: string;
-    description: string | null;
-    expectedLevel: number;
-  }[];
 }): string {
   const { resumeText, position } = params;
   // Birth date removed FIRST: sanitizeInput rewrites "data:" patterns
@@ -318,25 +311,6 @@ export function buildResumeEvaluationPrompt(params: {
     ? sanitizeInput(position.description)
     : "";
 
-  const criteria = params.criteria ?? [];
-  const withCriteria = criteria.length > 0;
-  const criteriaBlock = withCriteria
-    ? prompt`
-        CRITERI DELLA SCHEDA DI VALUTAZIONE:
-        Scala dello score: 1 nessuna esperienza reale, 2 base, 3 autonomo, 4 avanzato, 5 esperto; null se il CV non contiene evidenze.
-        ${criteria
-          .map((criterion) => {
-            const criterionDescription = criterion.description
-              ? sanitizeInput(criterion.description)
-              : "";
-            return `${criterion.key} - ${sanitizeInput(criterion.name)} (livello atteso ${criterion.expectedLevel}/5)${
-              criterionDescription ? `: ${criterionDescription}` : ""
-            }`;
-          })
-          .join("\n")}
-      `
-    : "";
-
   return prompt`
     Analizza il seguente curriculum vitae e valuta l'idoneità del candidato per la posizione specificata.
 
@@ -352,8 +326,6 @@ export function buildResumeEvaluationPrompt(params: {
     - Soft skills richieste: ${softSkills}
     ${description ? `- Descrizione: ${description}` : ""}
 
-    ${criteriaBlock}
-
     Fornisci una valutazione considerando:
     1. Corrispondenza delle competenze tecniche, con quanta esperienza concreta e quanto recente
     2. Esperienza lavorativa rilevante e responsabilità effettive
@@ -367,12 +339,7 @@ export function buildResumeEvaluationPrompt(params: {
     - strengths: array di 2-6 punti di forza concreti, ciascuno legato a un fatto del CV
     - weaknesses: array di 2-6 lacune o aree da verificare rispetto alla posizione
     - recommendation: un prossimo passo concreto (per esempio test tecnico su certi temi, colloquio, scarto) e perché
-    - fitScore: un punteggio da 0 a 100 che indica l'idoneità complessiva per la posizione (80-100 copre quasi tutti i requisiti con esperienza solida; 60-79 buona corrispondenza con lacune colmabili; 40-59 corrispondenza parziale; sotto 40 profilo lontano dalla posizione)${
-      withCriteria
-        ? `
-- criteriaAssessment: per ogni criterio, un oggetto con criterionKey (la chiave del criterio), score (intero da 1 a 5, oppure null se il CV non contiene evidenze per quel criterio) ed evidence (breve motivazione in italiano basata sul CV)`
-        : ""
-    }
+    - fitScore: un punteggio da 0 a 100 che indica l'idoneità complessiva per la posizione (80-100 copre quasi tutti i requisiti con esperienza solida; 60-79 buona corrispondenza con lacune colmabili; 40-59 corrispondenza parziale; sotto 40 profilo lontano dalla posizione)
 
     IMPORTANTE: Rispondi SOLO con un oggetto JSON valido, senza markdown o altri formati. L'oggetto deve avere questa struttura esatta:
     {
@@ -380,12 +347,7 @@ export function buildResumeEvaluationPrompt(params: {
       "strengths": ["punto 1", "punto 2", ...],
       "weaknesses": ["punto 1", "punto 2", ...],
       "recommendation": "testo della raccomandazione",
-      "fitScore": numero da 0 a 100${
-        withCriteria
-          ? `,
-  "criteriaAssessment": [{ "criterionKey": "C1", "score": 4, "evidence": "..." }]`
-          : ""
-      }
+      "fitScore": numero da 0 a 100
     }
   `;
 }

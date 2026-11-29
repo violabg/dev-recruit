@@ -1,8 +1,9 @@
 import {
   applicationTrail,
-  interviewTrail,
+  decisionTrail,
   positionTrail,
   sectionTrail,
+  sessionTrail,
 } from "@/lib/utils/breadcrumbs";
 import { describe, expect, it } from "vitest";
 
@@ -32,11 +33,11 @@ describe("positionTrail", () => {
 
   it("drops the href of the last step of a longer tail", () => {
     expect(
-      positionTrail(position, { label: "Criteri e domande" }, { label: "Nuovo" }),
+      positionTrail(position, { label: "Fasi" }, { label: "Nuovo" }),
     ).toEqual([
       { label: "Posizioni", href: "/dashboard/positions" },
       { label: "Senior Frontend Developer", href: "/dashboard/positions/p1" },
-      { label: "Criteri e domande" },
+      { label: "Fasi" },
       { label: "Nuovo" },
     ]);
   });
@@ -61,31 +62,42 @@ describe("applicationTrail", () => {
   });
 });
 
-describe("interviewTrail", () => {
-  it("names the round without a link and the current step last", () => {
-    expect(
-      interviewTrail(application, { id: "int-1", round: 2 }, "Preparazione"),
-    ).toEqual([
+describe("decisionTrail", () => {
+  it("ends the application trail with the decision", () => {
+    expect(decisionTrail(application)).toEqual([
       { label: "Posizioni", href: "/dashboard/positions" },
       { label: "Senior Frontend Developer", href: "/dashboard/positions/p1" },
       { label: "Luca Bianchi", href: "/dashboard/applications/app-1" },
-      { label: "Colloquio 2" },
-      { label: "Preparazione" },
+      { label: "Decisione" },
+    ]);
+  });
+});
+
+describe("sessionTrail", () => {
+  it("goes from the position to the phase and the session, without the candidate", () => {
+    expect(
+      sessionTrail({
+        sessionId: "sess-1",
+        positionId: "p1",
+        positionTitle: "Senior Frontend Developer",
+        phaseName: "Tecnico",
+      }),
+    ).toEqual([
+      { label: "Posizioni", href: "/dashboard/positions" },
+      { label: "Senior Frontend Developer", href: "/dashboard/positions/p1" },
+      { label: "Tecnico" },
+      { label: "Sessione" },
     ]);
   });
 
-  it("uses the real step names", () => {
-    const labels = (["Preparazione", "Modifica preparazione", "Live", "Feedback"] as const).map(
-      (step) =>
-        interviewTrail(application, { id: "int-1", round: 1 }, step).at(-1)?.label,
-    );
-
-    expect(labels).toEqual([
-      "Preparazione",
-      "Modifica preparazione",
-      "Live",
-      "Feedback",
-    ]);
+  it("keeps the session label as the last, unlinked step", () => {
+    const trail = sessionTrail({
+      sessionId: "sess-1",
+      positionId: "p1",
+      positionTitle: "Senior Frontend Developer",
+      phaseName: "Tecnico",
+    });
+    expect(trail.at(-1)).toEqual({ label: "Sessione" });
   });
 });
 
@@ -116,7 +128,13 @@ describe("real labels", () => {
       positionTrail(position, { label: "Modifica" }),
       applicationTrail(application),
       applicationTrail(application, { label: "Storia" }),
-      interviewTrail(application, { id: "int-1", round: 2 }, "Feedback"),
+      decisionTrail(application),
+      sessionTrail({
+        sessionId: "sess-1",
+        positionId: "p1",
+        positionTitle: "Senior Frontend Developer",
+        phaseName: "Tecnico",
+      }),
       sectionTrail({ label: "Candidati", href: "/dashboard/candidates" }),
     ];
 

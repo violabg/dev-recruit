@@ -10,21 +10,13 @@ import {
   candidateFormSchema,
   candidateUpdateSchema,
 } from "../schemas";
-import {
-  syncCandidateApplications,
-  type ApplicationSyncResult,
-} from "../services/applications";
 import { storageLogger } from "../services/logger";
 import {
   deleteResumeFromR2,
   uploadResumeToR2,
   validateResumeFile,
 } from "../services/r2-storage";
-import {
-  invalidateAssessmentCache,
-  invalidateCandidateCache,
-  invalidateInterviewCache,
-} from "../utils/cache-utils";
+import { invalidateCandidateCache } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
 const INVALID_POSITIONS_MESSAGE =
@@ -155,10 +147,7 @@ export async function createCandidateAction(formData: FormData) {
         dateOfBirth: payload.dateOfBirth ?? null,
         createdBy: user.id,
         applications: {
-          create: positionIds.map((positionId) => ({
-            positionId,
-            ownerId: user.id,
-          })),
+          create: positionIds.map((positionId) => ({ positionId })),
         },
       },
       select: { id: true },
@@ -310,7 +299,7 @@ export async function updateCandidateAction(
   formData: FormData
 ) {
   return runAction("updateCandidateAction", async () => {
-    const user = await requireUser();
+    await requireUser();
 
     const dateOfBirthRaw = readFormValue(formData, "dateOfBirth");
     const removeResume = readFormValue(formData, "removeResume") === "true";
@@ -320,7 +309,6 @@ export async function updateCandidateAction(
       firstName: readFormValue(formData, "firstName"),
       lastName: readFormValue(formData, "lastName"),
       email: readFormValue(formData, "email"),
-      positionIds: parsePositionIds(readFormValue(formData, "positionIds")),
       dateOfBirth: dateOfBirthRaw ? new Date(dateOfBirthRaw) : undefined,
       doNotContact: readBoolean(formData, "doNotContact"),
       doNotContactNote:
@@ -403,28 +391,13 @@ export async function updateCandidateAction(
 
     const hasScalarChanges = Object.keys(updateData).length > 0;
 
-    if (!hasScalarChanges && !payload.positionIds) {
+    if (!hasScalarChanges) {
       throw new UserError("Nessun aggiornamento rilevato");
     }
 
-    const positionIds = payload.positionIds;
-
-    // Candidate fields and the positions diff change together or not at all
-    const sync = await prisma.$transaction(async (tx) => {
-      if (hasScalarChanges) {
-        await tx.candidate.update({
-          where: { id },
-          data: updateData,
-        });
-      }
-
-      if (!positionIds) return null;
-
-      return syncCandidateApplications(tx, {
-        candidateId: id,
-        positionIds,
-        ownerId: user.id,
-      });
+    await prisma.candidate.update({
+      where: { id },
+      data: updateData,
     });
 
     if (shouldDeleteOldResume && existingResumeUrl) {
@@ -440,42 +413,11 @@ export async function updateCandidateAction(
 
     invalidateCandidateCache({
       candidateId: id,
-      positionIds: affectedPositionIds(sync, candidate.applications),
-      applicationIds: sync?.touchedApplicationIds ?? [],
+      positionIds: candidate.applications.map(
+        (application) => application.positionId,
+      ),
     });
-
-    if (sync && sync.cancelledAssessmentIds.length > 0) {
-      invalidateAssessmentCache();
-    }
-
-    if (sync && sync.cancelledInterviewIds.length > 0) {
-      for (const applicationId of sync.touchedApplicationIds) {
-        invalidateInterviewCache({ applicationId });
-      }
-    }
   });
-}
-
-/**
- * Positions whose reads change after an update: every position created,
- * reopened, withdrawn, deleted or left unchanged by the diff; without a diff,
- * the positions the candidate already had.
- */
-function affectedPositionIds(
-  sync: ApplicationSyncResult | null,
-  previous: { positionId: string }[],
-) {
-  if (!sync) {
-    return previous.map((application) => application.positionId);
-  }
-
-  return [
-    ...sync.createdPositionIds,
-    ...sync.reopenedPositionIds,
-    ...sync.withdrawnPositionIds,
-    ...sync.deletedPositionIds,
-    ...sync.unchangedPositionIds,
-  ];
 }
 
 // Delete candidate

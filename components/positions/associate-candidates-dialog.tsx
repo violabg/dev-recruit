@@ -44,7 +44,6 @@ import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import {
   DEFAULT_CANDIDATE_PICKER_FILTERS,
   filterCandidatePickerOptions,
-  formatAssociationSummary,
   getCandidatePickerEligibility,
   type CandidatePickerFilters,
 } from "@/lib/utils/candidate-picker";
@@ -209,8 +208,7 @@ function AssociateCandidatesContent({
   const isSelectable = (id: string) => {
     const option = byId.get(id);
     if (!option) return false;
-    const { status } = getCandidatePickerEligibility(option, positionId);
-    return status === "eligible" || status === "reopen";
+    return getCandidatePickerEligibility(option, positionId).status === "eligible";
   };
 
   const fullName = (id: string) => {
@@ -231,7 +229,11 @@ function AssociateCandidatesContent({
           }),
         );
         toast.success(
-          formatAssociationSummary(result.createdCount, result.reopenedCount),
+          result.created > 0
+            ? `${result.created} ${
+                result.created === 1 ? "candidato associato" : "candidati associati"
+              }`
+            : "Nessun nuovo candidato: erano già associati",
         );
         setSelected([]);
         onClose();
@@ -430,11 +432,6 @@ function CandidateItem({
           {option.email}
         </span>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          {eligibility.status === "reopen" && (
-            <span className="text-muted-foreground">
-              Ritirata: verrà riaperta
-            </span>
-          )}
           {eligibility.status === "already_in_position" && (
             <span
               className={cn(

@@ -1,98 +1,87 @@
 /**
  * Applications
  *
- * Stage writes, the evidence check, the diff of a candidate's positions and
- * the association of existing candidates with a position.
+ * Triage, the application's stage, "Aggiungi a un'altra posizione", the
+ * practical information and the association of existing candidates with a
+ * position.
  * Domain logic only: no Next.js import and no cache call. It throws UserError
  * for expected failures; the callers invalidate the cache.
  */
 
+import prisma from "@/lib/prisma";
 import type { Prisma, PrismaClient } from "@/lib/prisma/client";
-import type { ApplicationStage } from "@/lib/schemas";
 import {
-  advanceStage,
-  type DecisionOutcome,
-  type StageEvent,
-} from "@/lib/utils/application-stage";
+  practicalInfoSchema,
+  type AddApplicationToPositionInput,
+  type ApplicationStage,
+  type TriageApplicationInput,
+  type UpdatePracticalInfoInput,
+} from "@/lib/schemas";
+import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { MAX_CANDIDATE_POSITIONS } from "@/lib/utils/candidate-picker";
+import type { Actor } from "./actor";
+import { enterPhase } from "./application-phases";
 import { UserError } from "./user-error";
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
-export type StageChangeResult = {
+export type ApplicationRef = {
   applicationId: string;
   candidateId: string;
   positionId: string;
-  previousStage: ApplicationStage;
-  stage: ApplicationStage;
-  changed: boolean;
-  /** Assessments set to cancelled because the application became withdrawn */
-  cancelledAssessmentIds: string[];
-  /** Scheduled interviews set to cancelled because the application became withdrawn */
-  cancelledInterviewIds: string[];
 };
 
-export type ApplicationSyncResult = {
-  createdPositionIds: string[];
-  reopenedPositionIds: string[];
-  withdrawnPositionIds: string[];
-  deletedPositionIds: string[];
-  unchangedPositionIds: string[];
-  cancelledAssessmentIds: string[];
-  cancelledInterviewIds: string[];
-  /** Ids of the applications created, reopened or withdrawn */
-  touchedApplicationIds: string[];
-};
+/**
+ * The responsible of the position is the only user who triages, gives
+ * advance/stop and records the final decision (one of the three checks).
+ */
+export async function assertPositionOwner(
+  client: DbClient,
+  positionId: string,
+  userId: string,
+): Promise<void> {
+  const position = await client.position.findUnique({
+    where: { id: positionId },
+    select: { ownerId: true },
+  });
 
-const applicationSelect = {
-  id: true,
-  candidateId: true,
-  positionId: true,
-  stage: true,
-} as const;
+  if (!position) {
+    throw new UserError("Posizione non trovata");
+  }
 
-async function loadApplication(client: DbClient, applicationId: string) {
+  if (position.ownerId !== userId) {
+    throw new UserError("Solo il responsabile della posizione può decidere");
+  }
+}
+
+/** Writes the stage and its change time only when the stage actually changes */
+export async function setApplicationStage(
+  client: DbClient,
+  applicationId: string,
+  stage: ApplicationStage,
+): Promise<ApplicationRef & { stage: ApplicationStage; changed: boolean }> {
   const application = await client.application.findUnique({
     where: { id: applicationId },
-    select: applicationSelect,
+    select: {
+      id: true,
+      candidateId: true,
+      positionId: true,
+      stage: true,
+    },
   });
 
   if (!application) {
     throw new UserError("Candidatura non trovata");
   }
 
-  return application;
-}
-
-/**
- * Move an application to `stage` (manual or automatic). A real change also
- * updates stageChangedAt; moving to withdrawn cancels the assessments that
- * are not completed and the scheduled interviews (they are never deleted).
- * Completed and in-progress interviews are never touched; rejected cancels
- * nothing.
- */
-export async function setApplicationStage(
-  client: DbClient,
-  applicationId: string,
-  stage: ApplicationStage,
-): Promise<StageChangeResult> {
-  const application = await loadApplication(client, applicationId);
-
   const base = {
     applicationId: application.id,
     candidateId: application.candidateId,
     positionId: application.positionId,
-    previousStage: application.stage,
   };
 
   if (application.stage === stage) {
-    return {
-      ...base,
-      stage,
-      changed: false,
-      cancelledAssessmentIds: [],
-      cancelledInterviewIds: [],
-    };
+    return { ...base, stage, changed: false };
   }
 
   await client.application.update({
@@ -100,227 +89,222 @@ export async function setApplicationStage(
     data: { stage, stageChangedAt: new Date() },
   });
 
-  let cancelledAssessmentIds: string[] = [];
-  let cancelledInterviewIds: string[] = [];
-
-  if (stage === "withdrawn") {
-    const open = await client.assessment.findMany({
-      where: {
-        applicationId: application.id,
-        status: { in: ["pending", "in_progress"] },
-      },
-      select: { id: true },
-    });
-    cancelledAssessmentIds = open.map((assessment) => assessment.id);
-
-    if (cancelledAssessmentIds.length > 0) {
-      await client.assessment.updateMany({
-        where: { id: { in: cancelledAssessmentIds } },
-        data: { status: "cancelled" },
-      });
-    }
-
-    const scheduled = await client.interview.findMany({
-      where: { applicationId: application.id, status: "scheduled" },
-      select: { id: true },
-    });
-    cancelledInterviewIds = scheduled.map((interview) => interview.id);
-
-    if (cancelledInterviewIds.length > 0) {
-      await client.interview.updateMany({
-        where: { id: { in: cancelledInterviewIds } },
-        data: { status: "cancelled" },
-      });
-    }
-  }
-
-  return {
-    ...base,
-    stage,
-    changed: true,
-    cancelledAssessmentIds,
-    cancelledInterviewIds,
-  };
+  return { ...base, stage, changed: true };
 }
 
 /**
- * Apply an automatic event. The stage changes only when the rules move it
- * forward; a closed application is never touched.
+ * Triage: in selezione enters the first phase of the path, scartato closes
+ * the application with a reason and an optional note.
  */
-export async function advanceApplicationStage(
-  client: DbClient,
-  applicationId: string,
-  event: StageEvent,
-  outcome?: DecisionOutcome,
-): Promise<StageChangeResult> {
-  const application = await loadApplication(client, applicationId);
-  const next = advanceStage(application.stage, event, outcome);
+export async function triageApplication(
+  actor: Actor,
+  input: TriageApplicationInput,
+): Promise<
+  ApplicationRef & {
+    stage: ApplicationStage;
+    applicationPhaseId: string | null;
+  }
+> {
+  return prisma.$transaction(async (tx) => {
+    const application = await tx.application.findUnique({
+      where: { id: input.applicationId },
+      select: {
+        id: true,
+        candidateId: true,
+        positionId: true,
+        stage: true,
+      },
+    });
 
-  if (next === application.stage) {
-    return {
+    if (!application) {
+      throw new UserError("Candidatura non trovata");
+    }
+
+    const ref: ApplicationRef = {
       applicationId: application.id,
       candidateId: application.candidateId,
       positionId: application.positionId,
-      previousStage: application.stage,
-      stage: application.stage,
-      changed: false,
-      cancelledAssessmentIds: [],
-      cancelledInterviewIds: [],
     };
-  }
 
-  return setApplicationStage(client, application.id, next);
+    await assertPositionOwner(tx, application.positionId, actor.userId);
+
+    if (application.stage !== "triage") {
+      throw new UserError("La candidatura non è in triage");
+    }
+
+    if (input.outcome === "in_selection") {
+      const firstPhase = await tx.positionPhase.findFirst({
+        where: { positionId: application.positionId },
+        orderBy: { order: "asc" },
+        select: { id: true },
+      });
+
+      if (!firstPhase) {
+        throw new UserError("La posizione non ha fasi: aggiungine una");
+      }
+
+      const { applicationPhaseId } = await enterPhase(
+        tx,
+        application.id,
+        firstPhase.id,
+      );
+
+      await tx.application.update({
+        where: { id: application.id },
+        data: {
+          stage: "in_phases",
+          stageChangedAt: new Date(),
+          triagedAt: new Date(),
+          triagedBy: actor.userId,
+          triageNote: input.note ?? null,
+        },
+      });
+
+      return { ...ref, stage: "in_phases", applicationPhaseId };
+    }
+
+    const reason = await tx.reason.findUnique({
+      where: { id: input.reasonId },
+      select: { id: true, isActive: true },
+    });
+
+    if (!reason || !reason.isActive) {
+      throw new UserError("Motivo non valido");
+    }
+
+    await tx.application.update({
+      where: { id: application.id },
+      data: {
+        stage: "rejected",
+        stageChangedAt: new Date(),
+        triageReasonId: reason.id,
+        triageNote: input.note ?? null,
+        triagedAt: new Date(),
+        triagedBy: actor.userId,
+      },
+    });
+
+    return { ...ref, stage: "rejected", applicationPhaseId: null };
+  });
 }
 
 /**
- * Whether the application holds evidence: an assessment, an interview (any
- * status), or the resume evaluation of the same candidate and position.
+ * "Aggiungi a un'altra posizione": from a stopped or scartato application, a
+ * new application of the same candidate starts in triage. Nothing is copied
+ * and the old application stays as it is.
  */
-export async function applicationHasEvidence(
-  client: DbClient,
-  application: { id: string; candidateId: string; positionId: string },
-): Promise<boolean> {
-  const assessments = await client.assessment.count({
-    where: { applicationId: application.id },
-  });
-  if (assessments > 0) return true;
+export async function addApplicationToPosition(
+  actor: Actor,
+  input: AddApplicationToPositionInput,
+): Promise<ApplicationRef> {
+  void actor;
 
-  const interviews = await client.interview.count({
-    where: { applicationId: application.id },
+  const source = await prisma.application.findUnique({
+    where: { id: input.applicationId },
+    select: {
+      id: true,
+      candidateId: true,
+      positionId: true,
+      stage: true,
+    },
   });
-  if (interviews > 0) return true;
 
-  const resumeEvaluation = await client.evaluation.findFirst({
+  if (!source) {
+    throw new UserError("Candidatura non trovata");
+  }
+
+  if (source.stage !== "rejected") {
+    const stopped = await prisma.applicationPhase.count({
+      where: { applicationId: source.id, status: "stopped" },
+    });
+    if (stopped === 0) {
+      throw new UserError(
+        "Si può aggiungere a un'altra posizione solo da una candidatura fermata o scartata",
+      );
+    }
+  }
+
+  const target = await prisma.position.findUnique({
+    where: { id: input.positionId },
+    select: { id: true, status: true },
+  });
+
+  if (!target || target.status === "closed") {
+    throw new UserError("Posizione non disponibile");
+  }
+
+  const existing = await prisma.application.findUnique({
     where: {
-      candidateId: application.candidateId,
-      positionId: application.positionId,
-      assessmentId: null,
+      candidateId_positionId: {
+        candidateId: source.candidateId,
+        positionId: target.id,
+      },
     },
     select: { id: true },
   });
 
-  return resumeEvaluation !== null;
-}
+  if (existing) {
+    throw new UserError("Il candidato è già candidato per questa posizione");
+  }
 
-/**
- * Apply the positions selected for a candidate as a diff. Must run inside a
- * transaction: a refused input changes nothing.
- */
-export async function syncCandidateApplications(
-  tx: Prisma.TransactionClient,
-  input: { candidateId: string; positionIds: string[]; ownerId: string | null },
-): Promise<ApplicationSyncResult> {
-  const selectedIds = [...new Set(input.positionIds)];
+  const openCount = await prisma.application.count({
+    where: {
+      candidateId: source.candidateId,
+      stage: { notIn: [...CLOSED_STAGES] },
+    },
+  });
 
-  const positions = await tx.position.findMany({
-    where: { id: { in: selectedIds } },
+  if (openCount >= MAX_CANDIDATE_POSITIONS) {
+    throw new UserError("Il candidato ha già 10 candidature aperte");
+  }
+
+  const created = await prisma.application.create({
+    data: {
+      candidateId: source.candidateId,
+      positionId: target.id,
+      stage: "triage",
+    },
     select: { id: true },
   });
 
-  if (positions.length !== selectedIds.length) {
-    throw new UserError("Una o più posizioni selezionate non sono valide");
-  }
-
-  const applications = await tx.application.findMany({
-    where: { candidateId: input.candidateId },
-    select: applicationSelect,
-  });
-  const byPosition = new Map(applications.map((a) => [a.positionId, a]));
-
-  const result: ApplicationSyncResult = {
-    createdPositionIds: [],
-    reopenedPositionIds: [],
-    withdrawnPositionIds: [],
-    deletedPositionIds: [],
-    unchangedPositionIds: [],
-    cancelledAssessmentIds: [],
-    cancelledInterviewIds: [],
-    touchedApplicationIds: [],
+  return {
+    applicationId: created.id,
+    candidateId: source.candidateId,
+    positionId: target.id,
   };
-
-  for (const positionId of selectedIds) {
-    const existing = byPosition.get(positionId);
-
-    if (!existing) {
-      const created = await tx.application.create({
-        data: {
-          candidateId: input.candidateId,
-          positionId,
-          ownerId: input.ownerId,
-        },
-        select: { id: true },
-      });
-      result.createdPositionIds.push(positionId);
-      result.touchedApplicationIds.push(created.id);
-    } else if (existing.stage === "withdrawn") {
-      await setApplicationStage(tx, existing.id, "applied");
-      result.reopenedPositionIds.push(positionId);
-      result.touchedApplicationIds.push(existing.id);
-    } else {
-      result.unchangedPositionIds.push(positionId);
-    }
-  }
-
-  const selected = new Set(selectedIds);
-
-  for (const application of applications) {
-    if (selected.has(application.positionId)) continue;
-    // Already withdrawn and not selected: left as it is
-    if (application.stage === "withdrawn") continue;
-
-    if (await applicationHasEvidence(tx, application)) {
-      const change = await setApplicationStage(tx, application.id, "withdrawn");
-      result.withdrawnPositionIds.push(application.positionId);
-      result.touchedApplicationIds.push(application.id);
-      result.cancelledAssessmentIds.push(...change.cancelledAssessmentIds);
-      result.cancelledInterviewIds.push(...change.cancelledInterviewIds);
-    } else {
-      await tx.application.delete({ where: { id: application.id } });
-      result.deletedPositionIds.push(application.positionId);
-    }
-  }
-
-  return result;
 }
 
 export type AddCandidatesToPositionResult = {
-  positionId: string;
-  createdCandidateIds: string[];
-  reopenedCandidateIds: string[];
-  unchangedCandidateIds: string[];
-  /** Ids of the applications created or reopened */
-  touchedApplicationIds: string[];
+  created: ApplicationRef[];
+  skipped: string[];
 };
 
 /**
- * Associate existing candidates with an open position: no application →
- * created in applied; withdrawn → reopened at applied; any other stage →
- * unchanged. Created and reopened applications get `ownerId`. Never touches
- * the candidates' other applications. Must run inside a transaction: a
+ * Associate existing candidates with a position: a candidate without an
+ * application on that position gets a triage application. Existing
+ * applications, of any stage, are skipped. Must run inside a transaction: a
  * refusal changes nothing.
  */
 export async function addCandidatesToPosition(
   tx: Prisma.TransactionClient,
-  input: { positionId: string; candidateIds: string[]; ownerId: string },
+  input: { positionId: string; candidateIds: string[] },
 ): Promise<AddCandidatesToPositionResult> {
   const ids = [...new Set(input.candidateIds)];
 
   const position = await tx.position.findUnique({
     where: { id: input.positionId },
-    select: { id: true, status: true },
+    select: { id: true },
   });
 
-  if (!position || position.status !== "open") {
-    throw new UserError("Puoi associare candidati solo a una posizione aperta");
+  if (!position) {
+    throw new UserError("Posizione non trovata");
   }
 
   const candidates = await tx.candidate.findMany({
     where: { id: { in: ids } },
     select: {
       id: true,
-      firstName: true,
-      lastName: true,
-      applications: { select: { id: true, positionId: true, stage: true } },
+      applications: { select: { positionId: true, stage: true } },
     },
   });
 
@@ -328,59 +312,77 @@ export async function addCandidatesToPosition(
     throw new UserError("Uno o più candidati selezionati non esistono");
   }
 
-  const byId = new Map(candidates.map((c) => [c.id, c]));
+  const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+  const result: AddCandidatesToPositionResult = { created: [], skipped: [] };
 
-  const result: AddCandidatesToPositionResult = {
-    positionId: input.positionId,
-    createdCandidateIds: [],
-    reopenedCandidateIds: [],
-    unchangedCandidateIds: [],
-    touchedApplicationIds: [],
-  };
+  for (const candidateId of ids) {
+    const candidate = byId.get(candidateId)!;
 
-  for (const id of ids) {
-    const candidate = byId.get(id)!;
-    const current = candidate.applications.find(
-      (a) => a.positionId === input.positionId,
-    );
-
-    // Already in selection: left untouched with everything recorded
-    if (current && current.stage !== "withdrawn") {
-      result.unchangedCandidateIds.push(id);
+    if (
+      candidate.applications.some(
+        (application) => application.positionId === input.positionId,
+      )
+    ) {
+      result.skipped.push(candidateId);
       continue;
     }
 
-    const active = candidate.applications.filter(
-      (a) => a.stage !== "withdrawn",
+    const openCount = candidate.applications.filter(
+      (application) => !CLOSED_STAGES.includes(application.stage),
     ).length;
-    if (active >= MAX_CANDIDATE_POSITIONS) {
-      throw new UserError(
-        `${candidate.firstName} ${candidate.lastName} ha già 10 posizioni (massimo 10).`,
-      );
+
+    if (openCount >= MAX_CANDIDATE_POSITIONS) {
+      throw new UserError("Il candidato ha già 10 candidature aperte");
     }
 
-    if (!current) {
-      const created = await tx.application.create({
-        data: {
-          candidateId: id,
-          positionId: input.positionId,
-          ownerId: input.ownerId,
-        },
-        select: { id: true },
-      });
-      result.createdCandidateIds.push(id);
-      result.touchedApplicationIds.push(created.id);
-    } else {
-      // Withdrawn: the same application reopens, history kept
-      await setApplicationStage(tx, current.id, "applied");
-      await tx.application.update({
-        where: { id: current.id },
-        data: { ownerId: input.ownerId },
-      });
-      result.reopenedCandidateIds.push(id);
-      result.touchedApplicationIds.push(current.id);
-    }
+    const created = await tx.application.create({
+      data: {
+        candidateId,
+        positionId: input.positionId,
+        stage: "triage",
+      },
+      select: { id: true },
+    });
+
+    result.created.push({
+      applicationId: created.id,
+      candidateId,
+      positionId: input.positionId,
+    });
   }
 
   return result;
+}
+
+/** The responsible edits the practical information of the application. */
+export async function updateApplicationPracticalInfo(
+  actor: Actor,
+  input: UpdatePracticalInfoInput,
+): Promise<ApplicationRef> {
+  void actor;
+  const practicalInfo = practicalInfoSchema.parse(input.practicalInfo);
+
+  const application = await prisma.application.findUnique({
+    where: { id: input.applicationId },
+    select: { id: true, candidateId: true, positionId: true },
+  });
+
+  if (!application) {
+    throw new UserError("Candidatura non trovata");
+  }
+
+  await prisma.application.update({
+    where: { id: application.id },
+    data: { practicalInfo },
+  });
+
+  return {
+    applicationId: application.id,
+    candidateId: application.candidateId,
+    positionId: application.positionId,
+  };
+}
+
+export function isApplicationClosed(stage: ApplicationStage): boolean {
+  return CLOSED_STAGES.includes(stage);
 }

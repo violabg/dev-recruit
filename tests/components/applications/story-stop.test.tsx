@@ -1,105 +1,93 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-
 import { StoryStop } from "@/app/dashboard/applications/[id]/story-stop";
 import type { StoryStop as StoryStopModel } from "@/lib/utils/application-story";
 
-const doneStop = (overrides: Partial<StoryStopModel> = {}): StoryStopModel => ({
-  key: "test-a1",
-  kind: "test",
-  title: "Test",
-  state: "done",
-  outcomeText: "React · Completato · 78/100",
-  assessmentId: "a1",
-  ...overrides,
-});
-
-const currentStop = (overrides: Partial<StoryStopModel> = {}): StoryStopModel => ({
-  key: "interview-i1",
-  kind: "interview",
-  title: "Colloquio 2",
+const current: StoryStopModel = {
+  key: "phase-ap-1",
+  kind: "phase",
   state: "current",
-  interviewId: "i1",
-  ...overrides,
-});
+  title: "Tecnico",
+  summary: "Sessione pianificata · 18 nov",
+};
 
-const futureStop = (overrides: Partial<StoryStopModel> = {}): StoryStopModel => ({
+const done: StoryStopModel = {
+  key: "triage",
+  kind: "triage",
+  state: "done",
+  title: "Triage",
+  summary: "In selezione",
+};
+
+const future: StoryStopModel = {
   key: "decision",
   kind: "decision",
-  title: "Decisione",
   state: "future",
-  unlockText: "Si apre quando tutti i feedback dei colloqui sono inviati",
-  ...overrides,
-});
+  title: "Decisione",
+  summary: "L'esito finale",
+  unlockCondition: "Si sblocca con Avanti sull'ultima fase",
+};
 
 describe("StoryStop", () => {
-  it("collapses a done stop and toggles its body with Apri and Chiudi", async () => {
+  it("renders the current stop as an open card with its body", () => {
     render(
-      <StoryStop stop={doneStop()}>
-        <p>Corpo del test</p>
-      </StoryStop>,
+      <ol>
+        <StoryStop stop={current} defaultOpen>
+          <p>Corpo della fase</p>
+        </StoryStop>
+      </ol>,
     );
 
-    // The collapsed body is not shown: the panel is not mounted until "Apri".
-    const body = screen.queryByText("Corpo del test");
-    expect(body).toBeNull();
+    expect(screen.getByText("Tecnico")).toBeInTheDocument();
+    expect(screen.getByText("Corpo della fase")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("renders a done stop as a row that opens on Apri", () => {
+    render(
+      <ol>
+        <StoryStop stop={done}>
+          <p>Corpo del triage</p>
+        </StoryStop>
+      </ol>,
+    );
 
     const trigger = screen.getByRole("button", { name: /Apri/ });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
-    expect(trigger.textContent).toContain("Test");
-    expect(trigger.textContent).toContain("React · Completato · 78/100");
+    expect(screen.queryByText("Corpo del triage")).toBeNull();
 
     fireEvent.click(trigger);
-
-    expect(await screen.findByText("Corpo del test")).toBeVisible();
-    const closeTrigger = screen.getByRole("button", { name: /Chiudi/ });
-    expect(closeTrigger).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("shows the body of the current stop open and marks it with the primary border", () => {
-    render(
-      <StoryStop stop={currentStop()}>
-        <p>Corpo del colloquio</p>
-      </StoryStop>,
-    );
-
-    expect(screen.getByRole("heading", { name: "Colloquio 2" })).toBeTruthy();
-    expect(screen.getByText("Corpo del colloquio")).toBeVisible();
-
-    const card = screen
-      .getByRole("heading", { name: "Colloquio 2" })
-      .closest("section");
-    expect(card).not.toBeNull();
-    expect(card?.classList.contains("border-primary")).toBe(true);
-  });
-
-  it("shows the unlock condition of a future stop and no body", () => {
-    render(
-      <StoryStop stop={futureStop()}>
-        <p>Corpo futuro</p>
-      </StoryStop>,
-    );
-
-    expect(
-      screen.getByText("Si apre quando tutti i feedback dei colloqui sono inviati"),
-    ).toBeVisible();
-    expect(screen.queryByText("Corpo futuro")).toBeNull();
-  });
-
-  it("opens a done stop opened by default", async () => {
-    render(
-      <StoryStop stop={doneStop()} defaultOpen>
-        <p>Corpo aperto</p>
-      </StoryStop>,
-    );
-
-    expect(await screen.findByText("Corpo aperto")).toBeVisible();
+    expect(screen.getByText("Corpo del triage")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Chiudi/ })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: /Apri/ })).toBeNull(),
+  });
+
+  it("opens a done stop by default when asked", () => {
+    render(
+      <ol>
+        <StoryStop stop={done} defaultOpen>
+          <p>Corpo del triage</p>
+        </StoryStop>
+      </ol>,
     );
+
+    expect(screen.getByText("Corpo del triage")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Chiudi/ })).toBeInTheDocument();
+  });
+
+  it("renders a future stop with the condition that unlocks it", () => {
+    render(
+      <ol>
+        <StoryStop stop={future} />
+      </ol>,
+    );
+
+    expect(screen.getByText("Decisione")).toBeInTheDocument();
+    expect(
+      screen.getByText("Si sblocca con Avanti sull'ultima fase"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

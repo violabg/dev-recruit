@@ -1,15 +1,15 @@
-import { MineToggle } from "@/components/applications/mine-toggle";
-import { AgendaList } from "@/components/interviews/agenda-list";
-import { AgendaListSkeleton } from "@/components/interviews/agenda-list-skeleton";
+import { MineToggle } from "@/components/dashboard/mine-toggle";
+import { AgendaList } from "@/components/sessions/agenda-list";
+import { AgendaListSkeleton } from "@/components/sessions/agenda-list-skeleton";
 import PageHeader from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth-server";
-import { getAgendaInterviews } from "@/lib/data/interviews";
-import { cacheLife } from "next/cache";
+import { getAgendaSessions } from "@/lib/data/sessions";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 type AgendaSearchParams = Promise<{ mine?: string }>;
 
-/** Agenda of the interviews scheduled and in progress. */
+/** Agenda of the sessions scheduled and in progress. */
 export default function AgendaPage({
   searchParams,
 }: {
@@ -17,58 +17,51 @@ export default function AgendaPage({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Agenda colloqui"
-        description="Colloqui pianificati e in corso"
-      />
-
-      <Suspense>
-        <MineToggle label="Solo i miei" />
-      </Suspense>
+      <PageHeader title="Agenda" description="Sessioni pianificate e in corso" />
 
       <Suspense fallback={<AgendaListSkeleton />}>
-        <AgendaContent searchParams={searchParams} />
+        <AgendaBody searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function AgendaContent({
+/**
+ * The toggle and the agenda. The request values are read here, inside
+ * Suspense: an interviewer always sees only their own sessions.
+ */
+async function AgendaBody({
   searchParams,
 }: {
   searchParams: AgendaSearchParams;
 }) {
   const { mine } = await searchParams;
-  const view = await getAgendaView(mine === "1");
-
-  return <AgendaList interviews={view.interviews} now={view.now} />;
-}
-
-/**
- * Request-time part of the Agenda. The cached read is the same for every user;
- * "Solo i miei" filters it in memory and never limits access.
- *
- * The session, the clock and the filter are read inside `use cache: private`,
- * so the result is cached in the browser and included in the per-link prefetch:
- * navigating to the agenda shows the list instead of the table skeleton.
- */
-async function getAgendaView(mine: boolean) {
-  "use cache: private";
-  cacheLife("minutes");
+  await connection();
 
   const user = await getCurrentUser();
-  const rows = await getAgendaInterviews();
+  const rows = await getAgendaSessions();
 
-  const interviews =
-    mine && user
-      ? rows.filter(
-          (row) =>
-            row.ownerId === user.id ||
-            row.participants.some(
-              (participant) => participant.userId === user.id,
-            ),
+  const sessions =
+    user?.actor === "interviewer"
+      ? rows.filter((row) =>
+          row.interviewers.some(
+            (interviewer) => interviewer.userId === user.id,
+          ),
         )
-      : rows;
+      : mine === "1" && user
+        ? rows.filter(
+            (row) =>
+              row.ownerId === user.id ||
+              row.interviewers.some(
+                (interviewer) => interviewer.userId === user.id,
+              ),
+          )
+        : rows;
 
-  return { interviews, now: new Date() };
+  return (
+    <>
+      {user?.actor !== "interviewer" && <MineToggle />}
+      <AgendaList sessions={sessions} now={new Date()} />
+    </>
+  );
 }

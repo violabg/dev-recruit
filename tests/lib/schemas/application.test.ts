@@ -1,243 +1,172 @@
 import {
-  addCandidatesToPositionSchema,
-  aiDecisionChallengeSchema,
   APPLICATION_STAGE_VALUES,
-  challengeDecisionSchema,
-  DECISION_OUTCOME_VALUES,
-  decisionWeightsSchema,
-  recordApplicationDecisionSchema,
-  applicationOwnerSchema,
   applicationStageSchema,
-  moveApplicationStageSchema,
-} from "@/lib/schemas/application";
-import { describe, expect, it } from "vitest";
+  CLOSED_STAGE_VALUES,
+  DECISION_OUTCOME_VALUES,
+  decisionOutcomeSchema,
+  practicalInfoSchema,
+  recordApplicationDecisionSchema,
+  triageApplicationSchema,
+  updatePracticalInfoSchema,
+} from "@/lib/schemas";
 
-describe("applicationStageSchema", () => {
-  it("lists the nine stages", () => {
+describe("application stage", () => {
+  it("lists the five stages of the path", () => {
     expect(APPLICATION_STAGE_VALUES).toEqual([
-      "applied",
-      "screening",
-      "assessment",
-      "interview",
-      "decision",
-      "offer",
+      "triage",
+      "in_phases",
       "hired",
+      "engaged",
       "rejected",
-      "withdrawn",
     ]);
+    expect(CLOSED_STAGE_VALUES).toEqual(["hired", "engaged", "rejected"]);
   });
 
-  it.each(APPLICATION_STAGE_VALUES)("accepts %s", (stage) => {
-    expect(applicationStageSchema.parse(stage)).toBe(stage);
-  });
-
-  it("refuses an unknown stage with the Italian message", () => {
-    const result = applicationStageSchema.safeParse("pending");
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe(
-      "Fase della candidatura non valida",
+  it("accepts every stage and refuses an unknown one", () => {
+    for (const stage of APPLICATION_STAGE_VALUES) {
+      expect(applicationStageSchema.safeParse(stage).success).toBe(true);
+    }
+    expect(applicationStageSchema.safeParse("withdrawn").error?.issues[0]?.message).toBe(
+      "Stato della candidatura non valido",
     );
   });
 });
 
-describe("moveApplicationStageSchema", () => {
-  it("accepts an application id and a stage", () => {
-    expect(
-      moveApplicationStageSchema.parse({ applicationId: "app1", stage: "offer" }),
-    ).toEqual({ applicationId: "app1", stage: "offer" });
-  });
-
-  it("refuses a missing application id", () => {
-    expect(
-      moveApplicationStageSchema.safeParse({ applicationId: "", stage: "offer" })
-        .success,
-    ).toBe(false);
-  });
-
-  it("refuses an invalid stage", () => {
-    const result = moveApplicationStageSchema.safeParse({
-      applicationId: "app1",
-      stage: "archived",
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe(
-      "Fase della candidatura non valida",
-    );
-  });
-});
-
-describe("addCandidatesToPositionSchema", () => {
-  it("accepts a position id and candidate ids", () => {
-    expect(
-      addCandidatesToPositionSchema.parse({
-        positionId: "pos1",
-        candidateIds: ["cand1", "cand2"],
-      }),
-    ).toEqual({ positionId: "pos1", candidateIds: ["cand1", "cand2"] });
-  });
-
-  it("accepts 50 candidates", () => {
-    const candidateIds = Array.from({ length: 50 }, (_, i) => `cand${i}`);
-    expect(
-      addCandidatesToPositionSchema.safeParse({ positionId: "pos1", candidateIds })
-        .success,
-    ).toBe(true);
-  });
-
-  it("refuses an empty selection with the Italian message", () => {
-    const result = addCandidatesToPositionSchema.safeParse({
-      positionId: "pos1",
-      candidateIds: [],
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe("Seleziona almeno un candidato.");
-  });
-
-  it("refuses more than 50 candidates with the Italian message", () => {
-    const candidateIds = Array.from({ length: 51 }, (_, i) => `cand${i}`);
-    const result = addCandidatesToPositionSchema.safeParse({
-      positionId: "pos1",
-      candidateIds,
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe(
-      "Massimo 50 candidati per volta.",
-    );
-  });
-
-  it("refuses an invalid candidate id", () => {
-    expect(
-      addCandidatesToPositionSchema.safeParse({
-        positionId: "pos1",
-        candidateIds: [""],
-      }).success,
-    ).toBe(false);
-  });
-
-  it("refuses an invalid position id", () => {
-    expect(
-      addCandidatesToPositionSchema.safeParse({
-        positionId: "",
-        candidateIds: ["cand1"],
-      }).success,
-    ).toBe(false);
-  });
-});
-
-describe("applicationOwnerSchema", () => {
-  it.each(["me", "none"])("accepts %s", (owner) => {
-    expect(
-      applicationOwnerSchema.parse({ applicationId: "app1", owner }),
-    ).toEqual({ applicationId: "app1", owner });
-  });
-
-  it("refuses another owner value with the Italian message", () => {
-    const result = applicationOwnerSchema.safeParse({
-      applicationId: "app1",
-      owner: "user-123",
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe("Responsabile non valido");
-  });
-});
-
-describe("recordApplicationDecisionSchema", () => {
-  const valid = {
-    applicationId: "app1",
-    outcome: "offer",
-    rationale: "Ottimo profilo tecnico",
-  };
-
-  it.each(["offer", "hired", "rejected"])("accepts the outcome %s", (outcome) => {
-    expect(
-      recordApplicationDecisionSchema.safeParse({ ...valid, outcome }).success,
-    ).toBe(true);
-  });
-
+describe("decision outcomes", () => {
   it("lists the three outcomes", () => {
-    expect(DECISION_OUTCOME_VALUES).toEqual(["offer", "hired", "rejected"]);
+    expect(DECISION_OUTCOME_VALUES).toEqual(["hired", "engaged", "rejected"]);
   });
 
-  it("trims the rationale", () => {
-    expect(
-      recordApplicationDecisionSchema.parse({
-        ...valid,
-        rationale: "   Ottimo profilo tecnico   ",
-      }).rationale,
-    ).toBe("Ottimo profilo tecnico");
-  });
-
-  it("refuses a rationale shorter than 10 characters after trimming", () => {
-    const result = recordApplicationDecisionSchema.safeParse({
-      ...valid,
-      rationale: "  123456789  ",
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe(
-      "La motivazione deve avere almeno 10 caratteri",
-    );
-  });
-
-  it("refuses a rationale longer than 5000 characters", () => {
-    const result = recordApplicationDecisionSchema.safeParse({
-      ...valid,
-      rationale: "a".repeat(5001),
-    });
-    expect(result.error?.issues[0].message).toBe(
-      "La motivazione può avere al massimo 5000 caratteri",
-    );
-  });
-
-  it("refuses the outcome decision with the Italian message", () => {
-    const result = recordApplicationDecisionSchema.safeParse({
-      ...valid,
-      outcome: "decision",
-    });
-    expect(result.error?.issues[0].message).toBe(
+  it("refuses an unknown outcome with the Italian message", () => {
+    expect(decisionOutcomeSchema.safeParse("offer").error?.issues[0]?.message).toBe(
       "Esito della decisione non valido",
     );
   });
 });
 
-describe("decisionWeightsSchema", () => {
-  it("accepts integer weights from 1 to 5", () => {
-    expect(decisionWeightsSchema.parse({ c1: 1, c2: 5 })).toEqual({
-      c1: 1,
-      c2: 5,
-    });
+describe("triageApplicationSchema", () => {
+  it("accepts in selezione with an optional note", () => {
+    expect(
+      triageApplicationSchema.parse({
+        applicationId: "app-1",
+        outcome: "in_selection",
+        note: "Buon profilo",
+      }),
+    ).toMatchObject({ outcome: "in_selection" });
   });
 
-  it.each([0, 6, 2.5])("refuses the weight %s", (weight) => {
-    expect(decisionWeightsSchema.safeParse({ c1: weight }).success).toBe(false);
+  it("requires a reason for scartato", () => {
+    const result = triageApplicationSchema.safeParse({
+      applicationId: "app-1",
+      outcome: "rejected",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts scartato with its reason", () => {
+    expect(
+      triageApplicationSchema.parse({
+        applicationId: "app-1",
+        outcome: "rejected",
+        reasonId: "reason-1",
+      }),
+    ).toMatchObject({ outcome: "rejected", reasonId: "reason-1" });
   });
 });
 
-describe("challengeDecisionSchema", () => {
-  it("accepts a missing rationale", () => {
-    expect(
-      challengeDecisionSchema.parse({ applicationId: "app1", outcome: "hired" }),
-    ).toEqual({ applicationId: "app1", outcome: "hired" });
+describe("practicalInfoSchema", () => {
+  it("accepts every field", () => {
+    const parsed = practicalInfoSchema.parse({
+      expectedCompensation: 40000,
+      noticePeriod: "30 giorni",
+      availableFrom: "2026-12-01",
+      workMode: "hybrid",
+      location: "Milano",
+    });
+    expect(parsed.workMode).toBe("hybrid");
   });
 
-  it("refuses a rationale longer than 5000 characters", () => {
+  it("refuses a negative compensation, an invalid date and an unknown work mode", () => {
     expect(
-      challengeDecisionSchema.safeParse({
-        applicationId: "app1",
+      practicalInfoSchema.safeParse({ expectedCompensation: -1 }).error?.issues[0]
+        ?.message,
+    ).toBe("Valore non valido");
+    expect(
+      practicalInfoSchema.safeParse({ availableFrom: "01/12/2026" }).error
+        ?.issues[0]?.message,
+    ).toBe("Data non valida");
+    expect(
+      practicalInfoSchema.safeParse({ workMode: "sede" }).error?.issues[0]?.message,
+    ).toBe("Modalità non valida");
+  });
+
+  it("is wrapped by the update input", () => {
+    expect(
+      updatePracticalInfoSchema.safeParse({
+        applicationId: "app-1",
+        practicalInfo: {},
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("recordApplicationDecisionSchema", () => {
+  const base = { applicationId: "app-1" };
+
+  it("accepts a hired decision with RAL and contract", () => {
+    expect(
+      recordApplicationDecisionSchema.parse({
+        ...base,
         outcome: "hired",
-        rationale: "a".repeat(5001),
+        salary: 42000,
+        contractType: "Tempo indeterminato",
+      }),
+    ).toMatchObject({ outcome: "hired" });
+  });
+
+  it("refuses hired without RAL or contract", () => {
+    expect(
+      recordApplicationDecisionSchema.safeParse({ ...base, outcome: "hired" })
+        .error?.issues[0]?.message,
+    ).toBe("Indica RAL e contratto");
+  });
+
+  it("accepts an engaged decision with rate and duration", () => {
+    expect(
+      recordApplicationDecisionSchema.safeParse({
+        ...base,
+        outcome: "engaged",
+        dailyRate: 450,
+        durationMonths: 6,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("refuses engaged without rate or duration", () => {
+    expect(
+      recordApplicationDecisionSchema.safeParse({
+        ...base,
+        outcome: "engaged",
+        dailyRate: 450,
+      }).error?.issues[0]?.message,
+    ).toBe("Indica tariffa e durata");
+  });
+
+  it("requires a reason for rejected", () => {
+    expect(
+      recordApplicationDecisionSchema.safeParse({ ...base, outcome: "rejected" })
+        .error?.issues[0]?.message,
+    ).toBe("Scegli un motivo");
+  });
+
+  it("refuses a note longer than 2000 characters", () => {
+    expect(
+      recordApplicationDecisionSchema.safeParse({
+        ...base,
+        outcome: "rejected",
+        reasonId: "reason-1",
+        note: "x".repeat(2001),
       }).success,
     ).toBe(false);
-  });
-});
-
-describe("aiDecisionChallengeSchema", () => {
-  it("carries criterion keys, never ids", () => {
-    expect(
-      aiDecisionChallengeSchema.parse({
-        reasons: [{ title: "T", explanation: "E", criterionKeys: ["C1"] }],
-      }),
-    ).toEqual({
-      reasons: [{ title: "T", explanation: "E", criterionKeys: ["C1"] }],
-    });
   });
 });

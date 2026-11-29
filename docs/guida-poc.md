@@ -52,7 +52,7 @@ Questa sezione è deliberatamente schietta: serve a decidere cosa fare dopo il P
 | 5 | **Criterio archiviato non ripristinabile** dall'interfaccia | Basso/medio | Vista "Archiviati" con ripristino |
 | 6 | **Stessa persona con due email**: l'email è unica, ma due indirizzi diversi creano due candidati e non esiste una fusione | Medio in import massivo | Procedura guidata di fusione in app |
 | 7 | **Ruoli e accesso essenziali**: due soli ruoli (Utente / Amministratore) e ogni utente autenticato vede e modifica tutti i dati dell'applicazione; senza email ogni nuova registrazione attende che un amministratore la verifichi e le password dimenticate si reimpostano a mano; non resta traccia di chi ha creato o modificato un utente | Medio se l'app esce dal POC | Ruoli per area; registro delle modifiche agli utenti; invio email per verifica e recupero password |
-| 8 | **Il candidato non ha una guida di preparazione né feedback dopo il rifiuto** | Medio per l'esperienza | Fase 5 (`next-steps/FASE5_PLAN.md`) |
+| 8 | **Il candidato non ha una guida di preparazione né feedback dopo il rifiuto** | Medio per l'esperienza | Guida di preparazione e feedback dopo il rifiuto, proposti dall'AI e confermati da una persona |
 
 ### Attriti di interfaccia
 
@@ -74,7 +74,7 @@ Questa sezione è deliberatamente schietta: serve a decidere cosa fare dopo il P
 | 16 | **I divieti legali sono solo nel prompt** (età, famiglia, religione, salute…) | Alto in uso reale | Controlli automatici sul testo delle domande + revisione |
 | 17 | **Nessun registro delle generazioni AI in-app** (modello, prompt, esito) per costi e audit; le chiamate MCP sono invece nel registro MCP | Medio/alto con l'AI Act | Log delle generazioni in-app e delle conferme |
 | 18 | **L'analisi per risposta può mancare** su una valutazione di test finché non si ricalcola a mano | Basso | Ricalcolo automatico in background |
-| 19 | **Dati identificativi nei prompt**: sono già esclusi da preparazione e decisione, ma la trascrizione dei colloqui (Fase 5) riaprirà il tema | Da valutare con la Fase 5 | Anonimizzazione e consenso |
+| 19 | **Dati identificativi nei prompt**: sono già esclusi da preparazione e decisione, ma una trascrizione dei colloqui riaprirebbe il tema | Da valutare se si aggiunge la trascrizione | Anonimizzazione e consenso |
 
 ---
 

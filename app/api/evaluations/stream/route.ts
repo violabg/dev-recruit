@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const result = streamText({
       model: await getLanguageModel(getOptimalModel("resume_evaluation")),
       prompt: prepared.prompt,
-      system: prepared.system,
+      system: prepared.systemPrompt,
       temperature: 0,
       seed: 42,
       // Reasoning plus the evaluation JSON: the provider default budget cuts
@@ -64,25 +64,22 @@ export async function POST(request: Request) {
 
           // After streaming completes, parse and save to database BEFORE closing
           try {
-            // Stores the evaluation and advances the application to screening
+            // Stores the CV triage summary; it never changes the stage
             await saveResumeEvaluation({
-              candidateId: prepared.candidateId,
-              positionId: prepared.positionId,
-              applicationId: prepared.applicationId,
+              candidateId: body.data.candidateId,
+              positionId: body.data.positionId,
               title: prepared.title,
               responseText: fullText,
               userId: user.id,
-              criterionKeys: prepared.criterionKeys,
             });
 
-            // Invalidate cache to show the new evaluation and the new stage
+            // Invalidate cache to show the new evaluation
             invalidateEvaluationCacheInRouteHandler({
-              candidateId: prepared.candidateId,
+              candidateId: body.data.candidateId,
             });
             invalidateCandidateCacheInRouteHandler({
-              candidateId: prepared.candidateId,
-              positionId: prepared.positionId,
-              applicationId: prepared.applicationId,
+              candidateId: body.data.candidateId,
+              positionId: body.data.positionId,
             });
           } catch (parseError) {
             aiLogger.error("Error parsing/saving evaluation", {
@@ -110,6 +107,13 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "UNAUTHENTICATED") {
+      return Response.json(
+        { error: "Sessione scaduta. Accedi di nuovo per continuare." },
+        { status: 401 },
+      );
+    }
+
     if (error instanceof ResumeEvaluationError) {
       return Response.json({ error: error.message }, { status: error.status });
     }

@@ -18,10 +18,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  DEFAULT_PAGE_SIZE,
-  UrlPagination,
-} from "@/components/ui/url-pagination";
+import { UrlPagination } from "@/components/ui/url-pagination";
+import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getPositions } from "@/lib/data/positions";
 import { POSITION_STATUS_VALUES, type PositionStatus } from "@/lib/schemas";
 import { Briefcase, Plus } from "lucide-react";

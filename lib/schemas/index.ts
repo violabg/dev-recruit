@@ -34,6 +34,12 @@ export * from "./user";
 // Re-export position schemas and types
 export * from "./position";
 
+// Re-export position phase schemas and types
+export * from "./position-phase";
+
+// Re-export phase preparation schemas and types
+export * from "./phase-preparation";
+
 // Re-export AI generation schemas and types
 export * from "./ai";
 
@@ -43,8 +49,11 @@ export * from "./candidate";
 // Re-export application schemas and types
 export * from "./application";
 
-// Re-export assignment schemas and types
-export * from "./assignment";
+// Re-export application phase schemas and types
+export * from "./application-phase";
+
+// Re-export session schemas and types
+export * from "./session";
 
 // Re-export evaluation schemas and types
 export * from "./evaluation";
@@ -52,14 +61,14 @@ export * from "./evaluation";
 // Re-export preset schemas and types
 export * from "./preset";
 
-// Re-export scorecard schemas and types
-export * from "./scorecard";
+// Re-export admin correction schemas and types
+export * from "./admin";
 
-// Re-export interview guide schemas and types
-export * from "./interview-guide";
+// Re-export reason schemas and types
+export * from "./reason";
 
-// Re-export interview schemas and types
-export * from "./interview";
+// Re-export path template schemas and types
+export * from "./path-template";
 
 // Re-export MCP tool input schemas and types
 export * from "./mcp";

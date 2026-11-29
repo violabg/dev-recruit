@@ -1,24 +1,30 @@
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import {
+  isPhasePrepared,
+  preparationReadinessSelect,
+} from "@/lib/utils/phase-readiness";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@/lib/prisma/client";
+import type {
+  ActorType,
+  EngagementType,
+  PhaseType,
+  PositionStatus,
+} from "@/lib/prisma/client";
 import {
-  criteriaAssessmentSchema,
+  decisionOutcomeSchema,
+  practicalInfoSchema,
+  type ApplicationPhaseStatus,
   type ApplicationStage,
-  type AssessmentStatus,
-  type CriterionCategory,
-  type CriterionPriority,
-  type InterviewStatus,
-  type KitStatus,
-  type PositionStatus,
+  type DecisionOutcomeValue,
+  type PhaseOutcome,
+  type PracticalInfo,
+  type SessionStatus,
+  type TestOutcome,
 } from "@/lib/schemas";
-import {
-  loadApplicationDecision,
-  type ApplicationDecision,
-} from "@/lib/services/application-decisions";
-import { isApplicationStale, OPEN_STAGES } from "@/lib/utils/application-stage";
+import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
-import { isTodayOrTomorrow } from "@/lib/utils/interview-calendar";
-import { getPositionSetup, type SetupPart } from "@/lib/utils/position-setup";
+import { isTodayOrTomorrow } from "@/lib/utils/session-calendar";
 import { cacheLife, cacheTag } from "next/cache";
 
 /**
@@ -29,40 +35,127 @@ import { cacheLife, cacheTag } from "next/cache";
  * the uncached getActionCenterForUser filters by a given user and time.
  */
 
-/** Applications that can no longer receive a test or an evaluation step */
-const CLOSED_STAGES: ApplicationStage[] = ["rejected", "withdrawn"];
+const fullName = (candidate: { firstName: string; lastName: string }) =>
+  `${candidate.firstName} ${candidate.lastName}`.trim();
 
-export type { ApplicationDecision } from "@/lib/services/application-decisions";
+// ====================
+// BOARD AND DETAIL
+// ====================
 
-const ownerSelect = { select: { id: true, name: true } } as const;
-
-export type ApplicationOwner = { id: string; name: string } | null;
-
-export type ApplicationAssessment = {
-  id: string;
-  token: string;
-  status: AssessmentStatus;
-  createdAt: Date;
-  startedAt: Date | null;
-  completedAt: Date | null;
-  quiz: { id: string; title: string; timeLimit: number | null };
-  evaluation: {
-    id: string;
-    quizScore: number | null;
-    fitScore: number | null;
-    createdAt: Date;
+export type ApplicationCard = {
+  applicationId: string;
+  candidateId: string;
+  candidateName: string;
+  stage: ApplicationStage;
+  currentPhase: {
+    applicationPhaseId: string;
+    positionPhaseId: string;
+    status: ApplicationPhaseStatus;
   } | null;
+  finalPending: boolean;
+  doNotContact: boolean;
+  createdAt: Date;
 };
 
-export type ResumeCriterionAssessment = {
-  criterionId: string;
+/** Every application of a position, for the board. */
+export async function getApplicationsByPosition(
+  positionId: string,
+): Promise<ApplicationCard[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(
+    CacheTags.CANDIDATES,
+    CacheTags.POSITIONS,
+    CacheTags.APPLICATION_PHASES,
+    CacheTags.PHASE_SESSIONS,
+    entityTag.position(positionId),
+  );
+
+  const applications = await prisma.application.findMany({
+    where: { positionId },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      candidateId: true,
+      stage: true,
+      createdAt: true,
+      candidate: {
+        select: { firstName: true, lastName: true, doNotContact: true },
+      },
+      phases: {
+        orderBy: { positionPhase: { order: "desc" } },
+        select: {
+          id: true,
+          positionPhaseId: true,
+          status: true,
+        },
+      },
+    },
+  });
+
+  return applications.map((application) => {
+    const pending = application.phases.find(
+      (phase) => phase.status !== "advanced",
+    );
+    const current = pending ?? application.phases[0] ?? null;
+
+    return {
+      applicationId: application.id,
+      candidateId: application.candidateId,
+      candidateName: fullName(application.candidate),
+      stage: application.stage,
+      currentPhase: current
+        ? {
+            applicationPhaseId: current.id,
+            positionPhaseId: current.positionPhaseId,
+            status: current.status,
+          }
+        : null,
+      finalPending:
+        application.stage === "in_phases" &&
+        application.phases.length > 0 &&
+        pending === undefined,
+      doNotContact: application.candidate.doNotContact,
+      createdAt: application.createdAt,
+    };
+  });
+}
+
+export type StoryPhase = {
+  applicationPhaseId: string;
+  positionPhaseId: string;
   name: string;
-  category: CriterionCategory;
-  priority: CriterionPriority;
-  expectedLevel: number;
-  archived: boolean;
-  score: number | null;
-  evidence: string;
+  type: PhaseType;
+  order: number;
+  status: ApplicationPhaseStatus;
+  outcome: PhaseOutcome | null;
+  reason: string | null;
+  reasonId: string | null;
+  note: string | null;
+  decidedAt: Date | null;
+  sessions: {
+    id: string;
+    status: SessionStatus;
+    scheduledAt: Date;
+    meetingUrl: string | null;
+    interviewers: { userId: string; name: string }[];
+    testOutcomeSummary: TestOutcome[];
+    feedbacks: {
+      id: string;
+      interviewerName: string;
+      submittedAt: Date;
+      notes: string | null;
+      testOutcome: TestOutcome | null;
+      practicalInfo: PracticalInfo | null;
+      items: { text: string; kind: string; checked: boolean; note: string | null }[];
+    }[];
+    assessment: {
+      id: string;
+      status: string;
+      quizScore: number | null;
+    } | null;
+  }[];
+  isPrepared: boolean;
 };
 
 export type ApplicationDetail = {
@@ -70,10 +163,6 @@ export type ApplicationDetail = {
   stage: ApplicationStage;
   stageChangedAt: Date;
   createdAt: Date;
-  owner: ApplicationOwner;
-  /** Recorded decision facts, when the decision has been recorded */
-  decision: string | null;
-  decidedAt: Date | null;
   candidate: {
     id: string;
     firstName: string;
@@ -83,234 +172,59 @@ export type ApplicationDetail = {
     doNotContact: boolean;
     doNotContactNote: string | null;
   };
-  /** The candidate's other applications, newest stage change first */
-  otherApplications: {
-    id: string;
-    stage: ApplicationStage;
-    stageChangedAt: Date;
-    position: { id: string; title: string };
-  }[];
   position: {
     id: string;
     title: string;
-    experienceLevel: string;
+    engagementType: EngagementType;
+    ownerId: string;
+    ownerName: string;
     status: PositionStatus;
   };
-  assessments: ApplicationAssessment[];
+  triage: {
+    reasonId: string | null;
+    reason: string | null;
+    note: string | null;
+    triagedAt: Date | null;
+    triagedByName: string | null;
+  };
   resumeEvaluation: {
     id: string;
     fitScore: number | null;
-    evaluation: string | null;
     strengths: string[];
     weaknesses: string[];
-    recommendation: string | null;
-    createdAt: Date;
-    /**
-     * Assessment per scorecard criterion, in the order of the criteria.
-     * Null for evaluations without it; entries of deleted criteria are
-     * dropped, archived criteria are kept and flagged.
-     */
-    criteriaAssessment: ResumeCriterionAssessment[] | null;
+    evaluation: string | null;
   } | null;
-  availableQuizzes: {
-    id: string;
-    title: string;
-    timeLimit: number | null;
-    createdAt: Date;
+  practicalInfo: PracticalInfo | null;
+  phases: StoryPhase[];
+  futurePhases: {
+    positionPhaseId: string;
+    name: string;
+    type: PhaseType;
+    order: number;
+    isPrepared: boolean;
   }[];
-  /** Interviews of the application, by round: the facts of the next action */
-  interviews: {
-    id: string;
-    round: number;
-    status: InterviewStatus;
-    scheduledAt: Date;
-    startedAt: Date | null;
-    endedAt: Date | null;
-    kitStatus: KitStatus | null;
-    participantIds: string[];
-    submittedInterviewerIds: string[];
-  }[];
+  decision: {
+    outcome: DecisionOutcomeValue;
+    reason: string | null;
+    note: string | null;
+    salary: number | null;
+    contractType: string | null;
+    dailyRate: number | null;
+    durationMonths: number | null;
+    decidedByName: string | null;
+    decidedAt: Date | null;
+  } | null;
 };
 
-export type ApplicationCard = {
-  id: string;
-  stage: ApplicationStage;
-  stageChangedAt: Date;
-  owner: ApplicationOwner;
-  candidate: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    doNotContact: boolean;
-  };
-  assessmentCount: number;
-};
+const isPrepared = isPhasePrepared;
 
-export type ApplicationListItem = {
-  id: string;
-  stage: ApplicationStage;
-  stageChangedAt: Date;
-  owner: ApplicationOwner;
-  candidate: { id: string; firstName: string; lastName: string; email: string };
-  position: { id: string; title: string };
-};
-
-export type FetchApplicationsParams = {
-  search?: string;
-  stage?: ApplicationStage | "all";
-  /** "all" or a position id */
-  positionId?: string;
-  /** Set by the page only when "Solo le mie" is on */
-  ownerId?: string;
-  page?: number;
-  pageSize?: number;
-};
-
-export type PaginatedApplications = {
-  applications: ApplicationListItem[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
-};
-
-export type ActionCenterData = {
-  assessmentsToEvaluate: {
-    assessmentId: string;
-    applicationId: string;
-    ownerId: string | null;
-    candidateName: string;
-    positionTitle: string;
-    quizTitle: string;
-    completedAt: Date | null;
-  }[];
-  openApplications: {
-    applicationId: string;
-    ownerId: string | null;
-    candidateName: string;
-    positionTitle: string;
-    stage: ApplicationStage;
-    stageChangedAt: Date;
-  }[];
-  positionsWithIncompleteSetup: {
-    positionId: string;
-    title: string;
-    status: PositionStatus;
-    /** Parts not set up yet, in the order scorecard, quiz, guide */
-    missing: SetupPart[];
-  }[];
-  /**
-   * Every scheduled interview of an open application whose kit is not ready,
-   * by date: the page keeps today and tomorrow (the cache reads no clock)
-   */
-  interviewsWithoutKit: {
-    interviewId: string;
-    applicationId: string;
-    ownerId: string | null;
-    participantIds: string[];
-    candidateName: string;
-    positionTitle: string;
-    round: number;
-    scheduledAt: Date;
-  }[];
-  /** One row per participant of a completed interview without a submitted scorecard */
-  feedbackToFill: {
-    interviewId: string;
-    applicationId: string;
-    ownerId: string | null;
-    interviewerId: string;
-    interviewerName: string;
-    candidateName: string;
-    positionTitle: string;
-    round: number;
-  }[];
-};
-
-const fullName = (candidate: { firstName: string; lastName: string }) =>
-  `${candidate.firstName} ${candidate.lastName}`.trim();
-
-/**
- * Resolve a stored CV assessment per criterion against the criteria of the
- * position scorecard (active and archived), in the order of the criteria.
- * Null when missing or invalid; entries of deleted criteria are dropped.
- */
-async function resolveCriteriaAssessment(
-  positionId: string,
-  raw: Prisma.JsonValue | null,
-): Promise<ResumeCriterionAssessment[] | null> {
+const parsePracticalInfo = (raw: Prisma.JsonValue | null): PracticalInfo | null => {
   if (raw === null) return null;
-  const parsed = criteriaAssessmentSchema.safeParse(raw);
-  if (!parsed.success) return null;
+  const parsed = practicalInfoSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+};
 
-  const criteria = await prisma.scorecardCriterion.findMany({
-    where: { scorecard: { positionId } },
-    orderBy: { order: "asc" },
-    select: {
-      id: true,
-      name: true,
-      category: true,
-      priority: true,
-      expectedLevel: true,
-      archivedAt: true,
-    },
-  });
-
-  return criteria.flatMap((criterion) => {
-    const entry = parsed.data[criterion.id];
-    if (!entry) return [];
-    return [
-      {
-        criterionId: criterion.id,
-        name: criterion.name,
-        category: criterion.category,
-        priority: criterion.priority,
-        expectedLevel: criterion.expectedLevel,
-        archived: criterion.archivedAt !== null,
-        score: entry.score,
-        evidence: entry.evidence,
-      },
-    ];
-  });
-}
-
-/**
- * Resume evaluation of a candidate for a position, in the shape the CV tab
- * shows. Uncached: the page read wraps it in its own cache entry, and the
- * panel reads it right after the evaluation stream has stored it.
- */
-export async function getResumeEvaluation(
-  candidateId: string,
-  positionId: string,
-): Promise<ApplicationDetail["resumeEvaluation"]> {
-  const stored = await prisma.evaluation.findFirst({
-    where: { candidateId, positionId, assessmentId: null },
-    select: {
-      id: true,
-      fitScore: true,
-      evaluation: true,
-      strengths: true,
-      weaknesses: true,
-      recommendation: true,
-      createdAt: true,
-      criteriaAssessment: true,
-    },
-  });
-
-  if (!stored) return null;
-
-  const { criteriaAssessment: rawAssessment, ...evaluation } = stored;
-  return {
-    ...evaluation,
-    criteriaAssessment: await resolveCriteriaAssessment(
-      positionId,
-      rawAssessment,
-    ),
-  };
-}
-
-/** Everything the application page shows */
+/** Everything the application page shows. */
 export async function getApplicationDetail(
   id: string,
 ): Promise<ApplicationDetail | null> {
@@ -319,11 +233,14 @@ export async function getApplicationDetail(
   cacheTag(
     CacheTags.CANDIDATES,
     CacheTags.POSITIONS,
+    CacheTags.POSITION_PHASES,
+    CacheTags.PHASE_PREPARATIONS,
+    CacheTags.APPLICATION_PHASES,
+    CacheTags.PHASE_SESSIONS,
+    CacheTags.SESSION_FEEDBACKS,
     CacheTags.ASSESSMENTS,
     CacheTags.EVALUATIONS,
-    CacheTags.QUIZZES,
-    CacheTags.SCORECARDS,
-    CacheTags.INTERVIEWS,
+    CacheTags.REASONS,
   );
 
   const application = await prisma.application.findUnique({
@@ -334,10 +251,19 @@ export async function getApplicationDetail(
       stageChangedAt: true,
       createdAt: true,
       decision: true,
+      decisionReasonId: true,
+      decisionNote: true,
+      decisionSalary: true,
+      decisionContractType: true,
+      decisionDailyRate: true,
+      decisionDurationMonths: true,
       decidedAt: true,
+      practicalInfo: true,
+      triageReasonId: true,
+      triageNote: true,
+      triagedAt: true,
       candidateId: true,
       positionId: true,
-      owner: ownerSelect,
       candidate: {
         select: {
           id: true,
@@ -347,61 +273,90 @@ export async function getApplicationDetail(
           resumeUrl: true,
           doNotContact: true,
           doNotContactNote: true,
-          applications: {
-            where: { id: { not: id } },
-            orderBy: { stageChangedAt: "desc" },
-            select: {
-              id: true,
-              stage: true,
-              stageChangedAt: true,
-              position: { select: { id: true, title: true } },
-            },
-          },
         },
       },
       position: {
         select: {
           id: true,
           title: true,
-          experienceLevel: true,
+          engagementType: true,
+          ownerId: true,
           status: true,
-        },
-      },
-      assessments: {
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          token: true,
-          status: true,
-          createdAt: true,
-          startedAt: true,
-          completedAt: true,
-          quiz: { select: { id: true, title: true, timeLimit: true } },
-          evaluation: {
+          owner: { select: { name: true } },
+          phases: {
+            orderBy: { order: "asc" },
             select: {
               id: true,
-              quizScore: true,
-              fitScore: true,
-              createdAt: true,
+              name: true,
+              type: true,
+              order: true,
+              preparation: preparationReadinessSelect,
             },
           },
         },
       },
-      // Interview facts only: never notes, feedback only once submitted
-      interviews: {
-        orderBy: { round: "asc" },
+      triageReason: { select: { label: true } },
+      triager: { select: { name: true } },
+      decisionReason: { select: { label: true } },
+      decider: { select: { name: true } },
+      phases: {
+        orderBy: { positionPhase: { order: "asc" } },
         select: {
           id: true,
-          round: true,
+          positionPhaseId: true,
           status: true,
-          scheduledAt: true,
-          startedAt: true,
-          endedAt: true,
-          kit: { select: { status: true } },
-          participants: { select: { userId: true } },
-          feedback: {
-            where: { submittedAt: { not: null } },
-            select: { interviewerId: true },
+          outcome: true,
+          reasonId: true,
+          note: true,
+          decidedAt: true,
+          reason: { select: { label: true } },
+          positionPhase: {
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              order: true,
+              preparation: preparationReadinessSelect,
+            },
+          },
+          sessions: {
+            orderBy: { scheduledAt: "asc" },
+            select: {
+              id: true,
+              status: true,
+              scheduledAt: true,
+              meetingUrl: true,
+              interviewers: {
+                select: { userId: true, user: { select: { name: true } } },
+              },
+              feedbacks: {
+                where: { status: "submitted" },
+                select: {
+                  id: true,
+                  submittedAt: true,
+                  notes: true,
+                  testOutcome: true,
+                  practicalInfo: true,
+                  interviewer: { select: { name: true } },
+                  items: {
+                    orderBy: { order: "asc" },
+                    select: {
+                      text: true,
+                      kind: true,
+                      checked: true,
+                      note: true,
+                    },
+                  },
+                },
+              },
+              assessment: {
+                select: {
+                  id: true,
+                  status: true,
+                  evaluation: { select: { quizScore: true } },
+                },
+              },
+            },
           },
         },
       },
@@ -417,130 +372,193 @@ export async function getApplicationDetail(
     entityTag.position(application.positionId),
   );
 
-  // The resume evaluation of an application: same candidate and position,
-  // no assessment
-  const resumeEvaluation = await getResumeEvaluation(
-    application.candidateId,
-    application.positionId,
+  const resumeEvaluation = await prisma.evaluation.findFirst({
+    where: {
+      candidateId: application.candidateId,
+      positionId: application.positionId,
+      assessmentId: null,
+    },
+    select: {
+      id: true,
+      fitScore: true,
+      strengths: true,
+      weaknesses: true,
+      evaluation: true,
+    },
+  });
+
+  const reachedPhaseIds = new Set(
+    application.phases.map((phase) => phase.positionPhaseId),
   );
 
-  // Quizzes of the position not yet sent to this candidate, newest first
-  const sentQuizzes = await prisma.assessment.findMany({
-    where: { candidateId: application.candidateId },
-    select: { quizId: true },
-  });
+  const decision = application.decision
+    ? decisionOutcomeSchema.safeParse(application.decision)
+    : null;
 
-  const availableQuizzes = await prisma.quiz.findMany({
-    where: {
-      positionId: application.positionId,
-      id: { notIn: sentQuizzes.map((assessment) => assessment.quizId) },
-    },
-    select: { id: true, title: true, timeLimit: true, createdAt: true },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const { applications: otherApplications, ...candidate } =
-    application.candidate;
+  const phases: StoryPhase[] = application.phases.map((phase) => ({
+    applicationPhaseId: phase.id,
+    positionPhaseId: phase.positionPhaseId,
+    name: phase.positionPhase.name,
+    type: phase.positionPhase.type,
+    order: phase.positionPhase.order,
+    status: phase.status,
+    outcome: phase.outcome,
+    reason: phase.reason?.label ?? null,
+    reasonId: phase.reasonId,
+    note: phase.note,
+    decidedAt: phase.decidedAt,
+    isPrepared: isPrepared(phase.positionPhase.preparation),
+    sessions: phase.sessions.map((session) => ({
+      id: session.id,
+      status: session.status,
+      scheduledAt: session.scheduledAt,
+      meetingUrl: session.meetingUrl,
+      interviewers: session.interviewers.map((interviewer) => ({
+        userId: interviewer.userId,
+        name: interviewer.user.name,
+      })),
+      testOutcomeSummary: session.feedbacks.flatMap((feedback) =>
+        feedback.testOutcome ? [feedback.testOutcome] : [],
+      ),
+      feedbacks: session.feedbacks.flatMap((feedback) =>
+        feedback.submittedAt
+          ? [
+              {
+                id: feedback.id,
+                interviewerName: feedback.interviewer.name,
+                submittedAt: feedback.submittedAt,
+                notes: feedback.notes,
+                testOutcome: feedback.testOutcome,
+                practicalInfo: parsePracticalInfo(feedback.practicalInfo),
+                items: feedback.items,
+              },
+            ]
+          : [],
+      ),
+      assessment: session.assessment
+        ? {
+            id: session.assessment.id,
+            status: session.assessment.status,
+            quizScore: session.assessment.evaluation?.quizScore ?? null,
+          }
+        : null,
+    })),
+  }));
 
   return {
     id: application.id,
     stage: application.stage,
     stageChangedAt: application.stageChangedAt,
     createdAt: application.createdAt,
-    owner: application.owner,
-    decision: application.decision,
-    decidedAt: application.decidedAt,
-    candidate,
-    otherApplications,
-    position: application.position,
-    assessments: application.assessments,
+    candidate: application.candidate,
+    position: {
+      id: application.position.id,
+      title: application.position.title,
+      engagementType: application.position.engagementType,
+      ownerId: application.position.ownerId,
+      ownerName: application.position.owner.name,
+      status: application.position.status,
+    },
+    triage: {
+      reasonId: application.triageReasonId,
+      reason: application.triageReason?.label ?? null,
+      note: application.triageNote,
+      triagedAt: application.triagedAt,
+      triagedByName: application.triager?.name ?? null,
+    },
     resumeEvaluation,
-    availableQuizzes,
-    interviews: application.interviews.map((interview) => ({
-      id: interview.id,
-      round: interview.round,
-      status: interview.status,
-      scheduledAt: interview.scheduledAt,
-      startedAt: interview.startedAt,
-      endedAt: interview.endedAt,
-      kitStatus: interview.kit?.status ?? null,
-      participantIds: interview.participants.map((p) => p.userId),
-      submittedInterviewerIds: interview.feedback.map((f) => f.interviewerId),
-    })),
+    practicalInfo: parsePracticalInfo(application.practicalInfo),
+    phases,
+    futurePhases: application.position.phases
+      .filter((phase) => !reachedPhaseIds.has(phase.id))
+      .map((phase) => ({
+        positionPhaseId: phase.id,
+        name: phase.name,
+        type: phase.type,
+        order: phase.order,
+        isPrepared: isPrepared(phase.preparation),
+      })),
+    decision:
+      decision?.success
+        ? {
+            outcome: decision.data,
+            reason: application.decisionReason?.label ?? null,
+            note: application.decisionNote,
+            salary: application.decisionSalary,
+            contractType: application.decisionContractType,
+            dailyRate: application.decisionDailyRate,
+            durationMonths: application.decisionDurationMonths,
+            decidedByName: application.decider?.name ?? null,
+            decidedAt: application.decidedAt,
+          }
+        : null,
   };
 }
 
 /**
- * Decision model of one application: criteria x sources, submitted
- * scorecards only (never live notes).
+ * The application detail the final decision page shows, with whether the
+ * decision can be recorded now (last phase advanced, nothing recorded yet).
  */
-export async function getApplicationDecision(
+export async function getFinalDecisionPage(
   applicationId: string,
-): Promise<ApplicationDecision | null> {
+): Promise<(ApplicationDetail & { canDecide: boolean }) | null> {
   "use cache";
   cacheLife("hours");
   cacheTag(
     CacheTags.CANDIDATES,
     CacheTags.POSITIONS,
+    CacheTags.POSITION_PHASES,
+    CacheTags.PHASE_PREPARATIONS,
+    CacheTags.APPLICATION_PHASES,
+    CacheTags.PHASE_SESSIONS,
+    CacheTags.SESSION_FEEDBACKS,
     CacheTags.ASSESSMENTS,
     CacheTags.EVALUATIONS,
-    CacheTags.QUIZZES,
-    CacheTags.QUESTIONS,
-    CacheTags.SCORECARDS,
-    CacheTags.INTERVIEWS,
+    CacheTags.REASONS,
   );
 
-  const decision = await loadApplicationDecision(prisma, applicationId);
+  const detail = await getApplicationDetail(applicationId);
+  if (!detail) return null;
 
-  if (decision) {
-    cacheTag(
-      entityTag.candidate(decision.candidateId),
-      entityTag.position(decision.positionId),
-    );
-  }
+  const lastPhase = detail.phases[detail.phases.length - 1];
+  const canDecide =
+    detail.decision === null &&
+    detail.stage === "in_phases" &&
+    detail.futurePhases.length === 0 &&
+    lastPhase?.status === "advanced";
 
-  return decision;
+  return { ...detail, canDecide };
 }
 
-/** Every application of a position, for the kanban */
-export async function getApplicationsByPosition(
-  positionId: string,
-): Promise<ApplicationCard[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(
-    CacheTags.CANDIDATES,
-    CacheTags.POSITIONS,
-    CacheTags.ASSESSMENTS,
-    entityTag.position(positionId),
-  );
+// ====================
+// FILTERED LIST
+// ====================
 
-  const applications = await prisma.application.findMany({
-    where: { positionId },
-    orderBy: { stageChangedAt: "desc" },
-    select: {
-      id: true,
-      stage: true,
-      stageChangedAt: true,
-      owner: ownerSelect,
-      candidate: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          doNotContact: true,
-        },
-      },
-      _count: { select: { assessments: true } },
-    },
-  });
+export type ApplicationListItem = {
+  id: string;
+  stage: ApplicationStage;
+  stageChangedAt: Date;
+  candidate: { id: string; firstName: string; lastName: string; email: string };
+  position: { id: string; title: string };
+};
 
-  return applications.map(({ _count, ...application }) => ({
-    ...application,
-    assessmentCount: _count.assessments,
-  }));
-}
+export type FetchApplicationsParams = {
+  search?: string;
+  stage?: ApplicationStage | "all";
+  /** "all" or a position id */
+  positionId?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type PaginatedApplications = {
+  applications: ApplicationListItem[];
+  totalCount: number;
+  currentPage: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+};
 
 /** Filtered, paginated list of applications */
 export async function getFilteredApplications(
@@ -554,7 +572,6 @@ export async function getFilteredApplications(
     search = "",
     stage = "all",
     positionId = "all",
-    ownerId,
     page = 1,
     pageSize = DEFAULT_PAGE_SIZE,
   } = params ?? {};
@@ -572,11 +589,6 @@ export async function getFilteredApplications(
 
   if (positionId !== "all") {
     where.positionId = positionId;
-  }
-
-  // A view filter the user can switch off, never an access limit
-  if (ownerId) {
-    where.ownerId = ownerId;
   }
 
   if (searchTerm) {
@@ -599,7 +611,6 @@ export async function getFilteredApplications(
         id: true,
         stage: true,
         stageChangedAt: true,
-        owner: ownerSelect,
         candidate: {
           select: { id: true, firstName: true, lastName: true, email: true },
         },
@@ -622,9 +633,89 @@ export async function getFilteredApplications(
   };
 }
 
+// ====================
+// "LE MIE AZIONI"
+// ====================
+
+export type ActionCenterData = {
+  triage: {
+    applicationId: string;
+    positionId: string;
+    ownerId: string;
+    candidateName: string;
+    positionTitle: string;
+    createdAt: Date;
+  }[];
+  readyForDecision: {
+    applicationId: string;
+    applicationPhaseId: string;
+    positionId: string;
+    ownerId: string;
+    candidateName: string;
+    positionTitle: string;
+    phaseName: string;
+  }[];
+  withoutSession: {
+    applicationId: string;
+    applicationPhaseId: string;
+    positionId: string;
+    ownerId: string;
+    candidateName: string;
+    positionTitle: string;
+    phaseName: string;
+    isPrepared: boolean;
+  }[];
+  phasesToPrepare: {
+    positionId: string;
+    positionPhaseId: string;
+    ownerId: string;
+    positionTitle: string;
+    phaseName: string;
+  }[];
+  finalDecisions: {
+    applicationId: string;
+    positionId: string;
+    ownerId: string;
+    candidateName: string;
+    positionTitle: string;
+  }[];
+  upcomingSessions: {
+    sessionId: string;
+    interviewerIds: string[];
+    candidateName: string;
+    positionTitle: string;
+    phaseName: string;
+    scheduledAt: Date;
+    status: SessionStatus;
+  }[];
+  feedbackToWrite: {
+    sessionId: string;
+    interviewerId: string;
+    candidateName: string;
+    positionTitle: string;
+    phaseName: string;
+    scheduledAt: Date;
+  }[];
+};
+
+type ApplicationRow = {
+  id: string;
+  positionId: string;
+  candidate: { firstName: string; lastName: string };
+  position: { ownerId: string; title: string };
+};
+
+const toActionRow = (application: ApplicationRow) => ({
+  applicationId: application.id,
+  positionId: application.positionId,
+  ownerId: application.position.ownerId,
+  candidateName: fullName(application.candidate),
+  positionTitle: application.position.title,
+});
+
 /**
- * Data of the home "Le mie azioni". Short-lived. Staleness and the "mine"
- * filter are decided by getActionCenterForUser, outside the cache.
+ * Data of the home "Le mie azioni". Short-lived. The per-user filter is
+ * decided by getActionCenterForUser, outside the cache.
  */
 export async function getActionCenterData(): Promise<ActionCenterData> {
   "use cache";
@@ -632,183 +723,292 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
   cacheTag(
     CacheTags.CANDIDATES,
     CacheTags.POSITIONS,
-    CacheTags.ASSESSMENTS,
-    CacheTags.EVALUATIONS,
-    CacheTags.QUIZZES,
-    CacheTags.SCORECARDS,
-    CacheTags.INTERVIEW_GUIDES,
-    CacheTags.INTERVIEWS,
+    CacheTags.POSITION_PHASES,
+    CacheTags.PHASE_PREPARATIONS,
+    CacheTags.APPLICATION_PHASES,
+    CacheTags.PHASE_SESSIONS,
+    CacheTags.SESSION_FEEDBACKS,
   );
 
   const [
-    assessments,
-    applications,
+    triageApplications,
+    readyPhases,
+    phasesWithoutSession,
     positions,
-    interviewsWithoutKit,
-    completedInterviews,
+    openApplications,
+    finalDecisionApplications,
+    sessions,
+    completedSessions,
   ] = await Promise.all([
-    prisma.assessment.findMany({
-      where: {
-        status: "completed",
-        evaluation: null,
-        application: { stage: { notIn: CLOSED_STAGES } },
-      },
-      orderBy: { completedAt: "asc" },
+    prisma.application.findMany({
+      where: { stage: "triage" },
+      orderBy: { createdAt: "asc" },
       select: {
         id: true,
-        completedAt: true,
-        quiz: { select: { title: true } },
+        positionId: true,
+        createdAt: true,
+        candidate: { select: { firstName: true, lastName: true } },
+        position: { select: { ownerId: true, title: true } },
+      },
+    }),
+    prisma.applicationPhase.findMany({
+      where: { status: "awaiting_decision", application: { stage: "in_phases" } },
+      select: {
+        id: true,
         application: {
           select: {
             id: true,
-            ownerId: true,
+            positionId: true,
             candidate: { select: { firstName: true, lastName: true } },
-            position: { select: { title: true } },
+            position: { select: { ownerId: true, title: true } },
+          },
+        },
+        positionPhase: { select: { name: true } },
+      },
+    }),
+    prisma.applicationPhase.findMany({
+      where: {
+        status: "pending",
+        application: { stage: "in_phases" },
+        sessions: {
+          none: { status: { in: ["scheduled", "in_progress"] } },
+        },
+      },
+      select: {
+        id: true,
+        application: {
+          select: {
+            id: true,
+            positionId: true,
+            candidate: { select: { firstName: true, lastName: true } },
+            position: { select: { ownerId: true, title: true } },
+          },
+        },
+        positionPhase: {
+          select: {
+            name: true,
+            preparation: preparationReadinessSelect,
+          },
+        },
+      },
+    }),
+    prisma.position.findMany({
+      where: { status: { not: "closed" } },
+      orderBy: { title: "asc" },
+      select: {
+        id: true,
+        title: true,
+        ownerId: true,
+        phases: {
+          orderBy: { order: "asc" },
+          select: {
+            id: true,
+            name: true,
+            order: true,
+            preparation: preparationReadinessSelect,
           },
         },
       },
     }),
     prisma.application.findMany({
-      where: { stage: { in: [...OPEN_STAGES] } },
-      orderBy: { stageChangedAt: "asc" },
+      where: { stage: { notIn: [...CLOSED_STAGES] } },
       select: {
-        id: true,
-        ownerId: true,
+        positionId: true,
         stage: true,
-        stageChangedAt: true,
+        phases: {
+          select: {
+            status: true,
+            positionPhase: { select: { order: true } },
+          },
+        },
+      },
+    }),
+    prisma.application.findMany({
+      where: { stage: "in_phases", decision: null },
+      select: {
+        id: true,
+        positionId: true,
         candidate: { select: { firstName: true, lastName: true } },
-        position: { select: { title: true } },
+        position: {
+          select: {
+            ownerId: true,
+            title: true,
+            phases: { select: { id: true, order: true } },
+          },
+        },
+        phases: { select: { positionPhaseId: true, status: true } },
       },
     }),
-    // Draft and open positions with the counts the setup rule needs; closed
-    // positions are never listed
-    prisma.position.findMany({
-      where: { status: { in: ["draft", "open"] } },
-      orderBy: { createdAt: "desc" },
+    prisma.phaseSession.findMany({
+      where: {
+        status: { in: ["scheduled", "in_progress"] },
+        applicationPhase: {
+          application: { stage: { notIn: [...CLOSED_STAGES] } },
+        },
+      },
+      orderBy: { scheduledAt: "asc" },
       select: {
         id: true,
-        title: true,
         status: true,
-        _count: { select: { quizzes: true, interviewGuides: true } },
-        scorecard: {
-          select: {
-            _count: { select: { criteria: { where: { archivedAt: null } } } },
-          },
-        },
-      },
-    }),
-    // Scheduled interviews of open applications whose kit is not ready
-    prisma.interview.findMany({
-      where: {
-        status: "scheduled",
-        OR: [{ kit: { is: null } }, { kit: { status: { not: "ready" } } }],
-        application: { stage: { notIn: CLOSED_STAGES } },
-      },
-      orderBy: { scheduledAt: "asc" },
-      select: {
-        id: true,
-        round: true,
         scheduledAt: true,
-        participants: { select: { userId: true } },
-        application: {
+        interviewers: { select: { userId: true } },
+        applicationPhase: {
           select: {
-            id: true,
-            ownerId: true,
-            candidate: { select: { firstName: true, lastName: true } },
-            position: { select: { title: true } },
+            positionPhase: { select: { name: true } },
+            application: {
+              select: {
+                candidate: { select: { firstName: true, lastName: true } },
+                position: { select: { title: true } },
+              },
+            },
           },
         },
       },
     }),
-    // Completed interviews of open applications: their missing scorecards
-    prisma.interview.findMany({
+    prisma.phaseSession.findMany({
       where: {
-        status: "completed",
-        application: { stage: { notIn: CLOSED_STAGES } },
+        status: { in: ["in_progress", "completed"] },
+        applicationPhase: {
+          application: { stage: { notIn: [...CLOSED_STAGES] } },
+        },
       },
       orderBy: { scheduledAt: "asc" },
       select: {
         id: true,
-        round: true,
-        participants: {
-          select: { userId: true, user: { select: { name: true } } },
-        },
-        feedback: {
-          where: { submittedAt: { not: null } },
-          select: { interviewerId: true },
-        },
-        application: {
+        scheduledAt: true,
+        interviewers: { select: { userId: true } },
+        feedbacks: { select: { interviewerId: true, status: true } },
+        applicationPhase: {
           select: {
-            id: true,
-            ownerId: true,
-            candidate: { select: { firstName: true, lastName: true } },
-            position: { select: { title: true } },
+            positionPhase: { select: { name: true } },
+            application: {
+              select: {
+                candidate: { select: { firstName: true, lastName: true } },
+                position: { select: { title: true } },
+              },
+            },
           },
         },
       },
     }),
   ]);
 
-  return {
-    assessmentsToEvaluate: assessments.map((assessment) => ({
-      assessmentId: assessment.id,
-      applicationId: assessment.application.id,
-      ownerId: assessment.application.ownerId,
-      candidateName: fullName(assessment.application.candidate),
-      positionTitle: assessment.application.position.title,
-      quizTitle: assessment.quiz.title,
-      completedAt: assessment.completedAt,
-    })),
-    openApplications: applications.map((application) => ({
-      applicationId: application.id,
-      ownerId: application.ownerId,
-      candidateName: fullName(application.candidate),
-      positionTitle: application.position.title,
-      stage: application.stage,
-      stageChangedAt: application.stageChangedAt,
-    })),
-    positionsWithIncompleteSetup: positions.flatMap((position) => {
-      const { missing } = getPositionSetup({
-        activeCriteriaCount: position.scorecard?._count.criteria ?? 0,
-        quizCount: position._count.quizzes,
-        guideCount: position._count.interviewGuides,
-      });
-      return missing.length > 0
+  const applicationsByPosition = new Map<
+    string,
+    {
+      stage: ApplicationStage;
+      current: { status: ApplicationPhaseStatus; order: number } | null;
+    }[]
+  >();
+  for (const application of openApplications) {
+    const ordered = application.phases
+      .map((phase) => ({
+        status: phase.status,
+        order: phase.positionPhase.order,
+      }))
+      .sort((a, b) => a.order - b.order);
+    const current =
+      [...ordered].reverse().find((phase) => phase.status !== "advanced") ??
+      ordered[ordered.length - 1] ??
+      null;
+
+    const rows = applicationsByPosition.get(application.positionId) ?? [];
+    rows.push({ stage: application.stage, current });
+    applicationsByPosition.set(application.positionId, rows);
+  }
+
+  const phasesToPrepare = positions.flatMap((position) => {
+    const firstOrder = position.phases[0]?.order ?? 0;
+    const applications = applicationsByPosition.get(position.id) ?? [];
+
+    return position.phases.flatMap((phase) => {
+      if (isPhasePrepared(phase.preparation)) return [];
+
+      const aboutToEnter = applications.some((application) =>
+        phase.order === firstOrder
+          ? application.stage === "triage"
+          : application.current?.order === phase.order - 1 &&
+            application.current.status !== "stopped",
+      );
+
+      return aboutToEnter
         ? [
             {
               positionId: position.id,
-              title: position.title,
-              status: position.status,
-              missing,
+              positionPhaseId: phase.id,
+              ownerId: position.ownerId,
+              positionTitle: position.title,
+              phaseName: phase.name,
             },
           ]
         : [];
-    }),
-    interviewsWithoutKit: interviewsWithoutKit.map((interview) => ({
-      interviewId: interview.id,
-      applicationId: interview.application.id,
-      ownerId: interview.application.ownerId,
-      participantIds: interview.participants.map((p) => p.userId),
-      candidateName: fullName(interview.application.candidate),
-      positionTitle: interview.application.position.title,
-      round: interview.round,
-      scheduledAt: interview.scheduledAt,
-    })),
-    feedbackToFill: completedInterviews.flatMap((interview) => {
-      const submitted = new Set(
-        interview.feedback.map((feedback) => feedback.interviewerId),
+    });
+  });
+
+  const finalDecisions = finalDecisionApplications
+    .filter((application) => {
+      const lastPhase = application.position.phases.reduce<
+        { id: string; order: number } | null
+      >(
+        (best, phase) => (!best || phase.order > best.order ? phase : best),
+        null,
       );
-      return interview.participants
-        .filter((participant) => !submitted.has(participant.userId))
-        .map((participant) => ({
-          interviewId: interview.id,
-          applicationId: interview.application.id,
-          ownerId: interview.application.ownerId,
-          interviewerId: participant.userId,
-          interviewerName: participant.user.name,
-          candidateName: fullName(interview.application.candidate),
-          positionTitle: interview.application.position.title,
-          round: interview.round,
+
+      if (!lastPhase) return false;
+
+      return application.phases.some(
+        (phase) =>
+          phase.positionPhaseId === lastPhase.id && phase.status === "advanced",
+      );
+    })
+    .map(toActionRow);
+
+  return {
+    triage: triageApplications.map((application) => ({
+      ...toActionRow(application),
+      createdAt: application.createdAt,
+    })),
+    readyForDecision: readyPhases.map((phase) => ({
+      ...toActionRow(phase.application),
+      applicationPhaseId: phase.id,
+      phaseName: phase.positionPhase.name,
+    })),
+    withoutSession: phasesWithoutSession.map((phase) => ({
+      ...toActionRow(phase.application),
+      applicationPhaseId: phase.id,
+      phaseName: phase.positionPhase.name,
+      isPrepared: isPhasePrepared(phase.positionPhase.preparation),
+    })),
+    phasesToPrepare,
+    finalDecisions,
+    upcomingSessions: sessions.map((session) => ({
+      sessionId: session.id,
+      interviewerIds: session.interviewers.map(
+        (interviewer) => interviewer.userId,
+      ),
+      candidateName: fullName(session.applicationPhase.application.candidate),
+      positionTitle: session.applicationPhase.application.position.title,
+      phaseName: session.applicationPhase.positionPhase.name,
+      scheduledAt: session.scheduledAt,
+      status: session.status,
+    })),
+    feedbackToWrite: completedSessions.flatMap((session) => {
+      const submitted = new Set(
+        session.feedbacks
+          .filter((feedback) => feedback.status === "submitted")
+          .map((feedback) => feedback.interviewerId),
+      );
+      return session.interviewers
+        .filter((interviewer) => !submitted.has(interviewer.userId))
+        .map((interviewer) => ({
+          sessionId: session.id,
+          interviewerId: interviewer.userId,
+          candidateName: fullName(
+            session.applicationPhase.application.candidate,
+          ),
+          positionTitle: session.applicationPhase.application.position.title,
+          phaseName: session.applicationPhase.positionPhase.name,
+          scheduledAt: session.scheduledAt,
         }));
     }),
   };
@@ -816,50 +1016,83 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
 
 export interface ActionCenterForUser {
   data: ActionCenterData;
-  staleApplications: ActionCenterData["openApplications"];
+  actor: ActorType;
 }
 
 /**
  * "Le mie azioni" of one user, shared by the dashboard home and MCP. Not
  * cached: it filters the cached getActionCenterData in memory with the given
- * user and clock. With mineOnly, applications and tests are the user's when
- * they own the application, interviews when they own it or take part,
- * scorecards when they are the interviewer; positions with an incomplete
- * setup are never filtered. Interviews without a ready kit are kept for today
- * and tomorrow only.
+ * user and clock. Owner rows are the user's positions; interviewer rows are
+ * the sessions they take part in.
  */
 export async function getActionCenterForUser(
-  userId: string,
-  options: { mineOnly: boolean; now: Date },
+  user: { id: string; actor: ActorType },
+  options: { now: Date },
 ): Promise<ActionCenterForUser> {
-  const { mineOnly, now } = options;
   const data = await getActionCenterData();
+  const isMine = (row: { ownerId: string }) => row.ownerId === user.id;
+  const isInterviewer = user.actor === "interviewer";
 
-  const isMine = (row: { ownerId: string | null }) =>
-    !mineOnly || row.ownerId === userId;
-
-  const filtered: ActionCenterData = {
-    assessmentsToEvaluate: data.assessmentsToEvaluate.filter(isMine),
-    openApplications: data.openApplications.filter(isMine),
-    positionsWithIncompleteSetup: data.positionsWithIncompleteSetup,
-    interviewsWithoutKit: data.interviewsWithoutKit
-      .filter((row) => isTodayOrTomorrow(row.scheduledAt, now))
-      .filter(
-        (row) =>
-          !mineOnly ||
-          row.ownerId === userId ||
-          row.participantIds.includes(userId),
-      ),
-    feedbackToFill: data.feedbackToFill.filter(
-      (row) => !mineOnly || row.interviewerId === userId,
-    ),
-  };
-
-  const staleApplications = filtered.openApplications.filter((application) =>
-    isApplicationStale(application, now),
+  const upcomingSessions = data.upcomingSessions
+    .filter((row) => isTodayOrTomorrow(row.scheduledAt, options.now))
+    .filter((row) => row.interviewerIds.includes(user.id));
+  const feedbackToWrite = data.feedbackToWrite.filter(
+    (row) => row.interviewerId === user.id,
   );
 
-  return { data: filtered, staleApplications };
+  if (isInterviewer) {
+    return {
+      actor: user.actor,
+      data: {
+        triage: [],
+        readyForDecision: [],
+        withoutSession: [],
+        phasesToPrepare: [],
+        finalDecisions: [],
+        upcomingSessions,
+        feedbackToWrite,
+      },
+    };
+  }
+
+  return {
+    actor: user.actor,
+    data: {
+      triage: data.triage.filter(isMine),
+      readyForDecision: data.readyForDecision.filter(isMine),
+      withoutSession: data.withoutSession.filter(isMine),
+      phasesToPrepare: data.phasesToPrepare.filter(isMine),
+      finalDecisions: data.finalDecisions.filter(isMine),
+      upcomingSessions,
+      feedbackToWrite,
+    },
+  };
+}
+
+/** Ids of the applications that wait for the current user, for "Tocca a te" */
+export function waitingApplicationIds(result: ActionCenterForUser): Set<string> {
+  return new Set([
+    ...result.data.triage.map((row) => row.applicationId),
+    ...result.data.readyForDecision.map((row) => row.applicationId),
+    ...result.data.withoutSession.map((row) => row.applicationId),
+    ...result.data.finalDecisions.map((row) => row.applicationId),
+  ]);
+}
+
+/** Position ids a candidate already applied to, for the "another position" picker. */
+export async function getCandidateApplicationPositionIds(
+  candidateId: string,
+): Promise<string[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CacheTags.CANDIDATES, entityTag.candidate(candidateId));
+
+  const rows = await prisma.application.findMany({
+    where: { candidateId },
+    select: { positionId: true },
+  });
+
+  return rows.map((row) => row.positionId);
 }
 
 /** Ids of the most recent applications, for generateStaticParams */
@@ -875,4 +1108,165 @@ export async function getRecentApplicationIds(limit = 100): Promise<string[]> {
   });
 
   return applications.map((application) => application.id);
+}
+
+// ====================
+// ADMIN READS: DECISIONS
+// ====================
+
+export type DecidedApplicationItem = {
+  id: string;
+  candidateName: string;
+  positionTitle: string;
+  decision: string;
+  decidedAt: Date | null;
+  decidedByName: string | null;
+};
+
+const decidedApplicationSelect = {
+  id: true,
+  decision: true,
+  decidedAt: true,
+  candidate: { select: { firstName: true, lastName: true } },
+  position: { select: { title: true } },
+  decider: { select: { id: true, name: true } },
+} as const;
+
+type DecidedApplicationRow = {
+  id: string;
+  decision: string | null;
+  decidedAt: Date | null;
+  candidate: { firstName: string; lastName: string };
+  position: { title: string };
+  decider: { id: string; name: string } | null;
+};
+
+function toDecidedApplicationItem(
+  row: DecidedApplicationRow,
+): DecidedApplicationItem {
+  return {
+    id: row.id,
+    candidateName: `${row.candidate.firstName} ${row.candidate.lastName}`.trim(),
+    positionTitle: row.position.title,
+    decision: row.decision ?? "",
+    decidedAt: row.decidedAt,
+    decidedByName: row.decider?.name ?? null,
+  };
+}
+
+/**
+ * Paginated applications with a recorded final decision, most recent first:
+ * the admin decisions list.
+ * Tagged candidates and positions: a decision writes through
+ * invalidateCandidateCache.
+ */
+export async function getDecidedApplications(params?: {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  applications: DecidedApplicationItem[];
+  totalCount: number;
+  currentPage: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CacheTags.CANDIDATES, CacheTags.POSITIONS);
+
+  const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
+  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
+  const normalizedPageSize =
+    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const searchTerm = search?.trim();
+
+  const where: Prisma.ApplicationWhereInput = { decision: { not: null } };
+
+  if (searchTerm) {
+    where.OR = [
+      {
+        candidate: {
+          OR: [
+            { firstName: { contains: searchTerm, mode: "insensitive" } },
+            { lastName: { contains: searchTerm, mode: "insensitive" } },
+          ],
+        },
+      },
+      { position: { title: { contains: searchTerm, mode: "insensitive" } } },
+    ];
+  }
+
+  const [rows, totalCount] = await Promise.all([
+    prisma.application.findMany({
+      where,
+      orderBy: { decidedAt: "desc" },
+      skip: (normalizedPage - 1) * normalizedPageSize,
+      take: normalizedPageSize,
+      select: decidedApplicationSelect,
+    }),
+    prisma.application.count({ where }),
+  ]);
+
+  const totalPages =
+    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
+
+  return {
+    applications: rows
+      .filter((row) => row.decision !== null)
+      .map(toDecidedApplicationItem),
+    totalCount,
+    currentPage: normalizedPage,
+    totalPages,
+    hasNextPage: normalizedPage < totalPages,
+    hasPrevPage: normalizedPage > 1,
+  };
+}
+
+export type AdminDecisionDetail = DecidedApplicationItem & {
+  decisionReasonId: string | null;
+  decisionNote: string | null;
+  decisionSalary: number | null;
+  decisionContractType: string | null;
+  decisionDailyRate: number | null;
+  decisionDurationMonths: number | null;
+};
+
+/**
+ * One recorded decision with its new fields, or null when the application is
+ * missing or has no decision.
+ * Tagged candidates and positions: a decision write expires them.
+ */
+export async function getAdminDecisionDetail(
+  applicationId: string,
+): Promise<AdminDecisionDetail | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CacheTags.CANDIDATES, CacheTags.POSITIONS);
+
+  const row = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: {
+      ...decidedApplicationSelect,
+      decisionReasonId: true,
+      decisionNote: true,
+      decisionSalary: true,
+      decisionContractType: true,
+      decisionDailyRate: true,
+      decisionDurationMonths: true,
+    },
+  });
+
+  if (!row || row.decision === null) return null;
+
+  return {
+    ...toDecidedApplicationItem(row),
+    decisionReasonId: row.decisionReasonId,
+    decisionNote: row.decisionNote,
+    decisionSalary: row.decisionSalary,
+    decisionContractType: row.decisionContractType,
+    decisionDailyRate: row.decisionDailyRate,
+    decisionDurationMonths: row.decisionDurationMonths,
+  };
 }

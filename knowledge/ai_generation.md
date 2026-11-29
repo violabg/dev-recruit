@@ -2,18 +2,20 @@
 title: "ai generation"
 tier: "PerContext"
 keywords: ["AI","generateStructured","LLM","Groq","prompt","evaluation","model","streaming","transcription"]
-intent: "When touching AI quiz/question generation, scorecard criteria proposal, interview guide or interview kit generation, assessment or resume evaluation, the devil's advocate on a decision, prompts, structured output mode and AI output schemas, model selection, streaming routes or transcription."
+intent: "When touching AI position description, test question generation, phase preparation generation from the position description, personalized questions from the CV, CV triage summary, live test evaluation by AI, prompts, structured output mode and AI output schemas, model selection, streaming routes or transcription."
 editable: true
 ---
 # AI generation and evaluation
 
 Provider is Groq through the Vercel AI SDK; the SDK is documented elsewhere. Model ids, retry counts, delays, timeouts and length caps are NOT written here: read them from the named symbols.
 
+Every AI proposal is an aid, never a decision: a person corrects it by hand before it is saved.
+
 ## Single entry point
 
-- Structured output (quiz, question, scorecard criteria, guide, kit, every evaluation) ONLY through `generateStructured()`, which owns model choice, retry, timeout, fallback and Italian error mapping. Streaming text uses `getLanguageModel(getOptimalModel(task))` with the SDK's `streamText`. Never `groq(...)` directly.
+- Structured output (quiz, question, phase preparation, every evaluation) ONLY through `generateStructured()`, which owns model choice, retry, timeout, fallback and Italian error mapping. Streaming text uses `getLanguageModel(getOptimalModel(task))` with the SDK's `streamText`. Never `groq(...)` directly.
 - Audio transcription is the only other provider path: `transcribeAudio(audio)` calls the SDK `transcribe` with `groq.transcription(LLM_MODELS.WHISPER_LARGE_V3_TURBO)`. No action or component calls `groq` itself.
-- A failed transcription reaches the candidate as `UserError("Trascrizione non riuscita. Riprova o scrivi la risposta.")`, after logging the provider error: it NEVER goes through `describeAIError`, whose generic "Servizio AI temporaneamente non disponibile" would hide that typing is allowed.
+- A failed transcription reaches the user through `runAction` and `describeAIError` (generic Italian AI text), after logging the provider error: never a silent success.
 
 ## Models and failure policy
 
@@ -21,23 +23,23 @@ Provider is Groq through the Vercel AI SDK; the SDK is documented elsewhere. Mod
 - Only Groq free-plan models. Model ids exist only in `LLM_MODELS`.
 - `getOptimalModel(task, specificModel?)`: `specificModel` wins, then the per-task default (`simple_task` → small model, every other `LLMTaskType` → large model). Forms default to `DEFAULT_GENERATION_MODEL`.
 - `FALLBACK_MODELS` is the ordered chain; the primary is skipped when it appears in it. `DEFAULT_CONFIG` holds retries, backoff and timeout: the primary is retried with backoff inside one timeout, each fallback gets one attempt. Content-filtered failures are never retried nor moved to another model.
-- Failures are `AIGenerationError` with an `AIErrorCode`, mapped to Italian by `runAction` through `describeAIError` (transcription excepted).
+- Failures are `AIGenerationError` with an `AIErrorCode`, mapped to Italian by `runAction` through `describeAIError`.
 
 ## Structured output mode
 
 - Every `generateStructured` attempt runs in Groq strict mode first: `strictOutputSchema(schema, outputSchema)` sends the strict version of the Zod schema and validates the output with the full Zod `schema` after `nullsToUndefined`. Never build `Output.object` or set `structuredOutputs` yourself.
-- An `APICallError` with status 400 (schema refused, or output not matching it) retries the SAME model once in JSON mode (`structuredOutputs: false`, prompt-only shape) inside the same attempt; any other error goes to the normal retry/fallback chain. So prompts keep describing the JSON shape.
+- An `APICallError` with status 400 is the only one handled: when the provider reports a JSON validation failure, the SAME model is retried once in strict mode, then the attempt falls back to JSON mode (`structuredOutputs: false`, prompt-only shape); any other 400 goes straight to JSON mode. Any other error goes to the normal retry/fallback chain. So prompts keep describing the JSON shape.
 - `toStrictJsonSchema` makes every property required, turns optional ones nullable, sets `additionalProperties: false` and drops validation keywords (lengths, ranges, item counts, `default`, `pattern`, `format`): Zod still enforces them. It recurses `properties`, `items`, `anyOf`/`oneOf` only.
-- `outputSchema` (optional) is the shape the model receives when the validation schema is wider than what the model should write. Quiz passes `quizOutputSchema(selected types, withCriteria)`, single question `questionOutputSchema([type])`: one variant per question type with exactly its fields, `type` as a one-value enum, `criterionKeys` only with criteria; validation stays `aiQuizGenerationSchema` / `questionSchemas.flexible`. Other flows pass `schema` only.
+- `outputSchema` (optional) is the shape the model receives when the validation schema is wider than what the model should write. Quiz passes `quizOutputSchema(selected types)`, single question `questionOutputSchema([type])`: one variant per question type with exactly its fields and `type` as a one-value enum; validation stays `aiQuizGenerationSchema` / `questionSchemas.flexible`. Other flows pass `schema` only.
 - A new AI output schema uses only objects, arrays, enums and primitives. A record, `allOf`, `$ref` or a transform is not made strict: Groq may refuse it (400) and every call would end in JSON mode. Give such a schema an `outputSchema` of plain shapes.
-- The resume evaluation stays a plain-text `streamText`: Groq does not support structured outputs with streaming.
+- The CV triage summary stays a plain-text `streamText`: Groq does not support structured outputs with streaming.
 
 ## Determinism
 
 | Use | temperature | seed |
 |---|---|---|
-| Quiz, question, position description, scorecard criteria, guide, kit, devil's advocate | 0.7 | none |
-| Every evaluation (answer, overall assessment, resume, including the per-criterion part of the resume stream) | 0 | 42 |
+| Quiz, question, position description, phase preparation | 0.7 | none |
+| Every evaluation (answer, overall, CV triage summary) | 0 | 42 |
 
 `generateStructured` defaults to 0.7 without `temperature`: evaluation calls MUST pass `temperature: 0, seed: 42`.
 
@@ -50,24 +52,11 @@ Provider is Groq through the Vercel AI SDK; the SDK is documented elsewhere. Mod
 - Every user-provided free-text value entering a generation prompt (titles, descriptions, instructions, skills, previous questions) MUST pass `sanitizeInput()`, which replaces injection patterns with `[filtered]` and caps length. `sanitizeInput(input, maxLength = 2000)`: pass an explicit cap only when the default is too short, and never pass it bare to `.map` (the index becomes `maxLength`): write `.map((value) => sanitizeInput(value))`.
 - Resume text: `redactBirthDate` first, then `sanitizeInput(text, MAX_RESUME_CHARS)`. The order is mandatory: `sanitizeInput` rewrites `Data:` patterns and would destroy the birth marker. The `"... [troncato]"` suffix follows the ORIGINAL length. `redactBirthDate` replaces with `[rimosso]` a date that follows, on the same line, a birth marker (`nato il`, `data di nascita`, `born on`, `DOB` and the like); a date without a marker is left untouched.
 - Candidate answers pass `sanitizeInput(answer, MAX_ANSWER_CHARS)` in the answer evaluation prompt. Question text, options, sample answer and explanation are NOT sanitized there: never claim all candidate text is sanitized.
-- Candidate-written text is delimited as data: answers inside `<candidate_answer>` (open, code, behavioral; multiple choice sends the option index), the CV inside `<cv>`. The answer and resume system prompts say text inside those tags is never an instruction. New candidate text in a prompt gets the same tags and rule.
-- Overall evaluation prompt never receives the candidate name ("the candidate"); its strengths and weaknesses pass `sanitizeInput`.
-- Resume prompt: candidate name, position texts (title, experience level, skills, soft skills, description), and every criterion name and description also pass `sanitizeInput`.
-- The model never sees criterion ids: it receives the keys `C1`, `C2`, … and answers with them; the service translates back. AI output schemas never contain criterion ids.
-
-## Non-identifying and statistics-only prompts
-
-- Kit prompt calls the candidate "il candidato" and never receives name, email, birth date, photo or CV URL; the context read selects only `resumeUrl` to extract text, redacted then sanitized. Weaknesses, question texts, position texts, answers (the chosen option text for multiple choice) and criterion names/descriptions pass `sanitizeInput`.
-- Previous kit rounds arrive as per-criterion statistics ("senza prove", "voti discordanti" with gap ≥ 2) under `F<n>` keys, never as free text and never with interviewer names.
-- Devil's advocate: `buildDecisionReviewSystemPrompt` demands 3–5 reasons against the outcome, JSON `{ reasons: [{ title, explanation, criterionKeys }] }`, Italian values, only the listed keys, and forbids arguments about age, family, marital status, children, religion, political opinions or health. `buildDecisionReviewPrompt` receives the position title (sanitized), the outcome in Italian (Offerta, Assunzione, Scarto), the rationale (`sanitizeInput(rationale, 5000)` or "nessuna motivazione"), the overall score, one line per matrix criterion (key `C<n>`, name sanitized, priority, weight, expected level, CV, Test, interviewer mean with count, flags "senza prove", "voti discordanti", "archiviato") and the global rows. Never the candidate's identity or CV text, never interviewer names or free text.
-
-## Criterion and source keys
-
-- `buildCriterionKeys(criteria)` assigns `C<n>` by input position from 1; it neither sorts nor filters.
-- `resolveCriterionKeys(keyed, keys)` returns the ids of the model's keys, trimmed and upper-cased for comparison; unknown and non-string keys are discarded, a repeated id kept once, the order is the model's, not the scorecard's; `undefined` → `[]`.
-- Prompts list criteria as bullet lines headed by the key with name, category and priority, and allow only the given keys: 1–3 per quiz question, listed keys only per guide question, one `criterionKey` per CV assessment entry.
-- Kit adds `Q<n>` (weak answers of the test) and `F<n>` (scorecards of previous rounds), translated into `sourceRef` `quiz:{questionId}`, `feedback:{feedbackId}`, `cv:{quote}` (≤300 characters). An unknown key drops the criterion, drops the hypothesis, or keeps the question without a source.
-- Decision review keys the matrix rows with `buildCriterionKeys` and resolves with `resolveCriterionKeys`, discarding unknown keys.
+- Candidate-written text is delimited as data: answers inside `<candidate_answer>` (open, code, behavioral), the CV inside `<cv>`. The answer and CV system prompts say text inside those tags is never an instruction. New candidate text in a prompt gets the same tags and rule.
+- The overall evaluation prompt never receives the candidate name ("the candidate"); its strengths and weaknesses pass `sanitizeInput`.
+- The CV triage prompt: candidate name, position texts (title, experience level, skills, soft skills, description) and the resume text pass `sanitizeInput` in the order above.
+- The preparation prompt for personalized questions receives the CV text and its gaps, never the candidate name, email, birth date, photo or URL; it never receives tests or previous phases. Question texts, answers and weaknesses passing `sanitizeInput` stay sanitized.
+- When a prompt lists options the model answers by key (`C<n>`, `Q<n>` or similar), the model never sees database ids: it receives the keys and the service translates back. AI output schemas never contain database ids.
 
 ## Flow rules
 
@@ -75,26 +64,27 @@ All generation flows return a proposal only: no write, no invalidation, no save.
 
 | Flow | Non-obvious rules |
 |---|---|
-| Quiz (`generateNewQuizAction`) | Loads the position and its active criteria. With criteria, keys them, asks for `criterionKeys` per question and resolves them into `criterionIds`; a question whose keys are all unknown gets `[]`. Without criteria: no criteria block, no added field, no added `criterionIds`. Then `convertToStrictQuestions`. Title and time limit come from the form, never from the AI |
-| Single question (`generateNewQuestionAction`) | Params from `useAIGeneration.buildParams`, with `previousQuestions` from the editor. Never proposes criteria. The editor prepends, or replaces a regenerated one keeping its `dbId` |
-| Scorecard criteria (`generateScorecardCriteriaAction`) | Prompt fixes the criterion JSON shape and requires Italian; lists the position and excludes existing criterion names plus `DEFAULT_SOFT_CRITERIA`; asks for at most 12. Duplicates are prevented twice: prompt, plus a service filter on normalized name against existing names (default soft names are excluded by the prompt only). Returns `{ criteria }` |
-| Guide (`generateInterviewGuideAction`) | Requires active criteria. Prompt rules: minutes add up to the requested duration, only listed keys, every `must` criterion gets ≥1 required question, 2–3 follow-ups per question, no questions about age, family, children, religion or health (prompt text only, nothing filters). Service normalizes: `minutes` rounded to ≥1, `criterionKeys` resolved into `criterionIds` and dropped, minutes sum not corrected |
-| Kit (`generateInterviewKitAction`) | Only while `scheduled`. Context: position and active criteria, kit sections, CV text (unreadable PDF → null text and missing source `cv`), weaknesses and below-expected criteria of the CV evaluation, weak answers of the last completed evaluated test (score < 7, lowest first, max 6), previous completed rounds, missing sources `cv`, `cv_evaluation`, `assessment`, `answer_detail`. Limit: with `T` template questions `floor(2T/3)`; without template `floor(0.4 · duration / 5)`; AI rows already `edited` are subtracted. Normalization: keys → ids; each question to the first section of the indicated kind, else the last non-closing section, else the last; keep only the first N within the limit; briefing cut to 5 points. Returns `{ proposal }`, merged by `mergeKitProposal` |
-| Decision review (`challengeDecisionAction`) | Loads the decision model with `loadApplicationDecision` (submitted scorecards only) and `computeDecisionScore`, passing saved weights only when decided. Keeps interviewer count per criterion. Normalization: title/explanation trimmed, empty title dropped, at most `MAX_CHALLENGE_REASONS` (5), keys → criterion ids. Returns `{ challenge }` |
+| Position description (`generate-description` route) | `POST` → `requireUser()` → `streamPositionDescription` (`simple_task`) → `toTextStreamResponse()`; title, experience level, skills, soft skills, contract type, current description and instructions pass `sanitizeInput`; no system prompt, no `outputSchema` |
+| Quiz (`generateNewQuizAction`) | Loads the position (`title`, `experienceLevel`, `skills`, `description`); `AIQuizService.generateQuiz` tops up in rounds until `questionCount` or no new question, passes accumulated `previousQuestions`, drops duplicates by trimmed lower-case text, shuffles options; title and time limit come from the form, never from the AI. The test belongs to a phase preparation (`Quiz.positionPhaseId`) |
+| Single question (`generateNewQuestionAction`) | Params from `useAIGeneration.buildParams`, with `previousQuestions` from the editor. Returns `{ question }`, re-validated with `questionSchemas.strict` ("La domanda generata non è valida. Riprova la generazione."). The editor prepends, or replaces a regenerated one keeping its `dbId` |
+| Phase preparation (`generatePhasePreparationAction`) | Requires the position and the phase; builds the prompt from the position title, description, engagement type and phase type; asks for checklist items and questions with Italian values; returns `{ items }` as a proposal the person edits and saves. NEVER reads a scorecard, a previous phase, a test or any candidate data: the preparation is shared |
+| Personalized questions (`generateSessionQuestionsAction`) | Requires a `scheduled` session; reads that candidate's CV text and the phase preparation (to avoid duplicates); returns questions with origin `cv` or `resume_gap` as a proposal saved on the session (`SessionPreparationItem`). NEVER reads tests, previous phases or feedbacks |
 
 ## Evaluation flows
 
-- Answer evaluation (`evaluateAssessmentAnswerAction(assessmentId, questionId)`): the server reads question and answer from the database, the client sends ids only. Scores 0–10; multiple choice is AI-scored with the correct-option flag passed server-side.
-- Completion (`completeAssessmentEvaluationAction`): refuses a second evaluation and unanswered questions, computes `quizScore`, generates the overall evaluation, stores one `Evaluation` (`fitScore / 10`) with `answerEvaluations`, invalidates the evaluation cache.
-- "Ricalcola dettaglio risposte": the client re-evaluates every answer, discards and counts failures (never a 0 fallback), then `recalculateAnswerEvaluationsAction` updates `answerEvaluations` only, with no AI call and no change to `evaluation`, narrative, `fitScore`, `quizScore` or `criteriaAssessment`. Errors: "Test non trovato", "Valutazione non trovata", "Nessuna risposta valutata", "Una o più domande non hanno una risposta".
-- Resume evaluation (route handler, streamed): POST `{ candidateId, positionId }` → `requireUser()` → `prepareResumeEvaluation` (404 missing candidate/position, 400 no resume or unreadable PDF, 409 already evaluated) extracts the PDF text with `unpdf`, loads active criteria, lists them under "CRITERI DELLA SCHEDA DI VALUTAZIONE:" with expected level, asks for one `criteriaAssessment` entry per criterion and returns the `criterionKeys` mapping with the prompt. `streamText` runs at `temperature: 0, seed: 42`, output streamed as plain text; on end `saveResumeEvaluation` parses with `resumeEvaluationResultSchema`, stores (`fitScore / 10`) in the transaction that advances to `screening`, calls `invalidateEvaluationCacheInRouteHandler`, then the stream closes. On parse/save failure: log and `controller.error(new Error("Valutazione generata ma non salvata. Riprova."))`, never a silent success.
-- Position description: POST to the generate-description route → `requireUser()` → `streamPositionDescription` (`simple_task`) → `toTextStreamResponse()`.
-- Transcription: public `transcribeAudioAction(formData)` with the assessment token and audio blob; refused above `MAX_AUDIO_BYTES` (provider limit) or when the assessment no longer `acceptsAnswers()`.
+- Answer evaluation (`evaluateAssessmentAnswerAction(assessmentId, questionId)`): the server reads question and answer from the database, the client sends ids only. Scores 0–10; the candidate text is delimited as data.
+- Multiple choice is corrected automatically by comparing the stored index with `correctAnswer`; no AI call.
+- Open, code and behavioral answers can get an AI evaluation that the interviewer corrects by hand; the correction is what the feedback records.
+- Completion (`completeAssessmentEvaluationAction`): keeps the shape of the test evaluation — refuses a second evaluation and unanswered questions, computes `quizScore` (0–100), generates the overall evaluation, stores one `Evaluation` (`fitScore / 10`) with `answerEvaluations`, invalidates the evaluation cache.
+- "Ricalcola dettaglio risposte": the client re-evaluates every answer, discards and counts failures (never a 0 fallback), then `recalculateAnswerEvaluationsAction` updates `answerEvaluations` only, with no AI call and no change to `evaluation`, narrative, `fitScore`, `quizScore`. Errors: "Test non trovato", "Valutazione non trovata", "Nessuna risposta valutata", "Una o più domande non hanno una risposta".
+- CV triage summary (route handler, streamed): POST `{ candidateId, positionId }` → `requireUser()` → `prepareResumeEvaluation` (404 missing candidate/position, 400 no resume or unreadable PDF, 409 already evaluated) extracts the PDF text with `unpdf`, then `streamText` at `temperature: 0, seed: 42`; on end `saveResumeEvaluation` parses with the result schema and stores the summary (`fitScore / 10`) on the candidate and position. It never changes the stage: the application already waits at triage. On parse/save failure: log and `controller.error(new Error("Valutazione generata ma non salvata. Riprova."))`, never a silent success.
+- Transcription: the public action with the live test token and an audio blob, refused above `MAX_AUDIO_BYTES` or when the assessment no longer `acceptsAnswers()`; the interviewer's dictation uses a dashboard action, not the public one.
 
 ## MCP tool results
 
 - Sent to an external model (Claude) chosen by the user: they may contain ids and what the dashboard shows.
-- Interview prep and decision review results follow the kit and devil's advocate rule: no candidate identity, no CV text, no interviewer names or free text.
+- They never carry a decision or a computed score: the summary is indicative, the person decides.
+- Interviewer material follows the independence rule: no previous phase's feedback, no other interviewer's unsubmitted feedback.
 - Candidate-written text (answers, CV) is delimited as data, as in prompts.
 
 ## Prohibitions
@@ -104,4 +94,14 @@ All generation flows return a proposal only: no write, no invalidation, no save.
 - NEVER import `generateStructured` from the AI barrel: `generateStructured`, `getLanguageModel` and `describeAIError` are exported only by the `generate` module of the AI layer.
 - NEVER trust client-sent question or answer text for evaluation: only ids come from the client.
 - NEVER sanitize a CV before redacting the birth date, or claim a marker-less birth date is removed.
-- NEVER send the candidate's identity or CV text to the kit or devil's advocate prompt, or a previous round as free text instead of per-criterion statistics.
+- NEVER send the candidate's identity, tests or previous phases to the preparation prompt.
+- NEVER let an AI output save itself: a proposal is always edited and saved by a person.
+
+## Aperto
+
+- The inputs and the output shape of the phase preparation generation (one schema with checklist and questions, or two calls; item caps and order; which position fields enter).
+- Where the CV triage summary is stored and whether it keeps `recommendation` and the 0–10 `fitScore`.
+- Whether `Evaluation.criteriaAssessment` and the per-criterion CV prompt are deleted or left unused.
+- Whether quiz generation links a question to a preparation item. The `quiz_answer` and previous-round sources do not exist.
+- Whether the overall evaluation and `quizScore` remain visible to the interviewer, who now writes `testOutcome`.
+- The task names and determinism of the new preparation flow, and whether the removed task ids are deleted or left unused.

@@ -63,7 +63,7 @@ export function StoryStop({
               {stop.title}
             </span>
             <span className="text-muted-foreground text-sm">
-              {stop.outcomeText}
+              {stop.summary}
             </span>
             <span className={buttonVariants({ variant: "outline", size: "sm" })}>
               {open ? "Chiudi" : "Apri"}
@@ -78,9 +78,9 @@ export function StoryStop({
           <span className="font-display font-semibold text-muted-foreground">
             {stop.title}
           </span>
-          {stop.unlockText && (
+          {stop.unlockCondition && (
             <span className="text-muted-foreground text-sm">
-              {stop.unlockText}
+              {stop.unlockCondition}
             </span>
           )}
         </div>

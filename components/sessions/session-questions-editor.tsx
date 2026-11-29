@@ -1,0 +1,180 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { TextareaField } from "@/components/ui/rhf-inputs";
+import {
+  generateSessionQuestionsAction,
+  saveSessionQuestionsAction,
+} from "@/lib/actions/sessions";
+import { PREPARATION_ITEM_ORIGIN_LABEL } from "@/components/sessions/session-presentation";
+import {
+  saveSessionQuestionsSchema,
+  type SaveSessionQuestionsInput,
+} from "@/lib/schemas";
+import { errorMessage, unwrap } from "@/lib/utils/action-result";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { useFieldArray, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import type { z } from "zod";
+
+type Item = {
+  id: string;
+  text: string;
+  origin: string;
+  sourceRef: string | null;
+};
+
+/** Personalized questions of the session: generated from the CV, edited, saved. */
+export function SessionQuestionsEditor({
+  sessionId,
+  items,
+  editable,
+}: {
+  sessionId: string;
+  items: Item[];
+  editable: boolean;
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const form = useForm<
+    z.input<typeof saveSessionQuestionsSchema>,
+    unknown,
+    SaveSessionQuestionsInput
+  >({
+    resolver: zodResolver(saveSessionQuestionsSchema),
+    values: {
+      sessionId,
+      questions: items.map((item) => ({
+        text: item.text,
+        origin: item.origin as "cv" | "resume_gap" | "manual",
+        sourceRef: item.sourceRef ?? undefined,
+      })),
+    },
+  });
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "questions",
+    keyName: "fieldKey",
+  });
+
+  const generate = () => {
+    startTransition(async () => {
+      try {
+        const result = unwrap(
+          await generateSessionQuestionsAction({ sessionId }),
+        );
+        form.setValue(
+          "questions",
+          result.questions.map((question) => ({
+            text: question.text,
+            origin: question.origin,
+            sourceRef: question.sourceRef,
+          })),
+          { shouldDirty: true },
+        );
+        toast.success("Proposta generata: correggila e salva");
+      } catch (error) {
+        toast.error(errorMessage(error));
+      }
+    });
+  };
+
+  const save = form.handleSubmit((values) => {
+    startTransition(async () => {
+      try {
+        unwrap(await saveSessionQuestionsAction(values));
+        toast.success("Domande personalizzate salvate");
+        router.refresh();
+      } catch (error) {
+        toast.error(errorMessage(error));
+      }
+    });
+  });
+
+  if (!editable && fields.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Nessuna domanda personalizzata.
+      </p>
+    );
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-3" noValidate>
+      <ul className="flex flex-col gap-2">
+        {fields.map((field, index) => (
+          <li key={field.fieldKey} className="flex items-start gap-2">
+            <Badge variant="outline" className="mt-2 shrink-0">
+              {
+                PREPARATION_ITEM_ORIGIN_LABEL[
+                  (field.origin ?? "manual") as
+                    | "manual"
+                    | "cv"
+                    | "resume_gap"
+                ]
+              }
+            </Badge>
+            {editable ? (
+              <div className="flex-1">
+                <TextareaField
+                  control={form.control}
+                  name={`questions.${index}.text`}
+                  label="Domanda"
+                  maxLength={500}
+                />
+              </div>
+            ) : (
+              <p className="pt-2 text-sm">{field.text}</p>
+            )}
+            {editable && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Rimuovi domanda"
+                onClick={() => remove(index)}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {editable && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={generate}
+            disabled={isPending}
+          >
+            {isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Sparkles className="size-4" />
+            )}
+            Genera dal CV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              append({ text: "", origin: "manual", sourceRef: undefined })
+            }
+          >
+            <Plus className="size-4" />
+            Aggiungi domanda
+          </Button>
+          <Button type="submit" disabled={isPending}>
+            Salva domande
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+}

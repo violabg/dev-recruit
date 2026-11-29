@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { DEFAULT_PAGE_SIZE } from "@/components/ui/url-pagination";
+import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { QuizListSkeleton } from "./fallbacks";
 import { QuizListSection } from "./quiz-list-section";
 

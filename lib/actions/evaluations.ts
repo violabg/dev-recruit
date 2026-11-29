@@ -1,7 +1,6 @@
 "use server";
 
 import { requireUser } from "../auth-server";
-import { getResumeEvaluation } from "../data/applications";
 import prisma from "../prisma";
 import {
   assessmentEvaluationInputSchema,
@@ -77,7 +76,16 @@ export async function syncResumeEvaluationAction(input: unknown) {
     const { candidateId, positionId } =
       resumeEvaluationRequestSchema.parse(input);
 
-    const evaluation = await getResumeEvaluation(candidateId, positionId);
+    const evaluation = await prisma.evaluation.findFirst({
+      where: { candidateId, positionId, assessmentId: null },
+      select: {
+        id: true,
+        fitScore: true,
+        strengths: true,
+        weaknesses: true,
+        evaluation: true,
+      },
+    });
 
     const application = await prisma.application.findUnique({
       where: { candidateId_positionId: { candidateId, positionId } },

@@ -1,6 +1,6 @@
 import { AssessmentClient } from "@/components/recruiting/assessment-client";
 import { getAssessmentByToken } from "@/lib/data/assessments";
-import { Quiz } from "@/lib/data/quizzes";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AssessmentSkeleton } from "./fallbacks";
 
@@ -26,28 +26,41 @@ async function AssessmentContent({
   const assessmentData = await getAssessmentByToken(assessmentParams.token);
 
   if (!assessmentData) {
+    notFound();
+  }
+
+  if (!assessmentData.sessionLive) {
     return (
       <div className="flex flex-col justify-center items-center min-h-dvh">
         <div className="bg-card shadow-lg p-6 border rounded-lg w-full max-w-md">
           <h1 className="font-bold text-2xl text-center">
-            Test non trovato
+            Il test non è più attivo
           </h1>
-          <p className="mt-2 text-muted-foreground text-center">
-            Il link che hai seguito non è valido o il test è stato
-            cancellato.
-          </p>
         </div>
       </div>
     );
   }
+
   return (
     <AssessmentClient
-      assessment={assessmentData.assessment}
-      quiz={assessmentData.quiz as Quiz}
+      assessment={{
+        token: assessmentParams.token,
+        status: assessmentData.status,
+        answers: assessmentData.answers as Record<
+          string,
+          string | { code: string } | null
+        > | null,
+        startedAt: assessmentData.startedAt?.toISOString() ?? null,
+      }}
+      quiz={{
+        title: assessmentData.quiz.title,
+        timeLimit: assessmentData.quiz.timeLimit,
+        questions: assessmentData.quiz.questions,
+      }}
       candidate={{
-        id: assessmentData.candidate.id,
-        name: assessmentData.candidate.name ?? "",
-        email: assessmentData.candidate.email ?? "",
+        id: "",
+        name: assessmentData.candidate.firstName,
+        email: "",
       }}
     />
   );

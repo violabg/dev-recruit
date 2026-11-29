@@ -1,165 +1,97 @@
-import type {
-  ApplicationStage,
-  AssessmentStatus,
-  InterviewStatus,
-} from "@/lib/schemas";
-import { isOpenStage, nextStage, STAGE_LABELS } from "./application-stage";
+import type { ApplicationDetail } from "@/lib/data/applications";
 
 /**
- * Next action of an application. Pure function, no clock: the rows are
- * evaluated in order and the first one that holds wins.
+ * Next action of an application. Pure function: the facts of the story decide
+ * the single next step and where it happens.
  */
 
-export type ApplicationFacts = {
-  stage: ApplicationStage;
-  hasResume: boolean;
-  hasResumeEvaluation: boolean;
-  assessments: readonly {
-    id: string;
-    status: AssessmentStatus;
-    hasEvaluation: boolean;
-    createdAt: Date | string;
-  }[];
-  /** One entry per interview of the application */
-  interviews?: readonly {
-    id: string;
-    status: InterviewStatus;
-    kitReady: boolean;
-    feedbackMissing: boolean;
-  }[];
-  /** Every scorecard of the completed interviews is submitted */
-  allFeedbackSubmitted?: boolean;
-};
-
 export type NextActionKind =
-  | "evaluate_cv"
-  | "send_assessment"
-  | "generate_evaluation"
-  | "schedule_interview"
-  | "prepare_interview"
-  | "fill_feedback"
-  | "go_to_decision"
-  | "advance_stage"
+  | "triage"
+  | "prepare_phase"
+  | "schedule_session"
+  | "wait_session"
+  | "wait_feedback"
+  | "advance_or_stop"
+  | "final_decision"
   | "closed";
 
 export type NextAction = {
   kind: NextActionKind;
-  /** Italian text of the card title */
   label: string;
-  /** advance_stage only */
-  targetStage?: ApplicationStage;
-  /** generate_evaluation only */
-  assessmentId?: string;
-  /** closed only */
-  canReopen?: boolean;
-  /** prepare_interview, fill_feedback only */
-  interviewId?: string;
-  missingResume: boolean;
+  href?: string;
+  applicationPhaseId?: string;
 };
 
-const toTime = (value: Date | string) =>
-  (typeof value === "string" ? new Date(value) : value).getTime();
-
-export function getNextAction(facts: ApplicationFacts): NextAction {
-  const { stage } = facts;
-  const open = isOpenStage(stage);
-  const missingResume = !facts.hasResume && open;
-
-  // 1) The CV is there but has not been evaluated
-  if (open && facts.hasResume && !facts.hasResumeEvaluation) {
-    return { kind: "evaluate_cv", label: "Valuta CV", missingResume };
+export function getNextAction(detail: ApplicationDetail): NextAction {
+  if (detail.decision || detail.stage === "rejected") {
+    return { kind: "closed", label: "Candidatura chiusa" };
   }
 
-  // 2) In stage Test with no test sent (cancelled ones do not count)
-  if (
-    stage === "assessment" &&
-    !facts.assessments.some((a) => a.status !== "cancelled")
-  ) {
-    return { kind: "send_assessment", label: "Invia test", missingResume };
-  }
-
-  // 3) A completed test without evaluation: the oldest first
-  const toEvaluate = facts.assessments
-    .filter((a) => a.status === "completed" && !a.hasEvaluation)
-    .sort((a, b) => toTime(a.createdAt) - toTime(b.createdAt));
-  if (toEvaluate.length > 0) {
+  if (detail.stage === "triage") {
     return {
-      kind: "generate_evaluation",
-      label: "Genera valutazione",
-      assessmentId: toEvaluate[0].id,
-      missingResume,
+      kind: "triage",
+      label: "Fai il triage",
+      href: `/dashboard/applications/${detail.id}`,
     };
   }
 
-  const interviews = facts.interviews ?? [];
+  const current = [...detail.phases]
+    .reverse()
+    .find((phase) => phase.status !== "advanced");
 
-  // 4) In stage Colloquio with no conversation planned or held
-  if (
-    stage === "interview" &&
-    !interviews.some((i) =>
-      ["scheduled", "in_progress", "completed"].includes(i.status),
-    )
-  ) {
+  if (!current) {
     return {
-      kind: "schedule_interview",
-      label: "Pianifica colloquio",
-      missingResume,
+      kind: "final_decision",
+      label: "Registra la decisione finale",
+      href: `/dashboard/applications/${detail.id}/decision`,
     };
   }
 
-  // 5) A planned conversation whose kit is not ready
-  const toPrepare = interviews.find(
-    (i) => i.status === "scheduled" && !i.kitReady,
+  if (!current.isPrepared) {
+    return {
+      kind: "prepare_phase",
+      label: "Prepara la fase",
+      href: `/dashboard/positions/${detail.position.id}/phases/${current.positionPhaseId}`,
+      applicationPhaseId: current.applicationPhaseId,
+    };
+  }
+
+  if (current.status === "awaiting_decision") {
+    return {
+      kind: "advance_or_stop",
+      label: "Avanti o stop",
+      applicationPhaseId: current.applicationPhaseId,
+    };
+  }
+
+  const active = current.sessions.find(
+    (session) => session.status === "scheduled" || session.status === "in_progress",
   );
-  if (toPrepare) {
+
+  if (active) {
     return {
-      kind: "prepare_interview",
-      label: "Prepara colloquio",
-      interviewId: toPrepare.id,
-      missingResume,
+      kind: "wait_session",
+      label:
+        active.status === "in_progress"
+          ? "Sessione in corso"
+          : "Sessione pianificata",
+      href: `/dashboard/sessions/${active.id}`,
+      applicationPhaseId: current.applicationPhaseId,
     };
   }
 
-  // 6) A held conversation without its feedback
-  const toFill = interviews.find(
-    (i) => i.status === "completed" && i.feedbackMissing,
-  );
-  if (toFill) {
+  if (current.status === "session_planned") {
     return {
-      kind: "fill_feedback",
-      label: "Scrivi il feedback",
-      interviewId: toFill.id,
-      missingResume,
-    };
-  }
-
-  // 7) Every feedback is in
-  if (
-    facts.allFeedbackSubmitted === true &&
-    (stage === "interview" || stage === "decision")
-  ) {
-    return {
-      kind: "go_to_decision",
-      label: "Vai alla decisione",
-      missingResume,
-    };
-  }
-
-  // Fallback: move on, or the closed state
-  const target = nextStage(stage);
-  if (open && target) {
-    return {
-      kind: "advance_stage",
-      label: `Passa a ${STAGE_LABELS[target]}`,
-      targetStage: target,
-      missingResume,
+      kind: "wait_feedback",
+      label: "Attendi i riscontri",
+      applicationPhaseId: current.applicationPhaseId,
     };
   }
 
   return {
-    kind: "closed",
-    label: "Candidatura chiusa",
-    canReopen: stage === "rejected" || stage === "withdrawn",
-    missingResume,
+    kind: "schedule_session",
+    label: "Pianifica la sessione",
+    href: `/dashboard/applications/${detail.id}/sessions/new?phase=${current.applicationPhaseId}`,
+    applicationPhaseId: current.applicationPhaseId,
   };
 }

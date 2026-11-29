@@ -7,23 +7,19 @@ export type WidgetId =
   | "position"
   | "application-flow"
   | "draft-preview"
-  | "interview-prep"
   | "position-form"
-  | "quiz-form"
-  | "schedule-form";
+  | "quiz-form";
 
 /** A cache refresh the MCP wrapper applies with the route-handler helpers */
 export type InvalidationRequest =
   | { kind: "position"; positionId: string }
   | { kind: "quiz"; quizId?: string; positionId: string }
-  | { kind: "interview"; interviewId?: string; applicationId: string }
   | {
       kind: "candidate";
       candidateId: string;
       positionId: string;
       applicationId: string;
-    }
-  | { kind: "interview_proposal"; applicationId: string };
+    };
 
 export interface McpToolResult {
   /** Italian plain text, usable without any widget */

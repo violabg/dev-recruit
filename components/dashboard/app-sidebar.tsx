@@ -4,11 +4,7 @@ import { BrainCircuit } from "lucide-react";
 
 import { NavMain, NavMainFallback } from "@/components/dashboard/nav-main";
 import { NavUser } from "@/components/dashboard/nav-user";
-import {
-  NAV_FOOTER,
-  NAV_GROUPS,
-  visibleNavItems,
-} from "@/components/dashboard/sections";
+import { navGroupsFor } from "@/components/dashboard/sections";
 import {
   Sidebar,
   SidebarContent,
@@ -18,7 +14,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { authClient } from "@/lib/auth-client";
+import type { ActorType } from "@/lib/prisma/client";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -26,19 +22,17 @@ import { Suspense } from "react";
  * Sidebar: navy ink rail in both themes. The `ink` class (globals.css)
  * re-tunes text and section hues for the navy; it's applied on each slot so
  * the mobile sheet gets it too.
+ *
+ * The entries are those of the current actor, received from the server:
+ * presentation only, never an access rule. The login is real in both modes,
+ * so the user menu is always there.
  */
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  // Admin-only entries (Utenti) are hidden until the session says admin.
-  // Presentation only: the pages and actions check the role on the server.
-  const { data } = authClient.useSession();
-  const footerGroups = [
-    {
-      items: visibleNavItems(
-        NAV_FOOTER,
-        (data?.user as { role?: string | null } | undefined)?.role,
-      ),
-    },
-  ];
+export function AppSidebar({
+  actor,
+  ...props
+}: { actor: ActorType } & React.ComponentProps<typeof Sidebar>) {
+  const groups = navGroupsFor(actor);
+  const home = actor === "admin" ? "/admin" : "/dashboard";
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -48,7 +42,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenuButton
               size="lg"
               tooltip="DevRecruit AI"
-              render={<Link href="/dashboard" />}
+              render={<Link href={home as never} />}
               className="hover:bg-sidebar-accent/70"
             >
               <div className="flex justify-center items-center bg-primary rounded-lg size-8 aspect-square text-primary-foreground">
@@ -67,14 +61,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent className="ink pt-1">
-        <Suspense fallback={<NavMainFallback groups={NAV_GROUPS} />}>
-          <NavMain groups={NAV_GROUPS} />
+        <Suspense fallback={<NavMainFallback groups={groups} />}>
+          <NavMain groups={groups} />
         </Suspense>
       </SidebarContent>
       <SidebarFooter className="ink gap-1 p-0 pb-3">
-        <Suspense fallback={<NavMainFallback groups={footerGroups} />}>
-          <NavMain groups={footerGroups} />
-        </Suspense>
         <div className="mx-4 border-sidebar-border border-t" />
         <div className="px-2">
           <NavUser />

@@ -1,0 +1,64 @@
+import PageHeader from "@/components/page-header";
+import { SECTIONS } from "@/components/dashboard/sections";
+import { SessionAdminForm } from "@/components/admin/session-admin-form";
+import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { adminDeleteSessionAction } from "@/lib/actions/admin/entities";
+import { requireAdminPage } from "@/lib/auth-server";
+import { getAdminSessionDetail } from "@/lib/data/sessions";
+import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { connection } from "next/server";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+type SessionPageProps = { params: Promise<{ id: string }> };
+
+/** Administrators only: edit a session's own fields or delete it. */
+async function SessionContent({ params }: SessionPageProps) {
+  const { id } = await params;
+  await connection();
+  await requireAdminPage();
+
+  const session = await getAdminSessionDetail(id);
+  if (!session) {
+    notFound();
+  }
+
+  return (
+    <div className="flex flex-col gap-6 w-full">
+      <PageHeader
+        title={`${session.candidateName} — Sessione`}
+        description={session.positionTitle}
+        breadcrumbs={sectionTrail(SECTIONS.adminSessions, {
+          label: `${session.candidateName} — Sessione`,
+        })}
+        actionBtns={
+          <DeleteWithConfirm
+            deleteAction={adminDeleteSessionAction.bind(null, session.id)}
+            title="Elimina la sessione?"
+            description="Elimina la sessione con i suoi riscontri."
+            label="Elimina sessione"
+            successMessage="Sessione eliminata"
+            variant="outline"
+          />
+        }
+      />
+      <SessionAdminForm
+        session={{
+          id: session.id,
+          scheduledAt: session.scheduledAt,
+          durationMinutes: session.durationMinutes,
+          meetingUrl: session.meetingUrl,
+          status: session.status,
+        }}
+      />
+    </div>
+  );
+}
+
+export default function AdminSessionPage(props: SessionPageProps) {
+  return (
+    <Suspense fallback={null}>
+      <SessionContent {...props} />
+    </Suspense>
+  );
+}

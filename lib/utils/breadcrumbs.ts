@@ -51,23 +51,33 @@ export function applicationTrail(
 }
 
 /**
- * The application trail, then the interview round and the current step. An
- * interview has no page of its own, so its step is never a link.
+ * The position trail, then the phase and the current session page. A session
+ * has no application crumb: the interviewer reaches it from the phase.
  */
-export function interviewTrail(
-  app: {
-    id: string;
-    candidateName: string;
-    position: { id: string; title: string };
-  },
-  interview: { id: string; round: number },
-  step: "Preparazione" | "Modifica preparazione" | "Live" | "Feedback",
-): Crumb[] {
-  return applicationTrail(
-    app,
-    { label: `Colloquio ${interview.round}` },
-    { label: step },
-  );
+export function sessionTrail(session: {
+  sessionId: string;
+  positionId: string;
+  positionTitle: string;
+  phaseName: string;
+}): Crumb[] {
+  return lastStepIsCurrent([
+    { label: SECTIONS.positions.label, href: SECTIONS.positions.href },
+    {
+      label: session.positionTitle,
+      href: `/dashboard/positions/${session.positionId}`,
+    },
+    { label: session.phaseName },
+    { label: "Sessione" },
+  ]);
+}
+
+/** The application trail, then the final decision of the application. */
+export function decisionTrail(app: {
+  id: string;
+  candidateName: string;
+  position: { id: string; title: string };
+}): Crumb[] {
+  return applicationTrail(app, { label: "Decisione" });
 }
 
 /** A section root trail, for the inner pages of that section. */

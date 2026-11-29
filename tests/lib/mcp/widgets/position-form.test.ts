@@ -26,6 +26,17 @@ describe("positionFormWidget", () => {
     expect(widget.options).toEqual(options);
   });
 
+  it("keeps the creation fields the assistant already knows", () => {
+    const widget = positionFormWidget(options, {
+      title: "Backend Developer",
+      description: "API e integrazioni",
+    });
+
+    expect(widget.prefill.title).toBe("Backend Developer");
+    expect(widget.prefill.description).toBe("API e integrazioni");
+    expect(widget.tools).toEqual({ save: "create_position_draft", publish: "publish_draft" });
+  });
+
   it("adds prefilled values missing from the reference data, once", () => {
     const widget = positionFormWidget(options, {
       experienceLevel: "Lead",

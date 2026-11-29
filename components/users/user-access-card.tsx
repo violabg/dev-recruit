@@ -21,16 +21,16 @@ import {
 import { Switch } from "@/components/ui/switch";
 import {
   banUserAction,
+  setUserActorAction,
   setUserEmailVerifiedAction,
   setUserPasswordAction,
-  setUserRoleAction,
   unbanUserAction,
 } from "@/lib/actions/users";
 import type { UserDetail } from "@/lib/data/users";
 import {
+  actorTypeSchema,
   banUserSchema,
   setUserPasswordSchema,
-  userRoleSchema,
   type BanUserFormData,
   type SetUserPasswordFormData,
 } from "@/lib/schemas";
@@ -47,8 +47,8 @@ import { useId, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
+  ACTOR_TYPE_OPTIONS,
   getUserStatusPresentation,
-  USER_ROLE_OPTIONS,
 } from "./user-presentation";
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
@@ -57,19 +57,21 @@ type UserAccessCardProps = {
   user: UserDetail;
   /** The viewed user is the signed-in administrator */
   isSelf: boolean;
+  /** POC flag on: the login-only controls stay hidden */
+  poc: boolean;
 };
 
 /**
- * Role, email verification, password reset and block/unblock of one user.
- * On one's own record role, verification and block are disabled (the server
- * refuses them too).
+ * Actor, block/unblock and, only with the POC flag off, email verification and
+ * password reset of one user. On one's own record the actor and the block are
+ * disabled (the server refuses them too).
  */
-export function UserAccessCard({ user, isSelf }: UserAccessCardProps) {
+export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [banOpen, setBanOpen] = useState(false);
-  const roleId = useId();
+  const actorId = useId();
   const verifiedId = useId();
   const status = getUserStatusPresentation(user.banned);
 
@@ -96,10 +98,10 @@ export function UserAccessCard({ user, isSelf }: UserAccessCardProps) {
     });
   };
 
-  const handleRoleChange = (value: string | null) => {
-    const parsed = userRoleSchema.safeParse(value);
-    if (!parsed.success || parsed.data === user.role) return;
-    run(() => setUserRoleAction(user.id, parsed.data), "Ruolo aggiornato");
+  const handleActorChange = (value: string | null) => {
+    const parsed = actorTypeSchema.safeParse(value);
+    if (!parsed.success || parsed.data === user.actor) return;
+    run(() => setUserActorAction(user.id, parsed.data), "Attore aggiornato");
   };
 
   const handleVerifiedChange = (checked: boolean) => {
@@ -134,20 +136,20 @@ export function UserAccessCard({ user, isSelf }: UserAccessCardProps) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor={roleId} className="font-bold">
-            Ruolo
+          <Label htmlFor={actorId} className="font-bold">
+            Attore
           </Label>
           <Select
-            items={USER_ROLE_OPTIONS}
-            value={user.role}
-            onValueChange={handleRoleChange}
+            items={ACTOR_TYPE_OPTIONS}
+            value={user.actor}
+            onValueChange={handleActorChange}
             disabled={isSelf || isPending}
           >
-            <SelectTrigger id={roleId} className="w-full sm:w-60">
+            <SelectTrigger id={actorId} className="w-full sm:w-60">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {USER_ROLE_OPTIONS.map((option) => (
+              {ACTOR_TYPE_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
                 </SelectItem>
@@ -156,33 +158,37 @@ export function UserAccessCard({ user, isSelf }: UserAccessCardProps) {
           </Select>
         </div>
 
-        <div className="flex flex-col gap-2 p-3 border rounded-lg">
-          <div className="flex justify-between items-center gap-4">
-            <Label htmlFor={verifiedId} className="text-base">
-              Email verificata
-            </Label>
-            <Switch
-              id={verifiedId}
-              checked={user.emailVerified}
-              onCheckedChange={handleVerifiedChange}
-              disabled={isSelf || isPending}
-            />
+        {!poc && (
+          <div className="flex flex-col gap-2 p-3 border rounded-lg">
+            <div className="flex justify-between items-center gap-4">
+              <Label htmlFor={verifiedId} className="text-base">
+                Email verificata
+              </Label>
+              <Switch
+                id={verifiedId}
+                checked={user.emailVerified}
+                onCheckedChange={handleVerifiedChange}
+                disabled={isSelf || isPending}
+              />
+            </div>
+            <p className="text-muted-foreground text-sm">
+              Senza email verificata l&apos;utente non può accedere; le sessioni
+              aperte restano finché non le chiudi
+            </p>
           </div>
-          <p className="text-muted-foreground text-sm">
-            Senza email verificata l&apos;utente non può accedere; le sessioni
-            aperte restano finché non le chiudi
-          </p>
-        </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isPending}
-            onClick={() => setPasswordOpen(true)}
-          >
-            Reimposta password
-          </Button>
+          {!poc && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setPasswordOpen(true)}
+            >
+              Reimposta password
+            </Button>
+          )}
           {user.banned ? (
             <Button
               type="button"
@@ -196,7 +202,7 @@ export function UserAccessCard({ user, isSelf }: UserAccessCardProps) {
           ) : (
             <Button
               type="button"
-              variant="destructive"
+              variant="outline"
               disabled={isSelf || isPending}
               onClick={() => setBanOpen(true)}
             >
@@ -207,27 +213,28 @@ export function UserAccessCard({ user, isSelf }: UserAccessCardProps) {
 
         {isSelf && (
           <p className="text-muted-foreground text-sm">
-            Non puoi modificare il tuo ruolo, la verifica della tua email o
-            bloccare il tuo account
+            Non puoi cambiare il tuo attore né bloccare il tuo account
           </p>
         )}
       </CardContent>
 
-      <ResetPasswordDialog
-        open={passwordOpen}
-        onOpenChange={setPasswordOpen}
-        isPending={isPending}
-        onSubmit={(values, reset) =>
-          run(
-            () => setUserPasswordAction(user.id, values),
-            "Password reimpostata: comunicala all'utente",
-            () => {
-              reset();
-              setPasswordOpen(false);
-            },
-          )
-        }
-      />
+      {!poc && (
+        <ResetPasswordDialog
+          open={passwordOpen}
+          onOpenChange={setPasswordOpen}
+          isPending={isPending}
+          onSubmit={(values, reset) =>
+            run(
+              () => setUserPasswordAction(user.id, values),
+              "Password reimpostata: comunicala all'utente",
+              () => {
+                reset();
+                setPasswordOpen(false);
+              },
+            )
+          }
+        />
+      )}
       <BanUserDialog
         open={banOpen}
         onOpenChange={setBanOpen}

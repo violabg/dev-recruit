@@ -1,19 +1,16 @@
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import {
+  isPhasePrepared,
+  preparationReadinessSelect,
+} from "@/lib/utils/phase-readiness";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/services/logger";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
-import {
-  getPositionSetup,
-  type PositionSetup,
-} from "@/lib/utils/position-setup";
-import {
-  computePositionCoverage,
-  type PositionCoverage,
-} from "@/lib/utils/position-coverage";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { Position, Prisma } from "../prisma/client";
 import type { PositionStatus } from "../schemas";
+import type { PositionPhaseRow } from "./position-phases";
 
 export type PaginatedPositions = {
   positions: Position[];
@@ -94,133 +91,59 @@ export const getPositionById = cache(
   }
 );
 
-/**
- * Setup steps of a position (details, scorecard, quiz, guide) for the
- * checklist of the position page. Null when the position does not exist.
- */
-export async function getPositionSetupStatus(
-  positionId: string,
-): Promise<PositionSetup | null> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(
-    CacheTags.POSITIONS,
-    CacheTags.SCORECARDS,
-    CacheTags.QUIZZES,
-    CacheTags.INTERVIEW_GUIDES,
-    entityTag.position(positionId),
-  );
-
-  const position = await prisma.position.findUnique({
-    where: { id: positionId },
-    select: {
-      id: true,
-      _count: { select: { quizzes: true, interviewGuides: true } },
-      scorecard: {
-        select: {
-          _count: { select: { criteria: { where: { archivedAt: null } } } },
-        },
-      },
-    },
-  });
-
-  if (!position) return null;
-
-  return getPositionSetup({
-    activeCriteriaCount: position.scorecard?._count.criteria ?? 0,
-    quizCount: position._count.quizzes,
-    guideCount: position._count.interviewGuides,
-  });
-}
-
-export type PositionCoverageView = PositionCoverage & {
-  guides: { id: string; round: number }[];
+export type PositionWithPhases = Position & {
+  phases: Pick<
+    PositionPhaseRow,
+    "id" | "positionId" | "name" | "type" | "order" | "isPrepared"
+  >[];
 };
 
 /**
- * Coverage of the position's active criteria by the questions of its tests and
- * traces, plus its traces (lowest round first) for the fix link. Null when the
- * position does not exist. No session read.
+ * Returns all positions without pagination, each with its phases ordered by
+ * order and their prepared state.
+ * Use for dropdowns, static params, or other cases where you need the full list.
  */
-export async function getPositionCoverage(
-  positionId: string,
-): Promise<PositionCoverageView | null> {
+export const getAllPositions = async (): Promise<PositionWithPhases[]> => {
   "use cache";
   cacheLife("hours");
   cacheTag(
     CacheTags.POSITIONS,
-    CacheTags.SCORECARDS,
-    CacheTags.QUIZZES,
-    CacheTags.QUESTIONS,
-    CacheTags.INTERVIEW_GUIDES,
-    entityTag.position(positionId),
+    CacheTags.POSITION_PHASES,
+    CacheTags.PHASE_PREPARATIONS,
   );
 
-  const position = await prisma.position.findUnique({
-    where: { id: positionId },
-    select: {
-      scorecard: {
-        select: {
-          criteria: {
-            where: { archivedAt: null },
-            orderBy: { order: "asc" },
-            select: { id: true, name: true, priority: true, order: true },
-          },
-        },
-      },
-      quizzes: {
-        select: {
-          quizQuestions: { select: { criterionIds: true } },
-        },
-      },
-      interviewGuides: {
-        orderBy: [{ round: "asc" }, { id: "asc" }],
+  const positions = await prisma.position.findMany({
+    orderBy: { createdAt: "desc" },
+    include: {
+      phases: {
+        orderBy: { order: "asc" },
         select: {
           id: true,
-          round: true,
-          sections: {
-            select: {
-              questions: { select: { criterionIds: true } },
-            },
-          },
+          positionId: true,
+          name: true,
+          type: true,
+          order: true,
+          preparation: preparationReadinessSelect,
         },
       },
     },
   });
 
-  if (!position) return null;
+  return positions.map((position) => {
+    cacheTag(entityTag.position(position.id));
 
-  const quizLinks = position.quizzes.flatMap(
-    (quiz) => quiz.quizQuestions,
-  );
-  const guideQuestions = position.interviewGuides.flatMap((guide) =>
-    guide.sections.flatMap((section) => section.questions),
-  );
-  const guides = position.interviewGuides.map(({ id, round }) => ({
-    id,
-    round,
-  }));
-
-  return {
-    ...computePositionCoverage(
-      position.scorecard?.criteria ?? [],
-      quizLinks,
-      guideQuestions,
-    ),
-    guides,
-  };
-}
-
-/**
- * Returns all positions without pagination.
- * Use for dropdowns, static params, or other cases where you need the full list.
- */export const getAllPositions = async (): Promise<Position[]> => {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(CacheTags.POSITIONS);
-
-  return prisma.position.findMany({
-    orderBy: { createdAt: "desc" },
+    const { phases, ...fields } = position;
+    return {
+      ...fields,
+      phases: phases.map((phase) => ({
+        id: phase.id,
+        positionId: phase.positionId,
+        name: phase.name,
+        type: phase.type,
+        order: phase.order,
+        isPrepared: isPhasePrepared(phase.preparation),
+      })),
+    };
   });
 };
 

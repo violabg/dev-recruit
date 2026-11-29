@@ -8,40 +8,58 @@ import { baseSchemas } from "./base";
 // on the candidate.
 
 export const APPLICATION_STAGE_VALUES = [
-  "applied",
-  "screening",
-  "assessment",
-  "interview",
-  "decision",
-  "offer",
+  "triage",
+  "in_phases",
   "hired",
+  "engaged",
   "rejected",
-  "withdrawn",
+] as const;
+
+export const CLOSED_STAGE_VALUES = [
+  "hired",
+  "engaged",
+  "rejected",
 ] as const;
 
 export const applicationStageSchema = z.enum(APPLICATION_STAGE_VALUES, {
-  error: () => "Fase della candidatura non valida",
+  error: () => "Stato della candidatura non valido",
 });
 
 export type ApplicationStage = z.infer<typeof applicationStageSchema>;
 
-export const moveApplicationStageSchema = z.object({
-  applicationId: baseSchemas.id,
-  stage: applicationStageSchema,
+export const reasonNoteSchema = z.object({
+  reasonId: z.string().min(1, "Scegli un motivo"),
+  note: z
+    .string()
+    .trim()
+    .max(2000, "La nota può avere al massimo 2000 caratteri")
+    .optional(),
 });
 
-export type MoveApplicationStageInput = z.infer<
-  typeof moveApplicationStageSchema
->;
+export type ReasonNoteInput = z.infer<typeof reasonNoteSchema>;
 
-export const applicationOwnerSchema = z.object({
-  applicationId: baseSchemas.id,
-  owner: z.enum(["me", "none"], {
-    error: () => "Responsabile non valido",
+export const triageApplicationSchema = z.discriminatedUnion("outcome", [
+  z.object({
+    applicationId: baseSchemas.id,
+    outcome: z.literal("in_selection"),
+    note: z.string().trim().max(2000).optional(),
   }),
+  z.object({
+    applicationId: baseSchemas.id,
+    outcome: z.literal("rejected"),
+  }).extend(reasonNoteSchema.shape),
+]);
+
+export type TriageApplicationInput = z.infer<typeof triageApplicationSchema>;
+
+export const addApplicationToPositionSchema = z.object({
+  applicationId: baseSchemas.id,
+  positionId: baseSchemas.id,
 });
 
-export type ApplicationOwnerInput = z.infer<typeof applicationOwnerSchema>;
+export type AddApplicationToPositionInput = z.infer<
+  typeof addApplicationToPositionSchema
+>;
 
 export const addCandidatesToPositionSchema = z.object({
   positionId: baseSchemas.id,
@@ -56,73 +74,91 @@ export type AddCandidatesToPositionInput = z.infer<
 >;
 
 // ====================
+// PRACTICAL INFORMATION
+// ====================
+
+export const WORK_MODE_VALUES = ["onsite", "hybrid", "remote"] as const;
+
+export const practicalInfoSchema = z.object({
+  expectedCompensation: z
+    .number()
+    .int()
+    .min(0, "Valore non valido")
+    .max(10_000_000, "Valore non valido")
+    .optional(),
+  noticePeriod: z.string().trim().max(120).optional(),
+  availableFrom: z.iso.date({ error: "Data non valida" }).optional(),
+  workMode: z
+    .enum(WORK_MODE_VALUES, { error: () => "Modalità non valida" })
+    .optional(),
+  location: z.string().trim().max(120).optional(),
+});
+
+export type PracticalInfo = z.infer<typeof practicalInfoSchema>;
+
+export const updatePracticalInfoSchema = z.object({
+  applicationId: baseSchemas.id,
+  practicalInfo: practicalInfoSchema,
+});
+
+export type UpdatePracticalInfoInput = z.infer<
+  typeof updatePracticalInfoSchema
+>;
+
+// ====================
 // DECISION SCHEMAS
 // ====================
 
-export const DECISION_OUTCOME_VALUES = ["offer", "hired", "rejected"] as const;
+export const DECISION_OUTCOME_VALUES = [
+  "hired",
+  "engaged",
+  "rejected",
+] as const;
 
 export const decisionOutcomeSchema = z.enum(DECISION_OUTCOME_VALUES, {
   error: () => "Esito della decisione non valido",
 });
 
-// Structurally equal to DecisionOutcome of lib/utils/application-stage.ts
 export type DecisionOutcomeValue = z.infer<typeof decisionOutcomeSchema>;
 
-export const decisionRationaleSchema = z
-  .string()
-  .trim()
-  .min(10, "La motivazione deve avere almeno 10 caratteri")
-  .max(5000, "La motivazione può avere al massimo 5000 caratteri");
-
-export const recordApplicationDecisionSchema = z.object({
-  applicationId: baseSchemas.id,
-  outcome: decisionOutcomeSchema,
-  rationale: decisionRationaleSchema,
-});
+export const recordApplicationDecisionSchema = z
+  .object({
+    applicationId: baseSchemas.id,
+    outcome: decisionOutcomeSchema,
+    reasonId: z.string().min(1).optional(),
+    note: z.string().trim().max(2000).optional(),
+    salary: z.number().int().min(0).optional(),
+    contractType: z.string().trim().min(1).max(120).optional(),
+    dailyRate: z.number().int().min(0).optional(),
+    durationMonths: z.number().int().min(1).max(120).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.outcome === "rejected" && !v.reasonId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reasonId"],
+        message: "Scegli un motivo",
+      });
+    }
+    if (v.outcome === "hired" && (v.salary === undefined || !v.contractType)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["salary"],
+        message: "Indica RAL e contratto",
+      });
+    }
+    if (
+      v.outcome === "engaged" &&
+      (v.dailyRate === undefined || v.durationMonths === undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["dailyRate"],
+        message: "Indica tariffa e durata",
+      });
+    }
+  });
 
 export type RecordApplicationDecisionInput = z.infer<
   typeof recordApplicationDecisionSchema
 >;
-
-/** Application.decisionWeights: criterionId -> weight 1-5 used at decision time */
-export const decisionWeightsSchema = z.record(
-  z.string(),
-  z.int().min(1).max(5),
-);
-
-export type DecisionWeights = z.infer<typeof decisionWeightsSchema>;
-
-export const challengeDecisionSchema = z.object({
-  applicationId: baseSchemas.id,
-  outcome: decisionOutcomeSchema,
-  rationale: z
-    .string()
-    .trim()
-    .max(5000, "La motivazione può avere al massimo 5000 caratteri")
-    .optional(),
-  specificModel: z.string().optional(),
-});
-
-export type ChallengeDecisionInput = z.infer<typeof challengeDecisionSchema>;
-
-// AI output: criterion KEYS (C1, C2…), never ids
-export const aiDecisionChallengeSchema = z.object({
-  reasons: z.array(
-    z.object({
-      title: z.string(),
-      explanation: z.string(),
-      criterionKeys: z.array(z.string()),
-    }),
-  ),
-});
-
-export type AiDecisionChallenge = z.infer<typeof aiDecisionChallengeSchema>;
-
-export type DecisionChallengeReason = {
-  title: string;
-  explanation: string;
-  criterionIds: string[];
-};
-
-// 1..5 reasons
-export type DecisionChallenge = { reasons: DecisionChallengeReason[] };

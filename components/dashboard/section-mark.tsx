@@ -1,32 +1,38 @@
 "use client";
 
 import {
-  NAV_FOOTER,
-  NAV_GROUPS,
+  NAV_BY_ACTOR,
   SECTIONS,
   type Section,
 } from "@/components/dashboard/sections";
 import { cn } from "cn";
 import { usePathname } from "next/navigation";
 
-/** Longest href first, so `/dashboard/settings/users` wins over `/dashboard`. */
+/** Longest href first, so `/admin/path-templates` wins over `/admin`. */
 const BY_HREF = Object.values(SECTIONS).sort(
   (a, b) => b.href.length - a.href.length,
 );
 
 /** Sidebar group of each section: the eyebrow of a section's main page. */
-const GROUP_OF = new Map<string, string | undefined>([
-  ...NAV_GROUPS.flatMap((group) =>
-    group.items.map((item) => [item.key, group.label] as const),
-  ),
-  ...NAV_FOOTER.map((item) => [item.key, "Impostazioni"] as const),
-]);
+const GROUP_OF = new Map<string, string | undefined>();
+for (const groups of Object.values(NAV_BY_ACTOR)) {
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (!GROUP_OF.has(item.key)) {
+        GROUP_OF.set(item.key, group.label);
+      }
+    }
+  }
+}
 
 function sectionFor(pathname: string): Section {
   return (
     BY_HREF.find(
       (s) => pathname === s.href || pathname.startsWith(`${s.href}/`),
     ) ??
+    (pathname.startsWith("/admin")
+      ? SECTIONS.adminHome
+      : undefined) ??
     (pathname.startsWith("/dashboard/settings") ? SECTIONS.settings : undefined) ??
     SECTIONS.overview
   );

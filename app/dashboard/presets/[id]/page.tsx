@@ -92,7 +92,7 @@ async function PresetDetailContent({
         value: formatEnum(preset.expectedResponseLength),
       },
       {
-        label: "Criteri di valutazione",
+        label: "Aspetti da valutare",
         value: preset.evaluationCriteria?.length
           ? `${preset.evaluationCriteria.length} configurati`
           : "Non specificato",
@@ -104,7 +104,7 @@ async function PresetDetailContent({
         value: formatEnum(preset.expectedResponseLength),
       },
       {
-        label: "Criteri di valutazione",
+        label: "Aspetti da valutare",
         value: preset.evaluationCriteria?.length
           ? `${preset.evaluationCriteria.length} configurati`
           : "Non specificato",
@@ -255,7 +255,7 @@ async function PresetDetailContent({
             {isOpenQuestion && (
               <div>
                 <p className="text-muted-foreground text-sm">
-                  Criteri di valutazione
+                  Aspetti da valutare
                 </p>
                 {preset.evaluationCriteria?.length ? (
                   <ul className="flex flex-col gap-1 mt-2 text-sm">
@@ -268,7 +268,7 @@ async function PresetDetailContent({
                   </ul>
                 ) : (
                   <p className="mt-2 text-muted-foreground text-sm">
-                    Nessun criterio di valutazione definito.
+                    Nessun aspetto da valutare definito.
                   </p>
                 )}
               </div>

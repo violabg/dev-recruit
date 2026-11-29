@@ -1,7 +1,8 @@
-import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
+import { PracticalInfoEditor } from "@/components/applications/practical-info-editor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApplicationDetail } from "@/lib/data/applications";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
+import type { PracticalInfo } from "@/lib/schemas";
 import Link from "next/link";
 
 type Props = {
@@ -10,17 +11,22 @@ type Props = {
 
 const fileNameOf = (url: string) => url.split("/").pop() ?? "CV";
 
-/**
- * Side column of the Candidatura page: the candidate's contacts and their
- * other applications.
- */
+/** Side column: contacts, practical information, the position. */
 export async function ApplicationSide({ params }: Props) {
   const { id } = await params;
   const detail = await getApplicationDetail(id);
 
   if (!detail) return null;
 
-  const { candidate, otherApplications } = detail;
+  const { candidate, position } = detail;
+
+  const reported: PracticalInfo[] = detail.phases.flatMap((phase) =>
+    phase.sessions.flatMap((session) =>
+      session.feedbacks.flatMap((feedback) =>
+        feedback.practicalInfo ? [feedback.practicalInfo] : [],
+      ),
+    ),
+  );
 
   return (
     <aside aria-label="Candidato" className="flex flex-[1_1_18rem] flex-col gap-4">
@@ -72,31 +78,29 @@ export async function ApplicationSide({ params }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Altre candidature</CardTitle>
+          <CardTitle>Informazioni pratiche</CardTitle>
         </CardHeader>
         <CardContent>
-          {otherApplications.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              Nessuna altra candidatura.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {otherApplications.map((application) => (
-                <li
-                  key={application.id}
-                  className="flex flex-wrap items-center justify-between gap-2"
-                >
-                  <Link
-                    href={`/dashboard/applications/${application.id}` as never}
-                    className="text-primary text-sm hover:underline"
-                  >
-                    {application.position.title}
-                  </Link>
-                  <ApplicationStageBadge stage={application.stage} />
-                </li>
-              ))}
-            </ul>
-          )}
+          <PracticalInfoEditor
+            applicationId={detail.id}
+            initial={detail.practicalInfo}
+            engagementType={position.engagementType}
+            reported={reported}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Posizione</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Link
+            href={`/dashboard/positions/${position.id}` as never}
+            className="text-primary text-sm hover:underline"
+          >
+            {position.title}
+          </Link>
         </CardContent>
       </Card>
     </aside>

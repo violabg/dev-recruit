@@ -5,10 +5,17 @@ import {
   Card,
   CardContent,
   } from "@/components/ui/card";
+import { getPathTemplates } from "@/lib/data/path-templates";
+import { getUserOptions } from "@/lib/data/users";
 import { sectionTrail } from "@/lib/utils/breadcrumbs";
 
 // Server component for new position page
 export default async function NewPositionPage() {
+  const [pathTemplates, users] = await Promise.all([
+    getPathTemplates(),
+    getUserOptions(),
+  ]);
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -18,7 +25,11 @@ export default async function NewPositionPage() {
       />
       <Card>
       <CardContent>
-        <PositionFormLoading />
+        <PositionFormLoading
+          hasApplications={false}
+          pathTemplates={pathTemplates}
+          users={users}
+        />
       </CardContent>
       </Card>
     </div>

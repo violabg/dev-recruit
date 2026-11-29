@@ -21,8 +21,6 @@ import {
   Briefcase,
   Calendar,
   Eye,
-  FileText,
-  Link2,
   Mail,
   User,
 } from "lucide-react";
@@ -49,9 +47,7 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
   return (
     <div className="gap-4 grid sm:grid-cols-2 lg:grid-cols-3">
       {candidates.map((candidate) => {
-        const activeApplications = candidate.applications.filter(
-          (application) => application.stage !== "withdrawn",
-        );
+        const activeApplications = candidate.applications;
         const furthest = furthestApplication(candidate.applications);
 
         return (
@@ -95,26 +91,7 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
                   <User className="mr-1 size-4" />
                   Visualizza profilo
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  render={
-                    <Link href={`/dashboard/candidates/${candidate.id}/quiz`} />
-                  }
-                >
-                  <Link2 className="mr-1 size-4" />
-                  Associa test
-                </DropdownMenuItem>
-                {candidate.assessments && candidate.assessments.length > 0 && (
-                  <DropdownMenuItem
-                    render={
-                      <Link
-                        href={`/dashboard/assessments/${candidate.assessments[0].id}`}
-                      />
-                    }
-                  >
-                    <FileText className="mr-1 size-4" />
-                    Visualizza risultati
-                  </DropdownMenuItem>
-                )}
+
               </EntityActionsMenu>
             </div>
           </CardHeader>
