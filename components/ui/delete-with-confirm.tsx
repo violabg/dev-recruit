@@ -43,6 +43,11 @@ type DeleteWithConfirmProps = {
     | "secondary"
     | "ghost"
     | "link";
+  /**
+   * Whether the action destroys data (default: true). When false the dialog's
+   * confirm button keeps the neutral style of the trigger variant.
+   */
+  destructive?: boolean;
   /** Whether the button is disabled */
   disabled?: boolean;
   /** Custom trigger element (overrides default button) */
@@ -64,6 +69,7 @@ export function DeleteWithConfirm({
   onSuccess,
   size = "sm",
   variant = "destructive",
+  destructive = true,
   disabled = false,
   children,
   open,
@@ -130,12 +136,16 @@ export function DeleteWithConfirm({
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isPending}
-            className="bg-destructive hover:bg-destructive/90 text-primary-foreground"
+            className={
+              destructive
+                ? "bg-destructive hover:bg-destructive/90 text-primary-foreground"
+                : undefined
+            }
           >
             {isPending ? (
               <>
                 <Loader2 className="mr-2 size-4 animate-spin" />
-                Eliminazione...
+                {destructive ? "Eliminazione..." : "Attendere..."}
               </>
             ) : (
               <>

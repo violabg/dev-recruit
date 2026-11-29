@@ -26,6 +26,10 @@ export function FaqSection() {
             "Posizione → Percorso → fase → 4. Esercizio → Copia un esercizio esistente (solo se la fase non ne ha uno)",
           ],
           [
+            "Togliere l'esercizio da una fase o sostituirlo",
+            "Posizione → Percorso → fase → 4. Esercizio → Rimuovi dalla fase, poi creane o copiane un altro (l'esercizio rimosso resta nella libreria)",
+          ],
+          [
             "Riordinare le fasi",
             "Posizione → Percorso (le fasi già raggiunte da una candidatura non si spostano)",
           ],

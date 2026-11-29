@@ -2,6 +2,7 @@
 
 import { EditExerciseForm } from "@/components/exercises/edit-exercise-form";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import {
   Card,
   CardContent,
@@ -15,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { removeExerciseFromPhaseAction } from "@/lib/actions/exercises";
 import type { Preset } from "@/lib/data/presets";
 import type { QuestionWithMetadata } from "@/lib/data/questions";
 import type { ExerciseForEdit } from "@/lib/data/exercises";
@@ -93,6 +95,20 @@ export function PhaseExerciseSection({
             >
               Modifica l&apos;esercizio
             </Link>
+            <DeleteWithConfirm
+              deleteAction={removeExerciseFromPhaseAction.bind(
+                null,
+                exercise.id,
+              )}
+              title="Rimuovere l'esercizio dalla fase?"
+              description="La fase resta senza esercizio e potrà averne un altro, creato o copiato. L'esercizio resta nella libreria."
+              label="Rimuovi dalla fase"
+              variant="outline"
+              destructive={false}
+              successMessage="Esercizio rimosso dalla fase"
+              errorMessage="Errore durante la rimozione dell'esercizio dalla fase"
+              onSuccess={() => router.refresh()}
+            />
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">

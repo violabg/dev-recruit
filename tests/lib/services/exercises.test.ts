@@ -5,7 +5,7 @@ const tx = { exercise: { create: vi.fn() } };
 vi.mock("@/lib/prisma", () => ({
   default: {
     user: { findUnique: vi.fn() },
-    exercise: { findUnique: vi.fn() },
+    exercise: { findUnique: vi.fn(), update: vi.fn() },
     positionPhase: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -17,7 +17,7 @@ vi.mock("@/lib/services/exercise-questions", () => ({
 
 import prisma from "@/lib/prisma";
 import type { Actor } from "@/lib/services/actor";
-import { saveExercise } from "@/lib/services/exercises";
+import { saveExercise, detachExerciseFromPhase } from "@/lib/services/exercises";
 import { mockOpenQuestion } from "@/tests/mocks";
 
 const actor: Actor = { userId: "user-123", role: "user" };
@@ -79,5 +79,43 @@ describe("saveExercise: create on a phase", () => {
       "Fase non trovata",
     );
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("detachExerciseFromPhase", () => {
+  it("detaches the exercise from its phase and keeps it in the library", async () => {
+    vi.mocked(prisma.exercise.findUnique).mockResolvedValueOnce({
+      positionId: "pos-1",
+      positionPhaseId: "phase-1",
+    } as never);
+
+    const result = await detachExerciseFromPhase(actor, "ex-1");
+
+    expect(result).toEqual({ positionId: "pos-1", positionPhaseId: "phase-1" });
+    expect(prisma.exercise.update).toHaveBeenCalledWith({
+      where: { id: "ex-1" },
+      data: { positionPhaseId: null },
+    });
+  });
+
+  it("refuses a missing exercise", async () => {
+    vi.mocked(prisma.exercise.findUnique).mockResolvedValueOnce(null as never);
+
+    await expect(detachExerciseFromPhase(actor, "ex-1")).rejects.toThrow(
+      "Esercizio non trovato o accesso negato.",
+    );
+    expect(prisma.exercise.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses an exercise that belongs to no phase", async () => {
+    vi.mocked(prisma.exercise.findUnique).mockResolvedValueOnce({
+      positionId: "pos-1",
+      positionPhaseId: null,
+    } as never);
+
+    await expect(detachExerciseFromPhase(actor, "ex-1")).rejects.toThrow(
+      "L'esercizio non è collegato a una fase.",
+    );
+    expect(prisma.exercise.update).not.toHaveBeenCalled();
   });
 });

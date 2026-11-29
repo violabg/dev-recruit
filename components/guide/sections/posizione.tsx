@@ -112,7 +112,7 @@ export function PosizioneSection() {
             body: (
               <>
                 Una fase ha <strong>al massimo un esercizio</strong>, che
-                appartiene a quella fase. <strong>Nuovo esercizio</strong> lo
+                appartiene a quella fase. <strong>Crea un esercizio</strong> lo
                 crea da zero. Per riusarne uno già fatto in un&apos;altra fase,
                 finché la fase non ne ha uno,{" "}
                 <strong>Copia un esercizio esistente</strong> apre una finestra
@@ -120,7 +120,10 @@ export function PosizioneSection() {
                 sceglie <strong>un solo</strong> esercizio e{" "}
                 <strong>Aggiungi</strong> ne crea una copia indipendente. Una
                 fase non può avere un secondo esercizio (&quot;Questa fase ha
-                già un esercizio&quot;).
+                già un esercizio&quot;). <strong>Rimuovi dalla fase</strong>{" "}
+                toglie l&apos;esercizio dalla fase senza eliminarlo: la fase
+                resta senza e può riceverne un altro, mentre l&apos;esercizio
+                resta nella libreria con le sue prove già svolte.
               </>
             ),
           },

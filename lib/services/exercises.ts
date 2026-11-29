@@ -97,3 +97,38 @@ export async function saveExercise(
 
   return { exerciseId: exercise.id, positionId: phase.positionId, created: true };
 }
+
+/**
+ * Detach the exercise of a phase, leaving the phase without one and keeping
+ * the exercise in the library. The phase can then get a new exercise, created
+ * or copied; the attempts already recorded keep pointing at this exercise.
+ */
+export async function detachExerciseFromPhase(
+  actor: Actor,
+  exerciseId: string,
+): Promise<{ positionId: string; positionPhaseId: string }> {
+  await assertActorEnabled(prisma, actor);
+
+  const exercise = await prisma.exercise.findUnique({
+    where: { id: exerciseId },
+    select: { positionId: true, positionPhaseId: true },
+  });
+
+  if (!exercise) {
+    throw new UserError("Esercizio non trovato o accesso negato.");
+  }
+
+  if (!exercise.positionPhaseId) {
+    throw new UserError("L'esercizio non è collegato a una fase.");
+  }
+
+  await prisma.exercise.update({
+    where: { id: exerciseId },
+    data: { positionPhaseId: null },
+  });
+
+  return {
+    positionId: exercise.positionId,
+    positionPhaseId: exercise.positionPhaseId,
+  };
+}

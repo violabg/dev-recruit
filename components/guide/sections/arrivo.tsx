@@ -89,7 +89,7 @@ export function ArrivoSection() {
 
       <GuideFigure
         src="/guida/13-form-pubblico.png"
-        alt="Form pubblico di candidatura con scelta della posizione e caricamento del CV"
+        alt="Primo passo del form pubblico di candidatura: le posizioni aperte da scegliere"
         caption="Il form che vede il candidato"
         width={1440}
         height={1000}

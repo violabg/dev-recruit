@@ -20,6 +20,7 @@ import {
   invalidateExerciseCache,
 } from "../utils/cache-utils";
 import {
+  detachExerciseFromPhase,
   saveExercise,
 } from "../services/exercises";
 import { runAction, UserError } from "./run-action";
@@ -132,5 +133,26 @@ export async function upsertExerciseAction(input: SaveExerciseInput) {
     }
 
     return { id: exerciseId };
+  });
+}
+
+/**
+ * Detach an exercise from its phase, leaving the phase without one. The
+ * exercise stays in the library, so the phase can get another one.
+ */
+export async function removeExerciseFromPhaseAction(exerciseId: string) {
+  return runAction("removeExerciseFromPhaseAction", async () => {
+    const user = await requireUser();
+    const id = baseSchemas.id.parse(exerciseId);
+
+    const { positionId, positionPhaseId } = await detachExerciseFromPhase(
+      toActor(user),
+      id,
+    );
+
+    invalidateExerciseCache({ exerciseId: id, positionId });
+    invalidatePhasePreparationCache(positionId, positionPhaseId);
+
+    return { id };
   });
 }
