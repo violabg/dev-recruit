@@ -159,17 +159,17 @@ describe("sessionFeedbackFormSchema", () => {
       sessionId: "sess-1",
       items: [{ id: "item-1", checked: true, note: "Nota" }],
       notes: "Riscontro",
-      testOutcome: "positive",
+      exerciseOutcome: "positive",
       practicalInfo: { expectedCompensation: 40000, workMode: "hybrid" },
     });
-    expect(parsed.testOutcome).toBe("positive");
+    expect(parsed.exerciseOutcome).toBe("positive");
   });
 
-  it("refuses an unknown test outcome", () => {
+  it("refuses an unknown exercise outcome", () => {
     const result = saveSessionFeedbackSchema.safeParse({
       sessionId: "sess-1",
       items: [],
-      testOutcome: "great",
+      exerciseOutcome: "great",
     });
     expect(result.success).toBe(false);
   });

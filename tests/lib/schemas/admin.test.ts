@@ -5,7 +5,7 @@ import {
   adminDecisionFormSchema,
   adminFeedbackFormSchema,
   adminPositionFormSchema,
-  adminQuizFormSchema,
+  adminExerciseFormSchema,
   adminSessionFormSchema,
 } from "@/lib/schemas";
 
@@ -188,21 +188,21 @@ describe("adminDecisionFormSchema", () => {
   });
 });
 
-describe("adminQuizFormSchema", () => {
+describe("adminExerciseFormSchema", () => {
   it("requires a title and a time limit in range", () => {
-    expect(adminQuizFormSchema.parse({ title: "Test", timeLimit: null }).title).toBe(
+    expect(adminExerciseFormSchema.parse({ title: "Test", timeLimit: null }).title).toBe(
       "Test",
     );
     expect(
-      adminQuizFormSchema.safeParse({ title: "T", timeLimit: null }).error
+      adminExerciseFormSchema.safeParse({ title: "T", timeLimit: null }).error
         ?.issues[0]?.message,
     ).toBe("Il titolo deve avere almeno 2 caratteri");
     expect(
-      adminQuizFormSchema.safeParse({ title: "Test", timeLimit: 0 }).error
+      adminExerciseFormSchema.safeParse({ title: "Test", timeLimit: 0 }).error
         ?.issues[0]?.message,
     ).toBe("Minimo 1 minuto");
     expect(
-      adminQuizFormSchema.safeParse({ title: "Test", timeLimit: 481 }).error
+      adminExerciseFormSchema.safeParse({ title: "Test", timeLimit: 481 }).error
         ?.issues[0]?.message,
     ).toBe("Massimo 480 minuti");
   });
@@ -251,7 +251,7 @@ describe("adminFeedbackFormSchema", () => {
     expect(
       adminFeedbackFormSchema.parse({
         notes: null,
-        testOutcome: null,
+        exerciseOutcome: null,
         reopen: true,
       }).reopen,
     ).toBe(true);
@@ -261,18 +261,18 @@ describe("adminFeedbackFormSchema", () => {
     expect(
       adminFeedbackFormSchema.safeParse({
         notes: "x".repeat(8001),
-        testOutcome: null,
+        exerciseOutcome: null,
         reopen: false,
       }).success,
     ).toBe(false);
   });
 
-  it("accepts every test outcome", () => {
-    for (const testOutcome of ["positive", "partial", "negative", "not_taken"]) {
+  it("accepts every exercise outcome", () => {
+    for (const exerciseOutcome of ["positive", "partial", "negative", "not_taken"]) {
       expect(
         adminFeedbackFormSchema.safeParse({
           notes: null,
-          testOutcome,
+          exerciseOutcome,
           reopen: false,
         }).success,
       ).toBe(true);

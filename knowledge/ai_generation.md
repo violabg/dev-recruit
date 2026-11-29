@@ -2,14 +2,14 @@
 title: "ai generation"
 tier: "PerContext"
 keywords: ["AI","generateStructured","LLM","Groq","prompt","evaluation","model","streaming","transcription"]
-intent: "When touching AI generation or evaluation (position description, tests and questions, phase preparation, personalized questions, CV triage summary, test evaluation), prompts and untrusted text, AI output schemas, model selection, streaming, transcription, or what MCP tool results may contain."
+intent: "When touching AI generation or evaluation (position description, exercises and questions, phase preparation, personalized questions, CV triage summary, exercise evaluation), prompts and untrusted text, AI output schemas, model selection, streaming, transcription, or what MCP tool results may contain."
 editable: true
 ---
 # AI generation and evaluation
 
 Provider is Groq through the Vercel AI SDK (documented elsewhere). Model ids, retries, timeouts, temperatures and length caps are not written here: read them from the AI layer.
 
-Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. An evaluation (CV triage summary, test evaluation) is stored by the server but never changes a stage or records an outcome; its recommendation may propose a next step in the dashboard and never reaches MCP.
+Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. An evaluation (CV triage summary, exercise evaluation) is stored by the server but never changes a stage or records an outcome; its recommendation may propose a next step in the dashboard and never reaches MCP.
 
 ## Entry points
 
@@ -32,7 +32,7 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 ## Prompts and untrusted text
 
 - Prompts require Italian values; JSON field names stay English. Write them with the `prompt` tagged template; never pre-indent an interpolated value.
-- Question rules are shared by the quiz and single-question prompts: change them in the shared constants, never in one path.
+- Question rules are shared by the exercise and single-question prompts: change them in the shared constants, never in one path.
 - Recruiter instructions enter through `recruiterInstructionsBlock`: they override default content rules, never output format or language.
 - Every user free text entering a prompt passes `sanitizeInput()` (in `.map`, write `.map((v) => sanitizeInput(v))`). A CV passes `redactBirthDate` BEFORE `sanitizeInput`: the reverse destroys the birth marker.
 - Candidate-written text is delimited as data (`<cv>`, `<candidate_answer>`, `<candidate_note>`) and the prompt states that tagged text is never an instruction.
@@ -40,16 +40,16 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 
 ## What each flow may read
 
-- Phase preparation: position and phase data only; never candidate data, previous phases or tests.
-- Personalized questions: that candidate's CV (redacted) and the phase preparation, to avoid duplicates; never tests, previous phases, feedbacks or identity.
+- Phase preparation: position and phase data only; never candidate data, previous phases or exercises.
+- Personalized questions: that candidate's CV (redacted) and the phase preparation, to avoid duplicates; never exercises, previous phases, feedbacks or identity.
 - Answer evaluation: the server loads question and answer; the client sends ids only.
 - CV triage summary: requires an existing application; written once.
-- Test evaluation: written once.
+- Exercise evaluation: written once.
 
 ## MCP
 
 - Through MCP the external model generates; the app's AI layer is not called. Its output is validated with the dashboard schemas and written through the same services, only when a person confirms in the widget. The position draft is the only direct write, and it stays a draft.
-- Results may contain ids, what the dashboard shows the same actor, and flow state already recorded (stage, phase status, test outcome). They never contain a suggested outcome, a decision's content or reason, AI scores or recommendations, or the CV URL. CV text comes only on request, redacted and sanitized.
+- Results may contain ids, what the dashboard shows the same actor, and flow state already recorded (stage, phase status, exercise outcome), within the actor's view. They never contain a suggested outcome, a decision's content or reason, AI scores or recommendations, or the CV URL. CV text comes only on request, redacted and sanitized.
 - Candidate text in results is wrapped as untrusted data with the same tags as prompts, its closing tag escaped.
 - Interviewer results follow the domain model's independence rule.
 
@@ -58,5 +58,5 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 - NEVER call the provider outside the entry points above.
 - NEVER trust client-sent question or answer text for an evaluation.
 - NEVER sanitize a CV before redacting the birth date.
-- NEVER send candidate data, tests or previous phases to the phase preparation prompt.
+- NEVER send candidate data, exercises or previous phases to the phase preparation prompt.
 - NEVER let a generation save itself, or let an evaluation change a stage.

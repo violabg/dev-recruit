@@ -104,19 +104,19 @@ describe("sessionTrail", () => {
 describe("sectionTrail", () => {
   it("shows the section as the current page when there is no tail", () => {
     expect(
-      sectionTrail({ label: "Test", href: "/dashboard/quizzes" }),
-    ).toEqual([{ label: "Test" }]);
+      sectionTrail({ label: "Esercizi", href: "/dashboard/exercises" }),
+    ).toEqual([{ label: "Esercizi" }]);
   });
 
   it("links the section when a tail follows and drops the last href", () => {
     expect(
-      sectionTrail({ label: "Test", href: "/dashboard/quizzes" }, {
-        label: "Test React",
-        href: "/dashboard/quizzes/q1",
+      sectionTrail({ label: "Esercizi", href: "/dashboard/exercises" }, {
+        label: "Esercizio React",
+        href: "/dashboard/exercises/q1",
       }),
     ).toEqual([
-      { label: "Test", href: "/dashboard/quizzes" },
-      { label: "Test React" },
+      { label: "Esercizi", href: "/dashboard/exercises" },
+      { label: "Esercizio React" },
     ]);
   });
 });

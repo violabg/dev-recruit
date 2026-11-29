@@ -3,8 +3,8 @@ import {
   PREPARATION_ITEM_ORIGIN_LABEL,
   SESSION_FEEDBACK_STATUS_PRESENTATION,
   SESSION_STATUS_PRESENTATION,
-  TEST_OUTCOME_LABEL,
-  TEST_OUTCOME_TINT,
+  EXERCISE_OUTCOME_LABEL,
+  EXERCISE_OUTCOME_TINT,
   WORK_MODE_LABEL,
 } from "@/components/sessions/session-presentation";
 
@@ -38,16 +38,16 @@ describe("SESSION_FEEDBACK_STATUS_PRESENTATION", () => {
   });
 });
 
-describe("test outcomes", () => {
+describe("exercise outcomes", () => {
   it("labels and tints every outcome", () => {
-    expect(TEST_OUTCOME_LABEL).toEqual({
+    expect(EXERCISE_OUTCOME_LABEL).toEqual({
       positive: "Positivo",
       partial: "Parziale",
       negative: "Negativo",
       not_taken: "Non svolto",
     });
-    expect(TEST_OUTCOME_TINT.not_taken).toBe("bg-muted text-muted-foreground");
-    expect(TEST_OUTCOME_TINT.positive).toBe("bg-success/10 text-success");
+    expect(EXERCISE_OUTCOME_TINT.not_taken).toBe("bg-muted text-muted-foreground");
+    expect(EXERCISE_OUTCOME_TINT.positive).toBe("bg-success/10 text-success");
   });
 });
 

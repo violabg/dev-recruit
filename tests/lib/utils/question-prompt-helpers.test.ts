@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 
 describe("createBaseParams", () => {
   const baseConfig = {
-    quizTitle: "JavaScript Quiz",
+    exerciseTitle: "JavaScript Exercise",
     positionTitle: "Frontend Developer",
     experienceLevel: "senior",
     skills: ["React", "TypeScript", "CSS"],
@@ -23,7 +23,7 @@ describe("createBaseParams", () => {
   it("should create base params with required fields", () => {
     const params = createBaseParams(baseConfig);
 
-    expect(params.quizTitle).toBe("JavaScript Quiz");
+    expect(params.exerciseTitle).toBe("JavaScript Exercise");
     expect(params.positionTitle).toBe("Frontend Developer");
     expect(params.experienceLevel).toBe("senior");
     expect(params.skills).toEqual(["React", "TypeScript", "CSS"]);
@@ -69,7 +69,7 @@ describe("createBaseParams", () => {
 
 describe("createMultipleChoiceParams", () => {
   const baseConfig = {
-    quizTitle: "Test Quiz",
+    exerciseTitle: "Test Exercise",
     positionTitle: "Developer",
     experienceLevel: "junior",
     skills: ["JavaScript"],
@@ -84,7 +84,7 @@ describe("createMultipleChoiceParams", () => {
   it("should include base params", () => {
     const params = createMultipleChoiceParams(baseConfig);
 
-    expect(params.quizTitle).toBe("Test Quiz");
+    expect(params.exerciseTitle).toBe("Test Exercise");
     expect(params.positionTitle).toBe("Developer");
   });
 
@@ -114,7 +114,7 @@ describe("createMultipleChoiceParams", () => {
 
 describe("createOpenQuestionParams", () => {
   const baseConfig = {
-    quizTitle: "Test Quiz",
+    exerciseTitle: "Test Exercise",
     positionTitle: "Developer",
     experienceLevel: "mid",
     skills: ["Python"],
@@ -146,7 +146,7 @@ describe("createOpenQuestionParams", () => {
 
 describe("createCodeSnippetParams", () => {
   const baseConfig = {
-    quizTitle: "Code Review Quiz",
+    exerciseTitle: "Code Review Exercise",
     positionTitle: "Backend Developer",
     experienceLevel: "senior",
     skills: ["Node.js", "Express"],
@@ -207,7 +207,7 @@ describe("createCodeSnippetParams", () => {
 
 describe("createQuestionParams", () => {
   const baseConfig = {
-    quizTitle: "Generic Quiz",
+    exerciseTitle: "Generic Exercise",
     positionTitle: "Developer",
     experienceLevel: "junior",
     skills: ["JavaScript"],

@@ -192,18 +192,18 @@ async function SessionContent({ params }: Props) {
               )}
             </section>
             <section className="flex flex-col gap-1.5">
-              <h3 className="font-semibold">Test</h3>
-              {session.test ? (
+              <h3 className="font-semibold">Esercizio</h3>
+              {session.exercise ? (
                 <p>
-                  {session.test.title} · {session.test.questionCount} domande
-                  {session.test.timeLimit
-                    ? ` · ${session.test.timeLimit} minuti`
+                  {session.exercise.title} · {session.exercise.questionCount} domande
+                  {session.exercise.timeLimit
+                    ? ` · ${session.exercise.timeLimit} minuti`
                     : ""}
                   . Si apre durante la call.
                 </p>
               ) : (
                 <p className="text-muted-foreground">
-                  Nessun test in questa fase.
+                  Nessun esercizio in questa fase.
                 </p>
               )}
             </section>

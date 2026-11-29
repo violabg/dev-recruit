@@ -1,10 +1,10 @@
 /**
  * Shared utilities for Question entity operations
- * Used by both quiz and question actions/data layers
+ * Used by both exercise and question actions/data layers
  */
 import type { FlexibleQuestion, SavedQuestion } from "@/lib/schemas";
 
-type QuizQuestionWithQuestion = {
+type ExerciseQuestionWithQuestion = {
   order: number;
   question: {
     id: string;
@@ -23,14 +23,14 @@ type QuizQuestionWithQuestion = {
 };
 
 /**
- * Convert linked questions from QuizQuestion join table to SavedQuestion format
+ * Convert linked questions from ExerciseQuestion join table to SavedQuestion format
  * Returns SavedQuestion[] since questions from DB always have an id.
- * Shared between quizzes.ts and questions.ts data layers
+ * Shared between exercises.ts and questions.ts data layers
  */
-export function mapQuizQuestionsToFlexible(
-  quizQuestions: QuizQuestionWithQuestion[]
+export function mapExerciseQuestionsToFlexible(
+  exerciseQuestions: ExerciseQuestionWithQuestion[]
 ): SavedQuestion[] {
-  return quizQuestions.map((qq) => ({
+  return exerciseQuestions.map((qq) => ({
     dbId: qq.question.id, // Database ID
     type: qq.question.type as SavedQuestion["type"],
     question: qq.question.question,

@@ -27,7 +27,7 @@ import {
   type DbClient,
 } from "./applications";
 import { createFeedbackDrafts } from "./session-feedback";
-import { cancelSessionTest } from "./session-tests";
+import { cancelSessionExercise } from "./session-exercises";
 import { UserError } from "./user-error";
 
 const ACTIVE_SESSION_STATUSES = ["scheduled", "in_progress"] as const;
@@ -303,7 +303,7 @@ async function closeScheduledSession(
       where: { id: session.id },
       data: { status },
     });
-    await cancelSessionTest(tx, session.id);
+    await cancelSessionExercise(tx, session.id);
     await refreshPhaseStatus(tx, session.applicationPhaseId);
 
     return {
@@ -362,7 +362,7 @@ export async function startSession(
 }
 
 /**
- * in_progress -> completed. An in-progress test closes with the answers given;
+ * in_progress -> completed. An in-progress exercise attempt closes with the answers given;
  * a pending one is cancelled. The phase status is refreshed.
  */
 export async function completeSession(
@@ -372,7 +372,7 @@ export async function completeSession(
   ApplicationRef & {
     sessionId: string;
     applicationPhaseId: string;
-    assessmentId: string | null;
+    exerciseAttemptId: string | null;
   }
 > {
   const { sessionId } = sessionIdSchema.parse(input);
@@ -387,19 +387,19 @@ export async function completeSession(
       data: { status: "completed", endedAt: new Date() },
     });
 
-    const assessment = await tx.assessment.findUnique({
+    const exerciseAttempt = await tx.exerciseAttempt.findUnique({
       where: { phaseSessionId: session.id },
       select: { id: true, status: true },
     });
 
-    if (assessment?.status === "in_progress") {
-      await tx.assessment.update({
-        where: { id: assessment.id },
+    if (exerciseAttempt?.status === "in_progress") {
+      await tx.exerciseAttempt.update({
+        where: { id: exerciseAttempt.id },
         data: { status: "completed", completedAt: new Date() },
       });
-    } else if (assessment?.status === "pending") {
-      await tx.assessment.update({
-        where: { id: assessment.id },
+    } else if (exerciseAttempt?.status === "pending") {
+      await tx.exerciseAttempt.update({
+        where: { id: exerciseAttempt.id },
         data: { status: "cancelled" },
       });
     }
@@ -410,7 +410,7 @@ export async function completeSession(
       ...toRef(session),
       sessionId: session.id,
       applicationPhaseId: session.applicationPhaseId,
-      assessmentId: assessment?.id ?? null,
+      exerciseAttemptId: exerciseAttempt?.id ?? null,
     };
   });
 }

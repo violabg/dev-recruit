@@ -3,7 +3,6 @@ import {
   Briefcase,
   CalendarClock,
   CalendarDays,
-  ClipboardCheck,
   FileQuestion,
   Gavel,
   LayoutDashboard,
@@ -36,9 +35,8 @@ export type SectionKey =
   | "applications"
   | "candidates"
   | "agenda"
-  | "quizzes"
+  | "exercises"
   | "presets"
-  | "assessments"
   | "settings"
   | "users"
   | "mcp"
@@ -50,7 +48,7 @@ export type SectionKey =
   | "adminSessions"
   | "adminFeedbacks"
   | "adminDecisions"
-  | "adminQuizzes"
+  | "adminExercises"
   | "adminQuestions"
   | "adminReasons";
 
@@ -105,7 +103,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
     tile: "bg-section-candidates/12 ring-section-candidates/20",
     rule: "bg-section-candidates",
   },
-  // Same hue as the candidates: interviews belong to the hiring workflow
+  // Same hue as the candidates: sessions belong to the hiring workflow
   agenda: {
     key: "agenda",
     label: "Agenda",
@@ -115,14 +113,14 @@ export const SECTIONS: Record<SectionKey, Section> = {
     tile: "bg-section-candidates/12 ring-section-candidates/20",
     rule: "bg-section-candidates",
   },
-  quizzes: {
-    key: "quizzes",
-    label: "Test",
-    href: "/dashboard/quizzes",
+  exercises: {
+    key: "exercises",
+    label: "Esercizi",
+    href: "/dashboard/exercises",
     icon: FileQuestion,
-    text: "text-section-quizzes",
-    tile: "bg-section-quizzes/12 ring-section-quizzes/20",
-    rule: "bg-section-quizzes",
+    text: "text-section-exercises",
+    tile: "bg-section-exercises/12 ring-section-exercises/20",
+    rule: "bg-section-exercises",
   },
   presets: {
     key: "presets",
@@ -132,15 +130,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     text: "text-section-presets",
     tile: "bg-section-presets/12 ring-section-presets/20",
     rule: "bg-section-presets",
-  },
-  assessments: {
-    key: "assessments",
-    label: "Test inviati",
-    href: "/dashboard/assessments",
-    icon: ClipboardCheck,
-    text: "text-section-assessments",
-    tile: "bg-section-assessments/12 ring-section-assessments/20",
-    rule: "bg-section-assessments",
   },
   settings: {
     key: "settings",
@@ -242,10 +231,10 @@ export const SECTIONS: Record<SectionKey, Section> = {
     tile: "bg-section-settings/12 ring-section-settings/20",
     rule: "bg-section-settings",
   },
-  adminQuizzes: {
-    key: "adminQuizzes",
-    label: "Test",
-    href: "/admin/quizzes",
+  adminExercises: {
+    key: "adminExercises",
+    label: "Esercizi",
+    href: "/admin/exercises",
     icon: FileQuestion,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -273,6 +262,12 @@ export const SECTIONS: Record<SectionKey, Section> = {
 
 export type NavGroup = { label?: string; items: Section[] };
 
+/** Reusable material shared by the Responsabile and the Intervistatore */
+const LIBRARY_GROUP: NavGroup = {
+  label: "Libreria",
+  items: [SECTIONS.exercises, SECTIONS.presets, SECTIONS.settings],
+};
+
 /**
  * Sidebar entries of each actor: presentation only, never an access rule.
  * The Amministratore works in the admin area only; the Responsabile and the
@@ -288,11 +283,13 @@ export const NAV_BY_ACTOR: Record<ActorType, NavGroup[]> = {
         SECTIONS.agenda,
       ],
     },
+    LIBRARY_GROUP,
   ],
   interviewer: [
     {
       items: [SECTIONS.overview, SECTIONS.positions, SECTIONS.agenda],
     },
+    LIBRARY_GROUP,
   ],
   admin: [
     {
@@ -306,7 +303,7 @@ export const NAV_BY_ACTOR: Record<ActorType, NavGroup[]> = {
         SECTIONS.adminSessions,
         SECTIONS.adminFeedbacks,
         SECTIONS.adminDecisions,
-        SECTIONS.adminQuizzes,
+        SECTIONS.adminExercises,
         SECTIONS.adminQuestions,
         SECTIONS.adminReasons,
       ],

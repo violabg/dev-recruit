@@ -66,7 +66,7 @@ export type GenerateStructuredParams<TSchema extends z.ZodType> = {
   /**
    * Completion budget of one attempt. Without it the provider applies its
    * own default, which reasoning tokens can use up before the answer is
-   * written (a long quiz comes back cut in half).
+   * written (a long exercise comes back cut in half).
    */
   maxOutputTokens?: number;
   temperature?: number;

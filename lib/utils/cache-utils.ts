@@ -6,13 +6,13 @@
  * and revalidatePath() directly in server actions.
  *
  * IMPORTANT: Use the correct function based on context:
- * - Server Actions: Use the standard functions (invalidateQuizCache, etc.)
+ * - Server Actions: Use the standard functions (invalidateExerciseCache, etc.)
  * - Route Handlers: Use the *InRouteHandler variants (invalidateEvaluationCacheInRouteHandler, etc.)
  *
  * TAGGING RULE (prevents stale data):
  * Every cached read must `cacheTag()` the collection tag of EVERY entity it
  * reads, including joined/included relations (e.g. a candidate list that
- * includes assessment status is tagged CANDIDATES + ASSESSMENTS + POSITIONS).
+ * includes exercise attempt status is tagged CANDIDATES + EXERCISE_ATTEMPTS + POSITIONS).
  * Every mutation calls the helper of its own entity, and deletes pass
  * `deleted: true` so collections removed by DB cascades are expired too.
  */
@@ -28,11 +28,11 @@ import { revalidatePath, revalidateTag, updateTag } from "next/cache";
  */
 export const CacheTags = {
   // Entity collections
-  QUIZZES: "quizzes",
+  EXERCISES: "exercises",
   QUESTIONS: "questions",
   POSITIONS: "positions",
   CANDIDATES: "candidates",
-  ASSESSMENTS: "assessments",
+  EXERCISE_ATTEMPTS: "exerciseAttempts",
   EVALUATIONS: "evaluations",
   PRESETS: "presets",
   REFERENCE_DATA: "reference-data",
@@ -58,15 +58,15 @@ export const CacheTags = {
  * Generate cache tag for a specific entity by ID
  */
 export const entityTag = {
-  quiz: (id: string) => `quiz-${id}`,
+  exercise: (id: string) => `exercise-${id}`,
   question: (id: string) => `question-${id}`,
   // Plural for historical reasons: renaming it would orphan cached entries
   position: (id: string) => `positions-${id}`,
   candidate: (id: string) => `candidate-${id}`,
-  assessment: (id: string) => `assessment-${id}`,
+  exerciseAttempt: (id: string) => `exercise-attempt-${id}`,
   evaluation: (id: string) => `evaluation-${id}`,
-  evaluationAssessment: (assessmentId: string) =>
-    `evaluation-assessment-${assessmentId}`,
+  evaluationExerciseAttempt: (exerciseAttemptId: string) =>
+    `evaluation-exercise-attempt-${exerciseAttemptId}`,
   evaluationCandidate: (candidateId: string) =>
     `evaluation-candidate-${candidateId}`,
   preset: (id: string) => `preset-${id}`,
@@ -92,31 +92,37 @@ const CASCADE_ON_DELETE = {
   position: [
     CacheTags.POSITION_PHASES,
     CacheTags.PHASE_PREPARATIONS,
-    CacheTags.QUIZZES,
+    CacheTags.EXERCISES,
     CacheTags.QUESTIONS,
-    CacheTags.ASSESSMENTS,
+    CacheTags.EXERCISE_ATTEMPTS,
     CacheTags.EVALUATIONS,
     CacheTags.CANDIDATES,
     CacheTags.APPLICATION_PHASES,
     CacheTags.PHASE_SESSIONS,
     CacheTags.SESSION_FEEDBACKS,
   ],
-  quiz: [CacheTags.ASSESSMENTS, CacheTags.EVALUATIONS],
+  exercise: [CacheTags.EXERCISE_ATTEMPTS, CacheTags.EVALUATIONS],
   candidate: [
-    CacheTags.ASSESSMENTS,
+    CacheTags.EXERCISE_ATTEMPTS,
     CacheTags.EVALUATIONS,
     CacheTags.APPLICATION_PHASES,
     CacheTags.PHASE_SESSIONS,
     CacheTags.SESSION_FEEDBACKS,
   ],
-  assessment: [CacheTags.EVALUATIONS],
-  phaseSession: [CacheTags.ASSESSMENTS, CacheTags.SESSION_FEEDBACKS],
+  exerciseAttempt: [CacheTags.EVALUATIONS],
+  phaseSession: [
+    CacheTags.EXERCISE_ATTEMPTS,
+    CacheTags.EVALUATIONS,
+    CacheTags.SESSION_FEEDBACKS,
+  ],
   positionPhase: [
+    CacheTags.PHASE_PREPARATIONS,
     CacheTags.APPLICATION_PHASES,
     CacheTags.PHASE_SESSIONS,
     CacheTags.SESSION_FEEDBACKS,
-    CacheTags.ASSESSMENTS,
-    CacheTags.QUIZZES,
+    CacheTags.EXERCISE_ATTEMPTS,
+    CacheTags.EVALUATIONS,
+    CacheTags.EXERCISES,
     CacheTags.QUESTIONS,
   ],
 } as const;
@@ -126,61 +132,61 @@ function expireTags(tags: readonly string[]) {
 }
 
 // ============================================================================
-// Quiz Cache Invalidation
+// Exercise Cache Invalidation
 // ============================================================================
 
 /**
- * Invalidate quiz cache after create/update/delete operations
+ * Invalidate exercise cache after create/update/delete operations
  */
-export function invalidateQuizCache(options?: {
-  quizId?: string;
+export function invalidateExerciseCache(options?: {
+  exerciseId?: string;
   positionId?: string;
-  /** Quiz was deleted: also expire cascaded assessments/evaluations */
+  /** Exercise was deleted: also expire cascaded exercise attempts/evaluations */
   deleted?: boolean;
 }) {
-  updateTag(CacheTags.QUIZZES);
+  updateTag(CacheTags.EXERCISES);
   updateTag(CacheTags.QUESTIONS);
 
   if (options?.deleted) {
-    expireTags(CASCADE_ON_DELETE.quiz);
+    expireTags(CASCADE_ON_DELETE.exercise);
   }
 
-  if (options?.quizId) {
-    updateTag(entityTag.quiz(options.quizId));
-    revalidatePath(`/dashboard/quizzes/${options.quizId}`);
-    revalidatePath(`/dashboard/quizzes/${options.quizId}/edit`);
+  if (options?.exerciseId) {
+    updateTag(entityTag.exercise(options.exerciseId));
+    revalidatePath(`/dashboard/exercises/${options.exerciseId}`);
+    revalidatePath(`/dashboard/exercises/${options.exerciseId}/edit`);
   }
 
   if (options?.positionId) {
     updateTag(entityTag.position(options.positionId));
   }
 
-  // Always revalidate quiz listing
-  revalidatePath("/dashboard/quizzes");
+  // Always revalidate exercise listing
+  revalidatePath("/dashboard/exercises");
 }
 
 /**
- * Same tags and paths as invalidateQuizCache, from Route Handlers (MCP tools
+ * Same tags and paths as invalidateExerciseCache, from Route Handlers (MCP tools
  * included): revalidateTag with { expire: 0 } instead of updateTag.
  */
-export function invalidateQuizCacheInRouteHandler(options: {
-  quizId?: string;
+export function invalidateExerciseCacheInRouteHandler(options: {
+  exerciseId?: string;
   positionId?: string;
 }) {
-  revalidateTag(CacheTags.QUIZZES, { expire: 0 });
+  revalidateTag(CacheTags.EXERCISES, { expire: 0 });
   revalidateTag(CacheTags.QUESTIONS, { expire: 0 });
 
-  if (options.quizId) {
-    revalidateTag(entityTag.quiz(options.quizId), { expire: 0 });
-    revalidatePath(`/dashboard/quizzes/${options.quizId}`);
-    revalidatePath(`/dashboard/quizzes/${options.quizId}/edit`);
+  if (options.exerciseId) {
+    revalidateTag(entityTag.exercise(options.exerciseId), { expire: 0 });
+    revalidatePath(`/dashboard/exercises/${options.exerciseId}`);
+    revalidatePath(`/dashboard/exercises/${options.exerciseId}/edit`);
   }
 
   if (options.positionId) {
     revalidateTag(entityTag.position(options.positionId), { expire: 0 });
   }
 
-  revalidatePath("/dashboard/quizzes");
+  revalidatePath("/dashboard/exercises");
 }
 
 // ============================================================================
@@ -192,7 +198,7 @@ export function invalidateQuizCacheInRouteHandler(options: {
  */
 export function invalidateQuestionCache(options?: {
   questionId?: string;
-  quizId?: string;
+  exerciseId?: string;
 }) {
   updateTag(CacheTags.QUESTIONS);
 
@@ -200,16 +206,16 @@ export function invalidateQuestionCache(options?: {
     updateTag(entityTag.question(options.questionId));
   }
 
-  if (options?.quizId) {
-    updateTag(CacheTags.QUIZZES);
-    updateTag(entityTag.quiz(options.quizId));
+  if (options?.exerciseId) {
+    updateTag(CacheTags.EXERCISES);
+    updateTag(entityTag.exercise(options.exerciseId));
   }
 }
 
 /** Same tags as invalidateQuestionCache, from Route Handlers (MCP tools included). */
 export function invalidateQuestionCacheInRouteHandler(options: {
   questionId?: string;
-  quizId?: string;
+  exerciseId?: string;
 }) {
   revalidateTag(CacheTags.QUESTIONS, { expire: 0 });
 
@@ -217,9 +223,9 @@ export function invalidateQuestionCacheInRouteHandler(options: {
     revalidateTag(entityTag.question(options.questionId), { expire: 0 });
   }
 
-  if (options.quizId) {
-    revalidateTag(CacheTags.QUIZZES, { expire: 0 });
-    revalidateTag(entityTag.quiz(options.quizId), { expire: 0 });
+  if (options.exerciseId) {
+    revalidateTag(CacheTags.EXERCISES, { expire: 0 });
+    revalidateTag(entityTag.exercise(options.exerciseId), { expire: 0 });
   }
 }
 
@@ -233,7 +239,7 @@ export function invalidateQuestionCacheInRouteHandler(options: {
 export function invalidatePositionCache(
   positionId?: string,
   options?: {
-    /** Position was deleted: also expire cascaded quizzes/assessments/etc. */
+    /** Position was deleted: also expire cascaded exercises/exercise attempts/etc. */
     deleted?: boolean;
   },
 ) {
@@ -276,13 +282,13 @@ export function invalidatePositionCacheInRouteHandler(positionId?: string) {
  * Invalidate the phases of a position after a phase is added, edited,
  * reordered or deleted. The preparation entries of the phase are always
  * expired: any phase change can make them stale. Deleting a phase also
- * expires its tests and questions. Use this in Server Actions only.
+ * expires its exercises and questions. Use this in Server Actions only.
  */
 export function invalidatePositionPhaseCache(
   positionId: string,
   phaseId?: string,
   options?: {
-    /** Phase was deleted: also expire its tests and questions */
+    /** Phase was deleted: also expire its exercises and questions */
     deleted?: boolean;
   },
 ) {
@@ -304,7 +310,7 @@ export function invalidatePositionPhaseCache(
 }
 
 /**
- * Invalidate the preparation of a phase after a preparation save or a test
+ * Invalidate the preparation of a phase after a preparation save or an exercise
  * save of the phase. Use this in Server Actions only.
  */
 export function invalidatePhasePreparationCache(
@@ -312,7 +318,7 @@ export function invalidatePhasePreparationCache(
   phaseId: string,
 ) {
   updateTag(CacheTags.PHASE_PREPARATIONS);
-  updateTag(CacheTags.QUIZZES);
+  updateTag(CacheTags.EXERCISES);
   updateTag(CacheTags.USERS);
   // The phase list of the position shows whether the phase is prepared
   updateTag(CacheTags.POSITION_PHASES);
@@ -333,7 +339,7 @@ export function invalidatePhasePreparationCacheInRouteHandler(
   phaseId: string,
 ) {
   revalidateTag(CacheTags.PHASE_PREPARATIONS, { expire: 0 });
-  revalidateTag(CacheTags.QUIZZES, { expire: 0 });
+  revalidateTag(CacheTags.EXERCISES, { expire: 0 });
   revalidateTag(CacheTags.USERS, { expire: 0 });
   revalidateTag(CacheTags.POSITION_PHASES, { expire: 0 });
   revalidateTag(entityTag.positionPhase(phaseId), { expire: 0 });
@@ -420,7 +426,7 @@ export function invalidateApplicationPhaseCacheInRouteHandler(options: {
 /**
  * Invalidate the sessions of an application phase after scheduling,
  * rescheduling, starting, ending, cancelling or a no-show. A deleted session
- * also expires the assessments and feedbacks removed by cascade. Use this in
+ * also expires the exercise attempts and feedbacks removed by cascade. Use this in
  * Server Actions only.
  */
 export function invalidateSessionCache(options: {
@@ -522,7 +528,7 @@ export function invalidateCandidateCache(options?: {
   positionIds?: string[];
   applicationId?: string;
   applicationIds?: string[];
-  /** Candidate was deleted: also expire cascaded assessments, evaluations and interviews */
+  /** Candidate was deleted: also expire cascaded exercise attempts, evaluations and sessions */
   deleted?: boolean;
 }) {
   updateTag(CacheTags.CANDIDATES);
@@ -584,32 +590,32 @@ export function invalidateCandidateCacheInRouteHandler(options?: {
 }
 
 // ============================================================================
-// Assessment Cache Invalidation
+// Exercise Attempt Cache Invalidation
 // ============================================================================
 
 /**
- * Invalidate assessment cache after create/update/delete operations
+ * Invalidate exercise attempt cache after create/update/delete operations
  * Use this in Server Actions only.
  */
-export function invalidateAssessmentCache(options?: {
-  assessmentId?: string;
-  quizId?: string;
+export function invalidateExerciseAttemptCache(options?: {
+  exerciseAttemptId?: string;
+  exerciseId?: string;
   sessionId?: string;
-  /** Assessment(s) deleted: also expire cascaded evaluations */
+  /** Exercise attempt(s) deleted: also expire cascaded evaluations */
   deleted?: boolean;
 }) {
-  updateTag(CacheTags.ASSESSMENTS);
+  updateTag(CacheTags.EXERCISE_ATTEMPTS);
 
   if (options?.deleted) {
-    expireTags(CASCADE_ON_DELETE.assessment);
+    expireTags(CASCADE_ON_DELETE.exerciseAttempt);
   }
 
-  if (options?.assessmentId) {
-    updateTag(entityTag.assessment(options.assessmentId));
+  if (options?.exerciseAttemptId) {
+    updateTag(entityTag.exerciseAttempt(options.exerciseAttemptId));
   }
 
-  if (options?.quizId) {
-    revalidatePath(`/dashboard/quizzes/${options.quizId}`);
+  if (options?.exerciseId) {
+    revalidatePath(`/dashboard/exercises/${options.exerciseId}`);
   }
 
   if (options?.sessionId) {
@@ -629,7 +635,7 @@ export function invalidateAssessmentCache(options?: {
  */
 export function invalidateEvaluationCache(options?: {
   evaluationId?: string;
-  assessmentId?: string;
+  exerciseAttemptId?: string;
   candidateId?: string;
 }) {
   updateTag(CacheTags.EVALUATIONS);
@@ -638,8 +644,8 @@ export function invalidateEvaluationCache(options?: {
     updateTag(entityTag.evaluation(options.evaluationId));
   }
 
-  if (options?.assessmentId) {
-    updateTag(entityTag.evaluationAssessment(options.assessmentId));
+  if (options?.exerciseAttemptId) {
+    updateTag(entityTag.evaluationExerciseAttempt(options.exerciseAttemptId));
   }
 
   if (options?.candidateId) {
@@ -656,7 +662,7 @@ export function invalidateEvaluationCache(options?: {
  */
 export function invalidateEvaluationCacheInRouteHandler(options?: {
   evaluationId?: string;
-  assessmentId?: string;
+  exerciseAttemptId?: string;
   candidateId?: string;
 }) {
   revalidateTag(CacheTags.EVALUATIONS, { expire: 0 });
@@ -665,8 +671,8 @@ export function invalidateEvaluationCacheInRouteHandler(options?: {
     revalidateTag(entityTag.evaluation(options.evaluationId), { expire: 0 });
   }
 
-  if (options?.assessmentId) {
-    revalidateTag(entityTag.evaluationAssessment(options.assessmentId), {
+  if (options?.exerciseAttemptId) {
+    revalidateTag(entityTag.evaluationExerciseAttempt(options.exerciseAttemptId), {
       expire: 0,
     });
   }

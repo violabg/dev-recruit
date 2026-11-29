@@ -29,7 +29,7 @@ export type QuestionWithMetadata = {
 };
 
 /**
- * Favorite questions, most recent first. Cached: the quiz editor receives the
+ * Favorite questions, most recent first. Cached: the exercise editor receives the
  * promise from the server render and a favorite toggle expires QUESTIONS.
  */
 export const getFavoriteQuestions = cache(
@@ -56,13 +56,13 @@ export type AdminQuestionListItem = {
   type: QuestionType;
   question: string;
   isFavorite: boolean;
-  quizCount: number;
+  exerciseCount: number;
   createdAt: Date;
 };
 
 /**
  * Paginated questions, searched by their text: the admin question list.
- * Tagged questions and tests: a test that drops or links a question expires
+ * Tagged questions and exercises: an exercise that drops or links a question expires
  * both.
  */
 export async function getQuestionsPage(
@@ -77,7 +77,7 @@ export async function getQuestionsPage(
 }> {
   "use cache";
   cacheLife("hours");
-  cacheTag(CacheTags.QUESTIONS, CacheTags.QUIZZES);
+  cacheTag(CacheTags.QUESTIONS, CacheTags.EXERCISES);
 
   const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params;
   const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
@@ -101,7 +101,7 @@ export async function getQuestionsPage(
         question: true,
         isFavorite: true,
         createdAt: true,
-        _count: { select: { quizQuestions: true } },
+        _count: { select: { exerciseQuestions: true } },
       },
     }),
     prisma.question.count({ where }),
@@ -116,7 +116,7 @@ export async function getQuestionsPage(
       type: row.type as QuestionType,
       question: row.question,
       isFavorite: row.isFavorite,
-      quizCount: row._count.quizQuestions,
+      exerciseCount: row._count.exerciseQuestions,
       createdAt: row.createdAt,
     })),
     totalCount,
@@ -143,7 +143,7 @@ type QuestionRowForEditor = {
 };
 
 /**
- * Database row → question of the test editor: `dbId` is the row id and null
+ * Database row → question of the exercise editor: `dbId` is the row id and null
  * strings are absent values.
  */
 function toFlexibleQuestion(row: QuestionRowForEditor): FlexibleQuestion {
@@ -164,21 +164,21 @@ function toFlexibleQuestion(row: QuestionRowForEditor): FlexibleQuestion {
 }
 
 /**
- * One question with the tests that contain it, or null when missing.
- * Tagged questions and tests: invalidated by their change helpers.
+ * One question with the exercises that contain it, or null when missing.
+ * Tagged questions and exercises: invalidated by their change helpers.
  */
 export async function getQuestionAdminDetail(
   id: string,
 ): Promise<
   | (AdminQuestionListItem & {
-      quizzes: { id: string; title: string }[];
+      exercises: { id: string; title: string }[];
       data: FlexibleQuestion;
     })
   | null
 > {
   "use cache";
   cacheLife("hours");
-  cacheTag(CacheTags.QUESTIONS, CacheTags.QUIZZES, entityTag.question(id));
+  cacheTag(CacheTags.QUESTIONS, CacheTags.EXERCISES, entityTag.question(id));
 
   const row = await prisma.question.findUnique({
     where: { id },
@@ -196,8 +196,8 @@ export async function getQuestionAdminDetail(
       language: true,
       isFavorite: true,
       createdAt: true,
-      quizQuestions: {
-        select: { quiz: { select: { id: true, title: true } } },
+      exerciseQuestions: {
+        select: { exercise: { select: { id: true, title: true } } },
       },
     },
   });
@@ -209,9 +209,9 @@ export async function getQuestionAdminDetail(
     type: row.type as QuestionType,
     question: row.question,
     isFavorite: row.isFavorite,
-    quizCount: row.quizQuestions.length,
+    exerciseCount: row.exerciseQuestions.length,
     createdAt: row.createdAt,
-    quizzes: row.quizQuestions.map((link) => link.quiz),
+    exercises: row.exerciseQuestions.map((link) => link.exercise),
     data: toFlexibleQuestion(row),
   };
 }

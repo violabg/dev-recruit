@@ -29,7 +29,6 @@ import {
   triageApplication,
   updateApplicationPracticalInfo,
 } from "@/lib/services/applications";
-import { MAX_CANDIDATE_POSITIONS } from "@/lib/utils/candidate-picker";
 
 type Tx = typeof prismaMock;
 const asTx = (tx: Tx) => tx as never;
@@ -306,28 +305,6 @@ describe("addApplicationToPosition", () => {
     ).rejects.toThrow("Posizione non disponibile");
   });
 
-  it("refuses beyond the open application limit", async () => {
-    prismaMock.application.findUnique
-      .mockResolvedValueOnce({
-        id: "app-1",
-        candidateId: "cand-1",
-        positionId: "pos-1",
-        stage: "rejected",
-      })
-      .mockResolvedValueOnce(null);
-    prismaMock.position.findUnique.mockResolvedValue({
-      id: "pos-2",
-      status: "open",
-    });
-    prismaMock.application.count.mockResolvedValue(MAX_CANDIDATE_POSITIONS);
-    await expect(
-      addApplicationToPosition(actor, {
-        applicationId: "app-1",
-        positionId: "pos-2",
-      }),
-    ).rejects.toThrow("Il candidato ha già 10 candidature aperte");
-  });
-
   it("creates a new application in triage", async () => {
     prismaMock.application.findUnique
       .mockResolvedValueOnce({
@@ -397,20 +374,25 @@ describe("addCandidatesToPosition", () => {
     expect(prismaMock.application.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a candidate with ten open applications", async () => {
+  it("adds a candidate who already has many open applications", async () => {
     prismaMock.position.findUnique.mockResolvedValue({ id: "pos-1" });
     prismaMock.candidate.findMany.mockResolvedValue([
       {
         id: "c1",
-        applications: Array.from({ length: MAX_CANDIDATE_POSITIONS }, (_, i) => ({
+        applications: Array.from({ length: 12 }, (_, i) => ({
           positionId: `other-${i}`,
           stage: "in_phases",
         })),
       },
     ]);
-    await expect(
-      addCandidatesToPosition(tx(), { positionId: "pos-1", candidateIds: ["c1"] }),
-    ).rejects.toThrow("Il candidato ha già 10 candidature aperte");
+    prismaMock.application.create.mockResolvedValue({ id: "new-app" });
+
+    const result = await addCandidatesToPosition(tx(), {
+      positionId: "pos-1",
+      candidateIds: ["c1"],
+    });
+
+    expect(result.created).toHaveLength(1);
   });
 
   it("creates one application per candidate", async () => {

@@ -112,4 +112,25 @@ describe("buildApplicationFlowWidget", () => {
     ]);
     expect(widget.decisionUrl).toBeNull();
   });
+
+  it("never sends the stage to an interviewer", () => {
+    const widget = buildApplicationFlowWidget(detail, "interviewer", "me");
+    expect("stage" in widget).toBe(false);
+    expect("stageSince" in widget).toBe(false);
+    const closed = buildApplicationFlowWidget(
+      { ...(detail as object), stage: "rejected" } as never,
+      "interviewer",
+      "me",
+    );
+    expect("stage" in closed).toBe(false);
+    expect(closed.track.length).toBeGreaterThan(0);
+  });
+
+  it("sends the stage to the responsible and the administrator", () => {
+    for (const actor of ["owner", "admin"] as const) {
+      const widget = buildApplicationFlowWidget(detail, actor, "u1");
+      expect(widget.stage).toBeDefined();
+      expect(widget.stageSince).toBeDefined();
+    }
+  });
 });

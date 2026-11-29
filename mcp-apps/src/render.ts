@@ -293,11 +293,13 @@ function applicationFlow(model: ApplicationFlowWidget, actions: WidgetActions) {
     band(
       "Candidatura",
       model.candidateName,
-      badge(model.stage),
+      model.stage && badge(model.stage),
       h(
         "p",
         { class: "band-meta" },
-        `${model.positionTitle} · in fase dal ${model.stageSince} · responsabile ${model.owner}`,
+        model.stageSince
+          ? `${model.positionTitle} · in fase dal ${model.stageSince} · responsabile ${model.owner}`
+          : `${model.positionTitle} · responsabile ${model.owner}`,
       ),
       model.doNotContact &&
         h("p", { class: "alert", attrs: { role: "note" } }, "Candidato da non contattare"),

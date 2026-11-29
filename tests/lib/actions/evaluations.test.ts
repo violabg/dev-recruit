@@ -7,11 +7,11 @@ const prismaMock = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 
 const services = vi.hoisted(() => ({
-  evaluateAssessmentAnswer: vi.fn(),
-  completeAssessmentEvaluation: vi.fn(),
+  evaluateExerciseAttemptAnswer: vi.fn(),
+  completeExerciseAttemptEvaluation: vi.fn(),
   recalculateAnswerEvaluations: vi.fn(),
 }));
-vi.mock("@/lib/services/assessment-evaluation", () => services);
+vi.mock("@/lib/services/exercise-attempt-evaluation", () => services);
 
 const cache = vi.hoisted(() => ({
   invalidateEvaluationCache: vi.fn(),
@@ -20,8 +20,8 @@ const cache = vi.hoisted(() => ({
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
 import {
-  completeAssessmentEvaluationAction,
-  evaluateAssessmentAnswerAction,
+  completeExerciseAttemptEvaluationAction,
+  evaluateExerciseAttemptAnswerAction,
   recalculateAnswerEvaluationsAction,
   syncResumeEvaluationAction,
 } from "@/lib/actions/evaluations";
@@ -33,67 +33,67 @@ beforeEach(() => {
   vi.mocked(requireUser).mockResolvedValue({ id: "user-1" } as never);
 });
 
-describe("evaluateAssessmentAnswerAction", () => {
+describe("evaluateExerciseAttemptAnswerAction", () => {
   it("returns the score of one answer", async () => {
-    services.evaluateAssessmentAnswer.mockResolvedValue({
+    services.evaluateExerciseAttemptAnswer.mockResolvedValue({
       score: 8,
       strengths: [],
       weaknesses: [],
     });
 
-    const result = await evaluateAssessmentAnswerAction("ass-1", "q1");
+    const result = await evaluateExerciseAttemptAnswerAction("ass-1", "q1");
 
     expect(result).toEqual({
       success: true,
       evaluation: { score: 8, strengths: [], weaknesses: [] },
     });
-    expect(services.evaluateAssessmentAnswer).toHaveBeenCalledWith("ass-1", "q1");
+    expect(services.evaluateExerciseAttemptAnswer).toHaveBeenCalledWith("ass-1", "q1");
   });
 
   it("returns the refusal of the service", async () => {
-    services.evaluateAssessmentAnswer.mockRejectedValue(
+    services.evaluateExerciseAttemptAnswer.mockRejectedValue(
       new UserError("Risposta non trovata"),
     );
-    expect(await evaluateAssessmentAnswerAction("ass-1", "q1")).toEqual({
+    expect(await evaluateExerciseAttemptAnswerAction("ass-1", "q1")).toEqual({
       success: false,
       error: "Risposta non trovata",
     });
   });
 
   it("refuses an empty id before the service", async () => {
-    const result = await evaluateAssessmentAnswerAction("", "q1");
+    const result = await evaluateExerciseAttemptAnswerAction("", "q1");
     expect(result.success).toBe(false);
-    expect(services.evaluateAssessmentAnswer).not.toHaveBeenCalled();
+    expect(services.evaluateExerciseAttemptAnswer).not.toHaveBeenCalled();
   });
 });
 
-describe("completeAssessmentEvaluationAction", () => {
+describe("completeExerciseAttemptEvaluationAction", () => {
   it("completes the evaluation and expires its cache", async () => {
-    services.completeAssessmentEvaluation.mockResolvedValue({
+    services.completeExerciseAttemptEvaluation.mockResolvedValue({
       evaluationId: "eval-1",
-      quizScore: 80,
+      exerciseScore: 80,
     });
 
-    const result = await completeAssessmentEvaluationAction({
-      assessmentId: "ass-1",
+    const result = await completeExerciseAttemptEvaluationAction({
+      exerciseAttemptId: "ass-1",
       questionEvaluations: {},
     });
 
     expect(result).toEqual({
       success: true,
       evaluationId: "eval-1",
-      quizScore: 80,
+      exerciseScore: 80,
     });
     expect(cache.invalidateEvaluationCache).toHaveBeenCalledWith({
       evaluationId: "eval-1",
-      assessmentId: "ass-1",
+      exerciseAttemptId: "ass-1",
     });
   });
 
   it("refuses invalid input", async () => {
-    const result = await completeAssessmentEvaluationAction({});
+    const result = await completeExerciseAttemptEvaluationAction({});
     expect(result.success).toBe(false);
-    expect(services.completeAssessmentEvaluation).not.toHaveBeenCalled();
+    expect(services.completeExerciseAttemptEvaluation).not.toHaveBeenCalled();
   });
 });
 
@@ -154,14 +154,14 @@ describe("recalculateAnswerEvaluationsAction", () => {
     });
 
     const result = await recalculateAnswerEvaluationsAction({
-      assessmentId: "ass-1",
+      exerciseAttemptId: "ass-1",
       questionEvaluations: {},
     });
 
     expect(result).toEqual({ success: true, evaluationId: "eval-1" });
     expect(cache.invalidateEvaluationCache).toHaveBeenCalledWith({
       evaluationId: "eval-1",
-      assessmentId: "ass-1",
+      exerciseAttemptId: "ass-1",
     });
   });
 });

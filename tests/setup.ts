@@ -24,7 +24,7 @@ vi.mock("next/headers", () => ({
 
 // Mock Prisma client
 const mockPrisma = {
-  quiz: {
+  exercise: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
     findFirst: vi.fn(),
@@ -46,7 +46,7 @@ const mockPrisma = {
     count: vi.fn(),
     groupBy: vi.fn(),
   },
-  quizQuestion: {
+  exerciseQuestion: {
     findMany: vi.fn(),
     create: vi.fn(),
     createMany: vi.fn(),
@@ -81,7 +81,7 @@ const mockPrisma = {
     delete: vi.fn(),
     count: vi.fn(),
   },
-  assessment: {
+  exerciseAttempt: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
     findFirst: vi.fn(),

@@ -12,16 +12,25 @@ export function ConcettoSection() {
   return (
     <GuideSection meta={meta}>
       <GuideText>
-        L&apos;applicazione trasforma una <strong>posizione aperta</strong> in
-        una <strong>decisione di assunzione</strong>, raccogliendo prove su una{" "}
-        <strong>candidatura</strong>: CV, test, colloqui e feedback degli
-        intervistatori. Ogni schermata dice qual è il prossimo passo.
+        L&apos;applicazione porta una <strong>posizione aperta</strong> a una{" "}
+        <strong>decisione di assunzione</strong> attraverso un{" "}
+        <strong>percorso a fasi</strong>: per ogni candidatura c&apos;è un
+        triage, poi una sessione dal vivo per ogni fase, i riscontri di chi ha
+        condotto la sessione e, alla fine di ogni fase, la scelta del
+        responsabile di andare avanti o fermarsi. Ogni schermata dice qual è il
+        prossimo passo.
       </GuideText>
 
       <GuideFlow
         title="Dalla posizione all'esito"
         stages={[
-          [{ title: "Posizione", detail: "cosa conta e quanto pesa", tone: "entity" }],
+          [
+            {
+              title: "Posizione",
+              detail: "percorso di fasi, preparazione di ogni fase",
+              tone: "entity",
+            },
+          ],
           [
             {
               title: "Candidatura",
@@ -29,16 +38,25 @@ export function ConcettoSection() {
               tone: "entity",
             },
           ],
+          [{ title: "Triage", detail: "in selezione o scartato", tone: "step" }],
           [
-            { title: "CV", detail: "valutazione per criterio", tone: "step" },
-            { title: "Test", detail: "punteggio per risposta", tone: "step" },
-            { title: "Colloqui", detail: "preparazione, live, feedback", tone: "step" },
+            {
+              title: "Fasi",
+              detail: "sessione, riscontri, avanti o stop",
+              tone: "step",
+            },
           ],
-          [{ title: "Decisione", detail: "matrice criteri × fonti", tone: "entity" }],
+          [
+            {
+              title: "Decisione finale",
+              detail: "dopo l'ultima fase",
+              tone: "entity",
+            },
+          ],
           [
             {
               title: "Esito",
-              detail: "Offerta · Assunto · Scartato",
+              detail: "Assunto · Ingaggiato · Scartato",
               tone: "outcome",
             },
           ],
@@ -50,20 +68,45 @@ export function ConcettoSection() {
         rows={[
           [
             <strong key="p">Posizione</strong>,
-            "L'offerta di lavoro: dettagli, criteri, test, tracce del colloquio",
+            "L'offerta di lavoro: dettagli, percorso di fasi e preparazione di ogni fase",
             <code key="ph">/dashboard/positions</code>,
           ],
           [
             <strong key="c">Candidatura</strong>,
-            "Il percorso di una persona per una posizione: fase, prove, responsabile",
-            <code key="ch">/dashboard/applications</code>,
+            "Il percorso di una persona per una posizione: triage, fasi, decisione finale",
+            <span key="ch">
+              dalla posizione (tab Candidati) o da <code>/dashboard/candidates</code>
+            </span>,
+          ],
+          [
+            <strong key="e">Esercizio</strong>,
+            "Le domande che il candidato svolge online durante la sessione di una fase",
+            <code key="eh">/dashboard/exercises</code>,
+          ],
+        ]}
+      />
+
+      <GuideTable
+        head={["Chi", "Cosa fa nel flusso"]}
+        rows={[
+          [
+            <strong key="r">Responsabile della posizione</strong>,
+            "Crea la posizione, prepara le fasi, fa il triage, pianifica le sessioni, legge i riscontri, decide avanti o stop e registra la decisione finale",
+          ],
+          [
+            <strong key="i">Intervistatore</strong>,
+            "Conduce la sessione di una fase, da solo o con altri, e scrive i propri riscontri. Non decide",
+          ],
+          [
+            <strong key="k">Candidato</strong>,
+            "Si candida dal modulo pubblico; durante la sessione apre il link dell'esercizio, se la fase ne ha uno",
           ],
         ]}
       />
 
       <GuideText>
         La stessa persona può avere <strong>più candidature</strong>, una per
-        posizione, con fasi diverse.
+        posizione, ognuna con il suo percorso.
       </GuideText>
     </GuideSection>
   );

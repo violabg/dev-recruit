@@ -1,12 +1,12 @@
 /**
- * AI Quiz Service - Core
+ * AI Exercise Service - Core
  *
- * Quiz and question generation. Model choice, retry, timeout and fallback
+ * Exercise and question generation. Model choice, retry, timeout and fallback
  * live in ./generate; this module only supplies prompts and schemas.
  */
 
 import {
-  aiQuizGenerationSchema,
+  aiExerciseGenerationSchema,
   convertToStrictQuestions,
   FlexibleQuestion,
   Question,
@@ -15,11 +15,11 @@ import {
 } from "../../schemas";
 import { aiLogger } from "../logger";
 import { generateStructured } from "./generate";
-import { questionOutputSchema, quizOutputSchema } from "./question-output";
+import { questionOutputSchema, exerciseOutputSchema } from "./question-output";
 import {
   buildQuestionPrompts,
-  buildQuizPrompt,
-  buildQuizSystemPrompt,
+  buildExercisePrompt,
+  buildExerciseSystemPrompt,
 } from "./prompts";
 import {
   AIErrorCode,
@@ -27,7 +27,7 @@ import {
   AIGenerationError,
   DEFAULT_CONFIG,
   GenerateQuestionParams,
-  GenerateQuizParams,
+  GenerateExerciseParams,
 } from "./types";
 
 /**
@@ -64,16 +64,16 @@ export function shuffleOptions<
 }
 
 /**
- * Rounds of quiz generation: the first request plus the top-ups of a short
- * answer. The model may stop before the requested count (see `generateQuiz`).
+ * Rounds of exercise generation: the first request plus the top-ups of a short
+ * answer. The model may stop before the requested count (see `generateExercise`).
  */
-const MAX_QUIZ_ROUNDS = 3;
+const MAX_EXERCISE_ROUNDS = 3;
 
 /**
- * Completion budget of one quiz generation: reasoning tokens plus the
- * longest quiz (20 questions with code snippets).
+ * Completion budget of one exercise generation: reasoning tokens plus the
+ * longest exercise (20 questions with code snippets).
  */
-const QUIZ_MAX_OUTPUT_TOKENS = 16000;
+const EXERCISE_MAX_OUTPUT_TOKENS = 16000;
 
 /** Completion budget of one question: reasoning plus the longest question. */
 const QUESTION_MAX_OUTPUT_TOKENS = 4000;
@@ -81,15 +81,15 @@ const QUESTION_MAX_OUTPUT_TOKENS = 4000;
 /** Comparison key of a question text, to spot repeated questions. */
 const questionKey = (text: string) => text.trim().toLowerCase();
 
-export class AIQuizService {
+export class AIExerciseService {
   private config: AIGenerationConfig;
 
   constructor(config: Partial<AIGenerationConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
   }
 
-  async generateQuiz(
-    params: GenerateQuizParams,
+  async generateExercise(
+    params: GenerateExerciseParams,
   ): Promise<{ questions: Question[] }> {
     const types = [
       params.includeMultipleChoice && "multiple_choice",
@@ -105,11 +105,11 @@ export class AIQuizService {
     // of output tokens, or it stops early): ask again for the missing ones,
     // listing what was already generated so the new questions cover
     // different concepts.
-    for (let round = 0; round < MAX_QUIZ_ROUNDS; round++) {
+    for (let round = 0; round < MAX_EXERCISE_ROUNDS; round++) {
       const missing = params.questionCount - questions.length;
       if (missing <= 0) break;
 
-      const request: GenerateQuizParams = {
+      const request: GenerateExerciseParams = {
         ...params,
         questionCount: missing,
         previousQuestions: [
@@ -119,14 +119,14 @@ export class AIQuizService {
       };
 
       const output = await generateStructured({
-        task: "quiz_generation",
-        schema: aiQuizGenerationSchema,
-        outputSchema: quizOutputSchema(types),
-        system: buildQuizSystemPrompt(),
-        prompt: buildQuizPrompt(request),
+        task: "exercise_generation",
+        schema: aiExerciseGenerationSchema,
+        outputSchema: exerciseOutputSchema(types),
+        system: buildExerciseSystemPrompt(),
+        prompt: buildExercisePrompt(request),
         specificModel: params.specificModel,
         temperature: 0.7,
-        maxOutputTokens: QUIZ_MAX_OUTPUT_TOKENS,
+        maxOutputTokens: EXERCISE_MAX_OUTPUT_TOKENS,
         config: this.config,
       });
 
@@ -142,7 +142,7 @@ export class AIQuizService {
         shuffleOptions(question),
       );
 
-      // Repeated questions do not bring the quiz closer to the count: a
+      // Repeated questions do not bring the exercise closer to the count: a
       // round that adds none is the last one.
       const added = generated.filter(({ question }) => {
         const key = questionKey(question);
@@ -155,7 +155,7 @@ export class AIQuizService {
     }
 
     if (questions.length < params.questionCount) {
-      aiLogger.warn("Quiz generated with fewer questions than requested", {
+      aiLogger.warn("Exercise generated with fewer questions than requested", {
         requested: params.questionCount,
         generated: questions.length,
       });
@@ -196,4 +196,4 @@ export class AIQuizService {
 }
 
 // Export a singleton instance for use throughout the application
-export const aiQuizService = new AIQuizService();
+export const aiExerciseService = new AIExerciseService();

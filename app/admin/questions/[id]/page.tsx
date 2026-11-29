@@ -6,7 +6,7 @@ import { adminDeleteQuestionAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getQuestionAdminDetail } from "@/lib/data/questions";
 import { sectionTrail } from "@/lib/utils/breadcrumbs";
-import { getQuestionTypeLabel } from "@/lib/utils/quiz-form-utils";
+import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,7 +25,7 @@ function Field({ label, value }: { label: string; value: string }) {
 
 /**
  * Administrators only: a read-only view of a question and the links to the
- * tests that contain it. Question content is edited only by the test editor.
+ * exercises that contain it. Question content is edited only by the exercise editor.
  */
 async function QuestionContent({ params }: QuestionPageProps) {
   const { id } = await params;
@@ -45,7 +45,7 @@ async function QuestionContent({ params }: QuestionPageProps) {
         title={question.question.length > 80
           ? `${question.question.slice(0, 80)}…`
           : question.question}
-        description={`${getQuestionTypeLabel(question.type)} · ${question.quizCount} test`}
+        description={`${getQuestionTypeLabel(question.type)} · ${question.exerciseCount} ${question.exerciseCount === 1 ? "esercizio" : "esercizi"}`}
         breadcrumbs={sectionTrail(SECTIONS.adminQuestions, {
           label: question.question.length > 80
             ? `${question.question.slice(0, 80)}…`
@@ -55,7 +55,7 @@ async function QuestionContent({ params }: QuestionPageProps) {
           <DeleteWithConfirm
             deleteAction={adminDeleteQuestionAction.bind(null, question.id)}
             title="Elimina la domanda?"
-            description="La domanda esce da ogni test che la contiene."
+            description="La domanda esce da ogni esercizio che la contiene."
             label="Elimina domanda"
             successMessage="Domanda eliminata"
             variant="outline"
@@ -105,23 +105,23 @@ async function QuestionContent({ params }: QuestionPageProps) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-semibold text-heading text-base">Test</h2>
-        {question.quizzes.length === 0 ? (
+        <h2 className="font-semibold text-heading text-base">Esercizi</h2>
+        {question.exercises.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            La domanda non è in nessun test
+            La domanda non è in nessun esercizio
           </p>
         ) : (
           <ul className="flex flex-wrap gap-2">
-            {question.quizzes.map((quiz) => (
-              <li key={quiz.id}>
+            {question.exercises.map((exercise) => (
+              <li key={exercise.id}>
                 <Link
-                  href={`/dashboard/quizzes/${quiz.id}/edit` as never}
+                  href={`/dashboard/exercises/${exercise.id}/edit` as never}
                   className={buttonVariants({
                     variant: "outline",
                     size: "sm",
                   })}
                 >
-                  Modifica nel test {quiz.title}
+                  Modifica nell&apos;esercizio {exercise.title}
                 </Link>
               </li>
             ))}

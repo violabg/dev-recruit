@@ -2,14 +2,14 @@
 
 import { DictationButton } from "@/components/sessions/dictation-button";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
-import { TEST_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
+import { EXERCISE_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  completeAssessmentEvaluationAction,
-  evaluateAssessmentAnswerAction,
+  completeExerciseAttemptEvaluationAction,
+  evaluateExerciseAttemptAnswerAction,
 } from "@/lib/actions/evaluations";
-import { openSessionTestAction, startSessionAction } from "@/lib/actions/sessions";
+import { openSessionExerciseAction, startSessionAction } from "@/lib/actions/sessions";
 import { saveSessionFeedbackDraftAction } from "@/lib/actions/session-feedback";
 import type { SessionLiveView } from "@/lib/data/sessions";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
@@ -27,7 +27,7 @@ type DraftItem = {
   note: string | null;
 };
 
-/** Live session: own draft, test link and the candidate's answers. */
+/** Live session: own draft, exercise link and the candidate's answers. */
 export function SessionLiveMode({
   session,
   isInterviewer,
@@ -46,7 +46,7 @@ export function SessionLiveMode({
     })) ?? [],
   );
   const [notes, setNotes] = useState(session.myFeedback?.notes ?? "");
-  const [testUrl, setTestUrl] = useState<string | null>(null);
+  const [exerciseUrl, setExerciseUrl] = useState<string | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
 
   const editable =
@@ -87,12 +87,12 @@ export function SessionLiveMode({
     });
   };
 
-  const openTest = () => {
+  const openExercise = () => {
     startTransition(async () => {
       try {
-        const result = unwrap(await openSessionTestAction({ sessionId: session.id }));
-        setTestUrl(result.url);
-        toast.success("Link del test pronto");
+        const result = unwrap(await openSessionExerciseAction({ sessionId: session.id }));
+        setExerciseUrl(result.url);
+        toast.success("Link dell'esercizio pronto");
       } catch (error) {
         toast.error(errorMessage(error));
       }
@@ -100,11 +100,11 @@ export function SessionLiveMode({
   };
 
   const evaluate = (questionId: string) => {
-    if (!session.assessment) return;
+    if (!session.exerciseAttempt) return;
     startTransition(async () => {
       try {
         const result = unwrap(
-          await evaluateAssessmentAnswerAction(session.assessment!.id, questionId),
+          await evaluateExerciseAttemptAnswerAction(session.exerciseAttempt!.id, questionId),
         );
         setScores((current) => ({
           ...current,
@@ -117,7 +117,7 @@ export function SessionLiveMode({
   };
 
   const completeEvaluation = () => {
-    if (!session.assessment) return;
+    if (!session.exerciseAttempt) return;
     const questionEvaluations = Object.fromEntries(
       Object.entries(scores).map(([questionId, score]) => [
         questionId,
@@ -128,8 +128,8 @@ export function SessionLiveMode({
     startTransition(async () => {
       try {
         unwrap(
-          await completeAssessmentEvaluationAction({
-            assessmentId: session.assessment!.id,
+          await completeExerciseAttemptEvaluationAction({
+            exerciseAttemptId: session.exerciseAttempt!.id,
             questionEvaluations,
           }),
         );
@@ -164,25 +164,25 @@ export function SessionLiveMode({
     <div className="flex flex-col gap-6">
       <LegalReminder />
 
-      {session.test && session.status === "in_progress" && (
+      {session.exercise && session.status === "in_progress" && (
         <div className="flex flex-col gap-2">
           <Button
             type="button"
             variant="outline"
-            onClick={openTest}
+            onClick={openExercise}
             disabled={isPending}
           >
-            Apri test
+            Apri esercizio
           </Button>
-          {testUrl && (
+          {exerciseUrl && (
             <div className="flex items-center gap-2 break-all rounded-md bg-muted px-3 py-2 text-sm">
-              <span className="truncate">{testUrl}</span>
+              <span className="truncate">{exerciseUrl}</span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(testUrl);
+                  await navigator.clipboard.writeText(exerciseUrl);
                   toast.success("Link copiato");
                 }}
               >
@@ -279,7 +279,7 @@ export function SessionLiveMode({
         <p className="text-sm text-success">Riscontri inviati.</p>
       )}
 
-      {session.assessment && (
+      {session.exerciseAttempt && (
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display font-semibold text-heading">
@@ -296,8 +296,8 @@ export function SessionLiveMode({
           </div>
 
           <ul className="flex flex-col gap-3">
-            {session.assessment.questions.map((question) => {
-              const answer = (session.assessment!.answers as Record<string, unknown>)?.[
+            {session.exerciseAttempt.questions.map((question) => {
+              const answer = (session.exerciseAttempt!.answers as Record<string, unknown>)?.[
                 question.dbId
               ];
               const isMultiple = question.type === "multiple_choice";
@@ -345,14 +345,14 @@ export function SessionLiveMode({
             })}
           </ul>
 
-          {session.assessment.evaluation ? (
+          {session.exerciseAttempt.evaluation ? (
             <div className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
               <span className="font-medium">
-                Valutazione complessiva: {session.assessment.evaluation.quizScore ?? "—"}/100
+                Valutazione complessiva: {session.exerciseAttempt.evaluation.exerciseScore ?? "—"}/100
               </span>
-              {session.assessment.evaluation.evaluation && (
+              {session.exerciseAttempt.evaluation.evaluation && (
                 <p className="whitespace-pre-wrap">
-                  {session.assessment.evaluation.evaluation}
+                  {session.exerciseAttempt.evaluation.evaluation}
                 </p>
               )}
             </div>
@@ -375,8 +375,8 @@ export function SessionLiveMode({
             {session.otherFeedbacks.map((feedback, index) => (
               <li key={index} className="rounded-lg border p-3 text-sm">
                 <p className="font-medium">{feedback.interviewerName}</p>
-                {feedback.testOutcome && (
-                  <p>Esito del test: {TEST_OUTCOME_LABEL[feedback.testOutcome]}</p>
+                {feedback.exerciseOutcome && (
+                  <p>Esito dell&apos;esercizio: {EXERCISE_OUTCOME_LABEL[feedback.exerciseOutcome]}</p>
                 )}
                 {feedback.notes && <p className="whitespace-pre-wrap">{feedback.notes}</p>}
               </li>

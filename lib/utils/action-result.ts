@@ -20,7 +20,7 @@ export type ActionResult<T = unknown> = ActionSuccess<T> | ActionFailure;
  *
  * ```ts
  * try {
- *   const { id } = unwrap(await upsertQuizAction(values));
+ *   const { id } = unwrap(await upsertExerciseAction(values));
  * } catch (error) {
  *   toast.error(errorMessage(error));
  * }

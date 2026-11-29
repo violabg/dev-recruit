@@ -33,13 +33,13 @@ export async function doThingAction(input: ThingInput) {
 ## Error contract
 
 - Nothing escapes as a throw: `runAction` turns it into `{ success: false, error }`.
-- An expected failure is `throw new UserError("…")` with an Italian message: the only way to show custom text. A `ZodError` shows its first issue; AI errors show the `describeAIError` text; a missing session shows the session-expired text; anything else is logged and shows the generic text.
-- MCP tools apply the same contract (`UserError` and Zod messages shown, anything else generic) without the AI-specific mapping: a failure the user must read is a `UserError` in the service.
+- An expected failure is `throw new UserError("…")` with an Italian message: the only way to show custom text. A `ZodError` shows its first issue; AI errors show the `describeAIError` text (actions and MCP tools alike); a missing session shows the session-expired text; anything else is logged and shows the generic text.
+- MCP tools apply the same contract; `ExerciseSystemError` shows its friendly message. Any other failure the user must read is a `UserError` in the service.
 - `redirect()` and `notFound()` go at the top level of the body, after invalidation, never inside `try/catch`. A redirecting action resolves to nothing on success: callers check `result && !result.success`.
 
 ## Authentication
 
-- Every action calls `requireUser()` first; admin-area actions call `requireAdmin()` before parsing. The only exceptions are the candidate-facing public actions, authenticated by the live test token or by nothing (the public application). A new public action is a deliberate exception.
+- Every action calls `requireUser()` first; admin-area actions call `requireAdmin()` before parsing. The only exceptions are the candidate-facing public actions, authenticated by the exercise attempt token or by nothing (the public application). A new public action is a deliberate exception.
 - Route handlers are outside the login proxy: each authenticates itself (`requireUser()`, or the bearer guard for MCP).
 - `getViewerId()` arranges a view only, never authorizes.
 - MCP tools authenticate with the bearer token, check the tool's scope, then call services with the token user's actor. A tool never calls a server action.

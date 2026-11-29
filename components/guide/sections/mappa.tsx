@@ -21,45 +21,48 @@ export function MappaSection() {
             [
               <strong key="1">Le mie azioni</strong>,
               "La homepage operativa: cosa aspetta te",
-              "Posizioni da preparare, test da valutare, colloqui senza preparazione pronta, feedback da inviare; a parte, le candidature ferme da più di 7 giorni",
+              "Il responsabile trova CV da valutare, fasi pronte per avanti o stop, candidati senza sessione, fasi da preparare, decisioni finali. L'intervistatore trova fasi da preparare, sessioni in arrivo, riscontri da scrivere",
             ],
             [
               <strong key="2">Posizioni</strong>,
-              "Preparare l'offerta",
-              "Candidati (kanban) · Criteri e domande · Dettagli",
+              "Preparare l'offerta e seguirla",
+              "Il percorso delle fasi in alto, poi i tab Candidati · Percorso · Dettagli",
             ],
             [
               <strong key="3">Candidati</strong>,
-              "Anagrafica della persona",
-              'Dati, flag "Non ricontattare", elenco delle sue candidature, valutazioni',
+              "Anagrafica della persona (solo responsabile)",
+              'Dati, CV, flag "Non ricontattare", elenco delle sue candidature',
             ],
             [
               <strong key="4">Agenda</strong>,
-              "La giornata degli intervistatori",
-              'Colloqui pianificati e in corso, filtro "Solo i miei", pulsanti Prepara e Live',
+              "Le sessioni in calendario",
+              'Sessioni pianificate e in corso per giorno; il responsabile le vede tutte e può filtrare con "Solo i miei"',
             ],
             [
-              <strong key="5">Candidature</strong>,
-              "Seguire tutte le persone",
-              'Tutte le candidature, con ricerca, filtro per fase e posizione e "Solo le mie"; ognuna si apre anche dalla posizione, dal candidato o da Le mie azioni',
+              <strong key="5">Esercizi</strong>,
+              "La libreria degli esercizi",
+              "Gli esercizi delle fasi, con le loro domande e la generazione AI",
             ],
             [
-              <strong key="6">Test</strong>,
-              "I test da assegnare",
-              "Creazione manuale o con AI, domande riusabili, invio",
-            ],
-            [
-              <strong key="7">Test inviati</strong>,
-              "Monitorare i test",
-              "Stato per candidato (in attesa, completato, valutato), valutazione AI",
-            ],
-            [
-              <strong key="8">Preset</strong>,
+              <strong key="6">Preset</strong>,
               "Modelli di generazione",
-              "Parametri per la generazione delle domande",
+              "Parametri per la generazione delle domande degli esercizi",
+            ],
+            [
+              <strong key="7">Dati di riferimento</strong>,
+              "Gli elenchi dei moduli",
+              "Linguaggi, framework, strumenti, soft skills, tipi di contratto, livelli di esperienza",
             ],
           ]}
         />
+        <GuideText>
+          Esercizi, Preset e Dati di riferimento stanno nel gruppo{" "}
+          <strong>Libreria</strong> della <strong>sidebar</strong>, uguale per
+          responsabile e intervistatore. Dal form dell&apos;esercizio, il
+          pannello dei preset AI ha il link <strong>Gestisci preset</strong>;
+          dal form della posizione c&apos;è{" "}
+          <strong>Gestisci dati di riferimento</strong>.
+        </GuideText>
       </GuideSubsection>
 
       <GuideSubsection id="mappa-pagina" title="Come si legge una pagina">
@@ -70,14 +73,14 @@ export function MappaSection() {
           principale) o della sezione (nelle pagine interne). Seguono il
           titolo, il contesto (per esempio il nome del candidato e la
           posizione) e i pulsanti. I <strong>breadcrumbs</strong> riportano i
-          nomi reali (Posizioni / Senior Frontend Developer / Luca Bianchi) e
-          sono la navigazione all&apos;indietro: non c&apos;è freccia indietro.
-          Ogni
+          nomi reali (Posizioni / Senior Frontend Developer / Percorso) e sono
+          la navigazione all&apos;indietro: non c&apos;è freccia indietro. Ogni
           pagina ha <strong>un solo pulsante blu</strong>, il prossimo passo;
           gli altri sono outline. La pagina della candidatura è una{" "}
-          <strong>storia di fermate</strong>: le concluse sono una riga con esito
-          e &quot;Apri&quot;, quella corrente è aperta con l&apos;unico pulsante
-          blu, le future sono tratteggiate con la condizione che le sblocca.
+          <strong>storia di fermate</strong>: le concluse sono una riga con
+          esito e &quot;Apri&quot;, quella corrente è aperta con l&apos;unico
+          pulsante blu, le future sono tratteggiate con la condizione che le
+          sblocca.
         </GuideText>
       </GuideSubsection>
     </GuideSection>

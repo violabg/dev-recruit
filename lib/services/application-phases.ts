@@ -24,7 +24,7 @@ import {
   type ApplicationRef,
   type DbClient,
 } from "./applications";
-import { cancelSessionTest } from "./session-tests";
+import { cancelSessionExercise } from "./session-exercises";
 import { UserError } from "./user-error";
 
 const ACTIVE_SESSION_STATUSES = ["scheduled", "in_progress"] as const;
@@ -241,9 +241,9 @@ export async function advanceApplicationPhase(
 }
 
 /**
- * Stop: allowed at any moment of the phase, closes the application as
+ * Stop: allowed at any moment of the phase until the last one is advanced, closes the application as
  * rejected with a reason and an optional note, cancels the active session and
- * its open test.
+ * its open exercise attempt.
  */
 export async function stopApplication(
   actor: Actor,
@@ -291,6 +291,14 @@ export async function stopApplication(
 
     const current = await currentApplicationPhase(tx, application.id);
 
+    // The last phase is already advanced: the application waits for the final
+    // decision, which is where a discard goes.
+    if (current?.status === "advanced") {
+      throw new UserError(
+        "Dopo l'ultima fase la candidatura si scarta con la decisione finale",
+      );
+    }
+
     if (current) {
       await tx.applicationPhase.update({
         where: { id: current.id },
@@ -317,7 +325,7 @@ export async function stopApplication(
           where: { id: activeSession.id },
           data: { status: "cancelled" },
         });
-        await cancelSessionTest(tx, activeSession.id);
+        await cancelSessionExercise(tx, activeSession.id);
       }
     }
 

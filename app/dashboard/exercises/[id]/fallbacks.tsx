@@ -1,0 +1,108 @@
+import {
+  BadgeSkeleton,
+  ButtonSkeleton,
+  PageHeaderSkeleton,
+  TextSkeleton,
+} from "@/components/skeletons";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+
+/**
+ * Mirrors ExerciseHeader: PageHeader with position/level/time badges + date, and
+ * ExerciseDetailActionsClient (Modifica, Elimina —
+ * all size "sm", h-7).
+ */
+export function ExerciseHeaderSkeleton() {
+  return (
+    <PageHeaderSkeleton
+      info={
+        <>
+          <BadgeSkeleton className="w-28" />
+          <BadgeSkeleton className="w-16" />
+          <BadgeSkeleton className="w-24" />
+          <TextSkeleton className="w-36" />
+        </>
+      }
+      actions={
+        <>
+          <ButtonSkeleton size="sm" className="w-24" />
+          <ButtonSkeleton size="sm" />
+        </>
+      }
+    />
+  );
+}
+
+/** Mirrors ExerciseQuestionsContent cards (multiple-choice shape, the most common). */
+export function ExerciseQuestionsTabSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 3 }, (_, i) => (
+        <Card
+          key={i}
+          className="pt-0"
+        >
+          <CardHeader className="gap-0 bg-primary/10 pt-4 [.border-b]:pb-4 border-b">
+            <CardTitle className="flex justify-between items-center gap-2 text-lg">
+              <div className="flex items-center gap-2">
+                <span className="flex justify-center items-center border rounded-full w-6 h-6 font-medium text-xs">
+                  {i + 1}
+                </span>
+                <TextSkeleton lineClassName="h-7" className="w-40 h-5" />
+              </div>
+              {/* SaveFavoriteButton: ghost, size sm */}
+              <ButtonSkeleton size="sm" className="w-9" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <h3 className="font-bold text-heading text-sm">Domanda:</h3>
+              <div className="mt-1">
+                <TextSkeleton lineClassName="h-6" className="w-full max-w-2xl h-4" />
+                <TextSkeleton lineClassName="h-6" className="w-full max-w-md h-4" />
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="font-bold text-heading text-sm">Opzioni:</h3>
+              <div className="flex flex-col gap-4 mt-2">
+                {Array.from({ length: 4 }, (_, o) => (
+                  <div
+                    key={o}
+                    className="flex items-center gap-2 p-2 border rounded-md"
+                  >
+                    <span className="border rounded-full size-5 shrink-0" />
+                    <TextSkeleton className="w-full max-w-sm" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </>
+  );
+}
+
+const SETTINGS_LABELS = [
+  ["Posizione", "w-40"],
+  ["Livello", "w-20"],
+  ["Limite di tempo", "w-20"],
+  ["Domande", "w-8"],
+] as const;
+
+/** Mirrors ExerciseSettingsContent: real labels, skeleton values. */
+/** Mirrors the exercise facts strip. */
+export function ExerciseSettingsTabSkeleton() {
+  return (
+    <Card size="sm">
+      <CardContent className="gap-4 grid sm:grid-cols-2 xl:grid-cols-4">
+        {SETTINGS_LABELS.map(([label, width]) => (
+          <div key={label} className="flex flex-col gap-1">
+            <span className="text-muted-foreground text-xs">{label}</span>
+            <TextSkeleton className={width} />
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}

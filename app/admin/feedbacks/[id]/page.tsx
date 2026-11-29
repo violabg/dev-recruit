@@ -50,7 +50,7 @@ async function FeedbackContent({ params }: FeedbackPageProps) {
         feedback={{
           id: feedback.id,
           notes: feedback.notes,
-          testOutcome: feedback.testOutcome,
+          exerciseOutcome: feedback.exerciseOutcome,
           status: feedback.status,
         }}
       />

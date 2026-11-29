@@ -16,7 +16,7 @@ import {
 import type { ActionResult } from "../utils/action-result";
 import {
   invalidateApplicationPhaseCache,
-  invalidateAssessmentCache,
+  invalidateExerciseAttemptCache,
   invalidateCandidateCache,
   invalidateSessionCache,
 } from "../utils/cache-utils";
@@ -85,7 +85,7 @@ export async function stopApplicationAction(
       });
     }
 
-    invalidateAssessmentCache();
+    invalidateExerciseAttemptCache();
     invalidateCandidateCache({
       candidateId: result.candidateId,
       positionId: result.positionId,

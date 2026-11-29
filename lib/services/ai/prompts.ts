@@ -1,8 +1,8 @@
 /**
  * AI Service Prompts
  *
- * Prompt builders of every generation call: questions, quizzes and position
- * descriptions. Question and quiz prompts share one set of rules
+ * Prompt builders of every generation call: questions, exercises and position
+ * descriptions. Question and exercise prompts share one set of rules
  * (QUESTION_TYPE_RULES, TECH_CURRENCY_RULES, DIFFICULTY_SCALE) so both paths
  * ask for the same quality.
  */
@@ -15,7 +15,7 @@ import type {
   CodeSnippetQuestionParams,
   GeneratePositionDescriptionParams,
   GenerateQuestionParams,
-  GenerateQuizParams,
+  GenerateExerciseParams,
   MultipleChoiceQuestionParams,
   OpenQuestionParams,
 } from "./types";
@@ -24,7 +24,7 @@ import type {
 // SHARED RULES
 // ====================
 // One source for the rules every question prompt (single question and whole
-// quiz) applies, so both paths ask for the same quality.
+// exercise) applies, so both paths ask for the same quality.
 
 const OUTPUT_LANGUAGE_RULE =
   "JSON field names stay in English; every text value is written in Italian. Code, identifiers and established technical terms (hook, closure, race condition, deadlock, ...) keep their original form.";
@@ -119,7 +119,7 @@ function previousQuestionsBlock(
  */
 function buildCommonContext(params: BaseQuestionParams): string {
   return prompt`
-    Position: "${sanitizeInput(params.positionTitle)}" (quiz "${sanitizeInput(params.quizTitle)}")
+    Position: "${sanitizeInput(params.positionTitle)}" (exercise "${sanitizeInput(params.exerciseTitle)}")
     - Experience level: ${sanitizeInput(params.experienceLevel)}
     - Required skills: ${params.skills.map((value) => sanitizeInput(value)).join(", ")}
     - Difficulty level: ${params.difficulty || 3}/5
@@ -161,7 +161,7 @@ const OPEN_QUESTION_EXAMPLE = `{"type":"open_question","question":"In un'applica
 
 const CODE_SNIPPET_EXAMPLE = `{"type":"code_snippet","question":"La funzione dovrebbe restituire i dati dell'utente o lanciare un errore se la risposta HTTP non è positiva, ma restituisce sempre dati non validi. Individua e correggi il problema.","codeSnippet":"type User = { id: string; name: string };\\n\\nexport async function fetchUser(userId: string): Promise<User> {\\n  const response = fetch(\`/api/users/\${userId}\`);\\n  const user = await response.json();\\n  return user;\\n}","sampleSolution":"type User = { id: string; name: string };\\n\\nexport async function fetchUser(userId: string): Promise<User> {\\n  const response = await fetch(\`/api/users/\${userId}\`);\\n  if (!response.ok) {\\n    throw new Error(\`Richiesta fallita: \${response.status}\`);\\n  }\\n  return (await response.json()) as User;\\n}","language":"typescript","keywords":["async/await","fetch","gestione errori"],"explanation":"Manca await prima di fetch, quindi response è una Promise e json() non esiste su di essa; inoltre va controllato response.ok. È accettabile anche validare il payload con uno schema."}`;
 
-const BEHAVIORAL_EXAMPLE = `{"type":"behavioral_scenario","question":"Mancano due giorni al rilascio e un collega propone di saltare i test di integrazione per rispettare la scadenza. Come gestisci la situazione?","sampleAnswer":"Valuta il rischio concreto, propone alternative (ridurre lo scope, eseguire i test sui flussi critici, feature flag), comunica rischi e opzioni al team e al responsabile, cerca un accordo esplicito su priorità e responsabilità.","keywords":["gestione del rischio","comunicazione","qualità"],"explanation":"Premiare equilibrio tra urgenza e qualità e la trasparenza verso gli stakeholder; segnale negativo: accettare o rifiutare senza valutare l'impatto."}`;
+const BEHAVIORAL_EXAMPLE = `{"type":"behavioral_scenario","question":"Mancano due giorni al rilascio e un collega propone di saltare gli esercizi di integrazione per rispettare la scadenza. Come gestisci la situazione?","sampleAnswer":"Valuta il rischio concreto, propone alternative (ridurre lo scope, eseguire gli esercizi sui flussi critici, feature flag), comunica rischi e opzioni al team e al responsabile, cerca un accordo esplicito su priorità e responsabilità.","keywords":["gestione del rischio","comunicazione","qualità"],"explanation":"Premiare equilibrio tra urgenza e qualità e la trasparenza verso gli stakeholder; segnale negativo: accettare o rifiutare senza valutare l'impatto."}`;
 
 /** Detail lines of the optional generation settings */
 const DISTRACTOR_COMPLEXITY = {
@@ -382,19 +382,19 @@ export function buildQuestionPrompts(params: GenerateQuestionParams): {
 }
 
 // ====================
-// QUIZ PROMPT BUILDERS
+// EXERCISE PROMPT BUILDERS
 // ====================
 
 /**
- * Builds the system prompt for quiz generation.
+ * Builds the system prompt for exercise generation.
  */
-export function buildQuizSystemPrompt(): string {
-  return buildBaseQuizSystemPrompt();
+export function buildExerciseSystemPrompt(): string {
+  return buildBaseExerciseSystemPrompt();
 }
 
-function buildBaseQuizSystemPrompt(): string {
+function buildBaseExerciseSystemPrompt(): string {
   return prompt`
-    You are a technical recruitment expert and senior technical interviewer specializing in creating assessment quizzes for developers.
+    You are a technical recruitment expert and senior technical interviewer specializing in creating assessment exercises for developers.
 
     Answer ONLY with one valid JSON object: { "title": string, "questions": [ ... ] }. ${OUTPUT_LANGUAGE_RULE}
 
@@ -417,14 +417,14 @@ function buildBaseQuizSystemPrompt(): string {
     ${DIFFICULTY_SCALE}
 
     Example Structure:
-    {"title":"Quiz per Sviluppatore Frontend Senior","questions":[${MULTIPLE_CHOICE_EXAMPLE},${CODE_SNIPPET_EXAMPLE}]}
+    {"title":"Exercise per Sviluppatore Frontend Senior","questions":[${MULTIPLE_CHOICE_EXAMPLE},${CODE_SNIPPET_EXAMPLE}]}
   `;
 }
 
 /**
- * Builds the user prompt for quiz generation.
+ * Builds the user prompt for exercise generation.
  */
-export function buildQuizPrompt(params: GenerateQuizParams): string {
+export function buildExercisePrompt(params: GenerateExerciseParams): string {
   const questionTypes = [
     params.includeMultipleChoice && "multiple_choice",
     params.includeOpenQuestions && "open_question",
@@ -433,15 +433,15 @@ export function buildQuizPrompt(params: GenerateQuizParams): string {
   ].filter((type): type is string => Boolean(type));
 
   return prompt`
-    Create a technical quiz for the position "${sanitizeInput(params.positionTitle)}" with ${params.questionCount} questions.
+    Create a technical exercise for the position "${sanitizeInput(params.positionTitle)}" with ${params.questionCount} questions.
 
     Position Details:
     - Experience Level: ${sanitizeInput(params.experienceLevel)}
     - Required Skills: ${params.skills.map((value) => sanitizeInput(value)).join(", ")}
     ${params.description ? `- Description: ${sanitizeInput(params.description)}` : ""}
 
-    Quiz Requirements:
-    - Title: ${sanitizeInput(params.quizTitle)}
+    Exercise Requirements:
+    - Title: ${sanitizeInput(params.exerciseTitle)}
     - Number of questions: ${params.questionCount}
     - Difficulty level: ${params.difficulty}/5 (individual questions may vary by one level around it)
     - Question types to include: ${questionTypes.join(", ")}

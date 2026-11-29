@@ -20,7 +20,7 @@ import {
   type PhaseOutcome,
   type PracticalInfo,
   type SessionStatus,
-  type TestOutcome,
+  type ExerciseOutcome,
 } from "@/lib/schemas";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
@@ -139,20 +139,20 @@ export type StoryPhase = {
     scheduledAt: Date;
     meetingUrl: string | null;
     interviewers: { userId: string; name: string }[];
-    testOutcomeSummary: TestOutcome[];
+    exerciseOutcomeSummary: ExerciseOutcome[];
     feedbacks: {
       id: string;
       interviewerName: string;
       submittedAt: Date;
       notes: string | null;
-      testOutcome: TestOutcome | null;
+      exerciseOutcome: ExerciseOutcome | null;
       practicalInfo: PracticalInfo | null;
       items: { text: string; kind: string; checked: boolean; note: string | null }[];
     }[];
-    assessment: {
+    exerciseAttempt: {
       id: string;
       status: string;
-      quizScore: number | null;
+      exerciseScore: number | null;
     } | null;
   }[];
   isPrepared: boolean;
@@ -238,7 +238,7 @@ export async function getApplicationDetail(
     CacheTags.APPLICATION_PHASES,
     CacheTags.PHASE_SESSIONS,
     CacheTags.SESSION_FEEDBACKS,
-    CacheTags.ASSESSMENTS,
+    CacheTags.EXERCISE_ATTEMPTS,
     CacheTags.EVALUATIONS,
     CacheTags.REASONS,
   );
@@ -335,7 +335,7 @@ export async function getApplicationDetail(
                   id: true,
                   submittedAt: true,
                   notes: true,
-                  testOutcome: true,
+                  exerciseOutcome: true,
                   practicalInfo: true,
                   interviewer: { select: { name: true } },
                   items: {
@@ -349,11 +349,11 @@ export async function getApplicationDetail(
                   },
                 },
               },
-              assessment: {
+              exerciseAttempt: {
                 select: {
                   id: true,
                   status: true,
-                  evaluation: { select: { quizScore: true } },
+                  evaluation: { select: { exerciseScore: true } },
                 },
               },
             },
@@ -376,7 +376,7 @@ export async function getApplicationDetail(
     where: {
       candidateId: application.candidateId,
       positionId: application.positionId,
-      assessmentId: null,
+      exerciseAttemptId: null,
     },
     select: {
       id: true,
@@ -417,8 +417,8 @@ export async function getApplicationDetail(
         userId: interviewer.userId,
         name: interviewer.user.name,
       })),
-      testOutcomeSummary: session.feedbacks.flatMap((feedback) =>
-        feedback.testOutcome ? [feedback.testOutcome] : [],
+      exerciseOutcomeSummary: session.feedbacks.flatMap((feedback) =>
+        feedback.exerciseOutcome ? [feedback.exerciseOutcome] : [],
       ),
       feedbacks: session.feedbacks.flatMap((feedback) =>
         feedback.submittedAt
@@ -428,18 +428,18 @@ export async function getApplicationDetail(
                 interviewerName: feedback.interviewer.name,
                 submittedAt: feedback.submittedAt,
                 notes: feedback.notes,
-                testOutcome: feedback.testOutcome,
+                exerciseOutcome: feedback.exerciseOutcome,
                 practicalInfo: parsePracticalInfo(feedback.practicalInfo),
                 items: feedback.items,
               },
             ]
           : [],
       ),
-      assessment: session.assessment
+      exerciseAttempt: session.exerciseAttempt
         ? {
-            id: session.assessment.id,
-            status: session.assessment.status,
-            quizScore: session.assessment.evaluation?.quizScore ?? null,
+            id: session.exerciseAttempt.id,
+            status: session.exerciseAttempt.status,
+            exerciseScore: session.exerciseAttempt.evaluation?.exerciseScore ?? null,
           }
         : null,
     })),
@@ -512,7 +512,7 @@ export async function getFinalDecisionPage(
     CacheTags.APPLICATION_PHASES,
     CacheTags.PHASE_SESSIONS,
     CacheTags.SESSION_FEEDBACKS,
-    CacheTags.ASSESSMENTS,
+    CacheTags.EXERCISE_ATTEMPTS,
     CacheTags.EVALUATIONS,
     CacheTags.REASONS,
   );
@@ -1021,7 +1021,7 @@ export interface ActionCenterForUser {
 
 /**
  * Phases a default interviewer has to prepare: the same `isPhasePrepared` rule
- * as the board. The test is optional and never makes a phase unprepared. Not
+ * as the board. The exercise is optional and never makes a phase unprepared. Not
  * cached: it depends on the user.
  */
 export async function getInterviewerPhasesToPrepare(

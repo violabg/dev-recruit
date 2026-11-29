@@ -92,10 +92,10 @@ export const baseSchemas = {
     },
   ),
 
-  assessmentStatus: z.enum(
+  exerciseAttemptStatus: z.enum(
     ["pending", "in_progress", "completed", "cancelled"],
     {
-      error: () => "Stato del test non valido",
+      error: () => "Stato dell'esercizio non valido",
     },
   ),
 } as const;
@@ -147,4 +147,4 @@ export const formTransformers = {
 
 // Type exports for the base schemas
 export type QuestionType = z.infer<typeof baseSchemas.questionType>;
-export type AssessmentStatus = z.infer<typeof baseSchemas.assessmentStatus>;
+export type ExerciseAttemptStatus = z.infer<typeof baseSchemas.exerciseAttemptStatus>;

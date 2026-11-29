@@ -11,7 +11,7 @@ import { describeAIError } from "../services/ai/generate";
 import { AIGenerationError } from "../services/ai/types";
 import {
   getUserFriendlyErrorMessage,
-  QuizSystemError,
+  ExerciseSystemError,
 } from "../services/error-handler";
 import { logger } from "../services/logger";
 import { UserError } from "../services/user-error";
@@ -27,7 +27,7 @@ function toUserMessage(operation: string, error: unknown): string {
     return error.issues[0]?.message ?? "I dati inseriti non sono validi.";
   }
 
-  if (error instanceof QuizSystemError) {
+  if (error instanceof ExerciseSystemError) {
     return getUserFriendlyErrorMessage(error);
   }
 

@@ -1,5 +1,7 @@
 import {
+  GuideCallout,
   GuideDiagram,
+  GuideList,
   GuideSection,
   GuideSteps,
   GuideText,
@@ -9,124 +11,133 @@ import { GUIDE_SECTION } from "@/components/guide/sections";
 const meta = GUIDE_SECTION.posizione;
 
 const flow = `flowchart LR
-    A["<b>1. Dettagli</b><br/>titolo, competenze, JD"]:::step --> B["<b>2. Criteri</b><br/>criteri, pesi, livelli attesi"]:::entity
-    B --> C["<b>3. Test</b><br/>domande collegate ai criteri"]:::step
-    B --> D["<b>4. Traccia</b><br/>traccia del colloquio del round"]:::step
-    C --> E["<b>Criteri e domande ✓</b><br/>pronta per le candidature"]:::outcome
-    D --> E`;
-
-const criteria = (
-  <ul className="mt-1 space-y-1 pl-4 list-disc marker:text-border">
-    <li>
-      Se un criterio ha già raccolto voti o compare in una preparazione,{" "}
-      <strong>non si elimina: si archivia</strong> (resta nelle decisioni già
-      avviate, sparisce dalle nuove valutazioni).
-    </li>
-    <li>
-      Cambiare un peso vale per le candidature non ancora decise: quelle decise
-      conservano i pesi del momento della decisione.
-    </li>
-  </ul>
-);
+    A["<b>1. Dati</b><br/>titolo, descrizione, tipo di ingaggio"]:::step --> B["<b>2. Percorso</b><br/>fasi dal modello, riordinabili"]:::entity
+    B --> C["<b>3. Preparazione</b><br/>checklist, intervistatori, domande"]:::step
+    B --> D["<b>4. Esercizio</b><br/>facoltativo, uno per fase"]:::step
+    C --> E["<b>Fase pronta</b><br/>checklist + intervistatore"]:::outcome
+    D --> E
+    E --> F["<b>Pubblica</b><br/>la posizione è Aperta"]:::outcome`;
 
 export function PosizioneSection() {
   return (
     <GuideSection meta={meta}>
       <GuideText>
         <strong>Dove:</strong> Posizioni → <strong>Nuova posizione</strong>{" "}
-        (oppure apri una esistente). La pagina ha tre tab:{" "}
-        <strong>Candidati</strong>, <strong>Criteri e domande</strong> e{" "}
-        <strong>Dettagli</strong>.
+        (oppure apri una esistente). In alto, nella fascia dell&apos;intestazione,
+        c&apos;è il <strong>percorso</strong> della posizione, con un segno per
+        ogni fase e il numero di candidature che ci sono; sotto, tre tab:{" "}
+        <strong>Candidati</strong>, <strong>Percorso</strong> e{" "}
+        <strong>Dettagli</strong>. Una posizione nuova si apre sul tab Percorso.
       </GuideText>
 
-      <GuideDiagram
-        chart={flow}
-        title="Come si prepara una posizione"
-      />
-
-      <GuideText>
-        <strong>Criteri e domande</strong> raccoglie i criteri, i test, le tracce
-        del colloquio e la tabella <strong>Copertura dei criteri</strong>. Se
-        manca qualcosa, il tab mostra <strong>da completare</strong> e la
-        posizione si apre lì; quando è tutto pronto si apre su{" "}
-        <strong>Candidati</strong>. <strong>Candidati</strong> è il kanban della
-        posizione: le card che aspettano un&apos;azione tua sono evidenziate e,
-        sopra, un avviso segnala i criteri che nessuna domanda verifica, con il
-        link <strong>Aggiungi una domanda</strong>.
-      </GuideText>
+      <GuideDiagram chart={flow} title="Come si prepara una posizione" />
 
       <GuideSteps
         steps={[
           {
-            title: "Dettagli",
+            title: "Dati della posizione",
             body: (
               <>
-                Titolo, tipo di contratto, livello di esperienza, competenze
-                tecniche e soft. La descrizione può essere generata con AI; si
-                può modificare a mano.
+                Titolo, descrizione (la <strong>Job Description</strong> può
+                essere generata con AI e si modifica a mano), livello di
+                esperienza, tipo di contratto, tech stack e soft skills. Il{" "}
+                <strong>tipo di ingaggio</strong> è{" "}
+                <strong>Assunzione interna</strong> o{" "}
+                <strong>Risorsa esterna</strong> e cambia il percorso proposto e
+                l&apos;esito finale. Il <strong>responsabile</strong> è chi crea
+                la posizione, modificabile. Gli elenchi del form si gestiscono dal
+                link <strong>Gestisci dati di riferimento</strong>.
               </>
             ),
           },
           {
-            title: "Criteri",
+            title: "Percorso",
             body: (
               <>
-                È il cuore della valutazione: i <strong>criteri</strong> con
-                categoria (tecnico / soft / cultura), priorità (indispensabile o
-                preferibile), <strong>peso 1–5</strong>, livello atteso 1–5 e le{" "}
-                <strong>ancore</strong> (&quot;come suona una risposta debole /
-                media / forte&quot;). L&apos;AI propone i criteri a partire da
-                competenze e livello; ogni criterio si conferma o si modifica.
-                Nella sezione i criteri sono in sola lettura, con il riepilogo e
-                un blocco per categoria; <strong>Modifica i criteri</strong> apre
-                l&apos;editor.
-                {criteria}
+                Alla creazione si sceglie un <strong>modello di percorso</strong>:
+                una sequenza di fasi di tipo <strong>Conoscitivo</strong>,{" "}
+                <strong>Tecnico</strong> o <strong>Finale</strong>. Il tab
+                Percorso mostra le fasi in ordine, ognuna con il suo stato di
+                preparazione e i pulsanti <strong>Prepara la fase</strong> o{" "}
+                <strong>Modifica preparazione</strong>; si possono aggiungere,
+                modificare, riordinare ed eliminare fasi.
+                <GuideList>
+                  <li>
+                    Una fase già raggiunta da almeno una candidatura{" "}
+                    <strong>non si sposta</strong>, non si può mettere
+                    un&apos;altra fase prima di essa e non si elimina.
+                  </li>
+                  <li>
+                    Le fasi che nessuno ha raggiunto si riordinano tra loro,
+                    dopo quelle già raggiunte.
+                  </li>
+                </GuideList>
               </>
             ),
           },
           {
-            title: "Test",
+            title: "Preparazione della fase",
             body: (
               <>
-                Il test della posizione. Si possono creare domande o generarle
-                con AI; ogni domanda può essere{" "}
-                <strong>collegata ai criteri</strong>: così il test produrrà
-                prove per criterio. <strong>Nuovo test</strong> crea un test da
-                zero; <strong>Aggiungi test esistenti</strong> apre un dropdown
-                dei test già presenti in altre posizioni, con ricerca per titolo
-                e filtri (posizione, livello, tipi di domanda): ogni test scelto
-                viene aggiunto come <strong>copia indipendente</strong>, con le
-                stesse domande e lo stesso limite di tempo. I collegamenti ai
-                criteri non vengono copiati: si ricollegano ai criteri di questa
-                posizione nell&apos;editor del test.
+                Un&apos;unica preparazione, uguale per tutti i candidati della
+                fase, in quattro blocchi: <strong>1. Checklist</strong> (cosa
+                l&apos;intervistatore deve verificare),{" "}
+                <strong>2. Domande</strong> (facoltative, aiutano a condurre la
+                sessione), <strong>3. Intervistatori predefiniti</strong> e{" "}
+                <strong>4. Esercizio</strong>. Il pulsante{" "}
+                <strong>Proposta dall&apos;AI dalla posizione</strong> aggiunge
+                checklist e domande a partire dal testo della posizione: la
+                proposta si controlla e si salva con{" "}
+                <strong>Salva la preparazione</strong>. Le domande che riguardano
+                un solo candidato non vanno qui: stanno nella sua sessione.
               </>
             ),
           },
           {
-            title: "Traccia",
+            title: "Fase pronta o da preparare",
             body: (
               <>
-                Una o più tracce del colloquio (round), con sezioni (intro,
-                esperienza, tecnico, comportamentale, domande del candidato,
-                chiusura), minuti e domande con approfondimenti e ancore. La
-                traccia si apre in sola lettura; <strong>Modifica traccia</strong>{" "}
-                apre l&apos;editor, dove <strong>Genera dai criteri</strong>{" "}
-                propone sezioni e domande a partire dai criteri della posizione.
+                Una fase è <strong>pronta</strong> con almeno una voce di
+                checklist e almeno un intervistatore predefinito; domande ed
+                esercizio sono facoltativi. Una fase non pronta mostra{" "}
+                <strong>da preparare</strong> nel percorso e nella board, e
+                compare in Le mie azioni. Pianificare una sessione in una fase
+                non preparata dà un avviso con il link{" "}
+                <strong>Prepara la fase</strong>, ma non blocca.
+              </>
+            ),
+          },
+          {
+            title: "Esercizio della fase",
+            body: (
+              <>
+                Una fase ha <strong>al massimo un esercizio</strong>, che
+                appartiene a quella fase. <strong>Nuovo esercizio</strong> lo
+                crea da zero. Per riusarne uno già fatto in un&apos;altra fase,
+                finché la fase non ne ha uno,{" "}
+                <strong>Copia un esercizio esistente</strong> apre una finestra
+                con ricerca e filtri (posizione, livello, tipi di domanda): si
+                sceglie <strong>un solo</strong> esercizio e{" "}
+                <strong>Aggiungi</strong> ne crea una copia indipendente. Una
+                fase non può avere un secondo esercizio (&quot;Questa fase ha
+                già un esercizio&quot;).
               </>
             ),
           },
         ]}
       />
 
-      <GuideText>
-        Una posizione può essere Bozza, Aperta o Chiusa: solo le aperte compaiono
-        nel form pubblico. Una bozza (anche quella preparata dall&apos;assistente)
-        si apre con <strong>Pubblica</strong> in alto; poi lo stesso pulsante
-        diventa Chiudi o Riapri. Mentre è aperta,{" "}
+      <GuideCallout title="Stato della posizione">
+        Una posizione è <strong>Bozza</strong>, <strong>Aperta</strong> o{" "}
+        <strong>Chiusa</strong>. Gli unici passaggi sono Bozza → Aperta (
+        <strong>Pubblica</strong>), Aperta → Chiusa (<strong>Chiudi</strong>) e
+        Chiusa → Aperta (<strong>Riapri</strong>): una posizione chiusa non
+        torna mai in bozza. Solo le posizioni aperte compaiono nel modulo
+        pubblico e accettano candidature. Mentre è aperta,{" "}
         <strong>Copia link candidatura</strong> copia il link pubblico di quella
         sola posizione, da condividere in un annuncio. L&apos;eliminazione è
-        permessa solo se non ci sono candidature.
-      </GuideText>
+        permessa solo se non ci sono candidature: altrimenti si chiude.
+      </GuideCallout>
     </GuideSection>
   );
 }

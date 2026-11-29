@@ -139,7 +139,7 @@ export async function prepareResumeEvaluation(
   }
 
   const existingEvaluation = await prisma.evaluation.findFirst({
-    where: { candidateId, positionId, assessmentId: null },
+    where: { candidateId, positionId, exerciseAttemptId: null },
     select: { id: true },
   });
 

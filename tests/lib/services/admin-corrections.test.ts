@@ -19,7 +19,7 @@ const prismaMock = vi.hoisted(() => ({
     update: vi.fn(),
     delete: vi.fn(),
   },
-  quiz: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  exercise: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
   question: { findUnique: vi.fn(), delete: vi.fn() },
   phaseSession: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
   sessionFeedback: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
@@ -38,7 +38,7 @@ import {
   adminDeletePosition,
   adminDeletePositionPhase,
   adminDeleteQuestion,
-  adminDeleteQuiz,
+  adminDeleteExercise,
   adminDeleteSession,
   adminUpdateApplication,
   adminUpdateApplicationPhase,
@@ -47,7 +47,7 @@ import {
   adminUpdateFeedback,
   adminUpdatePosition,
   adminUpdatePositionPhase,
-  adminUpdateQuiz,
+  adminUpdateExercise,
   adminUpdateSession,
 } from "@/lib/services/admin-corrections";
 
@@ -478,14 +478,14 @@ describe("decisions", () => {
   });
 });
 
-describe("tests and questions", () => {
-  it("refuses unknown quiz or question", async () => {
-    prismaMock.quiz.findUnique.mockResolvedValue(null);
+describe("exercises and questions", () => {
+  it("refuses unknown exercise or question", async () => {
+    prismaMock.exercise.findUnique.mockResolvedValue(null);
     prismaMock.question.findUnique.mockResolvedValue(null);
     await expect(
-      adminUpdateQuiz(client, "quiz-1", { title: "Test", timeLimit: null }),
+      adminUpdateExercise(client, "exercise-1", { title: "Test", timeLimit: null }),
     ).rejects.toThrow("Elemento non trovato");
-    await expect(adminDeleteQuiz(client, "quiz-1")).rejects.toThrow(
+    await expect(adminDeleteExercise(client, "exercise-1")).rejects.toThrow(
       "Elemento non trovato",
     );
     await expect(adminDeleteQuestion(client, "q-1")).rejects.toThrow(
@@ -493,34 +493,34 @@ describe("tests and questions", () => {
     );
   });
 
-  it("updates and deletes a quiz", async () => {
-    prismaMock.quiz.findUnique.mockResolvedValue({
-      id: "quiz-1",
+  it("updates and deletes an exercise", async () => {
+    prismaMock.exercise.findUnique.mockResolvedValue({
+      id: "exercise-1",
       positionId: "pos-1",
     });
     expect(
-      await adminUpdateQuiz(client, "quiz-1", { title: "Test", timeLimit: 30 }),
-    ).toEqual({ quizId: "quiz-1", positionId: "pos-1" });
-    expect(prismaMock.quiz.update).toHaveBeenCalledWith({
-      where: { id: "quiz-1" },
+      await adminUpdateExercise(client, "exercise-1", { title: "Test", timeLimit: 30 }),
+    ).toEqual({ exerciseId: "exercise-1", positionId: "pos-1" });
+    expect(prismaMock.exercise.update).toHaveBeenCalledWith({
+      where: { id: "exercise-1" },
       data: { title: "Test", timeLimit: 30 },
     });
-    expect(await adminDeleteQuiz(client, "quiz-1")).toEqual({
-      quizId: "quiz-1",
+    expect(await adminDeleteExercise(client, "exercise-1")).toEqual({
+      exerciseId: "exercise-1",
       positionId: "pos-1",
     });
   });
 
-  it("deletes a question and returns its quizzes", async () => {
+  it("deletes a question and returns its exercises", async () => {
     prismaMock.question.findUnique.mockResolvedValue({
       id: "q-1",
-      quizQuestions: [{ quizId: "quiz-1" }, { quizId: "quiz-1" }],
+      exerciseQuestions: [{ exerciseId: "exercise-1" }, { exerciseId: "exercise-1" }],
     });
     const result = await adminDeleteQuestion(client, "q-1");
     expect(prismaMock.question.delete).toHaveBeenCalledWith({
       where: { id: "q-1" },
     });
-    expect(result).toEqual({ questionId: "q-1", quizIds: ["quiz-1"] });
+    expect(result).toEqual({ questionId: "q-1", exerciseIds: ["exercise-1"] });
   });
 });
 
@@ -542,7 +542,7 @@ describe("sessions and feedbacks", () => {
     await expect(
       adminUpdateFeedback(client, "fb-1", {
         notes: null,
-        testOutcome: null,
+        exerciseOutcome: null,
         reopen: false,
       }),
     ).rejects.toThrow("Elemento non trovato");
@@ -585,14 +585,14 @@ describe("sessions and feedbacks", () => {
     prismaMock.sessionFeedback.findUnique.mockResolvedValue(feedbackRef);
     const result = await adminUpdateFeedback(client, "fb-1", {
       notes: "Nota",
-      testOutcome: "partial",
+      exerciseOutcome: "partial",
       reopen: true,
     });
     expect(prismaMock.sessionFeedback.update).toHaveBeenCalledWith({
       where: { id: "fb-1" },
       data: {
         notes: "Nota",
-        testOutcome: "partial",
+        exerciseOutcome: "partial",
         status: "draft",
         submittedAt: null,
       },
@@ -605,12 +605,12 @@ describe("sessions and feedbacks", () => {
     prismaMock.sessionFeedback.findUnique.mockResolvedValue(feedbackRef);
     await adminUpdateFeedback(client, "fb-1", {
       notes: "Nota",
-      testOutcome: "positive",
+      exerciseOutcome: "positive",
       reopen: false,
     });
     expect(prismaMock.sessionFeedback.update).toHaveBeenCalledWith({
       where: { id: "fb-1" },
-      data: { notes: "Nota", testOutcome: "positive" },
+      data: { notes: "Nota", exerciseOutcome: "positive" },
     });
   });
 

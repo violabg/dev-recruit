@@ -82,8 +82,8 @@ export async function adminUpdatePosition(
 
 /**
  * Deletes a position and everything the database cascade removes with it
- * (phases, preparations, tests, applications, assessments, evaluations,
- * interviews…). Having applications is not a reason to refuse: that is a
+ * (phases, preparations, exercises, applications, exercise attempts, evaluations,
+ * sessions…). Having applications is not a reason to refuse: that is a
  * work-area rule.
  */
 export async function adminDeletePosition(positionId: string): Promise<void> {
@@ -121,7 +121,7 @@ export async function adminUpdatePositionPhase(
   invalidatePositionPhaseCache(phase.positionId, phaseId);
 }
 
-/** Deletes a phase; the cascade removes its preparation and test. */
+/** Deletes a phase; the cascade removes its preparation and exercise. */
 export async function adminDeletePositionPhase(
   phaseId: string,
 ): Promise<void> {
@@ -437,58 +437,58 @@ export async function adminUpdateDecision(
 }
 
 // ====================
-// TESTS AND QUESTIONS
+// EXERCISES AND QUESTIONS
 // ====================
 
-export async function adminUpdateQuiz(
+export async function adminUpdateExercise(
   client: AdminClient,
   id: string,
   data: { title: string; timeLimit: number | null }
-): Promise<{ quizId: string; positionId: string | null }> {
-  const quiz = await client.quiz.findUnique({
+): Promise<{ exerciseId: string; positionId: string | null }> {
+  const exercise = await client.exercise.findUnique({
     where: { id },
     select: { id: true, positionId: true },
   });
-  if (!quiz) {
+  if (!exercise) {
     throw new UserError(NOT_FOUND_MESSAGE);
   }
 
-  await client.quiz.update({
+  await client.exercise.update({
     where: { id },
     data: { title: data.title, timeLimit: data.timeLimit },
   });
 
-  return { quizId: id, positionId: quiz.positionId };
+  return { exerciseId: id, positionId: exercise.positionId };
 }
 
-export async function adminDeleteQuiz(
+export async function adminDeleteExercise(
   client: AdminClient,
   id: string
-): Promise<{ quizId: string; positionId: string | null }> {
-  const quiz = await client.quiz.findUnique({
+): Promise<{ exerciseId: string; positionId: string | null }> {
+  const exercise = await client.exercise.findUnique({
     where: { id },
     select: { id: true, positionId: true },
   });
-  if (!quiz) {
+  if (!exercise) {
     throw new UserError(NOT_FOUND_MESSAGE);
   }
 
-  await client.quiz.delete({ where: { id } });
+  await client.exercise.delete({ where: { id } });
 
-  return { quizId: id, positionId: quiz.positionId };
+  return { exerciseId: id, positionId: exercise.positionId };
 }
 
 /**
- * Deletes a question and its quiz links (database cascade). Question content
- * is edited only in the test editor, through saveQuiz.
+ * Deletes a question and its exercise links (database cascade). Question content
+ * is edited only in the exercise editor, through saveExercise.
  */
 export async function adminDeleteQuestion(
   client: AdminClient,
   id: string
-): Promise<{ questionId: string; quizIds: string[] }> {
+): Promise<{ questionId: string; exerciseIds: string[] }> {
   const question = await client.question.findUnique({
     where: { id },
-    select: { id: true, quizQuestions: { select: { quizId: true } } },
+    select: { id: true, exerciseQuestions: { select: { exerciseId: true } } },
   });
   if (!question) {
     throw new UserError(NOT_FOUND_MESSAGE);
@@ -498,7 +498,7 @@ export async function adminDeleteQuestion(
 
   return {
     questionId: id,
-    quizIds: unique(question.quizQuestions.map((row) => row.quizId)),
+    exerciseIds: unique(question.exerciseQuestions.map((row) => row.exerciseId)),
   };
 }
 
@@ -613,7 +613,7 @@ async function feedbackRef(client: AdminClient, id: string) {
   return feedback;
 }
 
-/** Edits notes and test outcome; reopening returns the feedback to draft. */
+/** Edits notes and exercise outcome; reopening returns the feedback to draft. */
 export async function adminUpdateFeedback(
   client: AdminClient,
   id: string,
@@ -632,7 +632,7 @@ export async function adminUpdateFeedback(
     where: { id },
     data: {
       notes: data.notes,
-      testOutcome: data.testOutcome,
+      exerciseOutcome: data.exerciseOutcome,
       ...(data.reopen
         ? { status: "draft", submittedAt: null }
         : {}),

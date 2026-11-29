@@ -26,7 +26,7 @@ import { BehavioralScenarioQuestionParams } from "../services/ai/types";
 export const createBaseParams = (
   config: BaseQuestionParams,
 ): BaseQuestionParams => ({
-  quizTitle: config.quizTitle,
+  exerciseTitle: config.exerciseTitle,
   positionTitle: config.positionTitle,
   experienceLevel: config.experienceLevel,
   skills: config.skills,

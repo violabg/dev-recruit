@@ -10,33 +10,34 @@ const meta = GUIDE_SECTION.colloquio;
 
 const flow = `sequenceDiagram
     autonumber
-    participant R as Recruiter
-    participant App as Candidatura
-    participant P as Preparazione
+    participant R as Responsabile
+    participant S as Sessione
     participant I as Intervistatori
-    participant D as Decisione
-    R->>App: Pianifica colloquio
-    App->>P: Preparazione in bozza
-    R->>P: Briefing e domande
-    R->>P: Segna come pronta
-    I->>P: Note, voti, coperta
-    I->>App: Invia il feedback
-    App->>D: Feedback inviati`;
+    participant C as Candidato
+    participant D as Avanti o stop
+    R->>S: Pianifica sessione
+    I->>S: Prima della call: materiale della fase
+    I->>S: Inizia la sessione
+    I->>C: Apri esercizio, link nella chat
+    C->>S: Risponde online
+    I->>S: Termina la sessione
+    I->>S: Scrivi i riscontri e Invia
+    S->>D: Tutti i riscontri inviati
+    R->>D: Avanti o stop`;
 
 export function ColloquioSection() {
   return (
     <GuideSection meta={meta}>
       <GuideText>
-        <strong>Dove:</strong> candidatura → fermata del colloquio →{" "}
-        <strong>Pianifica colloquio</strong>. Le pagine del colloquio hanno in
-        alto le quattro fasi (<strong>Preparazione → Live → Feedback →
-        Decisione</strong>): la fase aperta è evidenziata, quelle superate hanno
-        la spunta verde e ogni fase è un link. Il riquadro{" "}
-        <strong>Prossima azione</strong> indica cosa fare dopo, con il pulsante
-        per farlo.
+        <strong>Dove:</strong> candidatura → fermata della fase →{" "}
+        <strong>Pianifica sessione</strong>. Ogni fase ha una{" "}
+        <strong>sessione</strong> dal vivo (su Teams o simili) con uno o più
+        intervistatori, tutti alla pari. La pagina della sessione ha in alto i
+        passi <strong>Prima della call → Durante la call → Riscontri</strong>:
+        ogni passo è un link.
       </GuideText>
 
-      <GuideDiagram chart={flow} title="Il ciclo del colloquio" />
+      <GuideDiagram chart={flow} title="Il ciclo della sessione" />
 
       <GuideSteps
         steps={[
@@ -44,98 +45,73 @@ export function ColloquioSection() {
             title: "Pianificazione",
             body: (
               <>
-                Round, traccia del colloquio (obbligatoria), data e ora, durata,
-                link della call, partecipanti con ruolo (Conduttore /
-                Osservatore). Si crea il colloquio e la{" "}
-                <strong>preparazione in bozza</strong>; la fase passa a{" "}
-                <strong>Colloquio</strong>.
-              </>
-            ),
-          },
-          {
-            title: "Proposte da confermare",
-            body: (
-              <>
-                Un colloquio preparato con l&apos;assistente (Claude con il
-                plugin dev-recruit) arriva come <strong>proposta</strong>: nella
-                fermata del colloquio, con badge <strong>Proposta</strong>,
-                round, traccia, data, partecipanti e chi l&apos;ha proposta.
-                Finché nessuno la conferma non è pianificato nulla.{" "}
-                <strong>Pianifica</strong> crea il colloquio come la
-                pianificazione (preparazione in bozza, fase Colloquio) e apre la
-                preparazione; <strong>Scarta</strong> la chiude senza pianificare.
-                Su una candidatura chiusa resta solo Scarta.
-              </>
-            ),
-          },
-          {
-            title: "Riepilogo e .ics",
-            body: (
-              <>
+                <strong>Data e ora</strong>, <strong>Durata (minuti)</strong>,{" "}
+                <strong>Link della riunione</strong> e{" "}
+                <strong>Intervistatori</strong> (quelli predefiniti della fase,
+                modificabili). Una fase ha al massimo una sessione attiva. Se la
+                fase non è preparata compare l&apos;avviso con il link{" "}
+                <strong>Prepara la fase</strong>, senza bloccare. La sessione si
+                può riprogrammare con <strong>Riprogramma la sessione</strong>.
                 L&apos;app <strong>non invia email</strong>: mostra un riepilogo
-                copiabile e un file .ics da condividere. Gli intervistatori
-                vedono il colloquio in Agenda e in Le mie azioni.
+                copiabile e un file .ics da condividere. Le sessioni compaiono
+                in Agenda e in Le mie azioni degli intervistatori.
               </>
             ),
           },
           {
-            title: "Preparazione",
+            title: "Prima della call",
             body: (
               <>
-                La pagina è in sola lettura. In alto la{" "}
-                <strong>scaletta</strong>: minuti previsti, numero di domande e
-                obbligatorie, avanzamento della checklist e l&apos;elenco delle
-                sezioni (un clic porta alla sezione). Poi briefing e ipotesi da
-                verificare; le domande, sezione per sezione, con badge di origine
-                (CV, Test, Round precedente, Manuale), il <strong>perché</strong>,
-                gli approfondimenti e le risposte attese su tre livelli (debole,
-                media, forte); la checklist (cosa comunicare, logistica).{" "}
-                <strong>Modifica la preparazione</strong> apre l&apos;editor, dove
-                si modificano, riordinano, aggiungono o rimuovono domande,
-                ipotesi e voci. Con la preparazione in bozza (anche quella
-                preparata dall&apos;assistente) <strong>Segna come pronta</strong>{" "}
-                è in alto nella pagina e nell&apos;editor, e chiude la
-                preparazione. C&apos;è il promemoria legale fisso sulle domande
-                vietate.
+                La pagina della sessione mostra <strong>Quando e con chi</strong>,
+                il <strong>Candidato</strong> (CV e modulo di candidatura), il{" "}
+                <strong>Materiale della fase</strong> (checklist, domande ed
+                esercizio) e le <strong>Domande per</strong> il candidato, che
+                partono solo dal suo CV e dalle sue lacune e si modificano finché
+                la sessione è pianificata. Non mostra i riscontri delle fasi
+                precedenti, le decisioni, i motivi, la nota del triage né le
+                informazioni pratiche già registrate. C&apos;è il promemoria
+                legale fisso sulle domande vietate.
               </>
             ),
           },
           {
-            title: "Modalità live",
+            title: "Durante la call",
             body: (
               <>
-                In alto lo stato, le domande coperte con una barra di avanzamento
-                e i pulsanti per avviare o concludere. A sinistra la{" "}
-                <strong>scaletta</strong>: sezioni con il <strong>timer</strong> e
-                domande numerate (spunta verde se coperte, pallino blu se
-                obbligatorie). Al centro la domanda con approfondimenti e le tre
-                risposte attese (debole, media, forte); sotto, nel riquadro{" "}
-                <strong>Le tue note</strong>: nota rapida, voto 1–5, citazione e{" "}
-                <strong>Coperta</strong> (condivisa). La{" "}
-                <strong>copertura dei criteri</strong> sta a destra sugli schermi
-                larghi, sotto la scaletta sugli altri, con &quot;Nessuna
-                prova&quot; finché non arriva evidenza e &quot;Nessuna
-                domanda&quot; se la preparazione non copre un criterio. Note e
-                voti si salvano da soli e restano in locale se cade la
-                connessione.
+                <strong>Inizia la sessione</strong> apre la modalità live:{" "}
+                <strong>Checklist e note</strong> da spuntare, con una nota per
+                ogni voce, e <strong>Note libere</strong>, scritte o dettate a
+                voce. Salvano da sole. Se la fase ha un esercizio,{" "}
+                <strong>Apri esercizio</strong> crea il link da incollare nella
+                chat della riunione con{" "}
+                <strong>Copia il link da incollare nella chat</strong>: il
+                candidato risponde online durante la call, anche a voce con la
+                trascrizione, e il link vale solo per quella sessione. Le
+                risposte a scelta multipla si correggono da sole; per le risposte
+                aperte e di codice si può chiedere una valutazione AI, che
+                l&apos;intervistatore corregge a mano.{" "}
+                <strong>Termina la sessione</strong> la conclude. Se il candidato
+                non si presenta o la sessione salta, <strong>Non presentato</strong>{" "}
+                e <strong>Annulla</strong> riportano la fase a Da pianificare: la
+                sessione resta nello storico e si può pianificarne un&apos;altra.
               </>
             ),
           },
           {
-            title: "Feedback del colloquio",
+            title: "Riscontri",
             body: (
               <>
-                In alto il riepilogo (criteri con voto, senza prove,
-                raccomandazione, stato); poi una riga per criterio con voto 1–5
-                o &quot;Senza prove&quot; ed evidenze; infine il giudizio
-                complessivo. Salva bozza e <strong>Invia feedback</strong>{" "}
-                restano in una barra fissa in basso. Precompilata con i propri
-                voti e note; raccomandazione finale; invio{" "}
-                <strong>bloccante</strong> (dopo non si modifica più, nemmeno
-                dall&apos;autore). Note e voti non inviati degli altri non sono
-                mai visibili; i <strong>feedback già inviati</strong> sono in una
-                sezione chiusa, con l&apos;invito a leggerli dopo il proprio
-                invio.
+                Dopo la sessione ogni intervistatore usa{" "}
+                <strong>Scrivi i riscontri</strong>: spunte e note della
+                checklist, <strong>Note</strong>, <strong>Esito dell&apos;esercizio</strong>{" "}
+                (Positivo · Parziale · Negativo · Non svolto) e, se sono
+                emerse, le <strong>Informazioni pratiche</strong>. I riscontri non
+                contengono nessuna decisione. Dopo <strong>Invia</strong> si vede{" "}
+                <strong>Il tuo riscontro</strong> e i{" "}
+                <strong>Riscontri degli altri intervistatori</strong>; prima
+                dell&apos;invio quelli degli altri non sono visibili. Quando
+                tutti hanno inviato, la fase è <strong>In attesa</strong> e il
+                responsabile può dare Avanti o Stop.
               </>
             ),
           },

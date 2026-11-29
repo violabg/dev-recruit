@@ -79,7 +79,7 @@ describe("saveSessionFeedbackDraftAction", () => {
     const result = await saveSessionFeedbackDraftAction({
       sessionId: "sess-1",
       items: [],
-      testOutcome: "great",
+      exerciseOutcome: "great",
     } as never);
     expect(result.success).toBe(false);
     expect(services.saveFeedbackDraft).not.toHaveBeenCalled();

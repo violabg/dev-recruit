@@ -1,5 +1,5 @@
 /**
- * Draft-preview widget models: a position draft, a test preview, a phase
+ * Draft-preview widget models: a position draft, an exercise preview, a phase
  * preparation proposal and a set of personalized session questions, each
  * with the confirmation a person gives in the widget.
  */
@@ -11,17 +11,17 @@ import type { PhaseType } from "@/lib/prisma/client";
 import type {
   PhasePreparationFormData,
   PositionFormData,
-  QuizDraftInput,
+  ExerciseDraftInput,
   SaveSessionQuestionsInput,
 } from "@/lib/schemas";
-import { getQuestionTypeLabel } from "@/lib/utils/quiz-form-utils";
+import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
 import { links } from "../links";
 import { toneOf } from "./build";
 import type { DraftPreviewWidget } from "./types";
 
 export const CONFIRM_TOOLS = {
   publish: "publish_draft",
-  saveQuiz: "save_quiz",
+  saveExercise: "save_exercise",
   savePreparation: "save_phase_preparation",
   saveSessionQuestions: "save_session_questions",
 } as const;
@@ -71,10 +71,10 @@ export function positionDraftWidget(
   };
 }
 
-export function quizPreviewWidget(
-  input: QuizDraftInput,
+export function exercisePreviewWidget(
+  input: ExerciseDraftInput,
   context: { positionTitle: string; phaseName: string },
-  saved: { quizId: string } | null,
+  saved: { exerciseId: string } | null,
 ): DraftPreviewWidget {
   const shown = input.questions.slice(0, MAX_PREVIEW_QUESTIONS);
   const items = shown.map(
@@ -87,8 +87,8 @@ export function quizPreviewWidget(
 
   return {
     kind: "draft-preview",
-    draft: "quiz",
-    eyebrow: saved ? "Test salvato" : "Anteprima test",
+    draft: "exercise",
+    eyebrow: saved ? "Esercizio salvato" : "Anteprima esercizio",
     title: input.title,
     status: saved
       ? { label: "Salvato", tone: "done" }
@@ -104,16 +104,16 @@ export function quizPreviewWidget(
     ],
     sections: [{ title: "Domande", items }],
     note: saved
-      ? "Il test è salvato nella fase. Si apre durante la sessione: nessun candidato è stato invitato."
-      : "Il test non è ancora salvato.",
+      ? "L'esercizio è salvato nella fase. Si apre durante la sessione: nessun candidato è stato invitato."
+      : "L'esercizio non è ancora salvato.",
     confirm: saved
       ? null
       : {
-          label: "Salva il test",
-          tool: CONFIRM_TOOLS.saveQuiz,
+          label: "Salva l'esercizio",
+          tool: CONFIRM_TOOLS.saveExercise,
           arguments: input as unknown as Record<string, unknown>,
         },
-    url: saved ? links.quiz(saved.quizId) : null,
+    url: saved ? links.exercise(saved.exerciseId) : null,
   };
 }
 

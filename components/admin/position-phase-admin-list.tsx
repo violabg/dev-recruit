@@ -48,7 +48,7 @@ export function PositionPhaseAdminList({
                   adminDeletePositionPhaseAction(phase.id)
                 }
                 title="Eliminare la fase?"
-                description="La preparazione e il test della fase vengono eliminati con essa."
+                description="La preparazione e l'esercizio della fase vengono eliminati con essa."
                 label="Elimina"
                 successMessage="Fase eliminata"
                 onSuccess={() => router.refresh()}

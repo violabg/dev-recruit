@@ -27,7 +27,7 @@ export const GUIDE_SECTIONS = [
     number: "5",
     title: "Percorso C · Seguire una candidatura",
   },
-  { id: "colloquio", number: "6", title: "Percorso D · Il colloquio" },
+  { id: "colloquio", number: "6", title: "Percorso D · La sessione di fase" },
   { id: "decisione", number: "7", title: "Percorso E · La decisione" },
   { id: "giorno-per-giorno", number: "8", title: "Il giorno per giorno" },
   { id: "ai", number: "9", title: "Dove interviene l'AI" },

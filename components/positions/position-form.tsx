@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -21,6 +21,7 @@ import {
 import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Brain, Briefcase, Loader2, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useTransition } from "react";
 import {
@@ -37,6 +38,22 @@ import {
   PositionTitleField,
   type PositionFieldOptions,
 } from "./position-fields";
+
+/** Pick-list values (skills, levels, contracts) are edited in the library */
+function ReferenceDataLink() {
+  return (
+    <Link
+      href="/dashboard/settings/reference-data"
+      className={buttonVariants({
+        variant: "link",
+        size: "sm",
+        className: "self-start px-0",
+      })}
+    >
+      Gestisci dati di riferimento
+    </Link>
+  );
+}
 
 type PositionFormValues = PositionEditData & { pathTemplateId?: string };
 
@@ -362,6 +379,7 @@ export function PositionForm({
                     control={legacyControl}
                     contractTypes={contractTypes}
                   />
+                  <ReferenceDataLink />
                 </>
               ) : (
                 <>
@@ -466,6 +484,7 @@ export function PositionForm({
                   placeholder="Aggiungi una soft skill..."
                   showClear
                 />
+                <ReferenceDataLink />
               </CardContent>
             </Card>
           )}

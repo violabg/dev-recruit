@@ -13,11 +13,11 @@ export * from "./base";
 // Re-export unified question schemas and types
 export * from "./question";
 
-// Re-export unified quiz schemas and types
-export * from "./quiz";
+// Re-export unified exercise schemas and types
+export * from "./exercise";
 
-// Re-export assessment answer schemas and types
-export * from "./assessment";
+// Re-export exercise attempt answer schemas and types
+export * from "./exercise-attempt";
 
 // DOMAIN-SPECIFIC SCHEMAS
 // ======================
@@ -80,6 +80,6 @@ export * from "./mcp";
 
 // Re-export any utility types or functions needed across the application
 export type {
-  AssessmentStatus,
+  ExerciseAttemptStatus,
   QuestionType,
 } from "./base";

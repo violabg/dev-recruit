@@ -2,7 +2,7 @@
  * Phase readiness
  *
  * A phase is prepared when its saved preparation has at least one checklist
- * item and at least one default interviewer. Questions and the test are
+ * item and at least one default interviewer. Questions and the exercise are
  * optional. Every read that shows "da preparare" selects the same counts.
  */
 

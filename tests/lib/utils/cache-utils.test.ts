@@ -5,12 +5,12 @@ import {
   entityTag,
   invalidateApplicationPhaseCache,
   invalidateApplicationPhaseCacheInRouteHandler,
-  invalidateAssessmentCache,
+  invalidateExerciseAttemptCache,
   invalidateCandidateCache,
   invalidatePositionCache,
   invalidatePhasePreparationCacheInRouteHandler,
   invalidatePositionPhaseCache,
-  invalidateQuizCache,
+  invalidateExerciseCache,
   invalidateSessionCache,
   invalidateSessionCacheInRouteHandler,
   invalidateSessionFeedbackCache,
@@ -50,7 +50,7 @@ describe("invalidatePositionCache", () => {
     for (const tag of [
       CacheTags.POSITION_PHASES,
       CacheTags.PHASE_PREPARATIONS,
-      CacheTags.QUIZZES,
+      CacheTags.EXERCISES,
       CacheTags.APPLICATION_PHASES,
       CacheTags.PHASE_SESSIONS,
       CacheTags.SESSION_FEEDBACKS,
@@ -69,18 +69,39 @@ describe("invalidatePositionPhaseCache", () => {
   });
 });
 
-describe("invalidateQuizCache", () => {
-  it("expires the quiz, its position and the question collection", () => {
-    invalidateQuizCache({ quizId: "quiz-1", positionId: "pos-1" });
-    expect(updateTag).toHaveBeenCalledWith(CacheTags.QUIZZES);
+describe("cascaded evaluations", () => {
+  it("expires evaluations when a position phase is deleted", () => {
+    invalidatePositionPhaseCache("pos-1", "phase-1", { deleted: true });
+    expect(updateTag).toHaveBeenCalledWith(CacheTags.EVALUATIONS);
+    expect(updateTag).toHaveBeenCalledWith(CacheTags.EXERCISE_ATTEMPTS);
+  });
+
+  it("expires evaluations when a session is deleted", () => {
+    invalidateSessionCache({
+      sessionId: "sess-1",
+      applicationPhaseId: "ap-1",
+      applicationId: "app-1",
+      candidateId: "cand-1",
+      positionId: "pos-1",
+      deleted: true,
+    });
+    expect(updateTag).toHaveBeenCalledWith(CacheTags.EVALUATIONS);
+    expect(updateTag).toHaveBeenCalledWith(CacheTags.EXERCISE_ATTEMPTS);
+  });
+});
+
+describe("invalidateExerciseCache", () => {
+  it("expires the exercise, its position and the question collection", () => {
+    invalidateExerciseCache({ exerciseId: "exercise-1", positionId: "pos-1" });
+    expect(updateTag).toHaveBeenCalledWith(CacheTags.EXERCISES);
     expect(updateTag).toHaveBeenCalledWith(CacheTags.QUESTIONS);
-    expect(updateTag).toHaveBeenCalledWith(entityTag.quiz("quiz-1"));
+    expect(updateTag).toHaveBeenCalledWith(entityTag.exercise("exercise-1"));
     expect(updateTag).toHaveBeenCalledWith(entityTag.position("pos-1"));
   });
 
-  it("expires the cascaded assessments on delete", () => {
-    invalidateQuizCache({ quizId: "quiz-1", positionId: "pos-1", deleted: true });
-    expect(updateTag).toHaveBeenCalledWith(CacheTags.ASSESSMENTS);
+  it("expires the cascaded exercise attempts on delete", () => {
+    invalidateExerciseCache({ exerciseId: "exercise-1", positionId: "pos-1", deleted: true });
+    expect(updateTag).toHaveBeenCalledWith(CacheTags.EXERCISE_ATTEMPTS);
     expect(updateTag).toHaveBeenCalledWith(CacheTags.EVALUATIONS);
   });
 });
@@ -103,7 +124,7 @@ describe("invalidateCandidateCache", () => {
   it("expires the cascaded collections on delete", () => {
     invalidateCandidateCache({ candidateId: "cand-1", deleted: true });
     for (const tag of [
-      CacheTags.ASSESSMENTS,
+      CacheTags.EXERCISE_ATTEMPTS,
       CacheTags.EVALUATIONS,
       CacheTags.APPLICATION_PHASES,
       CacheTags.PHASE_SESSIONS,
@@ -151,14 +172,14 @@ describe("application phase and session helpers", () => {
     );
   });
 
-  it("expires an assessment and its session", () => {
-    invalidateAssessmentCache({ assessmentId: "ass-1", sessionId: "sess-1" });
-    expect(updateTag).toHaveBeenCalledWith(CacheTags.ASSESSMENTS);
-    expect(updateTag).toHaveBeenCalledWith(entityTag.assessment("ass-1"));
+  it("expires an exercise attempt and its session", () => {
+    invalidateExerciseAttemptCache({ exerciseAttemptId: "ass-1", sessionId: "sess-1" });
+    expect(updateTag).toHaveBeenCalledWith(CacheTags.EXERCISE_ATTEMPTS);
+    expect(updateTag).toHaveBeenCalledWith(entityTag.exerciseAttempt("ass-1"));
   });
 
-  it("expires the cascaded evaluations when an assessment is deleted", () => {
-    invalidateAssessmentCache({ assessmentId: "ass-1", deleted: true });
+  it("expires the cascaded evaluations when an exercise attempt is deleted", () => {
+    invalidateExerciseAttemptCache({ exerciseAttemptId: "ass-1", deleted: true });
     expect(updateTag).toHaveBeenCalledWith(CacheTags.EVALUATIONS);
   });
 });
@@ -176,7 +197,7 @@ describe("route-handler variants used by MCP tools", () => {
     expect(updateTag).not.toHaveBeenCalled();
     expect(expired()).toEqual([
       CacheTags.PHASE_PREPARATIONS,
-      CacheTags.QUIZZES,
+      CacheTags.EXERCISES,
       CacheTags.USERS,
       CacheTags.POSITION_PHASES,
       entityTag.positionPhase("ph-1"),

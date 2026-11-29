@@ -1,0 +1,179 @@
+/**
+ * Exercise attempt of a session
+ *
+ * One exercise attempt per session, created by the first "Apri esercizio" and reused by
+ * the whole panel. The token is valid only while its session is in progress.
+ * Domain logic only: no Next.js import and no cache call.
+ */
+
+import prisma from "@/lib/prisma";
+import type { Prisma } from "@/lib/prisma/client";
+import type { SessionIdInput } from "@/lib/schemas";
+import { generateExerciseAttemptToken } from "@/lib/utils/token";
+import type { Actor } from "./actor";
+import type { ApplicationRef, DbClient } from "./applications";
+import { UserError } from "./user-error";
+
+/**
+ * Opens the exercise attempt of the session, or returns the same one on a second press.
+ * Any signed-in user may open it: no panel check (one of the three checks
+ * only).
+ */
+export async function openSessionExercise(
+  actor: Actor,
+  input: SessionIdInput,
+): Promise<
+  ApplicationRef & {
+    sessionId: string;
+    exerciseAttemptId: string;
+    token: string;
+    created: boolean;
+  }
+> {
+  void actor;
+
+  const session = await prisma.phaseSession.findUnique({
+    where: { id: input.sessionId },
+    select: {
+      id: true,
+      status: true,
+      applicationPhase: {
+        select: {
+          positionPhaseId: true,
+          application: {
+            select: { id: true, candidateId: true, positionId: true },
+          },
+        },
+      },
+    },
+  });
+
+  if (!session) {
+    throw new UserError("Sessione non trovata");
+  }
+
+  if (session.status !== "in_progress") {
+    throw new UserError("L'esercizio si apre solo durante la sessione");
+  }
+
+  const exercise = await prisma.exercise.findUnique({
+    where: { positionPhaseId: session.applicationPhase.positionPhaseId },
+    select: { id: true },
+  });
+
+  if (!exercise) {
+    throw new UserError("La fase non ha un esercizio");
+  }
+
+  const ref: ApplicationRef = {
+    applicationId: session.applicationPhase.application.id,
+    candidateId: session.applicationPhase.application.candidateId,
+    positionId: session.applicationPhase.application.positionId,
+  };
+
+  const existing = await prisma.exerciseAttempt.findUnique({
+    where: { phaseSessionId: session.id },
+    select: { id: true, token: true },
+  });
+
+  if (existing) {
+    return {
+      ...ref,
+      sessionId: session.id,
+      exerciseAttemptId: existing.id,
+      token: existing.token,
+      created: false,
+    };
+  }
+
+  const created = await prisma.exerciseAttempt.create({
+    data: {
+      phaseSessionId: session.id,
+      candidateId: ref.candidateId,
+      exerciseId: exercise.id,
+      status: "pending",
+      token: await generateExerciseAttemptToken(),
+      answers: {},
+    },
+    select: { id: true, token: true },
+  });
+
+  return {
+    ...ref,
+    sessionId: session.id,
+    exerciseAttemptId: created.id,
+    token: created.token,
+    created: true,
+  };
+}
+
+/**
+ * Loads the exercise attempt of a token and refuses it unless its session is live.
+ * Candidate-facing actions call this before any write.
+ */
+export async function assertTokenLive(
+  client: DbClient,
+  token: string,
+): Promise<{
+  id: string;
+  exerciseId: string;
+  status: string;
+  startedAt: Date | null;
+  answers: Prisma.JsonValue;
+  timeLimit: number | null;
+}> {
+  const exerciseAttempt = await client.exerciseAttempt.findUnique({
+    where: { token },
+    select: {
+      id: true,
+      exerciseId: true,
+      status: true,
+      startedAt: true,
+      answers: true,
+      phaseSession: { select: { status: true } },
+      exercise: { select: { timeLimit: true } },
+    },
+  });
+
+  if (!exerciseAttempt) {
+    throw new UserError("Esercizio non trovato");
+  }
+
+  if (
+    exerciseAttempt.status === "cancelled" ||
+    exerciseAttempt.phaseSession.status !== "in_progress"
+  ) {
+    throw new UserError("L'esercizio non è più attivo");
+  }
+
+  return {
+    id: exerciseAttempt.id,
+    exerciseId: exerciseAttempt.exerciseId,
+    status: exerciseAttempt.status,
+    startedAt: exerciseAttempt.startedAt,
+    answers: exerciseAttempt.answers ?? null,
+    timeLimit: exerciseAttempt.exercise.timeLimit,
+  };
+}
+
+/** Cancels the pending or in-progress exercise attempt of a session; returns its id. */
+export async function cancelSessionExercise(
+  tx: Prisma.TransactionClient,
+  sessionId: string,
+): Promise<string | null> {
+  const exerciseAttempt = await tx.exerciseAttempt.findUnique({
+    where: { phaseSessionId: sessionId },
+    select: { id: true, status: true },
+  });
+
+  if (!exerciseAttempt) return null;
+
+  if (exerciseAttempt.status === "pending" || exerciseAttempt.status === "in_progress") {
+    await tx.exerciseAttempt.update({
+      where: { id: exerciseAttempt.id },
+      data: { status: "cancelled" },
+    });
+  }
+
+  return exerciseAttempt.id;
+}

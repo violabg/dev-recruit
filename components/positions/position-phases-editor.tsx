@@ -46,7 +46,7 @@ function preparationSummary(phase: PositionPhaseRow): string {
   const parts = [
     `${phase.checklistCount} ${phase.checklistCount === 1 ? "voce" : "voci"} di checklist`,
     `${phase.questionCount} ${phase.questionCount === 1 ? "domanda" : "domande"}`,
-    phase.hasTest ? "con test" : "senza test",
+    phase.hasExercise ? "con esercizio" : "senza esercizio",
     phase.interviewerNames.length > 0 && phase.interviewerNames.join(", "),
   ].filter(Boolean);
 
@@ -180,7 +180,7 @@ export function PositionPhasesEditor({
                   <DeleteWithConfirm
                     deleteAction={() => removePositionPhaseAction(phase.id)}
                     title="Eliminare la fase?"
-                    description="La preparazione e il test della fase vengono eliminati con essa. Una fase già raggiunta da una candidatura non si elimina."
+                    description="La preparazione e l'esercizio della fase vengono eliminati con essa. Una fase già raggiunta da una candidatura non si elimina."
                     label={`Elimina ${phase.name}`}
                     iconOnly
                     variant="outline"

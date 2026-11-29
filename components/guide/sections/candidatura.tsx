@@ -11,70 +11,82 @@ import { GUIDE_SECTION } from "@/components/guide/sections";
 const meta = GUIDE_SECTION.candidatura;
 
 const stages = `stateDiagram-v2
-    state "Candidato" as applied
-    state "Screening" as screening
-    state "Test" as assessment
-    state "Colloquio" as interview
-    state "Decisione" as decision
-    state "Offerta" as offer
+    state "Triage" as triage
+    state "In fase" as inPhases
     state "Assunto" as hired
+    state "Ingaggiato" as engaged
     state "Scartato" as rejected
-    state "Ritirato" as withdrawn
-    [*] --> applied: Candidatura ricevuta
-    applied --> screening: CV valutato
-    screening --> assessment: Test inviato
-    assessment --> interview: Colloquio pianificato
-    interview --> decision: tutti i feedback inviati
-    decision --> offer: Esito Offerta
-    decision --> hired: Esito Assunto
-    decision --> rejected: Esito Scartato
-    applied --> withdrawn: posizione tolta
-    offer --> hired: nuova decisione
-    offer --> rejected: nuova decisione
+    [*] --> triage: Candidatura ricevuta
+    triage --> inPhases: In selezione
+    triage --> rejected: Scarta, con motivo
+    inPhases --> rejected: Stop, con motivo
+    inPhases --> hired: Decisione finale (interno)
+    inPhases --> engaged: Decisione finale (esterno)
+    inPhases --> rejected: Decisione finale: scartato
     rejected --> [*]
     hired --> [*]
-    withdrawn --> [*]
-    class applied, screening, assessment, interview step
-    class decision entity
-    class offer, hired outcome
-    class rejected, withdrawn danger
-    note right of interview
-        Spostabile a mano in ogni momento
-        (avanti, indietro, Scartato, Ritirato)
-    end note`;
+    engaged --> [*]
+    class triage,inPhases step
+    class hired,engaged outcome
+    class rejected danger`;
+
+const phaseStates = `stateDiagram-v2
+    state "Da pianificare" as pending
+    state "Sessione pianificata" as planned
+    state "In attesa" as waiting
+    state "Avanti" as advanced
+    state "Stop" as stopped
+    [*] --> pending: Fase raggiunta
+    pending --> planned: Pianifica sessione
+    planned --> pending: Sessione annullata o candidato non presentato
+    planned --> waiting: Tutti i riscontri inviati
+    waiting --> advanced: Avanti
+    pending --> stopped: Stop, con motivo
+    planned --> stopped: Stop, con motivo
+    waiting --> stopped: Stop, con motivo
+    advanced --> [*]
+    stopped --> [*]
+    class pending,planned,waiting step
+    class advanced outcome
+    class stopped danger`;
 
 export function CandidaturaSection() {
   return (
     <GuideSection meta={meta}>
       <GuideText>
-        <strong>Dove:</strong> Candidature → clic sulla persona (oppure dal
-        kanban della posizione o da Le mie azioni). La pagina ha sempre la stessa
-        struttura:
+        <strong>Dove:</strong> Posizioni → la posizione → tab Candidati → clic
+        sulla persona (oppure da Candidati, o da Le mie azioni). La pagina ha
+        sempre la stessa struttura:
       </GuideText>
 
       <GuideList>
         <li>
           <strong>Intestazione:</strong> nome del candidato, una riga di
-          contesto (posizione, data, fase e responsabile) e le azioni{" "}
-          <strong>Profilo candidato</strong>, <strong>Sposta di fase</strong> e{" "}
-          <strong>Prendi in carico</strong> / <strong>Rilascia</strong>.
+          contesto (posizione, data di candidatura, stato, responsabile della
+          posizione) e le azioni <strong>Profilo candidato</strong> e, su una
+          candidatura scartata,{" "}
+          <strong>Aggiungi a un&apos;altra posizione</strong>.
         </li>
         <li>
-          <strong>Storia verticale:</strong> una fermata CV, una per ogni test
-          inviato, una per ogni colloquio e una Decisione.
+          <strong>Storia verticale:</strong> una fermata Triage, una per ogni
+          fase del percorso e una Decisione.
         </li>
         <li>
           <strong>Colonna laterale:</strong> Contatti (email, CV, &quot;Non
-          ricontattare&quot;) e Altre candidature della stessa persona.
+          ricontattare&quot;) e <strong>Informazioni pratiche</strong>.
         </li>
       </GuideList>
 
-      <GuideSubsection id="fasi" title="Le fasi">
-        <GuideDiagram chart={stages} title="Le fasi della candidatura" />
+      <GuideSubsection id="fasi" title="Lo stato e le fasi">
+        <GuideDiagram chart={stages} title="Lo stato della candidatura" />
+        <GuideDiagram chart={phaseStates} title="Lo stato di una fase" />
         <GuideText>
-          Regola pratica: <strong>le azioni fanno avanzare la fase e non la fanno
-          mai arretrare</strong>; il recruiter può comunque correggere a mano da{" "}
-          <strong>Sposta di fase</strong>.
+          Ogni fase del percorso ha un suo stato: <strong>Da pianificare</strong>,{" "}
+          <strong>Sessione pianificata</strong>, <strong>In attesa</strong>{" "}
+          (tutti i riscontri sono arrivati), <strong>Avanti</strong> o{" "}
+          <strong>Stop</strong>. Sulla board della posizione le candidature sono
+          in colonne: Triage, una per fase, Chiuse; le card che aspettano
+          un&apos;azione tua hanno il segno <strong>Tocca a te</strong>.
         </GuideText>
       </GuideSubsection>
 
@@ -85,62 +97,46 @@ export function CandidaturaSection() {
         <GuideTable
           head={["Situazione", "Prossima azione"]}
           rows={[
-            ["CV caricato ma non valutato", <strong key="a">Valuta CV</strong>],
             [
-              "Fase Test senza test inviato",
-              <span key="b">
-                <strong>Invia test</strong> (test della posizione preselezionato)
+              "Triage",
+              <span key="a">
+                <strong>Apri il CV</strong>, poi <strong>In selezione</strong> o{" "}
+                <strong>Scarta</strong>
               </span>,
             ],
             [
-              "Test completato senza valutazione",
-              <strong key="c">Genera valutazione</strong>,
+              "Fase da pianificare",
+              <strong key="b">Pianifica sessione</strong>,
             ],
             [
-              "Fase Colloquio senza colloqui",
-              <strong key="d">Pianifica colloquio</strong>,
+              "Sessione pianificata",
+              <strong key="c">Apri la sessione</strong>,
             ],
             [
-              "Colloquio pianificato, preparazione in bozza",
-              <strong key="e">Prepara colloquio</strong>,
+              "In attesa (tutti i riscontri inviati)",
+              <strong key="d">Avanti</strong>,
             ],
             [
-              "Colloquio concluso, feedback mancante",
-              <strong key="f">Scrivi il feedback</strong>,
+              "Ultima fase avanzata",
+              <strong key="e">Registra la decisione</strong>,
             ],
             [
-              "Tutti i feedback inviati",
-              <strong key="g">Vai alla decisione</strong>,
-            ],
-            [
-              "Nessuno dei casi sopra, candidatura aperta",
-              <span key="h">
-                <strong>Passa a</strong> {"<fase successiva>"}
-              </span>,
-            ],
-            [
-              "Candidatura Assunto, Scartato o Ritirato",
-              <span key="i">
-                <strong>Candidatura chiusa</strong> (riapribile se Scartato o
-                Ritirato)
+              "Candidatura scartata",
+              <span key="f">
+                <strong>Aggiungi a un&apos;altra posizione</strong>
               </span>,
             ],
           ]}
         />
       </GuideSubsection>
 
-      <GuideSubsection
-        id="panoramica"
-        title="La storia della candidatura"
-      >
-        <GuideText>
-          Ogni fermata mostra lo stato della sua prova:
-        </GuideText>
+      <GuideSubsection id="panoramica" title="La storia della candidatura">
+        <GuideText>Ogni fermata mostra lo stato della sua prova:</GuideText>
         <GuideList>
           <li>
             <strong>Conclusa:</strong> una riga con il titolo, l&apos;esito e il
-            pulsante <strong>Apri</strong>, che mostra il contenuto (valutazione
-            del CV, risultati del test, feedback del colloquio, decisione).
+            pulsante <strong>Apri</strong>, che mostra il contenuto (triage,
+            sessioni e riscontri della fase, decisione).
           </li>
           <li>
             <strong>Corrente:</strong> aperta, con i dettagli e l&apos;unico
@@ -148,59 +144,64 @@ export function CandidaturaSection() {
           </li>
           <li>
             <strong>Futura:</strong> tratteggiata, con la condizione che la
-            sblocca (per esempio &quot;Si apre quando tutti i feedback dei
-            colloqui sono inviati&quot;).
+            sblocca (per esempio &quot;Si sblocca con Avanti sulla fase
+            precedente&quot;).
           </li>
         </GuideList>
       </GuideSubsection>
 
-      <GuideSubsection id="cv" title="La fermata CV">
+      <GuideSubsection id="triage" title="La fermata Triage">
         <GuideText>
-          Mostra il CV caricato, il <strong>punteggio di fit 0–10</strong>, punti
-          di forza e aree di miglioramento, e la{" "}
-          <strong>valutazione per criterio</strong> (1–5 con evidenza). La stessa
-          persona mantiene le valutazioni delle altre candidature.
+          Mostra il CV (<strong>Apri il CV</strong>) e la{" "}
+          <strong>Sintesi del CV</strong> generata dall&apos;AI: punteggio di
+          idoneità 0–10, punti di forza e aree di miglioramento. È un aiuto, non
+          una decisione. Il responsabile sceglie <strong>In selezione</strong>{" "}
+          oppure <strong>Scarta</strong>, che chiede un motivo da un elenco più
+          una nota facoltativa. Se il candidato ha il flag{" "}
+          <strong>Non ricontattare</strong>, il triage lo segnala con un avviso.
         </GuideText>
       </GuideSubsection>
 
-      <GuideSubsection id="test" title="Le fermate Test">
+      <GuideSubsection id="fase-candidatura" title="La fermata di una fase">
         <GuideText>
-          Una fermata per ogni test inviato, con stato e link alla valutazione.
-          Nella fermata corrente di un test da inviare si sceglie il test, si
-          genera il link per il candidato e si segue lo stato.
+          Mostra se la preparazione della fase è pronta (con il link{" "}
+          <strong>Prepara la fase</strong> se non lo è), le sessioni con stato,
+          data, link della riunione e intervistatori, l&apos;
+          <strong>esito dell&apos;esercizio</strong> e i riscontri già inviati.
+          Il responsabile decide così:
         </GuideText>
         <GuideList>
-          <li>Il candidato risponde su /recruiting/[token], senza account.</li>
           <li>
-            La valutazione AI produce punteggio, punti di forza e debolezze e il{" "}
-            <strong>analisi per risposta</strong> (punteggio 0–10, punti di
-            forza, aree di miglioramento). Se il test è collegato ai criteri,
-            l&apos;analisi diventa anche la prova del test per criterio nella
-            Decisione.
+            <strong>Avanti:</strong> solo quando tutti i riscontri della
+            sessione sono inviati (stato In attesa).
           </li>
           <li>
-            Se una valutazione non ha l&apos;analisi per risposta, &quot;Ricalcola
-            le risposte&quot; la ricostruisce senza cambiare il punteggio
-            salvato.
+            <strong>Stop:</strong> si può dare in qualsiasi momento di una fase,
+            fino a quando non si avanza l&apos;ultima fase; chiede un motivo e
+            una nota facoltativa. Dopo l&apos;ultima fase lo scarto passa dalla
+            decisione finale e il pulsante Stop non c&apos;è.
           </li>
         </GuideList>
       </GuideSubsection>
 
-      <GuideSubsection id="kanban" title="Candidature e kanban">
-        <GuideList>
-          <li>
-            <strong>Candidature</strong> è la vista globale: ricerca, filtro per
-            fase e posizione, &quot;Solo le mie&quot;.
-          </li>
-          <li>
-            <strong>Posizioni → tab Candidati</strong> è il{" "}
-            <strong>kanban</strong>: una colonna per fase (Scartato e Ritirato
-            insieme in &quot;Chiuse&quot;), una card per candidatura, con i test
-            inviati, il responsabile e &quot;Sposta fase&quot; direttamente
-            sulla card. Le card che aspettano un&apos;azione tua sono
-            evidenziate.
-          </li>
-        </GuideList>
+      <GuideSubsection id="informazioni-pratiche" title="Informazioni pratiche">
+        <GuideText>
+          RAL attesa (tariffa giornaliera per le risorse esterne), preavviso,
+          disponibile dal, modalità di lavoro (Sede · Ibrido · Remoto) e luogo.
+          Si raccolgono presto, di solito nella fase conoscitiva. Le modifica
+          solo il responsabile, che vede anche quanto gli intervistatori hanno
+          riportato nei loro riscontri (<strong>Dai riscontri inviati</strong>).
+        </GuideText>
+      </GuideSubsection>
+
+      <GuideSubsection id="kanban" title="La board della posizione">
+        <GuideText>
+          <strong>Posizioni → tab Candidati</strong> è la board: una colonna per
+          Triage, una per ogni fase e una per le Chiuse (scartate, assunte,
+          ingaggiate), una card per candidatura. Sopra la board:{" "}
+          <strong>Aggiungi candidato</strong>, <strong>Associa candidati</strong>{" "}
+          e <strong>Modulo pubblico</strong>.
+        </GuideText>
       </GuideSubsection>
     </GuideSection>
   );

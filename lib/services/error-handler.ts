@@ -1,29 +1,29 @@
 import { AIErrorCode } from "./ai-service";
 import { logger } from "./logger";
 
-// Quiz-specific error types
-export class QuizSystemError extends Error {
+// Exercise-specific error types
+export class ExerciseSystemError extends Error {
   constructor(
     message: string,
-    public code: QuizErrorCode,
+    public code: ExerciseErrorCode,
     public context?: Record<string, any>,
   ) {
     super(message);
-    this.name = "QuizSystemError";
+    this.name = "ExerciseSystemError";
   }
 }
 
-export enum QuizErrorCode {
+export enum ExerciseErrorCode {
   // Input validation errors
   INVALID_INPUT = "INVALID_INPUT",
-  INVALID_QUIZ_PARAMS = "INVALID_QUIZ_PARAMS",
+  INVALID_EXERCISE_PARAMS = "INVALID_EXERCISE_PARAMS",
 
   // Authentication and authorization errors
   UNAUTHORIZED = "UNAUTHORIZED",
 
   // Resource errors
   POSITION_NOT_FOUND = "POSITION_NOT_FOUND",
-  QUIZ_NOT_FOUND = "QUIZ_NOT_FOUND",
+  EXERCISE_NOT_FOUND = "EXERCISE_NOT_FOUND",
   QUESTION_NOT_FOUND = "QUESTION_NOT_FOUND",
 
   // AI service errors
@@ -43,39 +43,39 @@ export interface ErrorContext {
   operation?: string;
   userId?: string;
   positionId?: string;
-  quizId?: string;
+  exerciseId?: string;
   questionType?: string;
   [key: string]: any;
 }
 
 // Italian error messages for user-friendly display
-const USER_FRIENDLY_MESSAGES: Record<QuizErrorCode, string> = {
-  [QuizErrorCode.INVALID_INPUT]:
+const USER_FRIENDLY_MESSAGES: Record<ExerciseErrorCode, string> = {
+  [ExerciseErrorCode.INVALID_INPUT]:
     "I dati inseriti non sono validi. Controlla e riprova.",
-  [QuizErrorCode.INVALID_QUIZ_PARAMS]:
-    "I parametri del test non sono corretti. Verifica le impostazioni.",
-  [QuizErrorCode.UNAUTHORIZED]:
+  [ExerciseErrorCode.INVALID_EXERCISE_PARAMS]:
+    "I parametri dell'esercizio non sono corretti. Verifica le impostazioni.",
+  [ExerciseErrorCode.UNAUTHORIZED]:
     "Non hai i permessi per eseguire questa operazione.",
-  [QuizErrorCode.POSITION_NOT_FOUND]: "Posizione non trovata o accesso negato.",
-  [QuizErrorCode.QUIZ_NOT_FOUND]: "Test non trovato o accesso negato.",
-  [QuizErrorCode.QUESTION_NOT_FOUND]: "Domanda non trovata o accesso negato.",
-  [QuizErrorCode.AI_GENERATION_FAILED]:
+  [ExerciseErrorCode.POSITION_NOT_FOUND]: "Posizione non trovata o accesso negato.",
+  [ExerciseErrorCode.EXERCISE_NOT_FOUND]: "Esercizio non trovato o accesso negato.",
+  [ExerciseErrorCode.QUESTION_NOT_FOUND]: "Domanda non trovata o accesso negato.",
+  [ExerciseErrorCode.AI_GENERATION_FAILED]:
     "Generazione AI fallita. Riprova tra qualche minuto.",
-  [QuizErrorCode.AI_MODEL_UNAVAILABLE]:
+  [ExerciseErrorCode.AI_MODEL_UNAVAILABLE]:
     "Il modello AI richiesto non è disponibile. Prova con un altro modello.",
-  [QuizErrorCode.DATABASE_ERROR]: "Errore del database. Riprova più tardi.",
-  [QuizErrorCode.INTERNAL_ERROR]:
+  [ExerciseErrorCode.DATABASE_ERROR]: "Errore del database. Riprova più tardi.",
+  [ExerciseErrorCode.INTERNAL_ERROR]:
     "Si è verificato un errore interno. Riprova più tardi.",
-  [QuizErrorCode.SERVICE_UNAVAILABLE]:
+  [ExerciseErrorCode.SERVICE_UNAVAILABLE]:
     "Il servizio è temporaneamente non disponibile. Riprova tra qualche minuto.",
-  [QuizErrorCode.TIMEOUT]:
+  [ExerciseErrorCode.TIMEOUT]:
     "L'operazione ha richiesto troppo tempo. Riprova con parametri più semplici.",
-  [QuizErrorCode.RATE_LIMITED]:
+  [ExerciseErrorCode.RATE_LIMITED]:
     "Troppe richieste. Attendi un minuto prima di riprovare.",
 };
 
 // Get user-friendly error message
-export function getUserFriendlyErrorMessage(error: QuizSystemError): string {
+export function getUserFriendlyErrorMessage(error: ExerciseSystemError): string {
   return (
     USER_FRIENDLY_MESSAGES[error.code] ||
     "Si è verificato un errore imprevisto."
@@ -137,7 +137,7 @@ export class ErrorHandler {
     stack?: string;
     details?: Record<string, any>;
   } {
-    if (error instanceof QuizSystemError) {
+    if (error instanceof ExerciseSystemError) {
       return {
         message: error.message,
         code: error.code,
@@ -163,81 +163,81 @@ export class ErrorHandler {
   // No external monitoring integration in this project.
 
   /**
-   * Create a QuizSystemError from an AI error
+   * Create a ExerciseSystemError from an AI error
    */
-  mapAIError(aiError: any): QuizSystemError {
+  mapAIError(aiError: any): ExerciseSystemError {
     if (typeof aiError === "object" && aiError.code) {
       switch (aiError.code) {
         case AIErrorCode.GENERATION_FAILED:
-          return new QuizSystemError(
+          return new ExerciseSystemError(
             "AI generation failed",
-            QuizErrorCode.AI_GENERATION_FAILED,
+            ExerciseErrorCode.AI_GENERATION_FAILED,
             { aiError: aiError.message },
           );
 
         case AIErrorCode.MODEL_UNAVAILABLE:
-          return new QuizSystemError(
+          return new ExerciseSystemError(
             "AI model unavailable",
-            QuizErrorCode.AI_MODEL_UNAVAILABLE,
+            ExerciseErrorCode.AI_MODEL_UNAVAILABLE,
             { aiError: aiError.message },
           );
 
         case AIErrorCode.TIMEOUT:
-          return new QuizSystemError(
+          return new ExerciseSystemError(
             "AI generation timeout",
-            QuizErrorCode.TIMEOUT,
+            ExerciseErrorCode.TIMEOUT,
             { aiError: aiError.message },
           );
 
         case AIErrorCode.RATE_LIMITED:
-          return new QuizSystemError(
+          return new ExerciseSystemError(
             "AI service rate limited",
-            QuizErrorCode.RATE_LIMITED,
+            ExerciseErrorCode.RATE_LIMITED,
             { aiError: aiError.message },
           );
 
         case AIErrorCode.QUOTA_EXCEEDED:
-          return new QuizSystemError(
+          return new ExerciseSystemError(
             "AI service quota exceeded",
-            QuizErrorCode.SERVICE_UNAVAILABLE,
+            ExerciseErrorCode.SERVICE_UNAVAILABLE,
             { aiError: aiError.message },
           );
 
         default:
-          return new QuizSystemError(
+          return new ExerciseSystemError(
             "AI generation failed",
-            QuizErrorCode.AI_GENERATION_FAILED,
+            ExerciseErrorCode.AI_GENERATION_FAILED,
             { aiError: aiError.message },
           );
       }
     }
 
     // Fallback for unknown AI errors
-    return new QuizSystemError(
+    return new ExerciseSystemError(
       "AI generation failed",
-      QuizErrorCode.AI_GENERATION_FAILED,
+      ExerciseErrorCode.AI_GENERATION_FAILED,
       { aiError: String(aiError) },
     );
   }
 }
 
 // Utility function to create standardized errors
-export function createQuizError(
+export function createExerciseError(
   message: string,
-  code: QuizErrorCode,
+  code: ExerciseErrorCode,
   context?: Record<string, any>,
-): QuizSystemError {
-  return new QuizSystemError(message, code, context);
+): ExerciseSystemError {
+  return new ExerciseSystemError(message, code, context);
 }
 
-// Utility function to check if an error is a known quiz error
-export function isQuizSystemError(error: unknown): error is QuizSystemError {
-  return error instanceof QuizSystemError;
+// Utility function to check if an error is a known exercise error
+export function isExerciseSystemError(error: unknown): error is ExerciseSystemError {
+  return error instanceof ExerciseSystemError;
 }
 
 // Utility function to safely extract error message
 export function getErrorMessage(error: unknown): string {
-  if (error instanceof QuizSystemError) {
+  if (error instanceof ExerciseSystemError) {
     return getUserFriendlyErrorMessage(error);
   }
 

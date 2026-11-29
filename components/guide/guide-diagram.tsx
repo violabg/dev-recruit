@@ -15,102 +15,94 @@ import { useEffect, useId, useRef, useState } from "react";
  */
 type Theme = "light" | "dark";
 
-const LIGHT_THEME = {
-  background: "#ffffff",
-  primaryColor: "#e8effd",
-  primaryTextColor: "#0f172a",
-  primaryBorderColor: "#bcd0f7",
-  lineColor: "#8a99b3",
-  secondaryColor: "#f1f5f9",
-  tertiaryColor: "#ffffff",
-  mainBkg: "#e8effd",
-  nodeBorder: "#bcd0f7",
-  clusterBkg: "#f8fafc",
-  clusterBorder: "#e2e8f0",
-  titleColor: "#0f172a",
-  textColor: "#1e293b",
-  edgeLabelBackground: "#ffffff",
-  actorBkg: "#e8effd",
-  actorBorder: "#bcd0f7",
-  actorTextColor: "#0f172a",
-  signalColor: "#475569",
-  signalTextColor: "#0f172a",
-  // Number badges: a dark circle, so the number itself must be light
-  sequenceNumberColor: "#ffffff",
-  labelBoxBkgColor: "#f1f5f9",
-  noteBkgColor: "#fff8e8",
-  noteTextColor: "#5b4a1e",
-  noteBorderColor: "#f0b429",
-} as const;
+/**
+ * Mermaid parses colours itself and understands neither `var()` nor `oklch()`,
+ * so every colour is read from the app's CSS tokens at render time and
+ * converted to a hex value. The tokens follow the theme class, hence the
+ * diagrams follow the light or dark theme without a second palette here.
+ */
+function readToken(name: string): string {
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context || !value) return value;
+  context.canvas.width = 1;
+  context.canvas.height = 1;
+  context.clearRect(0, 0, 1, 1);
+  context.fillStyle = value;
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
 
-const DARK_THEME = {
-  background: "#0f1b2e",
-  primaryColor: "#1c3459",
-  primaryTextColor: "#e6edf7",
-  primaryBorderColor: "#3d639c",
-  lineColor: "#8394ae",
-  secondaryColor: "#16243c",
-  tertiaryColor: "#0f1b2e",
-  mainBkg: "#22395b",
-  nodeBorder: "#3d639c",
-  clusterBkg: "#132136",
-  clusterBorder: "#27405f",
-  titleColor: "#e6edf7",
-  textColor: "#dbe5f4",
-  edgeLabelBackground: "#0f1b2e",
-  actorBkg: "#22395b",
-  actorBorder: "#3d639c",
-  actorTextColor: "#e6edf7",
-  signalColor: "#9fb0c9",
-  signalTextColor: "#dbe5f4",
-  // Number badges: a light circle, so the number itself must be dark
-  sequenceNumberColor: "#0f1b2e",
-  labelBoxBkgColor: "#16243c",
-  noteBkgColor: "#2b2513",
-  noteTextColor: "#f3e2b6",
-  noteBorderColor: "#8a6b1f",
-} as const;
+/** Mermaid theme variables, from the tokens of the current theme. */
+function themeVariables() {
+  const card = readToken("--card");
+  const foreground = readToken("--foreground");
+  const accent = readToken("--accent");
+  const border = readToken("--border");
+  const muted = readToken("--muted");
+  const mutedForeground = readToken("--muted-foreground");
+  return {
+    background: card,
+    primaryColor: accent,
+    primaryTextColor: foreground,
+    primaryBorderColor: border,
+    lineColor: mutedForeground,
+    secondaryColor: muted,
+    tertiaryColor: card,
+    mainBkg: accent,
+    nodeBorder: border,
+    clusterBkg: muted,
+    clusterBorder: border,
+    titleColor: foreground,
+    textColor: foreground,
+    edgeLabelBackground: card,
+    actorBkg: accent,
+    actorBorder: border,
+    actorTextColor: foreground,
+    signalColor: mutedForeground,
+    signalTextColor: foreground,
+    // Number badges are filled with the signal colour: the number takes the surface colour
+    sequenceNumberColor: card,
+    labelBoxBkgColor: muted,
+    noteBkgColor: readToken("--guide-warn-fill"),
+    noteTextColor: foreground,
+    noteBorderColor: readToken("--guide-warn-stroke"),
+  };
+}
 
 /**
- * Node classes the charts use (`A:::entity`, `class x outcome`), coloured per
- * theme: entity = the main objects, step = neutral evidence/steps, outcome =
- * a good end state, danger = a closed/negative end, warn = needs attention,
- * ai = done by the AI.
+ * Node classes the charts use (`A:::entity`, `class x outcome`): entity = the
+ * main objects, step = neutral evidence/steps, outcome = a good end state,
+ * danger = a closed/negative end, warn = needs attention, ai = done by the AI.
  *
- * Each fill and stroke is mirrored by the `--guide-<class>-fill` and
- * `--guide-<class>-stroke` custom properties in `app/globals.css`, which colour
- * the legend swatches below: CSS follows the theme class, so the server and the
+ * Fill and stroke come from the `--guide-<class>-fill` and
+ * `--guide-<class>-stroke` tokens in `app/theme.css`, which also colour the
+ * legend swatches below: CSS follows the theme class, so the server and the
  * client render the same markup.
  */
-const CLASS_DEFS: Record<Theme, Record<string, string>> = {
-  light: {
-    entity: "fill:#0b6aa8,stroke:#085a8f,color:#ffffff,font-weight:600",
-    step: "fill:#f1f5fb,stroke:#c3d0e4,color:#1e293b",
-    outcome: "fill:#e3f6ec,stroke:#2f9e68,color:#14532d",
-    danger: "fill:#fde8e8,stroke:#d64545,color:#7f1d1d",
-    warn: "fill:#fff4dc,stroke:#d99a1b,color:#5b4a1e",
-    ai: "fill:#f1eafd,stroke:#8b5cf6,color:#4c1d95",
-  },
-  dark: {
-    entity: "fill:#1572b6,stroke:#4ea3e0,color:#ffffff,font-weight:600",
-    step: "fill:#18273f,stroke:#33507a,color:#dbe5f4",
-    outcome: "fill:#123526,stroke:#3fb27f,color:#c6f2db",
-    danger: "fill:#3a1717,stroke:#e06363,color:#fbd5d5",
-    warn: "fill:#33280f,stroke:#d9a43a,color:#f6e3b4",
-    ai: "fill:#271a44,stroke:#a78bfa,color:#e4d9ff",
-  },
-};
+const CLASS_NAMES = ["entity", "step", "outcome", "danger", "warn", "ai"];
+
+function classDefs(): string {
+  const foreground = readToken("--foreground");
+  return CLASS_NAMES.map((name) => {
+    const fill = readToken(`--guide-${name}-fill`);
+    const stroke = readToken(`--guide-${name}-stroke`);
+    const text =
+      name === "entity" ? `${readToken("--primary-foreground")},font-weight:600` : foreground;
+    return `    classDef ${name} fill:${fill},stroke:${stroke},color:${text}`;
+  }).join("\n");
+}
 
 /** Appends the class definitions to flowcharts and state diagrams. */
-function withClassDefs(chart: string, theme: Theme) {
+function withClassDefs(chart: string) {
   const head = chart.trimStart();
   if (!head.startsWith("flowchart") && !head.startsWith("stateDiagram")) {
     return chart;
   }
-  const defs = Object.entries(CLASS_DEFS[theme])
-    .map(([name, style]) => `    classDef ${name} ${style}`)
-    .join("\n");
-  return `${chart}\n${defs}`;
+  return `${chart}\n${classDefs()}`;
 }
 
 const CLASS_LABELS: Record<string, string> = {
@@ -154,9 +146,7 @@ async function getMermaid(theme: Theme): Promise<MermaidModule> {
       securityLevel: "strict",
       theme: "base",
       // Follows the app theme, never the OS: the page can be light on a dark machine
-      themeVariables: isDark
-        ? { ...DARK_THEME, darkMode: true, fontSize: "15px" }
-        : { ...LIGHT_THEME, darkMode: false, fontSize: "15px" },
+      themeVariables: { ...themeVariables(), darkMode: isDark, fontSize: "15px" },
       fontFamily: getComputedStyle(document.body).fontFamily,
       // Mermaid 12 defaults to the ELK layout engine (~450 KB gzipped, pulled
       // as its own chunk); dagre draws these small box-and-arrow diagrams the
@@ -242,7 +232,7 @@ export function GuideDiagram({
       const id = `guide-diagram-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}-${renderCount++}`;
       try {
         const mermaid = await getMermaid(theme);
-        const result = await mermaid.render(id, withClassDefs(chart, theme));
+        const result = await mermaid.render(id, withClassDefs(chart));
         if (!cancelled) {
           setSvg(result.svg);
           setFailed(false);

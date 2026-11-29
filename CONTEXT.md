@@ -1,8 +1,8 @@
 # CONTEXT — dev-recruit vocabulary
 
-DevRecruit is an AI-assisted technical recruitment platform: the person responsible for a position defines the position and its hiring path, triages the candidates, plans one live session per phase with one or more interviewers, reads their feedback and decides whether to advance or stop after each phase, then records the final decision. AI helps (position description draft, phase preparation, CV triage summary, evaluation of live test answers, voice transcription) but never decides and is always corrected by a person. The UI is in Italian; code is in English.
+DevRecruit is an AI-assisted technical recruitment platform: the person responsible for a position defines the position and its hiring path, triages the candidates, plans one live session per phase with one or more interviewers, reads their feedback and decides whether to advance or stop after each phase, then records the final decision. AI helps (position description draft, phase preparation, CV triage summary, evaluation of exercise answers, voice transcription) but never decides and is always corrected by a person. The UI is in Italian; code is in English.
 
-This file describes **Fase 6** (`next-steps/FASE6_PLAN.md`): vocabulary and rules describe the app after that plan. Screens not yet migrated still show today's labels (fixed stages, scorecard, sent tests, interview rounds); code that contradicts this file is the code to change. Rules live in `knowledge/` (read through the knowledge catalogue); this file only resolves terms.
+This file describes **Fase 6** (`next-steps/FASE6_PLAN.md`): vocabulary and rules describe the app after that plan. Code that contradicts this file is the code to change. Rules live in `knowledge/` (read through the knowledge catalogue); this file only resolves terms.
 
 ## Glossary
 
@@ -14,7 +14,7 @@ This file describes **Fase 6** (`next-steps/FASE6_PLAN.md`): vocabulary and rule
 | Modello di percorso | `PathTemplate`, `PathTemplatePhase` | Modello di percorso | Reusable path template, managed only in the admin area: ordered phase names and types. Reached from the position through `Position.pathTemplateId` |
 | Percorso della posizione | `PositionPhase` | Percorso; Fase | The ordered phases of one position, copied from a path template and then editable (add, remove, reorder); each optional, any order; only names, types and order at creation |
 | Tipo di fase | `PhaseType` | Conoscitivo · Tecnico · Finale | `screening` · `technical` · `final` |
-| Preparazione della fase | `PhasePreparation` | Preparazione della fase; "da preparare" | One per phase, shared by every candidate of the phase: checklist and questions, optional test, default interviewers. Never holds anything taken from one candidate. A phase without it is "da preparare" |
+| Preparazione della fase | `PhasePreparation` | Preparazione della fase; "da preparare" | One per phase, shared by every candidate of the phase: checklist and questions, optional exercise, default interviewers. Never holds anything taken from one candidate. A phase without it is "da preparare" |
 | Tipo di voce della preparazione | `PreparationItemKind` | — | `checklist` · `question` |
 | Voce della preparazione | `PhasePreparationItem` | — | One checklist item or one question of a phase preparation: text, order, origin (`manual` or `position`) |
 | Domande personalizzate | `SessionPreparationItem` | Domande personalizzate | Questions for one candidate in one session, from their CV and its gaps (origin `cv`, `resume_gap` or `manual`); editable while the session is planned |
@@ -27,13 +27,13 @@ This file describes **Fase 6** (`next-steps/FASE6_PLAN.md`): vocabulary and rule
 | Fase della candidatura | `ApplicationPhase` | Fase | One application in one `PositionPhase`: its session, the feedbacks, the advance/stop outcome |
 | Stato della fase | `ApplicationPhaseStatus` | Da pianificare · Sessione pianificata · In attesa · Avanti · Stop | `pending` · `session_planned` · `awaiting_decision` · `advanced` · `stopped` |
 | Avanti / stop | `ApplicationPhase.outcome` (`PhaseOutcome`) | Avanti · Stop | `advance` · `stop`. Given by the responsible: advance after every feedback of the session is submitted; stop at any moment, with a reason |
-| Sessione di fase | `PhaseSession` | Sessione | At most one active per application phase: date, duration, meeting link (Teams or similar), status, panel, personalized questions. A cancelled or no-show session stays as history and the phase can be replanned. The test is opened from here |
+| Sessione di fase | `PhaseSession` | Sessione | At most one active per application phase: date, duration, meeting link (Teams or similar), status, panel, personalized questions. A cancelled or no-show session stays as history and the phase can be replanned. The exercise is opened from here |
 | Stato della sessione | `SessionStatus` | Pianificata · In corso · Conclusa · Annullata · Non presentata | `scheduled` · `in_progress` · `completed` · `cancelled` · `no_show` |
-| Intervistatore | `SessionInterviewer` | Intervistatori | A user of the app in a session. All equal, no lead/observer; any of them can open the test |
-| Riscontri | `SessionFeedback` | Riscontri; Scrivi i riscontri · Invia | What one interviewer writes on one session: checklist ticks, notes (typed or dictated), overall test outcome, practical information that emerged (`SessionFeedback.practicalInfo`). Never a decision |
+| Intervistatore | `SessionInterviewer` | Intervistatori | A user of the app in a session. All equal, no lead/observer; any of them can open the exercise |
+| Riscontri | `SessionFeedback` | Riscontri; Scrivi i riscontri · Invia | What one interviewer writes on one session: checklist ticks, notes (typed or dictated), overall exercise outcome, practical information that emerged (`SessionFeedback.practicalInfo`). Never a decision |
 | Stato dei riscontri | `SessionFeedbackStatus` | Bozza · Inviato | `draft` · `submitted` |
 | Voce dei riscontri | `SessionFeedbackItem` | — | Tick and note on one preparation item, in one interviewer's feedback |
-| Esito del test nei riscontri | `SessionFeedback.testOutcome` (`TestOutcome`) | Positivo · Parziale · Negativo · Non svolto | `positive` · `partial` · `negative` · `not_taken` |
+| Esito dell'esercizio nei riscontri | `SessionFeedback.exerciseOutcome` (`ExerciseOutcome`) | Positivo · Parziale · Negativo · Non svolto | `positive` · `partial` · `negative` · `not_taken` |
 | Informazioni pratiche | `Application.practicalInfo` | Informazioni pratiche | RAL attesa (tariffa giornaliera for external resources), preavviso, disponibile dal, modalità, località. Collected early, usually in the screening phase. Edited only by the responsible, who sees what the interviewers reported in their feedbacks |
 | Modalità di lavoro | `WorkMode` | Sede · Ibrido · Remoto | `onsite` · `hybrid` · `remote` |
 | Motivo | `Reason` | Motivo / Motivi | Admin-managed list (unique `label`, `order`, `isActive`) used by a triage discard, a phase stop and a final rejection, each with an optional note |
@@ -43,27 +43,27 @@ This file describes **Fase 6** (`next-steps/FASE6_PLAN.md`): vocabulary and rule
 | Modalità POC | `POC_MODE=true`, `isPocMode()` | — | Environment flag that only adds the user selector; the login stays required |
 | Selettore utente | `components/dashboard/user-selector.tsx`, `selectPocUserAction`, cookie `dr-poc-user`, `resolvePocUser` | "Stai usando l'app come: …" | Header control, under POC mode only, that changes who the signed-in person acts as: identity, actor, area, sidebar, "Le mie azioni", author of feedbacks and decisions. A missing or banned choice falls back to the signed-in user |
 | Area di lavoro | `app/dashboard` | — | The area of the current actor; the sidebar shows only that actor's entries |
-| Area admin | `/admin` (`app/admin`), `lib/services/admin-corrections.ts` | Area admin | Same shell as the working area. A list, a detail/edit page and a delete per entity (users with their actor, positions and phases, path templates, candidates, applications, sessions, feedbacks, decisions, tests and questions, reasons), with open, edit and delete (users are banned, never deleted). Flow state rules do not bind it: it is where corrections happen |
+| Area admin | `/admin` (`app/admin`), `lib/services/admin-corrections.ts` | Area admin | Same shell as the working area. A list, a detail/edit page and a delete per entity (users with their actor, positions and phases, path templates, candidates, applications, sessions, feedbacks, decisions, exercises and questions, reasons), with open, edit and delete (users are banned, never deleted). Flow state rules do not bind it: it is where corrections happen |
 | Correzione admin | — | — | A change made in the admin area that the working area refuses: reopening a feedback, undoing an advance/stop, changing a decision, reopening a rejected application |
 | Le mie azioni | `getActionCenterData` | Le mie azioni | Home of the working area. Responsible (positions where `ownerId` is the current user): CV da triare, fasi pronte per avanti/stop, candidati in fase senza sessione, fasi da preparare, decisioni finali. Interviewer: sessioni in arrivo, riscontri da scrivere |
 | Bacino dei candidati | `addApplicationToPosition` | Aggiungi a un'altra posizione | From a stopped or discarded application, a new application for another position that starts at triage; the old one stays with its reason |
-| Test | `Quiz` | Test; menu "Libreria" › Test | Ordered set of questions of one phase (`Quiz.positionPhaseId`), with an optional time limit. Reused in another phase or position by copying it. The word "Quiz" never appears in the UI |
-| Test live | `Assessment` | Test | One candidate's sitting of one quiz, opened by an interviewer during a `PhaseSession`; token valid only for that session; answers and optional AI evaluation |
+| Esercizio | `Exercise` | Esercizio / Esercizi; sidebar "Libreria" › Esercizi | Ordered set of questions of one phase (`Exercise.positionPhaseId`, unique), with an optional time limit. Reused only by copying it into a phase without one ("Copia un esercizio esistente"). "Quiz" and "Test" never name it |
+| Svolgimento dell'esercizio | `ExerciseAttempt` (`ExerciseAttemptStatus`) | Svolgimento dell'esercizio; Apri esercizio | One candidate's sitting of one exercise, opened by an interviewer during a `PhaseSession`; token valid only for that session; answers and optional AI evaluation |
 | Valutazione del CV | `Evaluation` with `candidateId` + `positionId` | Sintesi del CV / Punteggio di idoneità | AI summary used as a triage help: fit score, strengths, weaknesses |
-| Valutazione del test | `Evaluation` with `assessmentId` | Valutazione del test | AI scoring of the answers of a live test; the interviewer corrects it by hand and writes the overall outcome in the feedback |
+| Valutazione dell'esercizio | `Evaluation` with `exerciseAttemptId` | Valutazione dell'esercizio | AI scoring of the answers of an exercise attempt (`exerciseScore`); the interviewer corrects it by hand and writes the overall outcome in the feedback |
 | Question | `Question` (DB row); `FlexibleQuestion` / `SavedQuestion` / `Question` (schema types) | Domanda / Domande | A reusable question; in forms and AI output the DB id is carried as `dbId` |
-| Quiz question link | `QuizQuestion` | — | Quiz ↔ Question link with `order` |
-| Favorite question | `Question.isFavorite` | Preferite, Domande Preferite | Question kept for reuse; survives removal from its quiz |
+| Exercise question link | `ExerciseQuestion` | — | Exercise ↔ Question link with `order` |
+| Favorite question | `Question.isFavorite` | Preferite, Domande Preferite | Question kept for reuse; survives removal from its exercise |
 | Public application | `applyAsCandidateAction` | Unisciti al nostro team! | Public form where candidates apply with a CV; an email already known adds the application to the existing candidate |
 | Resume | `Candidate.resumeUrl` | Curriculum Vitae / Curriculum / CV | PDF stored in Cloudflare R2 |
-| Assessment token | `Assessment.token` | — (part of the link) | The candidate's only credential, in the public assessment link |
-| Answer | `Assessment.answers` | — | Stored per Question id |
+| Exercise attempt token | `ExerciseAttempt.token` | — (part of the link) | The candidate's only credential, in the public link `/recruiting/<token>` |
+| Answer | `ExerciseAttempt.answers` | — | Stored per Question id |
 | Voice answer | `transcribeAudioAction` | — | Recorded audio transcribed to text; also for an interviewer's notes and feedback |
 | Fit score | `Evaluation.fitScore` | Punteggio di idoneità | AI fit judgement of the CV, stored 0–10 |
-| Dettaglio per risposta | `Evaluation.answerEvaluations` | — | For every evaluated question of a test: score 0–10, strengths, weaknesses |
+| Dettaglio per risposta | `Evaluation.answerEvaluations` | — | For every evaluated question of an exercise attempt: score 0–10, strengths, weaknesses |
 | Agenda | `/dashboard/agenda`, `SECTIONS.agenda` | Agenda; Solo i miei | Scheduled and in-progress sessions, by day. An interviewer sees only their sessions; the responsible sees all, with the "Solo i miei" toggle. A presentation filter, never a permission |
-| Preset | `Preset` | Preset; editor card "Smart Question Presets" | Saved recipe for generating one AI question of a given type |
-| Reference data | `ReferenceData` | Dati di riferimento | Editable pick lists (languages, frameworks, databases, tools, soft skills, contract types, experience levels) |
+| Preset | `Preset` | Preset; sidebar "Libreria" › Preset; editor card "Smart Question Presets" | Saved recipe for generating one AI question of a given type |
+| Reference data | `ReferenceData` | Dati di riferimento; sidebar "Libreria" › Dati di riferimento | Editable pick lists (languages, frameworks, databases, tools, soft skills, contract types, experience levels) |
 | User | `User` (Better Auth) | Utente | Staff account with an actor; signs in with email and password. Managed at `/admin/users`. Demo users from the seed have no password and are reached only through the selector |
 | Profile | `Profile` | Profilo (the user's own) | App profile of a User (full name, user name, avatar) |
 
@@ -83,7 +83,7 @@ Session status (`SessionStatus`): `scheduled` Pianificata · `in_progress` In co
 
 Feedback status (`SessionFeedbackStatus`): `draft` Bozza · `submitted` Inviato.
 
-Test outcome (`TestOutcome`): `positive` Positivo · `partial` Parziale · `negative` Negativo · `not_taken` Non svolto.
+Exercise outcome (`ExerciseOutcome`): `positive` Positivo · `partial` Parziale · `negative` Negativo · `not_taken` Non svolto.
 
 Work mode (`WorkMode`): `onsite` Sede · `hybrid` Ibrido · `remote` Remoto.
 
@@ -110,7 +110,8 @@ Reference data categories: `programmingLanguage` Linguaggi · `framework` Framew
 - **Posizione vs Fase della posizione vs Fase della candidatura.** The position (`Position`) owns `PositionPhase` rows (the path). The application's progress through them is `ApplicationPhase`, one per application and phase; it holds the session and the outcome. Never call a `PositionPhase` a candidate's phase.
 - **Modello di percorso vs Percorso.** `PathTemplate` is the reusable admin template; the `PositionPhase` rows are its copy on one position and are edited there.
 - **Triage vs fase.** Triage is the fixed step before the path, recorded on the application's stage; it is never a `PositionPhase`.
-- **Test vs Test live.** "Test" (`Quiz`) is the reusable template (time limit lives here, bound to a phase preparation); the sitting (`Assessment`) is created by an interviewer for one `PhaseSession` and its token is valid only there.
+- **Esercizio vs Svolgimento.** The exercise (`Exercise`) is the template of one phase (time limit lives here); the sitting (`ExerciseAttempt`) is created by an interviewer for one `PhaseSession` and its token is valid only there.
+- **Esercizio vs test.** "Test" means only software tests (vitest, `tests/`); never the exercise.
 - **Candidato vs Candidatura.** The candidate is the person; the application is that person's candidacy for one position and carries the stage, the triage, the phases and the decision.
 - **Riscontri vs Valutazione.** "Riscontri" (`SessionFeedback`) are what an interviewer writes; "Valutazione" is only an AI `Evaluation` of a CV or a test. A feedback has no recommendation and no score per criterion.
 - **Motivo vs nota.** The reason (`Reason`) comes from the admin list and is required; the note is optional free text attached to the same discard, stop or rejection.
@@ -119,27 +120,27 @@ Reference data categories: `programmingLanguage` Linguaggi · `framework` Framew
 - **Preparazione della fase vs domande personalizzate.** The phase preparation (`PhasePreparation`) is shared by every candidate of the phase; personalized questions (`SessionPreparationItem`) belong to one candidate's session. Never put a CV-derived item in the phase preparation.
 - **Informazioni pratiche della candidatura vs dei riscontri.** `Application.practicalInfo` is the responsible's record; `SessionFeedback.practicalInfo` is what one interviewer heard. Nothing copies one into the other.
 - **Responsabile vs proprietario della candidatura.** The responsible belongs to the position; there is no recruiter in charge per application and no "Solo le mie" on applications.
-- **Valutazione del CV vs valutazione del test.** Two rows of the same `Evaluation` table: the CV one (`candidateId` + `positionId`) is the triage summary; the test one (`assessmentId`) scores the answers of a live test.
+- **Valutazione del CV vs valutazione dell'esercizio.** Two rows of the same `Evaluation` table: the CV one (`candidateId` + `positionId`) is the triage summary; the exercise one (`exerciseAttemptId`) scores the answers of an exercise attempt.
 - **Question `id` vs `dbId`.** `dbId` is the Question row id inside form/AI objects; `id` there is a client-only key.
-- **"Position"** always means the job opening, never an ordering (`QuizQuestion.order`, `PhasePreparationItem.order`).
+- **"Position"** always means the job opening, never an ordering (`ExerciseQuestion.order`, `PhasePreparationItem.order`).
 - **User vs Candidate.** Users are staff accounts; candidates never sign in and use only the public pages.
 
 ## Code-area map
 
 | Area | Holds |
 |---|---|
-| `app/dashboard/` | Working area of the current actor: positions and their phases, candidates, applications with their stop-by-stop history, sessions and feedbacks, agenda, decision, "Le mie azioni", test library |
-| `app/admin/` | Admin area: one folder per entity (users, positions, path-templates, candidates, applications, sessions, feedbacks, decisions, quizzes, questions, reasons) with list, detail/edit and delete; `requireAdminPage` on every page |
-| `app/recruiting/` | Public candidate pages: apply form and single-position apply, assessment by token |
+| `app/dashboard/` | Working area of the current actor: positions and their phases, candidates, applications with their stop-by-stop history, sessions and feedbacks, agenda, decision, "Le mie azioni", library (exercises, presets, reference data) |
+| `app/admin/` | Admin area: one folder per entity (users, positions, path-templates, candidates, applications, sessions, feedbacks, decisions, exercises, questions, reasons) with list, detail/edit and delete; `requireAdminPage` on every page |
+| `app/recruiting/` | Public candidate pages: apply form and single-position apply, exercise attempt by token |
 | `app/auth/` | Login, sign-up and password pages |
 | `app/api/` | Route handlers: auth library, resume-evaluation stream, position-description stream |
 | `proxy.ts` | Redirects every visitor without a session to `/auth/login?callbackUrl=…`, except `/auth`, `/recruiting`, `/guida`, `/.well-known`; same in both modes |
 | `lib/data/` | Cached reads, one module per entity |
 | `lib/actions/` | Server actions, one module per entity, plus `run-action.ts` |
-| `lib/services/` | Domain logic without Next.js: positions and paths, applications and phases, sessions and feedback, decisions, assessments and evaluations, quiz-question sync, R2 storage, logger, `UserError` |
+| `lib/services/` | Domain logic without Next.js: positions and paths, applications and phases, sessions and feedback, decisions, exercises, exercise attempts and evaluations, exercise-question sync, reasons, R2 storage, logger, `UserError` |
 | `lib/services/ai/` | AI layer: `generate.ts`, `models.ts`, `core.ts`, `prompts.ts`, `evaluation-prompts.ts`, `streaming.ts`, `transcription.ts`, `retry.ts`, `sanitize.ts`, `types.ts` |
 | `lib/schemas/` | Zod schemas and inferred types (barrel `index.ts`) |
-| `lib/utils/` | `action-result.ts`, `cache-utils.ts`, `assessment-utils.ts`, `application-stage.ts`, `next-action.ts`, `application-story.ts`, `question-utils.ts`, `question-prompt-helpers.ts`, `quiz-form-utils.tsx`, `preset-icons.ts`, `token.ts`, `session-status.ts`, and the presentation modules |
+| `lib/utils/` | `action-result.ts`, `cache-utils.ts`, `exercise-attempt-utils.ts`, `application-stage.ts`, `application-story.ts`, `question-utils.ts`, `question-prompt-helpers.ts`, `exercise-form-utils.tsx`, `exercise-picker.ts`, `preset-icons.ts`, `token.ts`, `session-status.ts`, and the presentation modules |
 | `lib/` root | `auth.ts`, `auth-server.ts` (`getCurrentUser`, `requireUser`, `requireAdmin`, `requireAdminPage`), `poc.ts` (`isPocMode`, `POC_USER_COOKIE`), `prisma.ts`, `utils.ts` (`cn`), `zod-config.ts` |
 | `lib/prisma/` | Generated Prisma client — do not edit |
 | `prisma/` | `schema.prisma`, `migrations/` (baseline `0_init` and the procedure `README.md`), `seed.ts` and `load-env.ts` |
@@ -147,7 +148,7 @@ Reference data categories: `programmingLanguage` Linguaggi · `framework` Framew
 | `components/dashboard/` | Shell shared by working and admin area (`app-shell.tsx`, sidebar, breadcrumbs, `sections.ts` with `NAV_BY_ACTOR`, `user-selector.tsx`, action center) |
 | `components/admin/` | Admin-area lists and forms |
 | `components/<entity>/` | Feature components; root files `page-header.tsx`, `skeletons.tsx` |
-| `hooks/` | Client hooks (quiz editor, AI generation, autosave) |
+| `hooks/` | Client hooks (exercise editor, AI generation, autosave) |
 | `tests/` | Vitest tests mirroring the source tree; `setup.ts`, `mocks/` |
 | `knowledge/` | Project knowledge documents (changed only by the knowledge-builder role) |
 | `agentic-system/` | Agentic runtime; sessions in `agentic-system-sessions/` |

@@ -9,8 +9,8 @@ vi.mock("@/lib/services/logger", () => ({
 import { runAction, UserError } from "@/lib/actions/run-action";
 import { AIErrorCode, AIGenerationError } from "@/lib/services/ai/types";
 import {
-  QuizErrorCode,
-  QuizSystemError,
+  ExerciseErrorCode,
+  ExerciseSystemError,
 } from "@/lib/services/error-handler";
 import { logger } from "@/lib/services/logger";
 import { errorMessage, GENERIC_ERROR, unwrap } from "@/lib/utils/action-result";
@@ -47,17 +47,17 @@ describe("runAction", () => {
     expect(result).toEqual({ success: false, error: "Titolo troppo corto" });
   });
 
-  it("translates quiz and AI errors", async () => {
-    const quiz = await runAction("op", async () => {
-      throw new QuizSystemError("internal", QuizErrorCode.QUIZ_NOT_FOUND);
+  it("translates exercise and AI errors", async () => {
+    const exercise = await runAction("op", async () => {
+      throw new ExerciseSystemError("internal", ExerciseErrorCode.EXERCISE_NOT_FOUND);
     });
     const ai = await runAction("op", async () => {
       throw new AIGenerationError("internal", AIErrorCode.TIMEOUT);
     });
 
-    expect(quiz).toEqual({
+    expect(exercise).toEqual({
       success: false,
-      error: "Test non trovato o accesso negato.",
+      error: "Esercizio non trovato o accesso negato.",
     });
     expect(ai).toMatchObject({
       success: false,
@@ -113,8 +113,8 @@ describe("unwrap", () => {
 
   it("throws the action's message on failure", () => {
     expect(() =>
-      unwrap({ success: false as const, error: "Test non trovato" }),
-    ).toThrow("Test non trovato");
+      unwrap({ success: false as const, error: "Esercizio non trovato" }),
+    ).toThrow("Esercizio non trovato");
   });
 
   it("throws a generic message when there is no result", () => {

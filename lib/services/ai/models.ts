@@ -16,7 +16,7 @@ export const LLM_MODELS = {
 
   // OpenAI GPT-OSS 120B - strongest reasoning model on Groq
   // Context: 131K, Output: 65K, Speed: ~500 tps, strict JSON-schema outputs
-  // Best for: quiz/question generation, evaluations, resume analysis
+  // Best for: exercise/question generation, evaluations, resume analysis
   GPT_OSS_120B: "openai/gpt-oss-120b",
 
   // OpenAI GPT-OSS 20B - same family, about 2x faster
@@ -26,7 +26,7 @@ export const LLM_MODELS = {
 
   // Audio transcription
   WHISPER_LARGE_V3: "whisper-large-v3", // Highest accuracy
-  WHISPER_LARGE_V3_TURBO: "whisper-large-v3-turbo", // Faster, used for assessments
+  WHISPER_LARGE_V3_TURBO: "whisper-large-v3-turbo", // Faster, used for exercise attempts
 
   // ============================================================================
   // PREVIEW MODELS - may be discontinued by Groq at short notice
@@ -43,12 +43,12 @@ export const LLM_MODELS = {
   LLAMA_PROMPT_GUARD_2_86M: "meta-llama/llama-prompt-guard-2-86m", // Prompt-injection check, ctx 512
 } as const;
 
-// Default model for AI generation in forms (quiz + question generation)
+// Default model for AI generation in forms (exercise + question generation)
 export const DEFAULT_GENERATION_MODEL = LLM_MODELS.GPT_OSS_120B;
 
 // Task types for model selection
 export type LLMTaskType =
-  | "quiz_generation" // Complex quiz creation with multiple questions
+  | "exercise_generation" // Complex exercise creation with multiple questions
   | "question_generation" // Single question creation
   | "evaluation" // Answer evaluation and scoring
   | "overall_evaluation" // Comprehensive candidate assessment
@@ -121,7 +121,7 @@ export const getOptimalModel = (
   }
 
   switch (taskType) {
-    case "quiz_generation":
+    case "exercise_generation":
       // Many structured questions in one response: needs the strongest
       // reasoning and a large output budget (65K)
       return LLM_MODELS.GPT_OSS_120B;

@@ -9,13 +9,19 @@ import { createMcpHandler } from "mcp-handler";
 import { z, ZodError } from "zod";
 import packageJson from "@/package.json";
 import { logger } from "@/lib/services/logger";
+import { describeAIError } from "@/lib/services/ai/generate";
+import { AIGenerationError } from "@/lib/services/ai/types";
+import {
+  ExerciseSystemError,
+  getUserFriendlyErrorMessage,
+} from "@/lib/services/error-handler";
 import { UserError } from "@/lib/services/user-error";
 import {
   invalidateApplicationPhaseCacheInRouteHandler,
   invalidateCandidateCacheInRouteHandler,
   invalidatePhasePreparationCacheInRouteHandler,
   invalidatePositionCacheInRouteHandler,
-  invalidateQuizCacheInRouteHandler,
+  invalidateExerciseCacheInRouteHandler,
   invalidateSessionCacheInRouteHandler,
 } from "@/lib/utils/cache-utils";
 import { recordMcpAudit, type McpAuditStatus } from "./audit";
@@ -40,6 +46,7 @@ import type {
 } from "./tools/types";
 
 export const GENERIC_ERROR = "Si è verificato un errore. Riprova.";
+
 const RATE_LIMITED = "Troppe richieste, riprova tra poco";
 const PROTECTED_RESOURCE_METADATA_URL = `${APP_URL}/.well-known/oauth-protected-resource/api/mcp`;
 
@@ -59,9 +66,9 @@ export function applyInvalidation(request: InvalidationRequest): void {
     case "position":
       invalidatePositionCacheInRouteHandler(request.positionId);
       break;
-    case "quiz":
-      invalidateQuizCacheInRouteHandler({
-        quizId: request.quizId,
+    case "exercise":
+      invalidateExerciseCacheInRouteHandler({
+        exerciseId: request.exerciseId,
         positionId: request.positionId,
       });
       break;
@@ -106,6 +113,14 @@ const textResult = (text: string, isError = false): ToolCallResult => ({
 /** Plain JSON: dates become ISO strings, undefined values disappear */
 const toJson = (value: Record<string, unknown>): Record<string, unknown> =>
   JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+
+function logError(tool: McpToolDefinition, actor: McpActor, error: Error) {
+  logger.error("MCP tool failed", {
+    tool: tool.name,
+    userId: actor.userId,
+    error: error.message,
+  });
+}
 
 /**
  * Runs one tool call for the actor, in the order: scope, per-user tool rate
@@ -158,6 +173,16 @@ export async function runTool(
       status = "error";
       summary = `invalid_input: ${message}`;
       result = textResult(message, true);
+    } else if (error instanceof AIGenerationError) {
+      logError(tool, actor, error);
+      status = "error";
+      summary = `ai_error: ${error.code}`;
+      result = textResult(describeAIError(error), true);
+    } else if (error instanceof ExerciseSystemError) {
+      logError(tool, actor, error);
+      status = "error";
+      summary = `exercise_error: ${error.code}`;
+      result = textResult(getUserFriendlyErrorMessage(error), true);
     } else {
       logger.error("MCP tool failed", {
         tool: tool.name,

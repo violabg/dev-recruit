@@ -1,8 +1,7 @@
 import {
   answerEvaluationsSchema,
   answerEvaluationSchema,
-  assessmentEvaluationInputSchema,
-  evaluationNotesSchema,
+  exerciseAttemptEvaluationInputSchema,
   evaluationResultSchema,
   overallEvaluationSchema,
   resumeEvaluationRequestSchema,
@@ -67,10 +66,10 @@ describe("resumeEvaluationRequestSchema", () => {
   });
 });
 
-describe("assessment evaluation inputs", () => {
+describe("exercise attempt evaluation inputs", () => {
   it("accepts per-question results keyed by question id", () => {
-    const result = assessmentEvaluationInputSchema.parse({
-      assessmentId: "ass-1",
+    const result = exerciseAttemptEvaluationInputSchema.parse({
+      exerciseAttemptId: "ass-1",
       questionEvaluations: {
         "question-1": {
           evaluation: "Ok",
@@ -90,21 +89,5 @@ describe("assessment evaluation inputs", () => {
     });
     expect(parsed["question-1"].score).toBe(5);
     expect(answerEvaluationSchema.safeParse({ score: 5 }).success).toBe(false);
-  });
-});
-
-describe("evaluationNotesSchema", () => {
-  it("accepts notes up to 10000 characters", () => {
-    expect(
-      evaluationNotesSchema.parse({ id: "eval-1", notes: "x".repeat(10000) })
-        .notes,
-    ).toHaveLength(10000);
-  });
-
-  it("refuses longer notes with the Italian message", () => {
-    expect(
-      evaluationNotesSchema.safeParse({ id: "eval-1", notes: "x".repeat(10001) })
-        .error?.issues[0]?.message,
-    ).toBe("Le note non possono superare 10000 caratteri");
   });
 });

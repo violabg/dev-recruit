@@ -78,7 +78,7 @@ export function PositionDetailsSkeleton() {
 }
 
 /**
- * Shared shape of the "Test" and "Candidati" tabs: section heading + sm
+ * Shared shape of the "Esercizi" and "Candidati" tabs: section heading + sm
  * button, then a md:2-col grid of cards (title, meta row, two sm buttons).
  * Rendered as a fragment because the TabsContent already applies flex + gap.
  */
@@ -121,10 +121,10 @@ function PositionTabCardsSkeleton({
     </>
   );
 }
-export function PositionQuizzesSkeleton() {
+export function PositionExercisesSkeleton() {
   return (
     <PositionTabCardsSkeleton
-      title="Test"
+      title="Esercizi"
       actionClassName="w-24"
       metaRight={<TextSkeleton className="w-32" />}
     />

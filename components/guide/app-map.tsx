@@ -24,32 +24,23 @@ const PRINCIPALE: MapGroup = {
     { section: "overview", purpose: "Cosa aspetta me, oggi" },
     {
       section: "positions",
-      purpose: "Le offerte e tutto ciò che serve a valutarle",
-      children: ["Candidati", "Criteri e domande", "Dettagli"],
+      purpose: "Le offerte, il loro percorso e i candidati",
+      children: ["Candidati", "Percorso", "Dettagli"],
     },
-    { section: "candidates", purpose: "Le persone, con dati e CV" },
-    { section: "agenda", purpose: "I colloqui in calendario" },
-  ],
-};
-
-const GESTIONE: MapGroup = {
-  label: "Gestione",
-  dot: "bg-section-quizzes",
-  items: [
     {
-      section: "applications",
-      purpose: "Il percorso di ogni candidato per una posizione",
+      section: "candidates",
+      purpose: "Le persone, con dati e CV (solo responsabile)",
     },
-    { section: "quizzes", purpose: "I test da assegnare ai candidati" },
-    { section: "assessments", purpose: "I test assegnati e i risultati" },
-    { section: "presets", purpose: "Modelli per generare domande" },
+    { section: "agenda", purpose: "Le sessioni in calendario" },
   ],
 };
 
-const IMPOSTAZIONI: MapGroup = {
-  label: "Impostazioni",
-  dot: "bg-section-settings",
+const LIBRERIA: MapGroup = {
+  label: "Libreria",
+  dot: "bg-section-exercises",
   items: [
+    { section: "exercises", purpose: "Gli esercizi delle fasi" },
+    { section: "presets", purpose: "Modelli per generare domande" },
     {
       section: "settings",
       label: "Dati di riferimento",
@@ -127,11 +118,8 @@ export function AppMap() {
       </div>
 
       <div className="gap-5 grid md:grid-cols-2">
-        <div className="flex flex-col gap-5">
-          <Group group={PRINCIPALE} />
-          <Group group={IMPOSTAZIONI} />
-        </div>
-        <Group group={GESTIONE} />
+        <Group group={PRINCIPALE} />
+        <Group group={LIBRERIA} />
       </div>
     </div>
   );

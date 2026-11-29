@@ -11,7 +11,7 @@ import {
   adminDecisionFormSchema,
   adminFeedbackFormSchema,
   adminPositionFormSchema,
-  adminQuizFormSchema,
+  adminExerciseFormSchema,
   adminSessionFormSchema,
   type AdminApplicationFormData,
   type AdminApplicationPhaseFormData,
@@ -19,7 +19,7 @@ import {
   type AdminDecisionFormData,
   type AdminFeedbackFormData,
   type AdminPositionFormData,
-  type AdminQuizFormData,
+  type AdminExerciseFormData,
   type AdminSessionFormData,
 } from "@/lib/schemas/admin";
 import {
@@ -34,7 +34,7 @@ import {
   adminDeletePosition,
   adminDeletePositionPhase,
   adminDeleteQuestion,
-  adminDeleteQuiz,
+  adminDeleteExercise,
   adminDeleteSession,
   adminUpdateApplication,
   adminUpdateApplicationPhase,
@@ -43,7 +43,7 @@ import {
   adminUpdateFeedback,
   adminUpdatePosition,
   adminUpdatePositionPhase,
-  adminUpdateQuiz,
+  adminUpdateExercise,
   adminUpdateSession,
 } from "@/lib/services/admin-corrections";
 import { storageLogger } from "@/lib/services/logger";
@@ -55,7 +55,7 @@ import {
   invalidatePositionCache,
   invalidatePositionPhaseCache,
   invalidateQuestionCache,
-  invalidateQuizCache,
+  invalidateExerciseCache,
   invalidateSessionCache,
   invalidateSessionFeedbackCache,
 } from "@/lib/utils/cache-utils";
@@ -268,44 +268,44 @@ export async function adminUpdateDecisionAction(
 }
 
 // ====================
-// TESTS AND QUESTIONS
+// EXERCISES AND QUESTIONS
 // ====================
 
-export async function adminUpdateQuizAction(
+export async function adminUpdateExerciseAction(
   id: string,
-  values: AdminQuizFormData,
+  values: AdminExerciseFormData,
 ): Promise<ActionResult> {
-  return runAction("adminUpdateQuizAction", async () => {
+  return runAction("adminUpdateExerciseAction", async () => {
     await requireAdmin();
-    const quizId = baseSchemas.id.parse(id);
-    const payload = adminQuizFormSchema.parse(values);
+    const exerciseId = baseSchemas.id.parse(id);
+    const payload = adminExerciseFormSchema.parse(values);
 
     const { positionId } = await prisma.$transaction((tx) =>
-      adminUpdateQuiz(tx, quizId, payload),
+      adminUpdateExercise(tx, exerciseId, payload),
     );
 
-    invalidateQuizCache({ quizId, positionId: positionId ?? undefined });
+    invalidateExerciseCache({ exerciseId, positionId: positionId ?? undefined });
   });
 }
 
-export async function adminDeleteQuizAction(
+export async function adminDeleteExerciseAction(
   id: string,
 ): Promise<ActionResult | void> {
-  return runAction("adminDeleteQuizAction", async () => {
+  return runAction("adminDeleteExerciseAction", async () => {
     await requireAdmin();
-    const quizId = baseSchemas.id.parse(id);
+    const exerciseId = baseSchemas.id.parse(id);
 
     const { positionId } = await prisma.$transaction((tx) =>
-      adminDeleteQuiz(tx, quizId),
+      adminDeleteExercise(tx, exerciseId),
     );
 
-    invalidateQuizCache({
-      quizId,
+    invalidateExerciseCache({
+      exerciseId,
       positionId: positionId ?? undefined,
       deleted: true,
     });
 
-    redirect("/admin/quizzes" as never);
+    redirect("/admin/exercises" as never);
   });
 }
 
@@ -316,13 +316,13 @@ export async function adminDeleteQuestionAction(
     await requireAdmin();
     const questionId = baseSchemas.id.parse(id);
 
-    const { quizIds } = await prisma.$transaction((tx) =>
+    const { exerciseIds } = await prisma.$transaction((tx) =>
       adminDeleteQuestion(tx, questionId),
     );
 
     invalidateQuestionCache({ questionId });
-    for (const quizId of quizIds) {
-      invalidateQuizCache({ quizId });
+    for (const exerciseId of exerciseIds) {
+      invalidateExerciseCache({ exerciseId });
     }
 
     redirect("/admin/questions" as never);

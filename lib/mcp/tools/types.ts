@@ -8,13 +8,13 @@ export type WidgetId =
   | "application-flow"
   | "draft-preview"
   | "position-form"
-  | "quiz-form"
+  | "exercise-form"
   | "schedule-form";
 
 /** A cache refresh the MCP wrapper applies with the route-handler helpers */
 export type InvalidationRequest =
   | { kind: "position"; positionId: string }
-  | { kind: "quiz"; quizId?: string; positionId: string }
+  | { kind: "exercise"; exerciseId?: string; positionId: string }
   | {
       kind: "candidate";
       candidateId: string;

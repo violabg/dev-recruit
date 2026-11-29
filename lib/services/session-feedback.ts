@@ -14,7 +14,7 @@ import type {
   PracticalInfo,
   SaveSessionFeedbackInput,
   SessionFeedbackStatus,
-  TestOutcome,
+  ExerciseOutcome,
 } from "@/lib/schemas";
 import type { Actor } from "./actor";
 import { refreshPhaseStatus } from "./application-phases";
@@ -30,7 +30,7 @@ export type FeedbackDraft = {
   id: string;
   status: SessionFeedbackStatus;
   notes: string | null;
-  testOutcome: TestOutcome | null;
+  exerciseOutcome: ExerciseOutcome | null;
   practicalInfo: PracticalInfo | null;
   items: {
     id: string;
@@ -174,7 +174,7 @@ async function ownFeedback(
   return feedback;
 }
 
-/** Saves the interviewer's draft: notes, test outcome, practical information, item ticks. */
+/** Saves the interviewer's draft: notes, exercise outcome, practical information, item ticks. */
 export async function saveFeedbackDraft(
   actor: Actor,
   input: SaveSessionFeedbackInput,
@@ -194,8 +194,8 @@ export async function saveFeedbackDraft(
 
     const data: Prisma.SessionFeedbackUpdateInput = {};
     if (input.notes !== undefined) data.notes = input.notes ?? null;
-    if (input.testOutcome !== undefined) {
-      data.testOutcome = input.testOutcome ?? null;
+    if (input.exerciseOutcome !== undefined) {
+      data.exerciseOutcome = input.exerciseOutcome ?? null;
     }
     if (input.practicalInfo !== undefined) {
       data.practicalInfo = practicalInfoJson(input.practicalInfo);
@@ -245,25 +245,25 @@ export async function submitFeedback(
       "Puoi inviare i riscontri solo a sessione conclusa",
     );
 
-    const hasTest =
-      (await tx.assessment.findUnique({
+    const hasExercise =
+      (await tx.exerciseAttempt.findUnique({
         where: { phaseSessionId: session.id },
         select: { id: true },
       })) !== null ||
-      (await tx.quiz.findUnique({
+      (await tx.exercise.findUnique({
         where: { positionPhaseId: session.positionPhaseId },
         select: { id: true },
       })) !== null;
 
-    if (hasTest && !input.testOutcome) {
-      throw new UserError("Indica l'esito del test");
+    if (hasExercise && !input.exerciseOutcome) {
+      throw new UserError("Indica l'esito dell'esercizio");
     }
 
     await tx.sessionFeedback.update({
       where: { id: feedback.id },
       data: {
         notes: input.notes ?? null,
-        testOutcome: input.testOutcome ?? null,
+        exerciseOutcome: input.exerciseOutcome ?? null,
         practicalInfo: practicalInfoJson(input.practicalInfo),
         status: "submitted",
         submittedAt: new Date(),

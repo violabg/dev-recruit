@@ -2,11 +2,11 @@ import type { EngagementType, WorkMode } from "@/lib/prisma/client";
 import type {
   SessionFeedbackStatus,
   SessionStatus,
-  TestOutcome,
+  ExerciseOutcome,
 } from "@/lib/schemas";
 
 /**
- * Italian labels and tints of sessions, feedbacks, test outcomes,
+ * Italian labels and tints of sessions, feedbacks, exercise outcomes,
  * preparation items and practical information, in one place. Only project
  * colour tokens.
  */
@@ -50,14 +50,14 @@ export const SESSION_FEEDBACK_STATUS_PRESENTATION: Record<
   submitted: { label: "Inviato", badge: "bg-success/10 text-success" },
 };
 
-export const TEST_OUTCOME_LABEL: Record<TestOutcome, string> = {
+export const EXERCISE_OUTCOME_LABEL: Record<ExerciseOutcome, string> = {
   positive: "Positivo",
   partial: "Parziale",
   negative: "Negativo",
   not_taken: "Non svolto",
 };
 
-export const TEST_OUTCOME_TINT: Record<TestOutcome, string> = {
+export const EXERCISE_OUTCOME_TINT: Record<ExerciseOutcome, string> = {
   positive: "bg-success/10 text-success",
   partial: "bg-warning/10 text-warning",
   negative: "bg-destructive/10 text-destructive",

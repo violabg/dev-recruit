@@ -1,6 +1,6 @@
 "use client";
 
-import { generateNewQuestionAction } from "@/lib/actions/quizzes";
+import { generateNewQuestionAction } from "@/lib/actions/exercises";
 import { FlexibleQuestion, QuestionType } from "@/lib/schemas";
 import { GenerateQuestionParams } from "@/lib/services/ai-service";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
@@ -14,12 +14,12 @@ import { generateId } from "ai";
 import { useState } from "react";
 import { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
-import { EditQuizFormData } from "./use-edit-quiz-form";
+import { EditExerciseFormData } from "./use-edit-exercise-form";
 
 type Question = FlexibleQuestion;
 
 type UseAIGenerationProps = {
-  form: UseFormReturn<EditQuizFormData>;
+  form: UseFormReturn<EditExerciseFormData>;
   fields: Question[];
   position: {
     id: string;
@@ -52,9 +52,9 @@ export type GenerationOptions = {
 };
 
 /**
- * AI generation of single questions inside the quiz editor.
+ * AI generation of single questions inside the exercise editor.
  * Generated questions are added to the form only: nothing is saved until the
- * user saves the quiz.
+ * user saves the exercise.
  */
 export const useAIGeneration = ({
   form,
@@ -91,14 +91,14 @@ export const useAIGeneration = ({
     type: QuestionType,
     options: GenerationOptions,
   ): GenerateQuestionParams => {
-    // The title is only required to save a quiz: generation must work on a new
-    // quiz too, so fall back to the standard position-based title.
-    const quizTitle =
+    // The title is only required to save an exercise: generation must work on a new
+    // exercise too, so fall back to the standard position-based title.
+    const exerciseTitle =
       form.getValues("title")?.trim() ||
-      `Test per ${position.title} (${position.experienceLevel})`;
+      `Esercizio per ${position.title} (${position.experienceLevel})`;
 
     const baseConfig = {
-      quizTitle,
+      exerciseTitle,
       positionTitle: position.title,
       experienceLevel: position.experienceLevel,
       skills: position.skills,

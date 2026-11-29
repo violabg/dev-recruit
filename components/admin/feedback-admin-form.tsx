@@ -1,6 +1,6 @@
 "use client";
 
-import { TEST_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
+import { EXERCISE_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SelectField, SwitchField, TextareaField } from "@/components/ui/rhf-inputs";
@@ -24,7 +24,7 @@ export function FeedbackAdminForm({
   feedback: {
     id: string;
     notes: string | null;
-    testOutcome: AdminFeedbackFormData["testOutcome"];
+    exerciseOutcome: AdminFeedbackFormData["exerciseOutcome"];
     status: string;
   };
 }) {
@@ -37,7 +37,7 @@ export function FeedbackAdminForm({
     resolver: zodResolver(adminFeedbackFormSchema),
     values: {
       notes: feedback.notes,
-      testOutcome: feedback.testOutcome,
+      exerciseOutcome: feedback.exerciseOutcome,
       reopen: false,
     },
   });
@@ -68,19 +68,19 @@ export function FeedbackAdminForm({
           />
           <SelectField
             control={form.control}
-            name="testOutcome"
-            label="Esito del test"
+            name="exerciseOutcome"
+            label="Esito dell'esercizio"
             options={[
               { value: "", label: "Nessuno" },
               ...(
                 ["positive", "partial", "negative", "not_taken"] as const
               ).map((value) => ({
                 value,
-                label: TEST_OUTCOME_LABEL[value],
+                label: EXERCISE_OUTCOME_LABEL[value],
               })),
             ]}
             onValueChange={(value) =>
-              form.setValue("testOutcome", (value || null) as never, {
+              form.setValue("exerciseOutcome", (value || null) as never, {
                 shouldDirty: true,
               })
             }

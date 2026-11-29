@@ -490,7 +490,7 @@ describe("getInterviewerPhasesToPrepare", () => {
     _count: { items, interviewers },
   });
 
-  it("keeps a phase without checklist items and ignores the test", async () => {
+  it("keeps a phase without checklist items and ignores the exercise", async () => {
     prismaMock.positionPhase.findMany.mockResolvedValue([
       {
         id: "phase-empty",

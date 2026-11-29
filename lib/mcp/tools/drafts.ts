@@ -2,7 +2,7 @@
  * Draft tools (scope recruit:draft) and the confirmed writes.
  *
  * Trust ladder: the model prepares a draft (a position in draft status, a
- * test preview, a phase preparation proposal, the personalized questions of
+ * exercise preview, a phase preparation proposal, the personalized questions of
  * a session, a prefilled scheduling form); a person confirms it with the
  * button of the widget, which calls an app-only tool hidden from the model.
  * Every write goes through the dashboard's service and schema. Nothing is
@@ -18,23 +18,23 @@ import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
 import {
   createPositionDraftInputSchema,
   openPositionFormInputSchema,
-  openQuizFormInputSchema,
+  openExerciseFormInputSchema,
   openScheduleFormInputSchema,
   phasePreparationDraftInputSchema,
   phasePreparationFormSchema,
   publishDraftInputSchema,
-  quizDraftInputSchema,
+  exerciseDraftInputSchema,
   saveSessionQuestionsSchema,
   scheduleSessionSchema,
   type PhasePreparationFormData,
-  type QuizDraftInput,
+  type ExerciseDraftInput,
 } from "@/lib/schemas";
 import { savePhasePreparation } from "@/lib/services/phase-preparations";
 import {
   createPosition,
   publishPositionDraft,
 } from "@/lib/services/positions";
-import { saveQuiz } from "@/lib/services/quizzes";
+import { saveExercise } from "@/lib/services/exercises";
 import { saveSessionQuestions, scheduleSession } from "@/lib/services/sessions";
 import { UserError } from "@/lib/services/user-error";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
@@ -42,11 +42,11 @@ import { links } from "../links";
 import {
   positionDraftWidget,
   preparationPreviewWidget,
-  quizPreviewWidget,
+  exercisePreviewWidget,
   sessionQuestionsPreviewWidget,
 } from "../widgets/drafts";
 import { positionFormWidget } from "../widgets/position-form";
-import { quizFormWidget } from "../widgets/quiz-form";
+import { exerciseFormWidget } from "../widgets/exercise-form";
 import { scheduleFormWidget } from "../widgets/schedule-form";
 import type { InvalidationRequest } from "./types";
 import { defineTool } from "./types";
@@ -130,28 +130,28 @@ async function loadPhase(positionPhaseId: string) {
   return { preparation, position };
 }
 
-const TEST_EXISTS =
-  "La fase ha già un test: modificalo dalla dashboard, nella preparazione della fase.";
+const EXERCISE_EXISTS =
+  "La fase ha già un esercizio: modificalo dalla dashboard, nella preparazione della fase.";
 
 // ====================
-// TEST OF A PHASE
+// EXERCISE OF A PHASE
 // ====================
 
-export const openQuizFormTool = defineTool({
-  name: "open_quiz_form",
-  title: "Apri il modulo del test",
+export const openExerciseFormTool = defineTool({
+  name: "open_exercise_form",
+  title: "Apri il modulo dell'esercizio",
   description:
-    "Apre nel riquadro i parametri di generazione del test di una fase (titolo, istruzioni, numero di domande, difficoltà, tipi di domande, limite di tempo; tutti facoltativi oltre a positionPhaseId), precompilati con quello che sai. Il test è facoltativo. La persona controlla i parametri e preme \"Genera con l'assistente\": ti arriva la richiesta, scrivi le domande e mostra l'anteprima con save_quiz_draft. Non crea nulla.",
+    "Apre nel riquadro i parametri di generazione dell'esercizio di una fase (titolo, istruzioni, numero di domande, difficoltà, tipi di domande, limite di tempo; tutti facoltativi oltre a positionPhaseId), precompilati con quello che sai. L'esercizio è facoltativo. La persona controlla i parametri e preme \"Genera con l'assistente\": ti arriva la richiesta, scrivi le domande e mostra l'anteprima con save_exercise_draft. Non crea nulla.",
   scope: "recruit:draft",
   group: "draft",
-  inputSchema: openQuizFormInputSchema,
-  widget: "quiz-form",
+  inputSchema: openExerciseFormInputSchema,
+  widget: "exercise-form",
   readOnly: true,
   async handler(_actor, input) {
     const { preparation, position } = await loadPhase(input.positionPhaseId);
-    if (preparation.test) throw new UserError(TEST_EXISTS);
+    if (preparation.exercise) throw new UserError(EXERCISE_EXISTS);
 
-    const widget = quizFormWidget(
+    const widget = exerciseFormWidget(
       {
         id: position.id,
         title: position.title,
@@ -167,39 +167,39 @@ export const openQuizFormTool = defineTool({
     );
     return {
       text: lines(
-        `Parametri del test della fase ${preparation.phaseName} (${position.title}) aperti nel riquadro: la persona li controlla e preme "Genera con l'assistente".`,
-        "Non è stato creato nulla. Se il riquadro non è disponibile, concorda i parametri in chat e mostra l'anteprima con save_quiz_draft.",
+        `Parametri dell'esercizio della fase ${preparation.phaseName} (${position.title}) aperti nel riquadro: la persona li controlla e preme "Genera con l'assistente".`,
+        "Non è stato creato nulla. Se il riquadro non è disponibile, concorda i parametri in chat e mostra l'anteprima con save_exercise_draft.",
         `Preparazione della fase: ${widget.url}`,
       ),
       structured: { widget },
-      auditSummary: `phase=${preparation.positionPhaseId} quiz_form`,
+      auditSummary: `phase=${preparation.positionPhaseId} exercise_form`,
     };
   },
 });
 
-export const saveQuizDraftTool = defineTool({
-  name: "save_quiz_draft",
-  title: "Anteprima test",
+export const saveExerciseDraftTool = defineTool({
+  name: "save_exercise_draft",
+  title: "Anteprima esercizio",
   description:
-    "Prepara il test di una fase (titolo, tempo, domande nel formato dell'editor) e ne mostra l'anteprima senza salvarlo. Il salvataggio lo conferma una persona dal riquadro. Il test si apre durante la sessione: nessun candidato viene invitato.",
+    "Prepara l'esercizio di una fase (titolo, tempo, domande nel formato dell'editor) e ne mostra l'anteprima senza salvarlo. Il salvataggio lo conferma una persona dal riquadro. L'esercizio si apre durante la sessione: nessun candidato viene invitato.",
   scope: "recruit:draft",
   group: "draft",
-  inputSchema: quizDraftInputSchema,
+  inputSchema: exerciseDraftInputSchema,
   widget: "draft-preview",
   readOnly: true,
   async handler(_actor, input) {
     const { preparation, position } = await loadPhase(input.positionPhaseId);
-    if (preparation.test) throw new UserError(TEST_EXISTS);
+    if (preparation.exercise) throw new UserError(EXERCISE_EXISTS);
 
     return {
       text: lines(
-        `Anteprima test (non salvato): ${input.title}`,
+        `Anteprima esercizio (non salvato): ${input.title}`,
         `Fase: ${preparation.phaseName} · ${position.title} · ${input.questions.length} domande`,
         ...input.questions.map((question, index) => `${index + 1}. ${question.question}`),
         CONFIRM_IN_WIDGET,
       ),
       structured: {
-        widget: quizPreviewWidget(
+        widget: exercisePreviewWidget(
           input,
           { positionTitle: position.title, phaseName: preparation.phaseName },
           null,
@@ -210,44 +210,44 @@ export const saveQuizDraftTool = defineTool({
   },
 });
 
-export const saveQuizTool = defineTool({
-  name: "save_quiz",
-  title: "Salva test",
-  description: "Salva il test dell'anteprima nella sua fase. Solo dal pulsante del riquadro.",
+export const saveExerciseTool = defineTool({
+  name: "save_exercise",
+  title: "Salva esercizio",
+  description: "Salva l'esercizio dell'anteprima nella sua fase. Solo dal pulsante del riquadro.",
   scope: "recruit:draft",
   group: "draft",
-  inputSchema: quizDraftInputSchema,
+  inputSchema: exerciseDraftInputSchema,
   widget: "draft-preview",
   appOnly: true,
   readOnly: false,
-  async handler(actor, input: QuizDraftInput) {
+  async handler(actor, input: ExerciseDraftInput) {
     const { preparation, position } = await loadPhase(input.positionPhaseId);
-    if (preparation.test) throw new UserError(TEST_EXISTS);
+    if (preparation.exercise) throw new UserError(EXERCISE_EXISTS);
 
-    const { quizId, positionId } = await saveQuiz(actor, input);
+    const { exerciseId, positionId } = await saveExercise(actor, input);
     return {
       text: lines(
-        `Test salvato: ${input.title} (${input.questions.length} domande) nella fase ${preparation.phaseName} di ${position.title}.`,
-        "Nessun candidato è stato invitato: il test si apre durante la sessione.",
-        `Apri in dev-recruit: ${links.quiz(quizId)}`,
+        `Esercizio salvato: ${input.title} (${input.questions.length} domande) nella fase ${preparation.phaseName} di ${position.title}.`,
+        "Nessun candidato è stato invitato: l'esercizio si apre durante la sessione.",
+        `Apri in dev-recruit: ${links.exercise(exerciseId)}`,
       ),
       structured: {
-        quizId,
-        widget: quizPreviewWidget(
+        exerciseId,
+        widget: exercisePreviewWidget(
           input,
           { positionTitle: position.title, phaseName: preparation.phaseName },
-          { quizId },
+          { exerciseId },
         ),
       },
       invalidate: [
-        { kind: "quiz", quizId, positionId },
+        { kind: "exercise", exerciseId, positionId },
         {
           kind: "phase_preparation",
           positionId,
           positionPhaseId: input.positionPhaseId,
         },
       ],
-      auditSummary: `quiz=${quizId} phase=${input.positionPhaseId} questions=${input.questions.length} saved`,
+      auditSummary: `exercise=${exerciseId} phase=${input.positionPhaseId} questions=${input.questions.length} saved`,
     };
   },
 });
@@ -487,7 +487,7 @@ export const proposeSessionQuestionsTool = defineTool({
   name: "propose_session_questions",
   title: "Proposta di domande personalizzate",
   description:
-    "Mostra in anteprima le domande personalizzate di una sessione pianificata, dal CV del candidato (origin cv) e dalle sue lacune (origin resume_gap), oppure scritte dall'utente (origin manual); sourceRef indica il punto del CV. Mai dai test o dalle fasi precedenti. L'elenco sostituisce quello salvato: includi le domande da tenere. Non salva: lo conferma una persona dal riquadro.",
+    "Mostra in anteprima le domande personalizzate di una sessione pianificata, dal CV del candidato (origin cv) e dalle sue lacune (origin resume_gap), oppure scritte dall'utente (origin manual); sourceRef indica il punto del CV. Mai dagli esercizi o dalle fasi precedenti. L'elenco sostituisce quello salvato: includi le domande da tenere. Non salva: lo conferma una persona dal riquadro.",
   scope: "recruit:draft",
   group: "draft",
   inputSchema: saveSessionQuestionsSchema,
@@ -600,9 +600,9 @@ export const publishDraftTool = defineTool({
 export const draftTools = [
   openPositionFormTool,
   createPositionDraftTool,
-  openQuizFormTool,
-  saveQuizDraftTool,
-  saveQuizTool,
+  openExerciseFormTool,
+  saveExerciseDraftTool,
+  saveExerciseTool,
   proposePhasePreparationTool,
   savePhasePreparationTool,
   openScheduleFormTool,

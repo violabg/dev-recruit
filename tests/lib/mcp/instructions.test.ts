@@ -10,7 +10,7 @@ describe("MCP server instructions", () => {
   });
 
   it("name the form tools of the widgets", () => {
-    for (const tool of ["open_position_form", "open_quiz_form", "open_schedule_form", "get_workflow"]) {
+    for (const tool of ["open_position_form", "open_exercise_form", "open_schedule_form", "get_workflow"]) {
       expect(MCP_SERVER_INSTRUCTIONS).toContain(tool);
     }
   });

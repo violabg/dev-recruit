@@ -23,7 +23,7 @@ export type PositionPhaseRow = {
   checklistCount: number;
   questionCount: number;
   interviewerNames: string[];
-  hasTest: boolean;
+  hasExercise: boolean;
 };
 
 const phaseSelect = {
@@ -38,13 +38,13 @@ const phaseSelect = {
       interviewers: { select: { user: { select: { name: true } } } },
     },
   },
-  _count: { select: { quizzes: true } },
+  _count: { select: { exercises: true } },
 } as const;
 
 /**
  * The phases of a position, ordered by order, each with its prepared state.
  * Tagged positions and preparations: a phase change, a preparation save and a
- * test save all invalidate it.
+ * exercise save all invalidate it.
  */
 export async function getPositionPhases(
   positionId: string,
@@ -79,7 +79,7 @@ function phaseSummary(phase: {
     items: { kind: string }[];
     interviewers: { user: { name: string } }[];
   } | null;
-  _count: { quizzes: number };
+  _count: { exercises: number };
 }) {
   const items = phase.preparation?.items ?? [];
   const interviewerNames =
@@ -93,7 +93,7 @@ function phaseSummary(phase: {
     checklistCount,
     questionCount: items.filter((item) => item.kind === "question").length,
     interviewerNames,
-    hasTest: phase._count.quizzes > 0,
+    hasExercise: phase._count.exercises > 0,
   };
 }
 

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const services = vi.hoisted(() => ({
   createPosition: vi.fn(),
   publishPositionDraft: vi.fn(),
-  saveQuiz: vi.fn(),
+  saveExercise: vi.fn(),
   savePhasePreparation: vi.fn(),
   scheduleSession: vi.fn(),
   saveSessionQuestions: vi.fn(),
@@ -12,7 +12,7 @@ vi.mock("@/lib/services/positions", () => ({
   createPosition: services.createPosition,
   publishPositionDraft: services.publishPositionDraft,
 }));
-vi.mock("@/lib/services/quizzes", () => ({ saveQuiz: services.saveQuiz }));
+vi.mock("@/lib/services/exercises", () => ({ saveExercise: services.saveExercise }));
 vi.mock("@/lib/services/phase-preparations", () => ({
   savePhasePreparation: services.savePhasePreparation,
 }));
@@ -50,14 +50,14 @@ import {
   createPositionDraftTool,
   draftTools,
   openPositionFormTool,
-  openQuizFormTool,
+  openExerciseFormTool,
   openScheduleFormTool,
   proposePhasePreparationTool,
   proposeSessionQuestionsTool,
   publishDraftTool,
   savePhasePreparationTool,
-  saveQuizDraftTool,
-  saveQuizTool,
+  saveExerciseDraftTool,
+  saveExerciseTool,
   saveSessionQuestionsTool,
   scheduleSessionTool,
   writeTools,
@@ -86,12 +86,12 @@ const preparation = {
     { id: "i1", kind: "checklist", origin: "manual", text: "Conosce gli stream", order: 1 },
   ],
   interviewers: [{ userId: "user-int", name: "Marco" }],
-  test: null as { id: string; title: string } | null,
+  exercise: null as { id: string; title: string } | null,
 };
 
-const quizInput = {
+const exerciseInput = {
   positionPhaseId: "ph-1",
-  title: "Test backend",
+  title: "Esercizio backend",
   timeLimit: 30,
   questions: [
     {
@@ -148,9 +148,9 @@ describe("draft registry", () => {
     expect(draftTools.map((tool) => tool.name)).toEqual([
       "open_position_form",
       "create_position_draft",
-      "open_quiz_form",
-      "save_quiz_draft",
-      "save_quiz",
+      "open_exercise_form",
+      "save_exercise_draft",
+      "save_exercise",
       "propose_phase_preparation",
       "save_phase_preparation",
       "open_schedule_form",
@@ -160,7 +160,7 @@ describe("draft registry", () => {
     expect(writeTools.map((tool) => tool.name)).toEqual(["publish_draft", "schedule_session"]);
     for (const tool of [
       publishDraftTool,
-      saveQuizTool,
+      saveExerciseTool,
       savePhasePreparationTool,
       scheduleSessionTool,
       saveSessionQuestionsTool,
@@ -213,55 +213,55 @@ describe("open_position_form", () => {
   });
 });
 
-describe("open_quiz_form", () => {
+describe("open_exercise_form", () => {
   it("refuses an unknown phase", async () => {
     data.getPhasePreparation.mockResolvedValue(null);
     await expect(
-      openQuizFormTool.handler(actor, { positionPhaseId: "missing" }),
+      openExerciseFormTool.handler(actor, { positionPhaseId: "missing" }),
     ).rejects.toThrow("Fase non trovata");
   });
 
-  it("refuses a phase that already has its test", async () => {
+  it("refuses a phase that already has its exercise", async () => {
     data.getPhasePreparation.mockResolvedValue({
       ...preparation,
-      test: { id: "quiz-1", title: "Test Node" },
+      exercise: { id: "exercise-1", title: "Esercizio Node" },
     });
     await expect(
-      openQuizFormTool.handler(actor, { positionPhaseId: "ph-1" }),
-    ).rejects.toThrow("La fase ha già un test");
+      openExerciseFormTool.handler(actor, { positionPhaseId: "ph-1" }),
+    ).rejects.toThrow("La fase ha già un esercizio");
   });
 
-  it("opens the prefilled parameters of the phase test", async () => {
-    const result = await openQuizFormTool.handler(actor, { positionPhaseId: "ph-1" });
-    expect(result.text).toContain("Parametri del test della fase Tecnico (Backend)");
+  it("opens the prefilled parameters of the phase exercise", async () => {
+    const result = await openExerciseFormTool.handler(actor, { positionPhaseId: "ph-1" });
+    expect(result.text).toContain("Parametri dell'esercizio della fase Tecnico (Backend)");
     expect(result.structured).toMatchObject({
       widget: { phase: { id: "ph-1", name: "Tecnico", type: "Tecnico" } },
     });
   });
 });
 
-describe("save_quiz_draft", () => {
+describe("save_exercise_draft", () => {
   it("shows the preview without saving", async () => {
-    const result = await saveQuizDraftTool.handler(actor, quizInput);
-    expect(result.text).toContain("Anteprima test (non salvato): Test backend");
+    const result = await saveExerciseDraftTool.handler(actor, exerciseInput);
+    expect(result.text).toContain("Anteprima esercizio (non salvato): Esercizio backend");
     expect(result.text).toContain("Fase: Tecnico · Backend");
-    expect(services.saveQuiz).not.toHaveBeenCalled();
+    expect(services.saveExercise).not.toHaveBeenCalled();
   });
 });
 
-describe("save_quiz", () => {
-  it("saves the test in its phase and invalidates quiz and preparation", async () => {
-    services.saveQuiz.mockResolvedValue({ quizId: "quiz-1", positionId: "pos-1" });
+describe("save_exercise", () => {
+  it("saves the exercise in its phase and invalidates exercise and preparation", async () => {
+    services.saveExercise.mockResolvedValue({ exerciseId: "exercise-1", positionId: "pos-1" });
 
-    const result = await saveQuizTool.handler(actor, quizInput);
+    const result = await saveExerciseTool.handler(actor, exerciseInput);
 
-    expect(services.saveQuiz).toHaveBeenCalledWith(
+    expect(services.saveExercise).toHaveBeenCalledWith(
       actor,
       expect.objectContaining({ positionPhaseId: "ph-1" }),
     );
-    expect(result.text).toContain("Test salvato: Test backend");
+    expect(result.text).toContain("Esercizio salvato: Esercizio backend");
     expect(result.invalidate).toEqual([
-      { kind: "quiz", quizId: "quiz-1", positionId: "pos-1" },
+      { kind: "exercise", exerciseId: "exercise-1", positionId: "pos-1" },
       { kind: "phase_preparation", positionId: "pos-1", positionPhaseId: "ph-1" },
     ]);
   });

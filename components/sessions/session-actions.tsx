@@ -133,7 +133,7 @@ export function SessionActions({
               completeSessionAction({ sessionId: session.id })
             }
             title="Terminare la sessione?"
-            description="I riscontri diventano inviabili e il test viene chiuso."
+            description="I riscontri diventano inviabili e l'esercizio viene chiuso."
             label="Termina la sessione"
             variant="outline"
             successMessage="Sessione conclusa"

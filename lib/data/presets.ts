@@ -107,7 +107,7 @@ export async function getRecentPresetIds(limit = 100): Promise<string[]> {
 }
 
 /**
- * All presets (unpaginated) for the quiz editor's "Smart Question Presets".
+ * All presets (unpaginated) for the exercise editor's "Smart Question Presets".
  *
  * Started (not awaited) by server pages and passed to the client editor as a
  * promise, then unwrapped with `use()` inside a Suspense boundary. This keeps

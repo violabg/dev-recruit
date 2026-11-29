@@ -14,7 +14,7 @@ describe("workflow registry", () => {
       "action-center",
       "create-position",
       "phase-preparation",
-      "quiz-for-candidate",
+      "exercise-for-candidate",
       "schedule-session",
       "session-prep",
     ]);
@@ -40,7 +40,7 @@ describe("workflow registry", () => {
       const prose = [workflow.title, workflow.description, workflow.whenToUse, workflow.steps]
         .join("\n")
         .replace(/`[^`]*`/g, "");
-      expect(prose, workflow.name).not.toMatch(/colloqui|\bkit\b|criteri|\bround\b|\bquiz\b|scorecard/i);
+      expect(prose, workflow.name).not.toMatch(/colloqui|\bkit\b|criteri|\bround\b|\bquiz\b|\btest\b|scorecard/i);
     }
   });
 

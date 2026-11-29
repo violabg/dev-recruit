@@ -39,7 +39,7 @@ const SECTIONS: Record<GuideSectionId, () => ReactElement> = {
   faq: FaqSection,
 };
 
-const COVER_CHIPS = ["Flusso operativo", "Schermate reali", "Diagrammi di flusso"];
+const COVER_CHIPS = ["Flusso operativo", "Passi in ordine", "Diagrammi di flusso"];
 
 export default function GuidaPage() {
   return (

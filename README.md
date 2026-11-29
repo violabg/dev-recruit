@@ -1,6 +1,6 @@
 # DevRecruit AI
 
-A modern, AI-powered technical recruitment platform built with Next.js 16 that streamlines the candidate assessment process through intelligent quiz generation, automated evaluations, and comprehensive candidate management.
+A modern, AI-powered technical recruitment platform built with Next.js 16 that streamlines the candidate assessment process through intelligent exercise generation, automated evaluations, and comprehensive candidate management.
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.0.2-blue?style=flat-square&logo=typescript)
@@ -13,12 +13,12 @@ A modern, AI-powered technical recruitment platform built with Next.js 16 that s
 
 - **📋 Position Management** - Create and manage job positions with detailed skill requirements and AI-generated descriptions
 - **👥 Candidate Tracking** - Track candidates through the recruitment pipeline with resume storage and **multi-position assignment**: each candidate has one application (candidatura) per position, with its stage (fase) and the recruiter in charge
-- **📝 AI-Powered Quiz Generation** - Generate technical assessments tailored to specific positions using advanced LLMs
-- **🎯 Assessment System (Test)** - Send quiz invitations to candidates via unique tokens for remote technical assessments. Features time-limited quizzes with user confirmation dialogs for completion when time expires.
+- **📝 AI-Powered Exercise Generation** - Generate technical assessments tailored to specific positions using advanced LLMs
+- **🎯 Exercise Attempts** - Send exercise invitations to candidates via unique tokens for remote technical assessments. Features time-limited exercises with user confirmation dialogs for completion when time expires.
 - **📊 AI Evaluation** - Dual evaluation system:
-  - **Assessment (Test) Evaluations** - Automated quiz answer evaluation with detailed feedback and scoring
+  - **Exercise Attempt Evaluations** - Automated exercise answer evaluation with detailed feedback and scoring
   - **Candidate Evaluations** - Resume-based assessment against position requirements with fit scoring
-- **🔄 Reusable Question Library** - Create, manage, and favorite questions for reuse across multiple quizzes
+- **🔄 Reusable Question Library** - Create, manage, and favorite questions for reuse across multiple exercises
 - **⚙️ Generation Presets** - Configurable templates for question generation with type-specific parameters
 
 ### AI Capabilities
@@ -43,7 +43,7 @@ A modern, AI-powered technical recruitment platform built with Next.js 16 that s
 - **Neon PostgreSQL** - Serverless database with Prisma ORM
 - **Cloudflare R2 Storage** - S3-compatible object storage for resume/file uploads
 - **PDF Parsing** - Serverless PDF text extraction using unpdf for resume analysis
-- **Polymorphic Evaluations** - Unified evaluation entity supporting both assessment (Test) and candidate evaluations
+- **Polymorphic Evaluations** - Unified evaluation entity supporting both exercise attempts and candidate evaluations
 
 ## 📁 Project Structure
 
@@ -53,29 +53,29 @@ dev-recruit/
 │   ├── dashboard/          # Protected dashboard routes
 │   │   ├── applications/   # Application (candidatura) pages: list, detail with stage and next action
 │   │   ├── candidates/     # Candidate management & evaluations
-│   │   ├── assessments/    # Assessment (Test) tracking & evaluations
+│   │   ├── exercise-attempts/ # Exercise attempt tracking & evaluations
 │   │   ├── positions/      # Job position management
-│   │   ├── quizzes/        # Quiz creation & editing with reusable questions
+│   │   ├── exercises/        # Exercise creation & editing with reusable questions
 │   │   ├── presets/        # Question generation presets management
 │   │   └── profile/        # User profile & settings
-│   ├── recruiting/          # Public assessment (Test) pages (candidate-facing)
+│   ├── recruiting/          # Public exercise pages (candidate-facing)
 │   ├── auth/               # Authentication pages (login, signup, etc.)
 │   └── api/                # API routes (streaming, uploads)
 ├── components/             # React components
 │   ├── ui/                 # Base UI primitives (shadcn/ui)
 │   │   ├── rhf-inputs/     # React Hook Form input components
 │   ├── dashboard/          # Dashboard-specific components
-│   ├── quiz/               # Quiz editing components (AI dialogs, question management)
+│   ├── exercises/          # Exercise editing components (AI dialogs, question management)
 │   ├── applications/       # Application stage, kanban, timeline and next-action components
 │   ├── candidates/         # Candidate management components
-│   ├── assessments/        # Assessment (Test) tracking components
+│   ├── exercise-attempts/  # Exercise attempt components
 │   ├── presets/            # Preset management components
-│   └── recruiting/          # Assessment (Test) taking components
+│   └── recruiting/          # Exercise taking components
 ├── lib/                    # Core business logic
-│   ├── actions/            # Server actions (quizzes, candidates, evaluations, etc.)
+│   ├── actions/            # Server actions (exercises, candidates, evaluations, etc.)
 │   ├── data/               # Data fetching layer (cached queries)
 │   ├── schemas/            # Zod validation schemas
-│   ├── services/           # AI services (quiz generation, evaluation, transcription)
+│   ├── services/           # AI services (exercise generation, evaluation, transcription)
 │   ├── utils/              # Utility functions
 │   └── prisma/             # Generated Prisma client
 ├── hooks/                  # React hooks (AI generation, forms, etc.)
@@ -207,7 +207,7 @@ graph TB
     end
 
     subgraph "AI Layer"
-        AIS[AIQuizService]
+        AIS[AIExerciseService]
         Groq[Groq API]
     end
 
@@ -222,9 +222,9 @@ graph TB
     SA --> Prisma
 ```
 
-## 🤖 AI Quiz Generation Flow
+## 🤖 AI Exercise Generation Flow
 
-The AI quiz generation system is the heart of DevRecruit. Its rules are in **[knowledge/ai_generation.md](./knowledge/ai_generation.md)**.
+The AI exercise generation system is the heart of DevRecruit. Its rules are in **[knowledge/ai_generation.md](./knowledge/ai_generation.md)**.
 
 ### High-Level Flow
 
@@ -233,24 +233,24 @@ sequenceDiagram
     participant U as User
     participant F as Form (Client)
     participant A as Server Action
-    participant AI as AIQuizService
+    participant AI as AIExerciseService
     participant G as Groq API
     participant DB as Database
 
-    U->>F: Configure quiz parameters
-    F->>A: generateNewQuizAction()
+    U->>F: Configure exercise parameters
+    F->>A: generateNewExerciseAction()
     A->>A: Validate user & position
-    A->>AI: generateQuiz(params)
+    A->>AI: generateExercise(params)
     AI->>AI: Build prompts
     AI->>G: generateText() with Output.object()
     G-->>AI: Structured JSON response
     AI->>AI: Validate with Zod
     AI-->>A: Questions array
     A-->>F: Return generated questions
-    F->>U: Display in quiz editor
+    F->>U: Display in exercise editor
     U->>F: Review & save
-    F->>A: upsertQuizAction()
-    A->>DB: Save quiz
+    F->>A: upsertExerciseAction()
+    A->>DB: Save exercise
     A-->>F: Success
 ```
 
@@ -275,11 +275,11 @@ The core entities in DevRecruit:
 | **Position**          | Job positions with skill requirements                                         |
 | **Candidate**         | Applicants with multi-position support and resume storage                     |
 | **Application**       | Candidatura: un candidato per una posizione; contiene la fase e il responsabile |
-| **Quiz**              | Technical assessments composed of reusable questions                          |
+| **Exercise**          | Technical assessments composed of reusable questions                          |
 | **Question**          | Reusable question library (multiple choice, open, code snippet)               |
-| **QuizQuestion**      | Join table linking questions to quizzes with ordering                         |
-| **Assessment**        | Test: quiz assignments to candidates with answers and results                 |
-| **Evaluation**        | AI-generated evaluations (polymorphic: assessment (Test) or candidate-based)  |
+| **ExerciseQuestion** | Join table linking questions to exercises with ordering                         |
+| **ExerciseAttempt**   | A candidate's sitting of an exercise, with answers and results                |
+| **Evaluation**        | AI-generated evaluations (polymorphic: exercise attempt or candidate-based)  |
 | **Preset**            | Question generation templates with type-specific parameters                   |
 
 Entity rules (including the candidate-position relationship) are in [`knowledge/domain_model.md`](knowledge/domain_model.md).
