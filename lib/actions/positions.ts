@@ -1,7 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
-import prisma from "../prisma";
 import {
   PositionCreateData,
   positionCreateSchema,
@@ -15,12 +14,13 @@ import {
   createPosition,
   deletePosition,
   updatePosition,
+  updatePositionStatus,
 } from "../services/positions";
 import {
   invalidatePositionCache,
   invalidatePositionPhaseCache,
 } from "../utils/cache-utils";
-import { runAction, UserError } from "./run-action";
+import { runAction } from "./run-action";
 
 export async function createPositionAction(values: PositionCreateData) {
   return runAction("createPositionAction", async () => {
@@ -49,33 +49,20 @@ export async function updatePositionAction(id: string, values: PositionEditData)
 }
 
 /**
- * Open, close or reopen a position. Every transition is allowed; closing
- * deletes nothing: applications, assessments and evaluations stay.
+ * Open, close or reopen a position (transitions are decided by the service).
+ * Closing deletes nothing: applications, exercise attempts and evaluations stay.
  */
 export async function updatePositionStatusAction(
   input: UpdatePositionStatusInput,
 ) {
   return runAction("updatePositionStatusAction", async () => {
-    await requireUser();
+    const user = await requireUser();
     const { positionId, status } = updatePositionStatusSchema.parse(input);
-
-    const existing = await prisma.position.findUnique({
-      where: { id: positionId },
-      select: { id: true },
-    });
-
-    if (!existing) {
-      throw new UserError("Posizione non trovata");
-    }
-
-    await prisma.position.update({
-      where: { id: positionId },
-      data: { status },
-    });
+    const result = await updatePositionStatus(toActor(user), positionId, status);
 
     invalidatePositionCache(positionId);
 
-    return { status };
+    return result;
   });
 }
 

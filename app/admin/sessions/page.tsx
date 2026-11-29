@@ -17,7 +17,7 @@ type SessionsSearchParams = Promise<{ search?: string; page?: string }>;
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
-/** Administrators only: every session (today's interviews) with its panel. */
+/** Administrators only: every session (today's sessions) with its panel. */
 async function SessionsContent({
   searchParams,
 }: {

@@ -65,7 +65,7 @@ async function SessionFeedbackContent({ params }: Props) {
               <CardTitle>Il tuo riscontro</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2 text-sm">
-              {my.testOutcome && <span>Esito del test: {my.testOutcome}</span>}
+              {my.exerciseOutcome && <span>Esito dell&apos;esercizio: {my.exerciseOutcome}</span>}
               <ul className="flex flex-col gap-1">
                 {my.items
                   .filter((item) => item.checked || item.note)
@@ -93,7 +93,7 @@ async function SessionFeedbackContent({ params }: Props) {
                     interviewerName: feedback.interviewerName,
                     submittedAt: feedback.submittedAt,
                     notes: feedback.notes,
-                    testOutcome: feedback.testOutcome,
+                    exerciseOutcome: feedback.exerciseOutcome,
                     practicalInfo: null,
                     items: feedback.items.map((item) => ({
                       ...item,
@@ -109,11 +109,11 @@ async function SessionFeedbackContent({ params }: Props) {
         <SessionFeedbackForm
           sessionId={session.id}
           sessionStatus={session.status}
-          hasTest={session.test !== null}
+          hasExercise={session.exercise !== null}
           engagementType={session.position.engagementType}
           items={my.items}
           notes={my.notes}
-          testOutcome={my.testOutcome}
+          exerciseOutcome={my.exerciseOutcome}
           practicalInfo={my.practicalInfo}
         />
       ) : (

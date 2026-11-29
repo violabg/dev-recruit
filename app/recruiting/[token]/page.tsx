@@ -1,40 +1,40 @@
-import { AssessmentClient } from "@/components/recruiting/assessment-client";
-import { getAssessmentByToken } from "@/lib/data/assessments";
+import { ExerciseAttemptClient } from "@/components/recruiting/exercise-attempt-client";
+import { getExerciseAttemptByToken } from "@/lib/data/exercise-attempts";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { AssessmentSkeleton } from "./fallbacks";
+import { ExerciseAttemptSkeleton } from "./fallbacks";
 
-// Server component for the candidate's assessment page
-export default async function AssessmentPage({
+// Server component for the candidate's exercise attempt page
+export default async function ExerciseAttemptPage({
   params,
 }: {
   params: Promise<{ token: string }>;
 }) {
   return (
-    <Suspense fallback={<AssessmentSkeleton />}>
-      <AssessmentContent params={params} />
+    <Suspense fallback={<ExerciseAttemptSkeleton />}>
+      <ExerciseAttemptContent params={params} />
     </Suspense>
   );
 }
 
-async function AssessmentContent({
+async function ExerciseAttemptContent({
   params,
 }: {
   params: Promise<{ token: string }>;
 }) {
-  const assessmentParams = await params;
-  const assessmentData = await getAssessmentByToken(assessmentParams.token);
+  const exerciseAttemptParams = await params;
+  const exerciseAttemptData = await getExerciseAttemptByToken(exerciseAttemptParams.token);
 
-  if (!assessmentData) {
+  if (!exerciseAttemptData) {
     notFound();
   }
 
-  if (!assessmentData.sessionLive) {
+  if (!exerciseAttemptData.sessionLive) {
     return (
       <div className="flex flex-col justify-center items-center min-h-dvh">
         <div className="bg-card shadow-lg p-6 border rounded-lg w-full max-w-md">
           <h1 className="font-bold text-2xl text-center">
-            Il test non è più attivo
+            L&apos;esercizio non è più attivo
           </h1>
         </div>
       </div>
@@ -42,24 +42,24 @@ async function AssessmentContent({
   }
 
   return (
-    <AssessmentClient
-      assessment={{
-        token: assessmentParams.token,
-        status: assessmentData.status,
-        answers: assessmentData.answers as Record<
+    <ExerciseAttemptClient
+      exerciseAttempt={{
+        token: exerciseAttemptParams.token,
+        status: exerciseAttemptData.status,
+        answers: exerciseAttemptData.answers as Record<
           string,
           string | { code: string } | null
         > | null,
-        startedAt: assessmentData.startedAt?.toISOString() ?? null,
+        startedAt: exerciseAttemptData.startedAt?.toISOString() ?? null,
       }}
-      quiz={{
-        title: assessmentData.quiz.title,
-        timeLimit: assessmentData.quiz.timeLimit,
-        questions: assessmentData.quiz.questions,
+      exercise={{
+        title: exerciseAttemptData.exercise.title,
+        timeLimit: exerciseAttemptData.exercise.timeLimit,
+        questions: exerciseAttemptData.exercise.questions,
       }}
       candidate={{
         id: "",
-        name: assessmentData.candidate.firstName,
+        name: exerciseAttemptData.candidate.firstName,
         email: "",
       }}
     />

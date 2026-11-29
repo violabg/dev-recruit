@@ -2,7 +2,7 @@
 title: "question schemas"
 tier: "PerContext"
 keywords: ["zod","schema","question","flexible","strict","dbId","question type"]
-intent: "When touching question shapes, test editor validation, AI or MCP question output, database to form mapping, or adding a question type."
+intent: "When touching question shapes, exercise editor validation, AI or MCP question output, database to form mapping, or adding a question type."
 editable: true
 ---
 # Question schemas
@@ -23,8 +23,8 @@ editable: true
 ## Database ↔ form
 
 - The database → form mapper does not sort: load links ordered.
-- `syncQuizQuestions` writes a quiz's questions and links on save. A `dbId` updates in place; strip it to copy. An update never changes `isFavorite` or `createdBy`.
-- A question removed from a quiz is deleted only when it is not a favorite and no other quiz links it; otherwise only the link goes.
+- `syncExerciseQuestions` writes an exercise's questions and links on save. A `dbId` updates in place; strip it to copy. An update never changes `isFavorite` or `createdBy`.
+- A question removed from an exercise is deleted only when it is not a favorite and no other exercise links it; otherwise only the link goes.
 
 ## Schema rules
 
@@ -33,7 +33,7 @@ editable: true
 
 ## Adding a question type
 
-Per-type branches are spread across schemas, AI prompts and output variants, MCP schemas and widgets, presets, editor, displays, the live test, evaluation and tests: search every occurrence of an existing type name and cover each.
+Per-type branches are spread across schemas, AI prompts and output variants, MCP schemas and widgets, presets, editor, displays, the exercise attempt, evaluation and tests: search every occurrence of an existing type name and cover each.
 
 ## Prohibitions
 

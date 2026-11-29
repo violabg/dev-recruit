@@ -1,19 +1,19 @@
 import { PhasePreparationForm } from "@/components/positions/phase-preparation-form";
 import {
-  PhaseTestSection,
-  type PhaseTestSectionProps,
-} from "@/components/positions/phase-test-section";
+  PhaseExerciseSection,
+  type PhaseExerciseSectionProps,
+} from "@/components/positions/phase-exercise-section";
 import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
 import PageHeader from "@/components/page-header";
-import { ProgrammingLanguageSelectItems } from "@/components/quiz/programming-language-select-items";
+import { ProgrammingLanguageSelectItems } from "@/components/exercises/programming-language-select-items";
 import { SelectOptionsSkeleton } from "@/components/skeletons";
 import { getPhasePreparation } from "@/lib/data/phase-preparations";
 import { getAllPresets } from "@/lib/data/presets";
 import { getPositionById } from "@/lib/data/positions";
 import { getFavoriteQuestions } from "@/lib/data/questions";
-import { getQuizById, getQuizPickerOptions } from "@/lib/data/quizzes";
+import { getExerciseById, getExercisePickerOptions } from "@/lib/data/exercises";
 import { getSelectableUsers } from "@/lib/data/users";
-import type { QuizCopyOption } from "@/components/positions/add-existing-quizzes-dialog";
+import type { ExerciseCopyOption } from "@/components/positions/add-existing-exercises-dialog";
 import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,7 +50,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
       getPhasePreparation(phaseId),
       getPositionById(id),
       getSelectableUsers(),
-      getQuizPickerOptions(),
+      getExercisePickerOptions(),
       getPositionPhases(id),
       getApplicationsByPosition(id),
     ]);
@@ -63,20 +63,20 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
     .filter((user) => user.actor === "interviewer")
     .map((user) => ({ id: user.id, name: user.name }));
 
-  const quizCopies = (
+  const exerciseCopies = (
     await Promise.all(
       pickerOptions.map(async (option) => {
-        const quiz = await getQuizById(option.id);
-        if (!quiz) return null;
-        return { ...option, questions: quiz.questions };
+        const exercise = await getExerciseById(option.id);
+        if (!exercise) return null;
+        return { ...option, questions: exercise.questions };
       }),
     )
-  ).filter((option): option is QuizCopyOption => option !== null);
+  ).filter((option): option is ExerciseCopyOption => option !== null);
 
-  const testSectionProps: PhaseTestSectionProps = {
+  const exerciseSectionProps: PhaseExerciseSectionProps = {
     positionId: position.id,
     positionPhaseId: preparation.positionPhaseId,
-    test: preparation.test,
+    exercise: preparation.exercise,
     position: {
       id: position.id,
       title: position.title,
@@ -85,7 +85,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
     },
     presetsPromise,
     favoriteQuestionsPromise,
-    quizzesPromise: Promise.resolve(quizCopies),
+    exercisesPromise: Promise.resolve(exerciseCopies),
     languageOptions: (
       <Suspense fallback={<SelectOptionsSkeleton />}>
         <ProgrammingLanguageSelectItems />
@@ -154,7 +154,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
             users={interviewers}
           />
 
-          <PhaseTestSection {...testSectionProps} />
+          <PhaseExerciseSection {...exerciseSectionProps} />
         </div>
 
         <aside

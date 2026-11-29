@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/services/positions", () => ({
   createPosition: vi.fn(),
   updatePosition: vi.fn(),
+  updatePositionStatus: vi.fn(),
   deletePosition: vi.fn(),
 }));
 
@@ -38,6 +39,7 @@ import {
   createPosition,
   deletePosition,
   updatePosition,
+  updatePositionStatus,
 } from "@/lib/services/positions";
 import { UserError } from "@/lib/services/user-error";
 import {
@@ -258,7 +260,7 @@ describe("updatePositionStatusAction", () => {
     });
 
     expect(result).toMatchObject({ success: false });
-    expect(prisma.position.update).not.toHaveBeenCalled();
+    expect(updatePositionStatus).not.toHaveBeenCalled();
   });
 
   it("refuses an unknown status", async () => {
@@ -271,11 +273,13 @@ describe("updatePositionStatusAction", () => {
       success: false,
       error: "Stato della posizione non valido",
     });
-    expect(prisma.position.update).not.toHaveBeenCalled();
+    expect(updatePositionStatus).not.toHaveBeenCalled();
   });
 
-  it("reports a missing position", async () => {
-    vi.mocked(prisma.position.findUnique).mockResolvedValueOnce(null);
+  it("returns the service refusal without refreshing", async () => {
+    vi.mocked(updatePositionStatus).mockRejectedValueOnce(
+      new UserError("Posizione non trovata"),
+    );
 
     const result = await updatePositionStatusAction({
       positionId: "nope",
@@ -283,23 +287,23 @@ describe("updatePositionStatusAction", () => {
     });
 
     expect(result).toEqual({ success: false, error: "Posizione non trovata" });
-    expect(prisma.position.update).not.toHaveBeenCalled();
+    expect(invalidatePositionCache).not.toHaveBeenCalled();
   });
 
-  it.each(["open", "closed", "draft"] as const)(
-    "sets the status %s and refreshes the position",
-    async (status) => {
-      const result = await updatePositionStatusAction({
-        positionId: "pos-123",
-        status,
-      });
+  it("delegates to the service and refreshes the position", async () => {
+    vi.mocked(updatePositionStatus).mockResolvedValueOnce({ status: "closed" });
 
-      expect(result).toEqual({ success: true, status });
-      expect(prisma.position.update).toHaveBeenCalledWith({
-        where: { id: "pos-123" },
-        data: { status },
-      });
-      expect(invalidatePositionCache).toHaveBeenCalledWith("pos-123");
-    },
-  );
+    const result = await updatePositionStatusAction({
+      positionId: "pos-123",
+      status: "closed",
+    });
+
+    expect(result).toEqual({ success: true, status: "closed" });
+    expect(updatePositionStatus).toHaveBeenCalledWith(
+      expect.anything(),
+      "pos-123",
+      "closed",
+    );
+    expect(invalidatePositionCache).toHaveBeenCalledWith("pos-123");
+  });
 });

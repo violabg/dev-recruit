@@ -8,7 +8,7 @@ import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getQuestionsPage } from "@/lib/data/questions";
 import { sectionTrail } from "@/lib/utils/breadcrumbs";
-import { getQuestionTypeLabel } from "@/lib/utils/quiz-form-utils";
+import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -19,7 +19,7 @@ function shortQuestion(text: string): string {
   return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
 
-/** Administrators only: the question library with the number of tests. */
+/** Administrators only: the question library with the number of exercises. */
 async function QuestionsContent({
   searchParams,
 }: {
@@ -38,7 +38,7 @@ async function QuestionsContent({
     <div className="flex flex-col gap-6 w-full">
       <PageHeader
         title="Domande"
-        description="Le domande condivise tra i test."
+        description="Le domande condivise tra gli esercizi."
         breadcrumbs={sectionTrail(SECTIONS.adminQuestions)}
       />
       <AdminSearch placeholder="Cerca per testo" />
@@ -58,8 +58,8 @@ async function QuestionsContent({
               cell: (question) => getQuestionTypeLabel(question.type),
             },
             {
-              header: "Test",
-              cell: (question) => question.quizCount,
+              header: "Esercizi",
+              cell: (question) => question.exerciseCount,
               alignRight: true,
             },
             {
@@ -94,8 +94,8 @@ export default function AdminQuestionsPage({
       fallback={
         <AdminListSkeleton
           title="Domande"
-          description="Le domande condivise tra i test."
-          columns={["Domanda", "Tipo", "Test", "Preferita"]}
+          description="Le domande condivise tra gli esercizi."
+          columns={["Domanda", "Tipo", "Esercizi", "Preferita"]}
         />
       }
     >

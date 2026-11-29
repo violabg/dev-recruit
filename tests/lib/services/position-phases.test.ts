@@ -14,7 +14,7 @@ vi.mock("@/lib/prisma", () => ({
       delete: vi.fn(),
       findMany: vi.fn(),
     },
-    applicationPhase: { count: vi.fn() },
+    applicationPhase: { count: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -41,6 +41,7 @@ beforeEach(() => {
     positionId: "pos-1",
   } as never);
   vi.mocked(prisma.applicationPhase.count).mockResolvedValue(0 as never);
+  vi.mocked(prisma.applicationPhase.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.$transaction).mockImplementation((async (
     callback: (client: unknown) => unknown,
   ) => callback(tx)) as never);
@@ -201,6 +202,7 @@ describe("reorderPositionPhases", () => {
 
     expect(prisma.positionPhase.findMany).toHaveBeenCalledWith({
       where: { positionId: "pos-1" },
+      orderBy: { order: "asc" },
       select: { id: true },
     });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
@@ -228,6 +230,63 @@ describe("reorderPositionPhases", () => {
     expect(tx.positionPhase.update).toHaveBeenNthCalledWith(6, {
       where: { id: "phase-b" },
       data: { order: 3 },
+    });
+  });
+
+  describe("with phases already reached by an application", () => {
+    const reachedPhases = (ids: string[]) =>
+      vi
+        .mocked(prisma.applicationPhase.findMany)
+        .mockResolvedValue(ids.map((positionPhaseId) => ({ positionPhaseId })) as never);
+
+    it("refuses to move a reached phase", async () => {
+      reachedPhases(["phase-a", "phase-b"]);
+
+      await expect(
+        reorderPositionPhases(actor, "pos-1", ["phase-b", "phase-a", "phase-c"]),
+      ).rejects.toThrow(
+        "Le fasi già raggiunte da una candidatura non si possono spostare",
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("refuses to put an unreached phase before a reached one", async () => {
+      reachedPhases(["phase-a"]);
+
+      await expect(
+        reorderPositionPhases(actor, "pos-1", ["phase-c", "phase-a", "phase-b"]),
+      ).rejects.toThrow(
+        "Le fasi già raggiunte da una candidatura non si possono spostare",
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("lets the unreached phases move among themselves after the reached ones", async () => {
+      reachedPhases(["phase-a"]);
+
+      await reorderPositionPhases(actor, "pos-1", [
+        "phase-a",
+        "phase-c",
+        "phase-b",
+      ]);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.positionPhase.update).toHaveBeenCalledWith({
+        where: { id: "phase-c" },
+        data: { order: 2 },
+      });
+    });
+
+    it("accepts the unchanged order", async () => {
+      reachedPhases(["phase-a", "phase-b", "phase-c"]);
+
+      await reorderPositionPhases(actor, "pos-1", [
+        "phase-a",
+        "phase-b",
+        "phase-c",
+      ]);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     });
   });
 });

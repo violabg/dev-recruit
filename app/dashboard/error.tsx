@@ -6,7 +6,7 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 
 /**
  * Error boundary for every dashboard section. A section can add its own
- * error.tsx (see quizzes/) when it needs a more specific message.
+ * error.tsx (see exercises/) when it needs a more specific message.
  */
 export default function DashboardError({
   error,

@@ -4,7 +4,7 @@
  *
  * Only a proposal: it never touches the database or the cache. The person
  * corrects it by hand and saves it; it reads no scorecard, previous phase,
- * test or candidate data.
+ * exercise or candidate data.
  */
 
 import {

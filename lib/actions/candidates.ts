@@ -442,7 +442,7 @@ export async function deleteCandidateAction(id: string) {
 
     await prisma.candidate.delete({ where: { id } });
 
-    // deleted: true expires assessments, evaluations and interviews removed by cascade
+    // deleted: true expires exercise attempts, evaluations and sessions removed by cascade
     invalidateCandidateCache({
       candidateId: id,
       positionIds: candidate.applications.map((a) => a.positionId),

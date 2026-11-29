@@ -64,7 +64,7 @@ describe("dev-recruit plugin", () => {
 
   it("gives every skill a name and a description in its frontmatter", () => {
     const skills = readdirSync(join(PLUGIN, "skills"));
-    expect(skills).toEqual(expect.arrayContaining(["action-center", "quiz-for-candidate"]));
+    expect(skills).toEqual(expect.arrayContaining(["action-center", "exercise-for-candidate"]));
 
     for (const skill of skills) {
       const { meta } = parseMarkdown(join(PLUGIN, "skills", skill, "SKILL.md"));

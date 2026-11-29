@@ -9,75 +9,74 @@ import { GUIDE_SECTION } from "@/components/guide/sections";
 const meta = GUIDE_SECTION.decisione;
 
 const flow = `flowchart TD
-    M["<b>Matrice criteri × fonti</b><br/>CV · Test · Colloqui · intervistatori"]:::entity
-    M --> S["<b>Punteggio 1–5</b><br/>media pesata sui criteri con prove"]:::step
-    M --> W["<b>Avvisi</b><br/>indispensabili senza prove"]:::warn
-    M --> X["<b>Disaccordo</b><br/>voti distanti ≥ 2"]:::warn
-    W --> F["<b>Form decisione</b><br/>esito + motivazione"]:::entity
-    A["<b>Avvocato del diavolo</b><br/>AI, non salvato"]:::ai --> F
-    F --> R["<b>Decisione registrata</b><br/>esito, motivazione, utente, data, pesi"]:::outcome
-    R --> ST["<b>La fase avanza</b><br/>Offerta · Assunto · Scartato"]:::outcome`;
+    R["<b>Riscontri della fase</b><br/>di ogni intervistatore"]:::step --> O["<b>Il responsabile li legge</b>"]:::entity
+    O --> A["<b>Avanti</b><br/>solo con tutti i riscontri inviati"]:::outcome
+    O --> S["<b>Stop</b><br/>motivo e nota, in qualsiasi momento"]:::danger
+    A --> L{"Ultima fase?"}:::step
+    L -->|No| N["<b>Fase successiva</b>"]:::step
+    L -->|Sì| F["<b>Decisione finale</b><br/>esiti di tutte le fasi"]:::entity
+    F --> E["<b>Assunto · Ingaggiato</b>"]:::outcome
+    F --> X["<b>Scartato</b><br/>motivo e nota"]:::danger
+    S --> C["<b>Candidatura scartata</b>"]:::danger`;
 
 export function DecisioneSection() {
   return (
     <GuideSection meta={meta}>
       <GuideText>
-        <strong>Dove:</strong> candidatura → tab Decisione →{" "}
-        <strong>Apri la decisione</strong>, oppure &quot;Vai alla
-        decisione&quot; dalla prossima azione.
+        Le decisioni sono sempre del <strong>responsabile della posizione</strong>:
+        gli intervistatori scrivono i riscontri e non decidono. Ci sono due
+        momenti: <strong>avanti o stop</strong> a ogni fase e la{" "}
+        <strong>decisione finale</strong>.
       </GuideText>
 
-      <GuideDiagram chart={flow} title="Dalla matrice alla decisione registrata" />
+      <GuideDiagram chart={flow} title="Dai riscontri all'esito" />
 
-      <GuideText>Cosa si vede:</GuideText>
+      <GuideText>
+        <strong>Avanti o stop</strong> (candidatura → fermata della fase):
+      </GuideText>
 
       <GuideList>
         <li>
-          In alto la <strong>decisione registrata</strong> (se c&apos;è) e il
-          riepilogo: punteggio complessivo, <strong>feedback inviati</strong>,
-          colloqui e criteri indispensabili da motivare. Sotto, due blocchi
-          numerati: Prove per criterio e Registra la decisione.
+          <strong>Avanti</strong> compare quando tutti i riscontri della
+          sessione sono inviati; senza sessione o con riscontri mancanti non si
+          può avanzare.
         </li>
         <li>
-          <strong>Punteggio complessivo</strong> su 5 con i pesi dei criteri.
-          Sotto la candidatura non decisa: &quot;Pesi dei criteri.&quot;; dopo
-          la decisione: &quot;Pesi salvati con la decisione del …&quot;.
-        </li>
-        <li>
-          <strong>Matrice</strong>: una riga per criterio, una colonna per fonte
-          (CV, Test, ogni colloquio con la media, ogni singolo intervistatore con
-          la sua raccomandazione), più Valore e Peso. Le celle senza prova sono
-          evidenziate; i voti discordanti hanno il badge{" "}
-          <strong>Disaccordo</strong>.
-        </li>
-        <li>
-          <strong>Criteri indispensabili da motivare</strong>: un criterio
-          indispensabile senza prove o sotto il livello atteso{" "}
-          <strong>non azzera il punteggio</strong>, ma deve essere affrontato
-          nella motivazione (compare anche nel form &quot;Da motivare&quot;).
-        </li>
-        <li>
-          <strong>Avvocato del diavolo</strong>: chiede all&apos;AI 3–5 motivi
-          per cui l&apos;esito scelto potrebbe essere sbagliato. È una proposta:
-          non si salva.
-        </li>
-        <li>
-          <strong>Indipendenza</strong>: chi è partecipante di un colloquio e non
-          ha ancora inviato il proprio feedback vede colonne, valori, punteggio e
-          avvisi chiusi, con il messaggio{" "}
-          <strong>Per un giudizio indipendente, invia prima il tuo feedback</strong>{" "}
-          e il pulsante <strong>Mostra</strong>. I feedback già inviati compaiono
-          come <strong>Feedback già inviati (n)</strong>.
+          <strong>Stop</strong> si dà in qualsiasi momento della fase, con un{" "}
+          <strong>motivo</strong> dall&apos;elenco e una nota facoltativa, fino a
+          quando non si avanza l&apos;ultima fase. Dopo l&apos;ultima fase il
+          pulsante Stop non c&apos;è: lo scarto passa dalla decisione finale.
         </li>
       </GuideList>
 
       <GuideText>
-        <strong>Registrare la decisione</strong> salva esito, motivazione,
-        utente, data e pesi usati, e porta la candidatura alla fase
-        dell&apos;esito. Su una candidatura Assunto, Scartato o Ritirato il form
-        è disattivato (&quot;Candidatura chiusa: riaprila per registrare la
-        decisione&quot;). Su Offerta si può registrare una nuova decisione (per
-        esempio Assunto): l&apos;ultima sostituisce la precedente.
+        <strong>Decisione finale:</strong> candidatura → fermata Decisione (
+        <strong>Registra la decisione</strong> nella prossima azione). Dopo
+        l&apos;ultima fase avanzata la pagina mostra <strong>Esito delle fasi</strong>{" "}
+        e il form:
+      </GuideText>
+
+      <GuideList>
+        <li>
+          <strong>Esito:</strong> per un&apos;assunzione interna{" "}
+          <strong>Assunto</strong> o <strong>Scartato</strong>; per una risorsa
+          esterna <strong>Ingaggiato</strong> o <strong>Scartato</strong>.
+        </li>
+        <li>
+          <strong>Assunto:</strong> RAL (€) e tipo di contratto.{" "}
+          <strong>Ingaggiato:</strong> tariffa giornaliera (€) e durata (mesi).{" "}
+          <strong>Scartato:</strong> motivo e nota.
+        </li>
+        <li>
+          <strong>Registra la decisione</strong> salva l&apos;esito, che compare
+          come <strong>Decisione registrata</strong> e porta la candidatura tra
+          le chiuse.
+        </li>
+      </GuideList>
+
+      <GuideText>
+        Una candidatura scartata non si riapre: per riconsiderare la
+        persona si usa <strong>Aggiungi a un&apos;altra posizione</strong>.
       </GuideText>
     </GuideSection>
   );

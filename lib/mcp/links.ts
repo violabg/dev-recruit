@@ -13,7 +13,7 @@ export const links = {
     url(`/dashboard/positions/${positionId}?tab=percorso`),
   phasePreparation: (positionId: string, positionPhaseId: string) =>
     url(`/dashboard/positions/${positionId}/phases/${positionPhaseId}`),
-  quiz: (quizId: string) => url(`/dashboard/quizzes/${quizId}`),
+  exercise: (exerciseId: string) => url(`/dashboard/exercises/${exerciseId}`),
   application: (applicationId: string) =>
     url(`/dashboard/applications/${applicationId}`),
   applicationDecision: (applicationId: string) =>

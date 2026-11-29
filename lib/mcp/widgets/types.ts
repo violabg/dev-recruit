@@ -88,8 +88,9 @@ export interface ApplicationFlowWidget {
   candidateName: string;
   positionTitle: string;
   doNotContact: boolean;
-  stage: WidgetBadge;
-  stageSince: string;
+  /** Absent for an interviewer: the outcome of the application is not theirs */
+  stage?: WidgetBadge;
+  stageSince?: string;
   owner: string;
   /** The phase line; empty for a closed application (the badge says it) */
   track: WidgetStation[];
@@ -109,8 +110,8 @@ export interface ApplicationFlowWidget {
  */
 export interface DraftPreviewWidget {
   kind: "draft-preview";
-  draft: "position" | "quiz" | "preparation" | "session-questions";
-  /** Eyebrow of the band: "Bozza di posizione", "Anteprima test", … */
+  draft: "position" | "exercise" | "preparation" | "session-questions";
+  /** Eyebrow of the band: "Bozza di posizione", "Anteprima esercizio", … */
   eyebrow: string;
   title: string;
   status: WidgetBadge;
@@ -167,18 +168,18 @@ export interface PositionFormWidget {
 }
 
 /**
- * Generation parameters of the test of a position phase, the dashboard's fields
+ * Generation parameters of the exercise of a position phase, the dashboard's fields
  * without the model choice (the assistant writes the questions). The widget
- * sends them to the assistant, which shows the preview (save_quiz_draft);
+ * sends them to the assistant, which shows the preview (save_exercise_draft);
  * a person saves it from there.
  */
-export interface QuizFormWidget {
-  kind: "quiz-form";
+export interface ExerciseFormWidget {
+  kind: "exercise-form";
   position: { id: string; title: string; experienceLevel: string; skills: string[] };
-  /** The phase that receives the test */
+  /** The phase that receives the exercise */
   phase: { id: string; name: string; type: string };
   prefill: {
-    quizTitle: string;
+    exerciseTitle: string;
     instructions: string;
     questionCount: number;
     difficulty: number;
@@ -191,7 +192,7 @@ export interface QuizFormWidget {
   };
   /** Tool the assistant calls with the questions */
   previewTool: string;
-  /** Preparation page of the phase, where its test lives */
+  /** Preparation page of the phase, where its exercise lives */
   url: string;
 }
 
@@ -222,4 +223,4 @@ export interface ScheduleFormWidget {
   url: string;
 }
 
-export type ReactWidgetModel = PositionFormWidget | QuizFormWidget | ScheduleFormWidget;
+export type ReactWidgetModel = PositionFormWidget | ExerciseFormWidget | ScheduleFormWidget;

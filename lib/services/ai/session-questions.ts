@@ -1,7 +1,7 @@
 /**
  * AI proposal of the personalized questions of a session.
  *
- * Only from that candidate's CV and its gaps, never from tests, previous
+ * Only from that candidate's CV and its gaps, never from exercises, previous
  * phases or identity data. It is a proposal: the person edits and saves it on
  * the session; nothing is written here.
  */

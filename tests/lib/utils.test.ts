@@ -84,7 +84,7 @@ describe("LLM_MODELS", () => {
 describe("getOptimalModel", () => {
   it("should use GPT_OSS_120B for generation and evaluation tasks", () => {
     for (const task of [
-      "quiz_generation",
+      "exercise_generation",
       "question_generation",
       "evaluation",
       "overall_evaluation",
@@ -99,7 +99,7 @@ describe("getOptimalModel", () => {
   });
 
   it("should use specific model when provided", () => {
-    expect(getOptimalModel("quiz_generation", "custom-model")).toBe(
+    expect(getOptimalModel("exercise_generation", "custom-model")).toBe(
       "custom-model"
     );
   });

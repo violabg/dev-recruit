@@ -13,7 +13,7 @@ const prismaMock = vi.hoisted(() => ({
     findFirst: vi.fn(),
     update: vi.fn(),
   },
-  assessment: {
+  exerciseAttempt: {
     findUnique: vi.fn(),
     update: vi.fn(),
   },
@@ -357,7 +357,29 @@ describe("stopApplication", () => {
     ).rejects.toThrow("Motivo non valido");
   });
 
-  it("stops the current phase, cancels the active session and its test, rejects the application", async () => {
+  it("refuses a stop after the last phase was advanced", async () => {
+    prismaMock.application.findUnique.mockResolvedValue(application());
+    prismaMock.position.findUnique.mockResolvedValue({ ownerId: "user-owner" });
+    prismaMock.reason.findUnique.mockResolvedValue({ id: "r1", isActive: true });
+    prismaMock.applicationPhase.findMany.mockResolvedValue([
+      {
+        id: "ap-3",
+        positionPhaseId: "phase-3",
+        status: "advanced",
+        positionPhase: { order: 3 },
+      },
+    ]);
+
+    await expect(
+      stopApplication(actor, { applicationId: "app-1", reasonId: "r1" }),
+    ).rejects.toThrow(
+      "Dopo l'ultima fase la candidatura si scarta con la decisione finale",
+    );
+    expect(prismaMock.applicationPhase.update).not.toHaveBeenCalled();
+    expect(prismaMock.application.update).not.toHaveBeenCalled();
+  });
+
+  it("stops the current phase, cancels the active session and its exercise attempt, rejects the application", async () => {
     prismaMock.application.findUnique.mockResolvedValue(application());
     prismaMock.position.findUnique.mockResolvedValue({ ownerId: "user-owner" });
     prismaMock.reason.findUnique.mockResolvedValue({ id: "r1", isActive: true });
@@ -370,7 +392,7 @@ describe("stopApplication", () => {
       },
     ]);
     prismaMock.phaseSession.findFirst.mockResolvedValue({ id: "sess-1" });
-    prismaMock.assessment.findUnique.mockResolvedValue({
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
       id: "ass-1",
       status: "in_progress",
     });
@@ -404,7 +426,7 @@ describe("stopApplication", () => {
       where: { id: "sess-1" },
       data: { status: "cancelled" },
     });
-    expect(prismaMock.assessment.update).toHaveBeenCalledWith({
+    expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
       where: { id: "ass-1" },
       data: { status: "cancelled" },
     });

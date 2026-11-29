@@ -199,7 +199,11 @@ export function buildPositionWidget(
   phases: PositionPhaseRow[],
   applications: ApplicationCard[],
   waitingIds: ReadonlySet<string> = new Set(),
+  actorType: ActorType = "owner",
 ): PositionWidget {
+  // An interviewer never sees the stage (outcome) of an application: no
+  // badge, no closed count, no per-phase counts
+  const interviewer = actorType === "interviewer";
   const open = applications.filter(
     (application) => !CLOSED_STAGES.includes(application.stage),
   );
@@ -215,13 +219,15 @@ export function buildPositionWidget(
   const count = (value: number): WidgetStation["state"] =>
     value > 0 ? "current" : "todo";
 
-  const pipeline: WidgetStation[] = [
-    { label: "Triage", state: count(inTriage.length), count: inTriage.length },
-    ...phases.map((phase) => {
-      const value = perPhase.get(phase.id) ?? 0;
-      return { label: phase.name, state: count(value), count: value };
-    }),
-  ];
+  const pipeline: WidgetStation[] = interviewer
+    ? phases.map((phase) => ({ label: phase.name, state: "todo" as const }))
+    : [
+        { label: "Triage", state: count(inTriage.length), count: inTriage.length },
+        ...phases.map((phase) => {
+          const value = perPhase.get(phase.id) ?? 0;
+          return { label: phase.name, state: count(value), count: value };
+        }),
+      ];
 
   const status = getPositionStatusPresentation(position.status);
   const toPrepare = phases.filter((phase) => !phase.isPrepared).length;
@@ -250,19 +256,27 @@ export function buildPositionWidget(
         PHASE_TYPE_LABEL[phase.type],
         `${phase.checklistCount} voci di checklist`,
         `${phase.questionCount} domande`,
-        phase.hasTest ? "con test" : "senza test",
+        phase.hasExercise ? "con esercizio" : "senza esercizio",
         phase.interviewerNames.length > 0 && phase.interviewerNames.join(", "),
       ),
       ...(phase.isPrepared ? {} : { badge: TO_PREPARE }),
       url: links.phasePreparation(position.id, phase.id),
       ask: askPreparation(phase.name, position.title, phase.id),
     })),
-    closedCount: applications.length - open.length,
+    closedCount: interviewer ? 0 : applications.length - open.length,
     applications: applications.map((application) => {
       const phaseName = phases.find(
         (phase) => phase.id === application.currentPhase?.positionPhaseId,
       )?.name;
       const waiting = waitingIds.has(application.applicationId);
+      if (interviewer) {
+        return {
+          title: application.candidateName,
+          meta: join(waiting && "tocca a te"),
+          url: links.application(application.applicationId),
+          ask: askApplication(application.candidateName, position.title, application.applicationId),
+        };
+      }
       return {
         title: application.candidateName,
         meta: join(
@@ -295,8 +309,8 @@ export function buildApplicationFlowWidget(
   actorType: ActorType,
   userId: string,
 ): ApplicationFlowWidget {
-  const closed = CLOSED_STAGES.includes(detail.stage);
   const interviewer = actorType === "interviewer";
+  const closed = !interviewer && CLOSED_STAGES.includes(detail.stage);
   const candidateName = `${detail.candidate.firstName} ${detail.candidate.lastName}`.trim();
   const currentIndex = detail.phases.findIndex(
     (phase) => phase.status !== "advanced",
@@ -348,8 +362,13 @@ export function buildApplicationFlowWidget(
     candidateName,
     positionTitle: detail.position.title,
     doNotContact: detail.candidate.doNotContact,
-    stage: stageBadge(detail.stage),
-    stageSince: formatSessionDateTime(detail.stageChangedAt),
+    // Stage (outcome) of the application: owner and administrator only
+    ...(interviewer
+      ? {}
+      : {
+          stage: stageBadge(detail.stage),
+          stageSince: formatSessionDateTime(detail.stageChangedAt),
+        }),
     owner: detail.position.ownerName,
     track,
     decisionUrl:

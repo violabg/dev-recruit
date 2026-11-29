@@ -17,51 +17,50 @@ export function AiSection() {
         rows={[
           ["Descrizione posizione", "Testo della job description", "Modifica e salva"],
           [
-            "Criteri",
-            "Criteri, categorie, priorità, pesi",
-            "Conferma, modifica, archivia",
+            "Preparazione della fase",
+            "Checklist e domande dal testo della posizione",
+            "Controlla, modifica, salva la preparazione",
           ],
           [
-            "Test",
-            "Domande (e collegamento ai criteri)",
+            "Esercizio",
+            "Le domande dell'esercizio, con i preset",
             "Rivede, modifica, salva",
           ],
           [
-            "Traccia del colloquio",
-            "Sezioni e domande dai criteri",
-            "Rivede, modifica, salva",
+            "Triage",
+            "Sintesi del CV: punteggio di idoneità, punti di forza e aree di miglioramento",
+            "Legge e sceglie In selezione o Scarta",
           ],
           [
-            "Valutazione CV",
-            "Fit, punti di forza e debolezze, voto per criterio",
-            "Legge; può ricalcolare l'analisi",
+            "Sessione",
+            "Domande personalizzate, solo dal CV e dalle sue lacune",
+            "Le rivede e le modifica prima della call",
           ],
           [
-            "Valutazione test",
-            "Punteggio e analisi per risposta",
-            "Legge; può ricalcolare l'analisi",
+            "Svolgimento dell'esercizio",
+            "Valutazione delle risposte aperte e di codice",
+            "La corregge a mano e scrive l'esito nei riscontri",
           ],
           [
-            "Preparazione",
-            "Briefing, ipotesi, domande dai CV, dai test e dai round precedenti",
-            "Segna come pronta, dal riquadro o dalla preparazione",
+            "Note e riscontri",
+            "Trascrizione vocale della dettatura",
+            "Corregge il testo prima di salvarlo",
           ],
-          ["Decisione", "Avvocato del diavolo", "Sceglie l'esito e scrive la motivazione"],
           [
             "Assistente (Claude, fuori dall'app)",
-            "Bozza di posizione, anteprima del test, preparazione in bozza, proposta di colloquio",
-            "Conferma nel riquadro dell'assistente o dalla dashboard (il test solo nel riquadro)",
+            "Bozza di posizione, anteprima dell'esercizio, preparazione della fase, domande personalizzate, modulo di sessione",
+            "Conferma nel riquadro dell'assistente o dalla dashboard",
           ],
         ]}
       />
 
       <GuideCallout title="Regola costante">
-        La generazione AI <strong>non salva mai da sola</strong>. Nell&apos;app
-        ogni proposta passa da una conferma umana e le proposte non confermate
-        non compaiono nelle altre pagine. L&apos;assistente esterno (Claude con
-        il plugin dev-recruit) può preparare bozze e proposte: restano in attesa
-        finché una persona non le conferma, come le proposte di colloquio in
-        &quot;Proposte da confermare&quot;, nella fermata del colloquio.
+        L&apos;AI <strong>non decide mai</strong>: triage, avanti o stop e
+        decisione finale sono sempre del responsabile. Nell&apos;app ogni
+        proposta passa da una conferma umana e le proposte non confermate non
+        compaiono nelle altre pagine. L&apos;assistente esterno (Claude con il
+        plugin dev-recruit) può preparare bozze: restano in attesa finché una
+        persona non le conferma.
       </GuideCallout>
 
       <GuideSubsection id="ai-assistente-esterno" title="L'assistente esterno">
@@ -77,7 +76,7 @@ export function AiSection() {
           rows={[
             [
               "Leggere",
-              "Le mie azioni, posizioni, candidature, colloqui, preparazioni",
+              "Le mie azioni, posizioni, candidature, sessioni, preparazioni delle fasi",
               "Niente: la lettura non modifica nulla",
             ],
             [
@@ -86,37 +85,34 @@ export function AiSection() {
               "Pubblica la posizione, dal riquadro o dalla pagina",
             ],
             [
-              "Test",
-              "I parametri di generazione e l'anteprima delle domande",
-              "Salva il test dal riquadro; nessun candidato viene invitato",
+              "Esercizio",
+              "I parametri di generazione e l'anteprima delle domande, per una fase",
+              "Salva l'esercizio dal riquadro",
             ],
             [
-              "Colloquio",
-              "Una proposta con traccia, round, data, durata e partecipanti",
-              'Pianifica, dal riquadro o da "Pianifica" nella proposta della fermata del colloquio',
+              "Preparazione della fase",
+              "Una proposta di checklist, domande e intervistatori",
+              "Salva la preparazione, dal riquadro o dalla pagina della fase",
             ],
             [
-              "Preparazione",
-              "Modifiche a domande, briefing, ipotesi e checklist",
-              "Segna come pronta, dal riquadro o dalla preparazione",
+              "Sessione",
+              "Il modulo di pianificazione precompilato con data, durata e intervistatori; domande personalizzate dal CV",
+              "Pianifica, dal riquadro o dalla pagina; salva le domande",
             ],
           ]}
         />
 
         <GuideText>
-          La preparazione del colloquio che l&apos;assistente legge non contiene
-          l&apos;identità del candidato né il CV. Una proposta di colloquio non
-          invia email: crea il colloquio e la preparazione in bozza solo dopo la
-          tua conferma. Nei client senza riquadri, posizione, proposta e
-          preparazione si confermano dalla pagina; il test si salva solo dal
-          riquadro.
+          L&apos;assistente risponde in base a chi lo usa: un intervistatore
+          riceve le proprie code e solo il materiale che l&apos;indipendenza
+          consente (non vede stato o esito della candidatura). Una proposta di
+          sessione non invia email: crea la sessione solo dopo la tua conferma.
         </GuideText>
 
         <GuideCallout title="Cosa resta nella dashboard">
-          Decisioni finali, eliminazioni, messaggi e inviti ai candidati,
-          assegnazione dei test, kanban e azioni massive si fanno solo
-          nell&apos;app. L&apos;assistente non può confermare le proprie bozze
-          da solo: il pulsante lo premi tu.
+          Triage, avanti o stop, decisione finale, eliminazioni e messaggi ai
+          candidati si fanno solo nell&apos;app. L&apos;assistente non può
+          confermare le proprie bozze da solo: il pulsante lo premi tu.
         </GuideCallout>
       </GuideSubsection>
     </GuideSection>

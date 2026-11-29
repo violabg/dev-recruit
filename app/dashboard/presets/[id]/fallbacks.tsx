@@ -94,7 +94,7 @@ export function EditPresetSkeleton() {
           <CardTitle className="text-2xl">Modifica preset</CardTitle>
           <CardDescription>
             Aggiorna la configurazione di questo preset prima di riutilizzarlo
-            nei tuoi test.
+            nei tuoi esercizi.
           </CardDescription>
         </div>
       </CardHeader>

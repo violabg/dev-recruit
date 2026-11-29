@@ -26,14 +26,14 @@ import {
   scheduleSession,
   startSession,
 } from "../services/sessions";
-import { openSessionTest } from "../services/session-tests";
+import { openSessionExercise } from "../services/session-exercises";
 import { generateSessionQuestions } from "../services/ai/session-questions";
 import { extractTextFromPDF } from "../services/resume-evaluation";
 import { resumePublicUrl } from "../services/r2-storage";
 import type { ActionResult } from "../utils/action-result";
 import {
   invalidateApplicationPhaseCache,
-  invalidateAssessmentCache,
+  invalidateExerciseAttemptCache,
   invalidateCandidateCache,
   invalidateSessionCache,
 } from "../utils/cache-utils";
@@ -49,7 +49,7 @@ type SessionRef = {
 
 function invalidateSession(
   result: SessionRef,
-  options?: { assessmentId?: string | null },
+  options?: { exerciseAttemptId?: string | null },
 ) {
   invalidateSessionCache({
     sessionId: result.sessionId,
@@ -70,9 +70,9 @@ function invalidateSession(
     applicationId: result.applicationId,
   });
 
-  if (options?.assessmentId !== undefined) {
-    invalidateAssessmentCache({
-      assessmentId: options.assessmentId ?? undefined,
+  if (options?.exerciseAttemptId !== undefined) {
+    invalidateExerciseAttemptCache({
+      exerciseAttemptId: options.exerciseAttemptId ?? undefined,
       sessionId: result.sessionId,
     });
   }
@@ -117,7 +117,7 @@ export async function cancelSessionAction(
 
     const result = await cancelSession(toActor(user), payload);
 
-    invalidateSession(result, { assessmentId: null });
+    invalidateSession(result, { exerciseAttemptId: null });
   });
 }
 
@@ -130,7 +130,7 @@ export async function markSessionNoShowAction(
 
     const result = await markSessionNoShow(toActor(user), payload);
 
-    invalidateSession(result, { assessmentId: null });
+    invalidateSession(result, { exerciseAttemptId: null });
   });
 }
 
@@ -156,7 +156,7 @@ export async function completeSessionAction(
 
     const result = await completeSession(toActor(user), payload);
 
-    invalidateSession(result, { assessmentId: result.assessmentId });
+    invalidateSession(result, { exerciseAttemptId: result.exerciseAttemptId });
   });
 }
 
@@ -241,20 +241,20 @@ export async function saveSessionQuestionsAction(
   });
 }
 
-/** Opens (or reuses) the live test of the session and returns its link. */
-export async function openSessionTestAction(
+/** Opens (or reuses) the exercise attempt of the session and returns its link. */
+export async function openSessionExerciseAction(
   input: SessionIdInput,
 ): Promise<ActionResult<{ url: string }>> {
-  return runAction("openSessionTestAction", async () => {
+  return runAction("openSessionExerciseAction", async () => {
     const user = await requireUser();
     const payload = sessionIdSchema.parse(input);
 
-    const result = await openSessionTest(toActor(user), payload);
+    const result = await openSessionExercise(toActor(user), payload);
 
     const session = await loadSession(prisma, result.sessionId);
 
-    invalidateAssessmentCache({
-      assessmentId: result.assessmentId,
+    invalidateExerciseAttemptCache({
+      exerciseAttemptId: result.exerciseAttemptId,
       sessionId: result.sessionId,
     });
     invalidateSessionCache({

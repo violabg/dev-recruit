@@ -2,7 +2,7 @@ import { PageHeaderSkeleton } from "@/components/skeletons";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Mirrors the preparation page: header, preparation cards, test card. */
+/** Mirrors the preparation page: header, preparation cards, exercise card. */
 export function PhasePreparationSkeleton() {
   return (
     <div className="flex flex-col gap-6">

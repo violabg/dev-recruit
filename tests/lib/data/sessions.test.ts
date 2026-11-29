@@ -13,7 +13,7 @@ const prismaMock = vi.hoisted(() => ({
     findMany: vi.fn(),
     count: vi.fn(),
   },
-  assessment: { findUnique: vi.fn() },
+  exerciseAttempt: { findUnique: vi.fn() },
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
@@ -59,12 +59,12 @@ const sessionRow = (overrides: Record<string, unknown> = {}) => ({
           { id: "pi-2", kind: "question", text: "Racconta un progetto", order: 1 },
         ],
       },
-      quizzes: [
+      exercises: [
         {
-          id: "quiz-1",
-          title: "Test tecnico",
+          id: "exercise-1",
+          title: "Esercizio tecnico",
           timeLimit: 30,
-          _count: { quizQuestions: 3 },
+          _count: { exerciseQuestions: 3 },
         },
       ],
     },
@@ -166,7 +166,7 @@ describe("getSessionPreparation", () => {
     expect(await getSessionPreparation("missing")).toBeNull();
   });
 
-  it("splits the preparation into checklist and questions and reads the test", async () => {
+  it("splits the preparation into checklist and questions and reads the exercise", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
 
     const result = await getSessionPreparation("sess-1");
@@ -194,9 +194,9 @@ describe("getSessionPreparation", () => {
           sourceRef: "CV",
         },
       ],
-      test: {
-        quizId: "quiz-1",
-        title: "Test tecnico",
+      exercise: {
+        exerciseId: "exercise-1",
+        title: "Esercizio tecnico",
         timeLimit: 30,
         questionCount: 3,
       },
@@ -204,12 +204,12 @@ describe("getSessionPreparation", () => {
     });
   });
 
-  it("has no test when the phase has no quiz", async () => {
+  it("has no exercise when the phase has none", async () => {
     const row = sessionRow();
-    row.applicationPhase.positionPhase.quizzes = [];
+    row.applicationPhase.positionPhase.exercises = [];
     prismaMock.phaseSession.findUnique.mockResolvedValue(row);
     const result = await getSessionPreparation("sess-1");
-    expect(result?.test).toBeNull();
+    expect(result?.exercise).toBeNull();
   });
 });
 
@@ -225,7 +225,7 @@ describe("getSessionLive", () => {
       id: "fb-1",
       status: "draft",
       notes: "Nota",
-      testOutcome: null,
+      exerciseOutcome: null,
       practicalInfo: null,
       items: [
         {
@@ -239,7 +239,7 @@ describe("getSessionLive", () => {
         },
       ],
     });
-    prismaMock.assessment.findUnique.mockResolvedValue(null);
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
 
     const result = await getSessionLive("sess-1", "user-1");
 
@@ -255,22 +255,22 @@ describe("getSessionLive", () => {
       id: "fb-1",
       status: "submitted",
       notes: null,
-      testOutcome: null,
+      exerciseOutcome: null,
       practicalInfo: null,
       items: [],
     });
-    prismaMock.assessment.findUnique.mockResolvedValue(null);
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
     prismaMock.sessionFeedback.findMany.mockResolvedValue([
       {
         notes: "Riscontro",
-        testOutcome: "positive",
+        exerciseOutcome: "positive",
         submittedAt: when,
         interviewer: { name: "Giulia Bianchi" },
         items: [{ text: "Voce", checked: true, note: null }],
       },
       {
         notes: "Senza ora",
-        testOutcome: null,
+        exerciseOutcome: null,
         submittedAt: null,
         interviewer: { name: "Altro" },
         items: [],
@@ -284,7 +284,7 @@ describe("getSessionLive", () => {
         interviewerName: "Giulia Bianchi",
         submittedAt: when,
         notes: "Riscontro",
-        testOutcome: "positive",
+        exerciseOutcome: "positive",
         items: [{ text: "Voce", checked: true, note: null }],
       },
     ]);
@@ -293,28 +293,28 @@ describe("getSessionLive", () => {
   it("marks a viewer outside the panel", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
     prismaMock.sessionFeedback.findUnique.mockResolvedValue(null);
-    prismaMock.assessment.findUnique.mockResolvedValue(null);
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
 
     const result = await getSessionLive("sess-1", "other-user");
 
     expect(result?.isInterviewer).toBe(false);
   });
 
-  it("maps the live test of the session", async () => {
+  it("maps the exercise attempt of the session", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
     prismaMock.sessionFeedback.findUnique.mockResolvedValue(null);
-    prismaMock.assessment.findUnique.mockResolvedValue({
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
       id: "ass-1",
       token: "token-1",
       status: "in_progress",
       answers: { q1: 1 },
-      quiz: { quizQuestions: [] },
+      exercise: { exerciseQuestions: [] },
       evaluation: null,
     });
 
     const result = await getSessionLive("sess-1", "user-1");
 
-    expect(result?.assessment).toMatchObject({
+    expect(result?.exerciseAttempt).toMatchObject({
       id: "ass-1",
       token: "token-1",
       status: "in_progress",
@@ -496,12 +496,12 @@ describe("admin feedback reads", () => {
     prismaMock.sessionFeedback.findUnique.mockResolvedValue({
       ...feedbackRow,
       notes: "Nota",
-      testOutcome: "partial",
+      exerciseOutcome: "partial",
     });
     expect(await getAdminFeedbackDetail("fb-1")).toMatchObject({
       id: "fb-1",
       notes: "Nota",
-      testOutcome: "partial",
+      exerciseOutcome: "partial",
     });
 
     prismaMock.sessionFeedback.findUnique.mockResolvedValue(null);

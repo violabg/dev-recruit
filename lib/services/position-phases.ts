@@ -80,7 +80,7 @@ export async function updatePositionPhase(
 }
 
 /**
- * Removes a phase: the database cascade removes its preparation and test.
+ * Removes a phase: the database cascade removes its preparation and exercise.
  * A phase an application has reached is refused by assertPhaseNotReached.
  */
 export async function removePositionPhase(
@@ -107,6 +107,9 @@ export async function removePositionPhase(
 /**
  * Rewrites the order of the phases from 1 in the given order. The unique
  * order constraint forces temporary negative orders before the final ones.
+ * The relative order of a phase an application has reached never changes:
+ * the current and next phase of an application derive from the order. Phases
+ * nobody has reached can still move among themselves.
  */
 export async function reorderPositionPhases(
   actor: Actor,
@@ -117,6 +120,7 @@ export async function reorderPositionPhases(
 
   const phases = await prisma.positionPhase.findMany({
     where: { positionId },
+    orderBy: { order: "asc" },
     select: { id: true },
   });
 
@@ -128,6 +132,26 @@ export async function reorderPositionPhases(
 
   if (!validOrder) {
     throw new UserError("Ordine delle fasi non valido");
+  }
+
+  const reachedRows = await prisma.applicationPhase.findMany({
+    where: { positionPhaseId: { in: [...phaseIds] } },
+    distinct: ["positionPhaseId"],
+    select: { positionPhaseId: true },
+  });
+  const reached = new Set(reachedRows.map((row) => row.positionPhaseId));
+  const currentIds = phases.map((phase) => phase.id);
+
+  // For every reached phase the phases before it must stay the same ones
+  for (const phaseId of reached) {
+    const before = (ids: string[]) =>
+      ids.slice(0, ids.indexOf(phaseId)).sort().join("|");
+
+    if (before(currentIds) !== before(orderedPhaseIds)) {
+      throw new UserError(
+        "Le fasi già raggiunte da una candidatura non si possono spostare",
+      );
+    }
   }
 
   await prisma.$transaction(async (tx) => {

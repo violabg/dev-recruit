@@ -6,7 +6,7 @@ import { practicalInfoSchema } from "./application";
 // SESSION SCHEMAS
 // ====================
 // Sessions of an application phase, personalized questions, feedbacks, the
-// live test and dictation.
+// exercise attempt and dictation.
 
 export const SESSION_STATUS_VALUES = [
   "scheduled",
@@ -107,13 +107,13 @@ export type AiSessionQuestions = z.infer<typeof aiSessionQuestionsSchema>;
 // SESSION FEEDBACK
 // ====================
 
-export const TEST_OUTCOME_VALUES = [
+export const EXERCISE_OUTCOME_VALUES = [
   "positive",
   "partial",
   "negative",
   "not_taken",
 ] as const;
-export type TestOutcome = (typeof TEST_OUTCOME_VALUES)[number];
+export type ExerciseOutcome = (typeof EXERCISE_OUTCOME_VALUES)[number];
 
 export const feedbackItemInputSchema = z.object({
   id: baseSchemas.id,
@@ -124,7 +124,7 @@ export const feedbackItemInputSchema = z.object({
 export const sessionFeedbackFormSchema = z.object({
   items: z.array(feedbackItemInputSchema).max(60),
   notes: z.string().max(8000).optional(),
-  testOutcome: z.enum(TEST_OUTCOME_VALUES).optional(),
+  exerciseOutcome: z.enum(EXERCISE_OUTCOME_VALUES).optional(),
   practicalInfo: practicalInfoSchema.optional(),
 });
 

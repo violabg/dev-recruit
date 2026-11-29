@@ -10,36 +10,51 @@ export function FaqSection() {
         head={["Mi serve…", "Vai a"]}
         rows={[
           [
-            "Il punteggio complessivo di una candidatura",
-            "Candidatura → tab Decisione → Apri la decisione",
-          ],
-          ["Cambiare i pesi dei criteri", "Posizione → Criteri e domande"],
-          [
-            "Creare o modificare il test di una posizione",
-            "Posizione → Criteri e domande",
+            "Registrare la decisione finale",
+            "Candidatura → fermata Decisione → Registra la decisione",
           ],
           [
-            "Riusare un test di un'altra posizione",
-            "Posizione → Criteri e domande → Aggiungi test esistenti",
+            "Cambiare checklist, domande o intervistatori di una fase",
+            "Posizione → Percorso → Prepara la fase",
           ],
           [
-            "Preparare le domande di un colloquio",
-            "Candidatura → fermata del colloquio → Prepara",
+            "Creare o modificare l'esercizio di una fase",
+            "Posizione → Percorso → fase → 4. Esercizio, oppure Libreria → Esercizi",
           ],
           [
-            "Sapere quali criteri non hanno ancora prove",
-            'Live → Copertura criteri, oppure Decisione (celle "Nessuna prova")',
+            "Riusare un esercizio di un'altra fase",
+            "Posizione → Percorso → fase → 4. Esercizio → Copia un esercizio esistente (solo se la fase non ne ha uno)",
           ],
           [
-            "Spostare una candidatura di fase",
-            "Candidatura → Sposta fase, oppure kanban della posizione",
+            "Riordinare le fasi",
+            "Posizione → Percorso (le fasi già raggiunte da una candidatura non si spostano)",
           ],
-          ["Vedere tutti i colloqui di domani", "Agenda"],
+          [
+            "Pianificare una sessione",
+            "Candidatura → fermata della fase → Pianifica sessione",
+          ],
+          [
+            "Aprire l'esercizio durante la call",
+            "Sessione → Inizia la sessione → Apri esercizio",
+          ],
+          [
+            "Scrivere i miei riscontri",
+            "Sessione conclusa → Scrivi i riscontri",
+          ],
+          [
+            "Fermare una candidatura",
+            "Candidatura → fermata della fase → Stop (non c'è dopo l'ultima fase: si usa la decisione finale)",
+          ],
+          ["Vedere tutte le sessioni di domani", "Agenda"],
+          [
+            "Riproporre un candidato scartato per un'altra posizione",
+            "Candidatura → Aggiungi a un'altra posizione",
+          ],
           [
             "Trovare il form che vede il candidato",
-            "/recruiting (posizioni aperte), /recruiting/positions/… (una posizione, dal pulsante Copia link candidatura) e /recruiting/[token] (test)",
+            "/recruiting (posizioni aperte), /recruiting/positions/… (una posizione, dal pulsante Copia link candidatura) e il link dell'esercizio aperto in sessione",
           ],
-          ["Capire cosa ha fatto un candidato", "Candidatura → storia della candidatura"],
+          ["Capire cosa è successo a una candidatura", "Candidatura → storia della candidatura"],
         ]}
       />
     </GuideSection>

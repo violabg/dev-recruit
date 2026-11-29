@@ -2,7 +2,7 @@ import { z } from "zod";
 import { baseSchemas } from "./base";
 import { phasePreparationProposalSchema } from "./phase-preparation";
 import { positionFormSchema } from "./position";
-import { quizEditorSchema } from "./quiz";
+import { exerciseEditorSchema } from "./exercise";
 
 // ====================
 // MCP TOOL INPUTS (read tools)
@@ -109,18 +109,18 @@ export const openPositionFormInputSchema = z.object({
 });
 
 /**
- * Generation parameters of a quiz the assistant already knows, to prefill
- * the quiz form widget: every one optional. The widget sends them back to
+ * Generation parameters of an exercise the assistant already knows, to prefill
+ * the exercise form widget: every one optional. The widget sends them back to
  * the assistant, which writes the questions and shows the preview.
  */
-const QUIZ_TIME_LIMIT_HINT = "Minuti; null senza limite.";
+const EXERCISE_TIME_LIMIT_HINT = "Minuti; null senza limite.";
 
 const PHASE_TEST_HINT =
-  "La fase che riceve il test (get_position: fasi del percorso). Il test è facoltativo e ogni fase ne ha al massimo uno.";
+  "La fase che riceve l'esercizio (get_position: fasi del percorso). L'esercizio è facoltativo e ogni fase ne ha al massimo uno.";
 
-export const openQuizFormInputSchema = z.object({
+export const openExerciseFormInputSchema = z.object({
   positionPhaseId: baseSchemas.id.describe(PHASE_TEST_HINT),
-  quizTitle: z.string().max(200, "Titolo di al massimo 200 caratteri").optional(),
+  exerciseTitle: z.string().max(200, "Titolo di al massimo 200 caratteri").optional(),
   instructions: baseSchemas.instructions,
   questionCount: z.int().min(3).max(20).optional(),
   difficulty: baseSchemas.difficulty.optional().describe("Da 1 (facile) a 5 (difficile)."),
@@ -134,14 +134,14 @@ export const openQuizFormInputSchema = z.object({
     .max(120)
     .nullable()
     .optional()
-    .describe(QUIZ_TIME_LIMIT_HINT),
+    .describe(EXERCISE_TIME_LIMIT_HINT),
 });
 
-/** A new test of a position phase: same fields as the quiz editor */
-export const quizDraftInputSchema = quizEditorSchema.extend({
+/** A new exercise of a position phase: same fields as the exercise editor */
+export const exerciseDraftInputSchema = exerciseEditorSchema.extend({
   positionPhaseId: baseSchemas.id.describe(PHASE_TEST_HINT),
-  timeLimit: quizEditorSchema.shape.timeLimit.describe(QUIZ_TIME_LIMIT_HINT),
-  questions: quizEditorSchema.shape.questions.describe(
+  timeLimit: exerciseEditorSchema.shape.timeLimit.describe(EXERCISE_TIME_LIMIT_HINT),
+  questions: exerciseEditorSchema.shape.questions.describe(
     [
       "Domande sulle competenze della posizione e sul tipo della fase, al livello richiesto, senza riferimenti a candidati reali. Campi per tipo:",
       "- multiple_choice: question, options (almeno 4, ognuna di almeno 3 caratteri), correctAnswer (indice da 0 a 3), explanation facoltativa;",
@@ -223,7 +223,7 @@ export type GetPhasePreparationInput = z.infer<typeof getPhasePreparationInputSc
 export type GetSchedulingOptionsInput = z.infer<typeof getSchedulingOptionsInputSchema>;
 export type PhasePreparationDraftInput = z.infer<typeof phasePreparationDraftInputSchema>;
 export type OpenScheduleFormInput = z.infer<typeof openScheduleFormInputSchema>;
-export type QuizDraftInput = z.infer<typeof quizDraftInputSchema>;
+export type ExerciseDraftInput = z.infer<typeof exerciseDraftInputSchema>;
 export type OpenPositionFormInput = z.infer<typeof openPositionFormInputSchema>;
-export type OpenQuizFormInput = z.infer<typeof openQuizFormInputSchema>;
+export type OpenExerciseFormInput = z.infer<typeof openExerciseFormInputSchema>;
 export type PublishDraftInput = z.infer<typeof publishDraftInputSchema>;

@@ -10,20 +10,23 @@ const meta = GUIDE_SECTION["giorno-per-giorno"];
 
 const flow = `flowchart TD
     A["<b>Le mie azioni</b><br/>cosa aspetta me"]:::entity --> B{"Tipo di lavoro"}:::step
-    B -->|Test completato| C["<b>Valuta il test</b><br/>Test inviati"]:::step
-    B -->|Colloquio oggi/domani| D["<b>Prepara il colloquio</b><br/>o apri il Live"]:::step
-    B -->|Colloquio concluso| E["<b>Scrivi il feedback</b>"]:::step
-    B -->|Posizione da preparare| F["<b>Criteri · Test · Traccia</b>"]:::step
-    C --> G["<b>Candidature</b><br/>pipeline e kanban"]:::entity
-    D --> G
-    E --> H["<b>Decisione</b>"]:::outcome
+    B -->|CV da valutare| C["<b>Triage</b><br/>in selezione o scarta"]:::step
+    B -->|Senza sessione| D["<b>Pianifica sessione</b>"]:::step
+    B -->|Fase da preparare| E["<b>Checklist · Intervistatori</b>"]:::step
+    B -->|Sessione in arrivo| F["<b>Apri la sessione</b>"]:::step
+    B -->|Riscontri da scrivere| G["<b>Scrivi i riscontri</b>"]:::step
+    B -->|Pronte per avanti/stop| H["<b>Avanti o stop</b>"]:::step
+    B -->|Decisioni finali| I["<b>Decidi</b>"]:::outcome
+    C --> D
+    D --> F
     F --> G
-    G --> H`;
+    G --> H
+    H --> I`;
 
 export function GiornoPerGiornoSection() {
   return (
     <GuideSection meta={meta}>
-      <GuideDiagram chart={flow} title="Le quattro diramazioni delle mie azioni" />
+      <GuideDiagram chart={flow} title="Le code di Le mie azioni" />
 
       <GuideText>
         <strong>Da dove partire, e per cosa:</strong>
@@ -38,35 +41,36 @@ export function GiornoPerGiornoSection() {
             "Ogni riga porta all'azione",
           ],
           [
-            "Vedere la situazione di tutte le candidature",
-            <strong key="b">Candidature</strong>,
-            'Filtri per fase e posizione, "Solo le mie"',
+            "Vedere una posizione e le sue candidature",
+            <strong key="b">Posizioni → Candidati</strong>,
+            "Board per fase; le card con \"Tocca a te\" aspettano te",
           ],
           [
-            "Vedere una posizione",
-            <strong key="c">Posizioni → Candidati</strong>,
-            'Kanban, card in evidenza e "Sposta fase"',
+            "Preparare una fase",
+            <strong key="c">Posizioni → Percorso</strong>,
+            "Prepara la fase: checklist, domande, intervistatori, esercizio",
           ],
           [
-            "Gestire la giornata di colloqui",
-            <strong key="d">Agenda colloqui</strong>,
-            'Prepara / Live; filtro "Solo i miei"',
+            "Gestire la giornata di sessioni",
+            <strong key="d">Agenda</strong>,
+            'Apri la sessione; "Solo i miei" per il responsabile',
+          ],
+          [
+            "Riusare o creare un esercizio",
+            <strong key="e">Libreria → Esercizi</strong>,
+            "Oppure dalla preparazione della fase",
           ],
         ]}
       />
 
       <GuideText>
-        In <strong>Le mie azioni</strong> le code seguono l&apos;ordine
-        dell&apos;applicazione: posizioni da preparare, test da valutare,
-        colloqui senza
-        preparazione pronta, feedback da inviare. In alto i numeri di ogni coda
-        (un clic porta alla coda); sotto, una fermata per coda con le righe e
-        il pulsante dell&apos;azione, il primo dei quali è l&apos;unico pulsante
-        blu della pagina. Una coda vuota è una riga verde; le candidature ferme
-        stanno a parte, in fondo, in ambra. &quot;Solo le mie&quot;,
-        nell&apos;intestazione, lascia le candidature e i test di cui sei
-        responsabile, i colloqui a cui partecipi e i tuoi feedback; le posizioni
-        da preparare restano sempre visibili.
+        In <strong>Le mie azioni</strong> ogni coda è una fermata, con le righe
+        e il pulsante dell&apos;azione; in alto i numeri di ogni coda (un clic
+        porta alla coda). Il primo pulsante è l&apos;unico blu della pagina. Una
+        coda vuota è una riga verde. Il <strong>responsabile</strong> trova: CV
+        da valutare, Pronte per avanti/stop, Senza sessione, Fasi da preparare,
+        Decisioni finali. L&apos;<strong>intervistatore</strong> trova: Fasi da
+        preparare, Sessioni in arrivo, Riscontri da scrivere.
       </GuideText>
     </GuideSection>
   );

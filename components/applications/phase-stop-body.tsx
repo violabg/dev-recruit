@@ -4,7 +4,7 @@ import { StopApplicationButton } from "@/components/applications/reason-dialog";
 import { SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
 import {
   SESSION_STATUS_PRESENTATION,
-  TEST_OUTCOME_LABEL,
+  EXERCISE_OUTCOME_LABEL,
 } from "@/components/sessions/session-presentation";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { toast } from "sonner";
 
 /**
  * Body of a phase stop: the preparation link, sessions (each opens its page,
- * where it is edited), test outcomes, submitted feedbacks, and on the current
+ * where it is edited), exercise outcomes, submitted feedbacks, and on the current
  * phase the next step next to Stop.
  */
 export function PhaseStopBody({
@@ -127,11 +127,11 @@ export function PhaseStopBody({
                   {session.interviewers.map((i) => i.name).join(", ")}
                 </p>
               )}
-              {session.testOutcomeSummary.length > 0 && (
+              {session.exerciseOutcomeSummary.length > 0 && (
                 <p className="text-sm">
-                  Esito del test:{" "}
-                  {session.testOutcomeSummary
-                    .map((outcome) => TEST_OUTCOME_LABEL[outcome])
+                  Esito dell&apos;esercizio:{" "}
+                  {session.exerciseOutcomeSummary
+                    .map((outcome) => EXERCISE_OUTCOME_LABEL[outcome])
                     .join(", ")}
                 </p>
               )}

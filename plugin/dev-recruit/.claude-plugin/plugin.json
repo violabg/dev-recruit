@@ -1,7 +1,7 @@
 {
   "name": "dev-recruit",
   "version": "0.3.0",
-  "description": "Lavora su posizioni, quiz, kit e colloqui di dev-recruit da Claude.",
+  "description": "Lavora su posizioni, exercise, kit e colloqui di dev-recruit da Claude.",
   "author": {
     "name": "dev-recruit"
   },

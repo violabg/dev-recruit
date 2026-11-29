@@ -12,13 +12,17 @@ async function seedPresets() {
   try {
     console.log("Starting preset seeding...");
 
-    // Replace every preset with the default set in one transaction
-    const presets = await prisma.$transaction(async (tx) => {
-      await tx.preset.deleteMany({});
-      return Promise.all(
-        DEFAULT_PRESETS.map((preset) => tx.preset.create({ data: preset })),
-      );
-    });
+    // Upsert the default set by its unique name: presets created by users
+    // survive a re-seed
+    const presets = await prisma.$transaction(
+      DEFAULT_PRESETS.map((preset) =>
+        prisma.preset.upsert({
+          where: { name: preset.name },
+          update: preset,
+          create: preset,
+        }),
+      ),
+    );
 
     console.log(`✓ Successfully seeded ${presets.length} presets`);
 
@@ -429,7 +433,7 @@ const DEMO_PREPARATIONS: readonly DemoPreparation[] = [
     items: [
       {
         kind: "checklist",
-        text: "Prepara il test della fase e verifica il link della sessione",
+        text: "Prepara l'esercizio della fase e verifica il link della sessione",
       },
       {
         kind: "checklist",
@@ -504,7 +508,7 @@ const DEMO_PREPARATIONS: readonly DemoPreparation[] = [
   },
 ];
 
-// The three questions of the test on the internal Tecnico phase
+// The three questions of the exercise on the internal Tecnico phase
 type DemoQuestion = {
   id: string;
   type: "multiple_choice" | "open_question" | "code_snippet";
@@ -638,24 +642,24 @@ async function seedPhasePreparations() {
     }
   }
 
-  // The test of the internal Tecnico phase, with its three questions
+  // The exercise of the internal Tecnico phase, with its three questions
   const tecnicoPhase = phaseId(
     await loadDemoPhases(DEMO_POSITION_INTERNAL),
     "Tecnico",
   );
 
-  await prisma.quiz.upsert({
-    where: { id: "quiz-demo-tecnico" },
+  await prisma.exercise.upsert({
+    where: { id: "exercise-demo-tecnico" },
     update: {
-      title: "Test tecnico backend",
+      title: "Esercizio tecnico backend",
       positionId: DEMO_POSITION_INTERNAL,
       positionPhaseId: tecnicoPhase,
       timeLimit: 30,
       createdBy: users.owner,
     },
     create: {
-      id: "quiz-demo-tecnico",
-      title: "Test tecnico backend",
+      id: "exercise-demo-tecnico",
+      title: "Esercizio tecnico backend",
       positionId: DEMO_POSITION_INTERNAL,
       positionPhaseId: tecnicoPhase,
       timeLimit: 30,
@@ -670,15 +674,15 @@ async function seedPhasePreparations() {
       update: fields,
       create: { id, ...fields, createdBy: users.owner },
     });
-    await prisma.quizQuestion.upsert({
+    await prisma.exerciseQuestion.upsert({
       where: {
-        quizId_questionId: {
-          quizId: "quiz-demo-tecnico",
+        exerciseId_questionId: {
+          exerciseId: "exercise-demo-tecnico",
           questionId: id,
         },
       },
       update: { order },
-      create: { quizId: "quiz-demo-tecnico", questionId: id, order },
+      create: { exerciseId: "exercise-demo-tecnico", questionId: id, order },
     });
   }
 
@@ -958,7 +962,7 @@ async function upsertDemoFeedback(input: {
   interviewerId: string;
   status: "draft" | "submitted";
   notes?: string | null;
-  testOutcome?: "positive" | "partial" | "negative" | "not_taken" | null;
+  exerciseOutcome?: "positive" | "partial" | "negative" | "not_taken" | null;
   practicalInfo?: Prisma.InputJsonObject | null;
   submittedAt?: Date | null;
   items?: DemoFeedbackItem[];
@@ -966,7 +970,7 @@ async function upsertDemoFeedback(input: {
   const data = {
     status: input.status,
     notes: input.notes ?? null,
-    testOutcome: input.testOutcome ?? null,
+    exerciseOutcome: input.exerciseOutcome ?? null,
     practicalInfo: input.practicalInfo ?? Prisma.DbNull,
     submittedAt: input.submittedAt ?? null,
   };
@@ -1155,7 +1159,7 @@ async function seedApplications() {
     status: "submitted",
     notes:
       "Buona padronanza di Node.js e PostgreSQL. Ha spiegato con chiarezza il piano di indicizzazione.",
-    testOutcome: "positive",
+    exerciseOutcome: "positive",
     submittedAt: demoDate(-1, 12, 0),
     items: tecnicoItems.map((item, index) => ({
       id: `fbi-demo-elena-marco-${index + 1}`,
@@ -1175,7 +1179,7 @@ async function seedApplications() {
     status: "submitted",
     notes:
       "Solida sui fondamenti. Sull'ottimizzazione delle query ha citato meno strumenti di diagnostica.",
-    testOutcome: "partial",
+    exerciseOutcome: "partial",
     submittedAt: demoDate(-1, 13, 0),
     items: tecnicoItems.map((item, index) => ({
       id: `fbi-demo-elena-giulia-${index + 1}`,

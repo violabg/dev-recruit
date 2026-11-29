@@ -4,7 +4,7 @@
  * Used only as the schema sent to the model (strict structured outputs): each
  * variant carries exactly the fields of its type, so the model cannot mix
  * them or return an unrequested type. The output is still validated by the
- * app schemas (questionSchemas.flexible, aiQuizGenerationSchema).
+ * app schemas (questionSchemas.flexible, aiExerciseGenerationSchema).
  */
 
 import { z } from "zod";
@@ -58,8 +58,8 @@ export function questionOutputSchema(types: QuestionType[]): z.ZodType {
     : z.union(selected as [z.ZodType, z.ZodType, ...z.ZodType[]]);
 }
 
-/** Output shape of a whole quiz */
-export function quizOutputSchema(types: QuestionType[]): z.ZodType {
+/** Output shape of a whole exercise */
+export function exerciseOutputSchema(types: QuestionType[]): z.ZodType {
   return z.object({
     title: z.string(),
     questions: z.array(questionOutputSchema(types)),

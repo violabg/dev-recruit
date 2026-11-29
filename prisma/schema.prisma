@@ -23,10 +23,10 @@ model User {
   firstName     String?
   lastName      String?
   email         String
-  emailVerified Boolean  @default(false)
+  emailVerified Boolean   @default(false)
   image         String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @default(now()) @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
   lastLoginAt   DateTime?
 
   role       String    @default("user")
@@ -35,26 +35,26 @@ model User {
   banReason  String?
   banExpires DateTime?
 
-  sessions   Session[]
-  accounts   Account[]
-  profile    Profile?
-  positions   Position[]   @relation("UserPositions")
-  ownedPositions Position[] @relation("PositionOwner")
-  phaseInterviews PhasePreparationInterviewer[]
-  candidates  Candidate[]  @relation("UserCandidates")
-  quizzes     Quiz[]       @relation("UserQuizzes")
-  questions   Question[]   @relation("UserQuestions")
-  evaluations Evaluation[] @relation("UserEvaluations")
-  triagedApplications Application[]      @relation("UserTriagedApplications")
-  decidedApplications Application[]      @relation("UserDecidedApplications")
-  decidedPhases       ApplicationPhase[] @relation("UserDecidedPhases")
-  createdSessions     PhaseSession[]      @relation("UserCreatedSessions")
-  sessionInterviews   SessionInterviewer[] @relation("UserSessionInterviews")
-  sessionFeedbacks    SessionFeedback[]    @relation("UserSessionFeedbacks")
-  oauthClients       OauthClient[]
-  oauthRefreshTokens OauthRefreshToken[]
-  oauthAccessTokens  OauthAccessToken[]
-  oauthConsents      OauthConsent[]
+  sessions            Session[]
+  accounts            Account[]
+  profile             Profile?
+  positions           Position[]                    @relation("UserPositions")
+  ownedPositions      Position[]                    @relation("PositionOwner")
+  phaseInterviewers   PhasePreparationInterviewer[]
+  candidates          Candidate[]                   @relation("UserCandidates")
+  exercises           Exercise[]                    @relation("UserExercises")
+  questions           Question[]                    @relation("UserQuestions")
+  evaluations         Evaluation[]                  @relation("UserEvaluations")
+  triagedApplications Application[]                 @relation("UserTriagedApplications")
+  decidedApplications Application[]                 @relation("UserDecidedApplications")
+  decidedPhases       ApplicationPhase[]            @relation("UserDecidedPhases")
+  createdSessions     PhaseSession[]                @relation("UserCreatedSessions")
+  sessionInterviewers SessionInterviewer[]          @relation("UserSessionInterviewers")
+  sessionFeedbacks    SessionFeedback[]             @relation("UserSessionFeedbacks")
+  oauthClients        OauthClient[]
+  oauthRefreshTokens  OauthRefreshToken[]
+  oauthAccessTokens   OauthAccessToken[]
+  oauthConsents       OauthConsent[]
 
   // MCP access switched off for this user by an administrator
   mcpDisabled Boolean @default(false)
@@ -62,7 +62,7 @@ model User {
   isAnonymous Boolean?
 
   @@unique([email])
-  @@map("user")
+  @@map("users")
 }
 
 model Session {
@@ -119,7 +119,7 @@ model Verification {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
-  @@map("verification")
+  @@map("verifications")
 }
 
 // Better Auth OAuth provider (@better-auth/oauth-provider) and jwt plugin
@@ -366,13 +366,13 @@ model Position {
   pathTemplateId  String?
   createdAt       DateTime       @default(now())
 
-  creator           User               @relation("UserPositions", fields: [createdBy], references: [id], onDelete: Cascade)
-  owner             User               @relation("PositionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  pathTemplate      PathTemplate?      @relation(fields: [pathTemplateId], references: [id], onDelete: SetNull)
-  phases            PositionPhase[]
-  applications      Application[]
-  quizzes           Quiz[]
-  evaluations       Evaluation[]
+  creator      User            @relation("UserPositions", fields: [createdBy], references: [id], onDelete: Cascade)
+  owner        User            @relation("PositionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  pathTemplate PathTemplate?   @relation(fields: [pathTemplateId], references: [id], onDelete: SetNull)
+  phases       PositionPhase[]
+  applications Application[]
+  exercises    Exercise[]
+  evaluations  Evaluation[]
 
   @@index([status])
   @@index([ownerId])
@@ -394,10 +394,10 @@ model Candidate {
   createdBy        String?
   createdAt        DateTime  @default(now())
 
-  applications      Application[]
-  creator           User?              @relation("UserCandidates", fields: [createdBy], references: [id], onDelete: Cascade)
-  assessments       Assessment[]
-  evaluations       Evaluation[]
+  applications     Application[]
+  creator          User?             @relation("UserCandidates", fields: [createdBy], references: [id], onDelete: Cascade)
+  exerciseAttempts ExerciseAttempt[]
+  evaluations      Evaluation[]
 
   @@map("candidates")
 }
@@ -431,34 +431,34 @@ enum WorkMode {
 
 // A candidacy: one Candidate for one Position
 model Application {
-  id                String           @id @default(cuid())
-  candidateId       String
-  positionId        String
-  stage             ApplicationStage @default(triage)
-  stageChangedAt    DateTime         @default(now())
-  triageReasonId    String?
-  triageNote        String?
-  triagedAt         DateTime?
-  triagedBy         String?
-  practicalInfo     Json?
-  decision          String?
-  decisionReasonId  String?
-  decisionNote      String?
-  decisionSalary    Int?
-  decisionContractType String?
-  decisionDailyRate Int?
+  id                     String           @id @default(cuid())
+  candidateId            String
+  positionId             String
+  stage                  ApplicationStage @default(triage)
+  stageChangedAt         DateTime         @default(now())
+  triageReasonId         String?
+  triageNote             String?
+  triagedAt              DateTime?
+  triagedBy              String?
+  practicalInfo          Json?
+  decision               String?
+  decisionReasonId       String?
+  decisionNote           String?
+  decisionSalary         Int?
+  decisionContractType   String?
+  decisionDailyRate      Int?
   decisionDurationMonths Int?
-  decidedBy         String?
-  decidedAt         DateTime?
-  createdAt         DateTime         @default(now())
+  decidedBy              String?
+  decidedAt              DateTime?
+  createdAt              DateTime         @default(now())
 
-  candidate    Candidate        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  position     Position         @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  triageReason Reason?          @relation("ApplicationTriageReason", fields: [triageReasonId], references: [id], onDelete: SetNull)
-  decisionReason Reason?        @relation("ApplicationDecisionReason", fields: [decisionReasonId], references: [id], onDelete: SetNull)
-  triager      User?            @relation("UserTriagedApplications", fields: [triagedBy], references: [id], onDelete: SetNull)
-  decider      User?            @relation("UserDecidedApplications", fields: [decidedBy], references: [id], onDelete: SetNull)
-  phases       ApplicationPhase[]
+  candidate      Candidate          @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  position       Position           @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  triageReason   Reason?            @relation("ApplicationTriageReason", fields: [triageReasonId], references: [id], onDelete: SetNull)
+  decisionReason Reason?            @relation("ApplicationDecisionReason", fields: [decisionReasonId], references: [id], onDelete: SetNull)
+  triager        User?              @relation("UserTriagedApplications", fields: [triagedBy], references: [id], onDelete: SetNull)
+  decider        User?              @relation("UserDecidedApplications", fields: [decidedBy], references: [id], onDelete: SetNull)
+  phases         ApplicationPhase[]
 
   @@unique([candidateId, positionId])
   @@index([candidateId])
@@ -480,17 +480,17 @@ model ApplicationPhase {
   decidedAt       DateTime?
   enteredAt       DateTime               @default(now())
 
-  application   Application   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  positionPhase PositionPhase @relation(fields: [positionPhaseId], references: [id], onDelete: Cascade)
-  reason        Reason?       @relation(fields: [reasonId], references: [id], onDelete: SetNull)
-  decider       User?         @relation("UserDecidedPhases", fields: [decidedBy], references: [id], onDelete: SetNull)
+  application   Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  positionPhase PositionPhase  @relation(fields: [positionPhaseId], references: [id], onDelete: Cascade)
+  reason        Reason?        @relation(fields: [reasonId], references: [id], onDelete: SetNull)
+  decider       User?          @relation("UserDecidedPhases", fields: [decidedBy], references: [id], onDelete: SetNull)
   sessions      PhaseSession[]
 
   @@unique([applicationId, positionPhaseId])
   @@index([applicationId])
   @@index([positionPhaseId])
   @@index([status])
-  @@map("application_phase")
+  @@map("application_phases")
 }
 
 enum SessionStatus {
@@ -506,7 +506,7 @@ enum SessionFeedbackStatus {
   submitted
 }
 
-enum TestOutcome {
+enum ExerciseOutcome {
   positive
   partial
   negative
@@ -544,11 +544,11 @@ model PhaseSession {
   interviewers     SessionInterviewer[]
   questions        SessionPreparationItem[]
   feedbacks        SessionFeedback[]
-  assessment       Assessment?
+  exerciseAttempt  ExerciseAttempt?
 
   @@index([applicationPhaseId])
   @@index([status, scheduledAt])
-  @@map("phase_session")
+  @@map("phase_sessions")
 }
 
 model SessionInterviewer {
@@ -557,11 +557,11 @@ model SessionInterviewer {
   userId    String
 
   session PhaseSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  user    User         @relation("UserSessionInterviews", fields: [userId], references: [id], onDelete: Restrict)
+  user    User         @relation("UserSessionInterviewers", fields: [userId], references: [id], onDelete: Restrict)
 
   @@unique([sessionId, userId])
   @@index([userId])
-  @@map("session_interviewer")
+  @@map("session_interviewers")
 }
 
 // A personalized question of that candidate, owned by one session
@@ -577,50 +577,50 @@ model SessionPreparationItem {
 
   @@unique([sessionId, order])
   @@index([sessionId])
-  @@map("session_preparation_item")
+  @@map("session_preparation_items")
 }
 
 // One interviewer's own record of one session
 model SessionFeedback {
-  id            String                @id @default(cuid())
-  sessionId     String
-  interviewerId String
-  status        SessionFeedbackStatus @default(draft)
-  notes         String?
-  testOutcome   TestOutcome?
-  practicalInfo Json?
-  submittedAt   DateTime?
-  createdAt     DateTime              @default(now())
-  updatedAt     DateTime              @updatedAt
+  id              String                @id @default(cuid())
+  sessionId       String
+  interviewerId   String
+  status          SessionFeedbackStatus @default(draft)
+  notes           String?
+  exerciseOutcome ExerciseOutcome?
+  practicalInfo   Json?
+  submittedAt     DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
 
-  session     PhaseSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  interviewer User         @relation("UserSessionFeedbacks", fields: [interviewerId], references: [id], onDelete: Restrict)
+  session     PhaseSession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  interviewer User                  @relation("UserSessionFeedbacks", fields: [interviewerId], references: [id], onDelete: Restrict)
   items       SessionFeedbackItem[]
 
   @@unique([sessionId, interviewerId])
   @@index([interviewerId])
-  @@map("session_feedback")
+  @@map("session_feedbacks")
 }
 
 model SessionFeedbackItem {
-  id           String               @id @default(cuid())
+  id           String              @id @default(cuid())
   feedbackId   String
   source       FeedbackItemSource
   sourceItemId String
   kind         PreparationItemKind
   text         String
   order        Int
-  checked      Boolean              @default(false)
+  checked      Boolean             @default(false)
   note         String?
 
   feedback SessionFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
 
   @@unique([feedbackId, order])
   @@index([feedbackId])
-  @@map("session_feedback_item")
+  @@map("session_feedback_items")
 }
 
-model Quiz {
+model Exercise {
   id              String   @id @default(cuid())
   title           String
   positionId      String
@@ -629,37 +629,37 @@ model Quiz {
   createdBy       String
   createdAt       DateTime @default(now())
 
-  position      Position       @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  positionPhase PositionPhase? @relation(fields: [positionPhaseId], references: [id], onDelete: Cascade)
-  creator       User           @relation("UserQuizzes", fields: [createdBy], references: [id], onDelete: Cascade)
-  assessments   Assessment[]
-  quizQuestions QuizQuestion[] // New: linked reusable questions
+  position          Position           @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  positionPhase     PositionPhase?     @relation(fields: [positionPhaseId], references: [id], onDelete: Cascade)
+  creator           User               @relation("UserExercises", fields: [createdBy], references: [id], onDelete: Cascade)
+  exerciseAttempts  ExerciseAttempt[]
+  exerciseQuestions ExerciseQuestion[]
 
-  @@map("quizzes")
+  @@map("exercises")
 }
 
 // The live test of one session
-model Assessment {
-  id             String           @id @default(cuid())
-  phaseSessionId String           @unique
+model ExerciseAttempt {
+  id             String                @id @default(cuid())
+  phaseSessionId String                @unique
   candidateId    String
-  quizId         String
-  status         AssessmentStatus @default(pending)
+  exerciseId     String
+  status         ExerciseAttemptStatus @default(pending)
   startedAt      DateTime?
   completedAt    DateTime?
   answers        Json?
-  token          String           @unique
-  createdAt      DateTime         @default(now())
+  token          String                @unique
+  createdAt      DateTime              @default(now())
 
   phaseSession PhaseSession @relation(fields: [phaseSessionId], references: [id], onDelete: Cascade)
   candidate    Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  quiz         Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  exercise     Exercise     @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
   evaluation   Evaluation?
 
-  @@map("assessments")
+  @@map("exercise_attempts")
 }
 
-enum AssessmentStatus {
+enum ExerciseAttemptStatus {
   pending
   in_progress
   completed
@@ -668,51 +668,51 @@ enum AssessmentStatus {
 
 // Reusable questions entity
 model Question {
-  id             String   @id @default(cuid())
-  type           QuestionType
-  question       String   // The question text
-  keywords       String[] @default([])
-  explanation    String?
-  
+  id          String       @id @default(cuid())
+  type        QuestionType
+  question    String // The question text
+  keywords    String[]     @default([])
+  explanation String?
+
   // Multiple choice fields
-  options        String[] @default([])
-  correctAnswer  Int?
-  
+  options       String[] @default([])
+  correctAnswer Int?
+
   // Open question fields
-  sampleAnswer   String?
-  
+  sampleAnswer String?
+
   // Code snippet fields
   codeSnippet    String?
   sampleSolution String?
   language       String?
-  
-  // Favorites feature
-  isFavorite     Boolean  @default(false)
-  
-  // Metadata
-  createdBy      String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
 
-  creator        User          @relation("UserQuestions", fields: [createdBy], references: [id], onDelete: Cascade)
-  quizQuestions  QuizQuestion[]
+  // Favorites feature
+  isFavorite Boolean @default(false)
+
+  // Metadata
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creator           User               @relation("UserQuestions", fields: [createdBy], references: [id], onDelete: Cascade)
+  exerciseQuestions ExerciseQuestion[]
 
   @@map("questions")
 }
 
-// Join table for Quiz-Question many-to-many relationship
-model QuizQuestion {
+// Join table for Exercise-Question many-to-many relationship
+model ExerciseQuestion {
   id         String   @id @default(cuid())
-  quizId     String
+  exerciseId String
   questionId String
-  order      Int      // Order of question in the quiz
+  order      Int // Order of question in the exercise
   createdAt  DateTime @default(now())
 
-  quiz     Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
   question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
-  @@unique([quizId, questionId])
-  @@map("quiz_questions")
+  @@unique([exerciseId, questionId])
+  @@map("exercise_questions")
 }
 
 enum QuestionType {
@@ -722,26 +722,26 @@ enum QuestionType {
   behavioral_scenario
 }
 
-// AI-generated evaluations for assessments (quiz-based) and candidates (resume-based)
+// AI-generated evaluations for exercise attempts (exercise-based) and candidates (resume-based)
 model Evaluation {
   id    String @id @default(cuid())
-  title String // Quiz name for assessment eval, Position name for candidate eval
+  title String // Exercise name for exercise attempt eval, Position name for candidate eval
 
-  // Polymorphic: one of assessmentId or candidateId will be set
-  assessmentId String?    @unique // 1:1 with assessment
-  candidateId String?    // Many evaluations per candidate (different positions)
-  positionId  String?    // Required for candidate evaluations to track which position
+  // Polymorphic: one of exerciseAttemptId or candidateId will be set
+  exerciseAttemptId String? @unique // 1:1 with exercise attempt
+  candidateId       String? // Many evaluations per candidate (different positions)
+  positionId        String? // Required for candidate evaluations to track which position
 
   // AI evaluation content (from OverallEvaluation interface)
-  evaluation     String?  // Detailed text evaluation
+  evaluation     String? // Detailed text evaluation
   strengths      String[] @default([])
   weaknesses     String[] @default([])
   recommendation String?
-  fitScore       Int?     // 0-10 scale (AI's candidate fit assessment)
-  quizScore      Int?     // 0-100 percentage score from quiz answers (assessment evals only)
+  fitScore       Int? // 0-10 scale (AI's candidate fit judgement)
+  exerciseScore  Int? // 0-100 percentage score from exercise answers (exercise attempt evals only)
 
-  // Per-answer detail of an assessment evaluation
-  answerEvaluations  Json?
+  // Per-answer detail of an exercise attempt evaluation
+  answerEvaluations Json?
 
   // Recruiter's manual notes ("Note manuali")
   notes String?
@@ -757,10 +757,10 @@ model Evaluation {
   updatedAt DateTime @updatedAt
 
   // Relations
-  assessment Assessment? @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
-  candidate  Candidate?  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  position   Position?   @relation(fields: [positionId], references: [id], onDelete: SetNull)
-  creator    User        @relation("UserEvaluations", fields: [createdBy], references: [id], onDelete: Cascade)
+  exerciseAttempt ExerciseAttempt? @relation(fields: [exerciseAttemptId], references: [id], onDelete: Cascade)
+  candidate       Candidate?       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  position        Position?        @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  creator         User             @relation("UserEvaluations", fields: [createdBy], references: [id], onDelete: Cascade)
 
   @@index([candidateId])
   @@index([positionId])
@@ -768,26 +768,26 @@ model Evaluation {
 }
 
 model Preset {
-  id           String   @id @default(cuid())
-  name         String   @unique
-  label        String
-  description  String?
-  icon         String   // Icon name from lucide-react
-  questionType String   // multiple_choice, open_question, code_snippet, behavioral_scenario
-  instructions String?
-  focusAreas   String[] @default([])
-  distractorComplexity String?
+  id                     String                  @id @default(cuid())
+  name                   String                  @unique
+  label                  String
+  description            String?
+  icon                   String // Icon name from lucide-react
+  questionType           String // multiple_choice, open_question, code_snippet, behavioral_scenario
+  instructions           String?
+  focusAreas             String[]                @default([])
+  distractorComplexity   String?
   expectedResponseLength ExpectedResponseLength?
-  evaluationCriteria String[] @default([])
-  language     String?
-  bugType      String?
-  codeComplexity String?
-  includeComments Boolean?
-  tags         String[] // e.g., ["React", "Hooks", "Advanced"]
-  difficulty   Int      @default(3) // 1-5 scale
-  isDefault    Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  evaluationCriteria     String[]                @default([])
+  language               String?
+  bugType                String?
+  codeComplexity         String?
+  includeComments        Boolean?
+  tags                   String[] // e.g., ["React", "Hooks", "Advanced"]
+  difficulty             Int                     @default(3) // 1-5 scale
+  isDefault              Boolean                 @default(true)
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
 
   @@map("presets")
 }
@@ -834,7 +834,7 @@ model Reason {
   phases               ApplicationPhase[]
 
   @@unique([label])
-  @@map("reason")
+  @@map("reasons")
 }
 
 model PathTemplate {
@@ -847,7 +847,7 @@ model PathTemplate {
   positions   Position[]
 
   @@unique([name])
-  @@map("path_template")
+  @@map("path_templates")
 }
 
 model PathTemplatePhase {
@@ -860,25 +860,25 @@ model PathTemplatePhase {
 
   @@unique([templateId, order])
   @@index([templateId])
-  @@map("path_template_phase")
+  @@map("path_template_phases")
 }
 
 // A phase of a position's path, copied from a path template at creation
 model PositionPhase {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   positionId String
   name       String
   type       PhaseType
   order      Int
 
-  position           Position           @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  preparation        PhasePreparation?
-  quizzes            Quiz[]
-  applicationPhases  ApplicationPhase[]
+  position          Position           @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  preparation       PhasePreparation?
+  exercises         Exercise[]
+  applicationPhases ApplicationPhase[]
 
   @@unique([positionId, order])
   @@index([positionId])
-  @@map("position_phase")
+  @@map("position_phases")
 }
 
 enum PreparationItemKind {
@@ -902,7 +902,7 @@ model PhasePreparation {
   items         PhasePreparationItem[]
   interviewers  PhasePreparationInterviewer[]
 
-  @@map("phase_preparation")
+  @@map("phase_preparations")
 }
 
 model PhasePreparationItem {
@@ -917,7 +917,7 @@ model PhasePreparationItem {
 
   @@unique([preparationId, order])
   @@index([preparationId])
-  @@map("phase_preparation_item")
+  @@map("phase_preparation_items")
 }
 
 model PhasePreparationInterviewer {
@@ -931,7 +931,7 @@ model PhasePreparationInterviewer {
   @@unique([preparationId, userId])
   @@index([preparationId])
   @@index([userId])
-  @@map("phase_preparation_interviewer")
+  @@map("phase_preparation_interviewers")
 }
 
 // MCP
@@ -951,7 +951,7 @@ model McpAuditLog {
 
   @@index([createdAt])
   @@index([userId, createdAt])
-  @@map("mcp_audit_log")
+  @@map("mcp_audit_logs")
 }
 
 // Fixed-window request counters (MCP and OAuth endpoints)
@@ -973,4 +973,3 @@ model AppSetting {
 
   @@map("app_settings")
 }
-

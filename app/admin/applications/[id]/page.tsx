@@ -58,7 +58,7 @@ async function ApplicationContent({ params }: ApplicationPageProps) {
             <DeleteWithConfirm
               deleteAction={adminDeleteApplicationAction.bind(null, application.id)}
               title="Elimina la candidatura?"
-              description="Elimina la candidatura con i suoi test e le sue sessioni."
+              description="Elimina la candidatura con i suoi esercizi e le sue sessioni."
               label="Elimina candidatura"
               successMessage="Candidatura eliminata"
               variant="outline"

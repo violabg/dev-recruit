@@ -54,7 +54,7 @@ describe("getFilteredCandidates", () => {
     expect(prismaMock.candidate.findMany.mock.calls[0][0].where).toEqual({});
   });
 
-  it("joins the applications with their phases and the assessments", async () => {
+  it("joins the applications with their phases and the exercise attempts", async () => {
     prismaMock.candidate.findMany.mockResolvedValue([]);
     prismaMock.candidate.count.mockResolvedValue(0);
 
@@ -73,7 +73,7 @@ describe("getFilteredCandidates", () => {
       positionPhase: { select: { name: true, order: true } },
     });
     expect(include.applications.include.applicationPhases).toBeUndefined();
-    expect(include.assessments.select).toEqual({
+    expect(include.exerciseAttempts.select).toEqual({
       id: true,
       status: true,
       createdAt: true,
@@ -136,14 +136,14 @@ describe("getCandidatesByPosition", () => {
 });
 
 describe("getCandidateWithDetails", () => {
-  it("returns the candidate or null, with the latest assessments first", async () => {
+  it("returns the candidate or null, with the latest exercise attempts first", async () => {
     prismaMock.candidate.findFirst.mockResolvedValue(null);
     expect(await getCandidateWithDetails("cand-1")).toBeNull();
     expect(prismaMock.candidate.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "cand-1" },
         include: expect.objectContaining({
-          assessments: expect.objectContaining({
+          exerciseAttempts: expect.objectContaining({
             orderBy: { createdAt: "desc" },
           }),
         }),

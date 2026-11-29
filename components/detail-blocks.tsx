@@ -1,16 +1,13 @@
-import { NextActionCallout } from "@/components/flow";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
-import { ArrowRight, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /**
  * Building blocks shared by the read-only detail pages of the dashboard:
- * facts strip, summary numbers, chapter headers, block labels and the
- * "next step" callout. Server-safe: no hooks.
+ * facts strip, summary numbers, chapter headers and block labels.
+ * Server-safe: no hooks.
  */
 
 /** Small label that separates a block's name from its content. */
@@ -116,48 +113,6 @@ export function ChapterHeader({
         <span className="ml-auto text-muted-foreground text-sm">{meta}</span>
       )}
     </header>
-  );
-}
-
-/**
- * The one thing to do next on a page, with its primary action (the shared
- * "Prossima azione" callout). `pointer` aims its notch at the current
- * station of a track above it.
- */
-export function NextStep({
-  title,
-  description,
-  href,
-  actionLabel,
-  action,
-  pointer,
-}: {
-  title: string;
-  description?: ReactNode;
-  href?: string;
-  actionLabel?: string;
-  /** Custom action (e.g. a form button) instead of a link */
-  action?: ReactNode;
-  pointer?: number;
-}) {
-  return (
-    <NextActionCallout
-      title={title}
-      description={description}
-      pointer={pointer}
-      action={
-        action ??
-        (href && actionLabel ? (
-          <Link
-            href={href as never}
-            className={cn(buttonVariants({ size: "sm" }), "inline-flex")}
-          >
-            {actionLabel}
-            <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        ) : null)
-      }
-    />
   );
 }
 

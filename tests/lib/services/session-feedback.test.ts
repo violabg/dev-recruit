@@ -10,8 +10,8 @@ const prismaMock = vi.hoisted(() => ({
   },
   sessionFeedbackItem: { updateMany: vi.fn() },
   phasePreparation: { findUnique: vi.fn() },
-  assessment: { findUnique: vi.fn() },
-  quiz: { findUnique: vi.fn() },
+  exerciseAttempt: { findUnique: vi.fn() },
+  exercise: { findUnique: vi.fn() },
   $transaction: vi.fn(),
 }));
 
@@ -193,7 +193,7 @@ describe("saveFeedbackDraft", () => {
 
     const result = await saveFeedbackDraft(actor, {
       ...input,
-      testOutcome: "positive",
+      exerciseOutcome: "positive",
       practicalInfo: { expectedCompensation: 40000, workMode: "hybrid" },
     });
 
@@ -201,7 +201,7 @@ describe("saveFeedbackDraft", () => {
       where: { id: "fb-1" },
       data: {
         notes: "Riscontro",
-        testOutcome: "positive",
+        exerciseOutcome: "positive",
         practicalInfo: { expectedCompensation: 40000, workMode: "hybrid" },
       },
     });
@@ -238,35 +238,35 @@ describe("submitFeedback", () => {
   it("refuses before the session is completed", async () => {
     draft();
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
-    prismaMock.assessment.findUnique.mockResolvedValue(null);
-    prismaMock.quiz.findUnique.mockResolvedValue(null);
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
+    prismaMock.exercise.findUnique.mockResolvedValue(null);
     await expect(submitFeedback(actor, input)).rejects.toThrow(
       "Puoi inviare i riscontri solo a sessione conclusa",
     );
   });
 
-  it("requires the test outcome when the phase has a test", async () => {
+  it("requires the exercise outcome when the phase has a exercise", async () => {
     draft();
-    prismaMock.assessment.findUnique.mockResolvedValue(null);
-    prismaMock.quiz.findUnique.mockResolvedValue({ id: "quiz-1" });
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
+    prismaMock.exercise.findUnique.mockResolvedValue({ id: "exercise-1" });
     await expect(submitFeedback(actor, input)).rejects.toThrow(
-      "Indica l'esito del test",
+      "Indica l'esito dell'esercizio",
     );
   });
 
-  it("requires the test outcome when the session has an assessment", async () => {
+  it("requires the exercise outcome when the session has an exercise attempt", async () => {
     draft();
-    prismaMock.assessment.findUnique.mockResolvedValue({ id: "ass-1" });
-    prismaMock.quiz.findUnique.mockResolvedValue(null);
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({ id: "ass-1" });
+    prismaMock.exercise.findUnique.mockResolvedValue(null);
     await expect(submitFeedback(actor, input)).rejects.toThrow(
-      "Indica l'esito del test",
+      "Indica l'esito dell'esercizio",
     );
   });
 
-  it("submits on a completed session without a test", async () => {
+  it("submits on a completed session without a exercise", async () => {
     draft();
-    prismaMock.assessment.findUnique.mockResolvedValue(null);
-    prismaMock.quiz.findUnique.mockResolvedValue(null);
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
+    prismaMock.exercise.findUnique.mockResolvedValue(null);
 
     const result = await submitFeedback(actor, input);
 
@@ -274,7 +274,7 @@ describe("submitFeedback", () => {
       where: { id: "fb-1" },
       data: {
         notes: "Riscontro",
-        testOutcome: null,
+        exerciseOutcome: null,
         practicalInfo: expect.anything(),
         status: "submitted",
         submittedAt: expect.any(Date),
@@ -284,17 +284,17 @@ describe("submitFeedback", () => {
     expect(result.phaseStatus).toBe("awaiting_decision");
   });
 
-  it("submits the test outcome when the phase has a test", async () => {
+  it("submits the exercise outcome when the phase has a exercise", async () => {
     draft();
-    prismaMock.assessment.findUnique.mockResolvedValue({ id: "ass-1" });
-    prismaMock.quiz.findUnique.mockResolvedValue({ id: "quiz-1" });
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({ id: "ass-1" });
+    prismaMock.exercise.findUnique.mockResolvedValue({ id: "exercise-1" });
 
-    await submitFeedback(actor, { ...input, testOutcome: "partial" });
+    await submitFeedback(actor, { ...input, exerciseOutcome: "partial" });
 
     expect(prismaMock.sessionFeedback.update).toHaveBeenCalledWith({
       where: { id: "fb-1" },
       data: expect.objectContaining({
-        testOutcome: "partial",
+        exerciseOutcome: "partial",
         status: "submitted",
       }),
     });

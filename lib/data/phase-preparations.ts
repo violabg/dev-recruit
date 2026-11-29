@@ -2,7 +2,7 @@
  * Phase preparations
  *
  * Cached read of one phase preparation for the preparation page: the phase,
- * its items, its default interviewers and its test. Never reads candidate
+ * its items, its default interviewers and its exercise. Never reads candidate
  * data: the preparation is shared by every candidate of the phase.
  */
 
@@ -25,7 +25,7 @@ export type PhasePreparationRow = {
     order: number;
   }[];
   interviewers: { userId: string; name: string }[];
-  test: { id: string; title: string } | null;
+  exercise: { id: string; title: string } | null;
 };
 
 /**
@@ -40,7 +40,7 @@ export async function getPhasePreparation(
   cacheTag(
     CacheTags.PHASE_PREPARATIONS,
     CacheTags.POSITION_PHASES,
-    CacheTags.QUIZZES,
+    CacheTags.EXERCISES,
     CacheTags.USERS,
     entityTag.positionPhase(positionPhaseId),
   );
@@ -70,7 +70,7 @@ export async function getPhasePreparation(
           },
         },
       },
-      quizzes: { take: 1, select: { id: true, title: true } },
+      exercises: { take: 1, select: { id: true, title: true } },
     },
   });
 
@@ -81,7 +81,7 @@ export async function getPhasePreparation(
   cacheTag(entityTag.position(phase.positionId));
 
   const preparation = phase.preparation;
-  const test = phase.quizzes[0] ?? null;
+  const exercise = phase.exercises[0] ?? null;
 
   return {
     positionPhaseId: phase.id,
@@ -94,6 +94,6 @@ export async function getPhasePreparation(
       userId: entry.userId,
       name: entry.user.name,
     })),
-    test,
+    exercise,
   };
 }

@@ -1,5 +1,5 @@
 /**
- * AI Quiz Service
+ * AI Exercise Service
  *
  * Re-exports from modular AI service components.
  * This file provides backward compatibility - new code should import from '@/lib/services/ai'.
@@ -8,18 +8,18 @@
  * - ai/types.ts - Type definitions and error classes
  * - ai/sanitize.ts - Input sanitization
  * - ai/retry.ts - Retry and timeout utilities
- * - ai/prompts.ts - Prompt builders for quizzes and questions
+ * - ai/prompts.ts - Prompt builders for exercises and questions
  * - ai/streaming.ts - Streaming utilities
- * - ai/core.ts - Main AIQuizService class
+ * - ai/core.ts - Main AIExerciseService class
  */
 
 // Re-export everything for backward compatibility
 export {
   AIErrorCode,
   AIGenerationError,
-  AIQuizService,
+  AIExerciseService,
   DEFAULT_CONFIG,
-  aiQuizService,
+  aiExerciseService,
   sanitizeInput,
   streamPositionDescription,
   withRetry,
@@ -29,7 +29,7 @@ export {
   type CodeSnippetQuestionParams,
   type GeneratePositionDescriptionParams,
   type GenerateQuestionParams,
-  type GenerateQuizParams,
+  type GenerateExerciseParams,
   type MultipleChoiceQuestionParams,
   type OpenQuestionParams,
 } from "./ai";

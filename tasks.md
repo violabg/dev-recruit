@@ -60,7 +60,7 @@ Build passes with 0 errors. Lint reports 4 warnings (React Hook Form watch() inc
 - [x] Extract `lib/services/ai/streaming.ts` (streamPositionDescription helper)
 - [x] Extract `lib/services/ai/retry.ts` (withRetry, withTimeout)
 - [x] Extract `lib/services/ai/types.ts` (AIGenerationError, interfaces)
-- [x] Keep `lib/services/ai/core.ts` with AIQuizService class
+- [x] Keep `lib/services/ai/core.ts` with AIExerciseService class
 - [x] Create `lib/services/ai/index.ts` with re-exports
 - [x] Keep `lib/services/ai-service.ts` as backward-compatible re-export
 - [x] Test: `pnpm build` passes
@@ -111,13 +111,13 @@ Build passes with 0 errors. Lint reports 4 warnings (React Hook Form watch() inc
 
 **Status:** ✅ Completed (Already Implemented)
 
-**Issue:** Repeated per-question create loops in `lib/actions/questions.ts` and `lib/actions/quizzes.ts`.
+**Issue:** Repeated per-question create loops in `lib/actions/questions.ts` and `lib/actions/exercises.ts`.
 
 **Action:**
 
 - [x] Reviewed: `prepareQuestionForCreate` utility already exists in `lib/utils/question-utils.ts`
 - [x] `createQuestionAction` uses typed `CreateQuestionInput` schema (intentionally different)
-- [x] Quiz actions use `prepareQuestionForCreate` for `FlexibleQuestion` conversion
+- [x] Exercise actions use `prepareQuestionForCreate` for `FlexibleQuestion` conversion
 - [x] Separation is appropriate: entity schema vs AI-generated question format
 
 **Risk:** Medium — DB semantics may change
@@ -132,17 +132,17 @@ Build passes with 0 errors. Lint reports 4 warnings (React Hook Form watch() inc
 
 **Action:**
 
-- [x] Create `lib/utils/cache-utils.ts` with helpers like `invalidateQuizCache()`
+- [x] Create `lib/utils/cache-utils.ts` with helpers like `invalidateExerciseCache()`
 - [x] Added `CacheTags` constants and `entityTag` helper for consistent tag naming
-- [x] Created invalidation helpers for all entities: quiz, question, position, candidate, interview, evaluation, preset
+- [x] Created invalidation helpers for all entities: exercise, question, position, candidate, interview, evaluation, preset
 - [x] Updated `lib/utils/cache.ts` to re-export new utilities with deprecation notices
 - [x] Updated all action files to use centralized cache utilities:
   - `lib/actions/positions.ts` - uses `invalidatePositionCache()`
   - `lib/actions/presets.ts` - uses `invalidatePresetCache()`
-  - `lib/actions/quizzes.ts` - uses `invalidateQuizCache()`
+  - `lib/actions/exercises.ts` - uses `invalidateExerciseCache()`
   - `lib/actions/candidates.ts` - uses `invalidateCandidateCache()`
   - `lib/actions/interviews.ts` - uses `invalidateInterviewCache()`
-  - `lib/actions/questions.ts` - uses `invalidateQuestionCache()` and `invalidateQuizCache()`
+  - `lib/actions/questions.ts` - uses `invalidateQuestionCache()` and `invalidateExerciseCache()`
   - `lib/actions/evaluation-entity.ts` - uses `invalidateEvaluationCache()`
   - `lib/actions/profile.ts` - uses `invalidateProfileCache()`
   - `lib/actions/seed-presets.ts` - uses `invalidatePresetCache()`

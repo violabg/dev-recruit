@@ -37,7 +37,7 @@ Generic shadcn/Tailwind rules, primitives and icons come from the shadcn skill. 
 
 ## Navigation and sections
 
-- The sidebar is per actor (`NAV_BY_ACTOR`, read through `navGroupsFor`); `SectionMark` derives the section from the URL. A new entry goes into `SECTIONS` and the actor's group, never a shared list. The sidebar is presentation, never access.
+- The sidebar is per actor (`NAV_BY_ACTOR`, read through `navGroupsFor`); `SectionMark` derives the section from the URL. A new entry goes into `SECTIONS` and the actor's group, never a shared list; a `SECTIONS` entry with no sidebar entry and no route is deleted. Responsabile and Intervistatore share a "Libreria" group (Esercizi, Preset, Dati di riferimento); a library page also gets a contextual link where its data is used. The sidebar is presentation, never access.
 - No `section-applications` token: application pages and the Agenda reuse the candidates hue. The admin area uses the settings hue.
 
 ## Reusable components

@@ -8,7 +8,7 @@ import {
   APPLICATION_PHASE_STATUS_VALUES,
   PHASE_OUTCOME_VALUES,
 } from "./application-phase";
-import { SESSION_STATUS_VALUES, TEST_OUTCOME_VALUES } from "./session";
+import { SESSION_STATUS_VALUES, EXERCISE_OUTCOME_VALUES } from "./session";
 
 // ====================
 // ADMIN CORRECTION SCHEMAS
@@ -97,7 +97,7 @@ export const adminDecisionFormSchema = z.object({
 
 export type AdminDecisionFormData = z.infer<typeof adminDecisionFormSchema>;
 
-export const adminQuizFormSchema = z.object({
+export const adminExerciseFormSchema = z.object({
   title: z
     .string()
     .trim()
@@ -122,7 +122,7 @@ export type AdminSessionFormData = z.infer<typeof adminSessionFormSchema>;
 
 export const adminFeedbackFormSchema = z.object({
   notes: z.string().max(8000).nullable(),
-  testOutcome: z.enum(TEST_OUTCOME_VALUES).nullable(),
+  exerciseOutcome: z.enum(EXERCISE_OUTCOME_VALUES).nullable(),
   reopen: z.boolean(),
 });
 
@@ -134,4 +134,4 @@ export type AdminFeedbackFormData = z.infer<typeof adminFeedbackFormSchema>;
 
 export type AdminPositionFormData = z.infer<typeof adminPositionFormSchema>;
 export type AdminCandidateFormData = z.infer<typeof adminCandidateFormSchema>;
-export type AdminQuizFormData = z.infer<typeof adminQuizFormSchema>;
+export type AdminExerciseFormData = z.infer<typeof adminExerciseFormSchema>;

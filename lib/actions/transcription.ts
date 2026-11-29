@@ -3,8 +3,8 @@
 import prisma from "@/lib/prisma";
 import { transcriptionRequestSchema } from "@/lib/schemas";
 import { transcribeAudio } from "@/lib/services/ai/transcription";
-import { assertTokenLive } from "@/lib/services/session-tests";
-import { acceptsAnswers } from "@/lib/utils/assessment-utils";
+import { assertTokenLive } from "@/lib/services/session-exercises";
+import { acceptsAnswers } from "@/lib/utils/exercise-attempt-utils";
 import { MAX_AUDIO_BYTES } from "@/lib/utils/audio";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { runAction, UserError } from "./run-action";
@@ -12,8 +12,8 @@ import { runAction, UserError } from "./run-action";
 /**
  * Transcribe a spoken answer.
  *
- * Candidate-facing, so there is no signed-in user: the assessment token is the
- * credential, and it only works while its session is live and the assessment
+ * Candidate-facing, so there is no signed-in user: the exercise attempt token is the
+ * credential, and it only works while its session is live and the exercise attempt
  * still accepts answers.
  */
 export async function transcribeAudioAction(
@@ -25,7 +25,7 @@ export async function transcribeAudioAction(
       token: formData.get("token") ?? "",
     });
 
-    const assessment = await assertTokenLive(prisma, token);
+    const exerciseAttempt = await assertTokenLive(prisma, token);
 
     if (!audio || !(audio instanceof Blob)) {
       throw new UserError("Nessun file audio fornito");
@@ -37,12 +37,12 @@ export async function transcribeAudioAction(
 
     if (
       !acceptsAnswers({
-        status: assessment.status,
-        startedAt: assessment.startedAt,
-        timeLimit: assessment.timeLimit,
+        status: exerciseAttempt.status,
+        startedAt: exerciseAttempt.startedAt,
+        timeLimit: exerciseAttempt.timeLimit,
       })
     ) {
-      throw new UserError("Il test non è più attivo");
+      throw new UserError("L'esercizio non è più attivo");
     }
 
     const text = await transcribeAudio(

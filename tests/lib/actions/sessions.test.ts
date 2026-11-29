@@ -23,7 +23,7 @@ const services = vi.hoisted(() => ({
   startSession: vi.fn(),
   completeSession: vi.fn(),
   saveSessionQuestions: vi.fn(),
-  openSessionTest: vi.fn(),
+  openSessionExercise: vi.fn(),
   generateSessionQuestions: vi.fn(),
   extractTextFromPDF: vi.fn(),
   resumePublicUrl: vi.fn((key: string) => `https://r2.example.com/${key}`),
@@ -41,8 +41,8 @@ vi.mock("@/lib/services/sessions", async (importOriginal) => ({
   completeSession: services.completeSession,
   saveSessionQuestions: services.saveSessionQuestions,
 }));
-vi.mock("@/lib/services/session-tests", () => ({
-  openSessionTest: services.openSessionTest,
+vi.mock("@/lib/services/session-exercises", () => ({
+  openSessionExercise: services.openSessionExercise,
 }));
 vi.mock("@/lib/services/ai/session-questions", () => ({
   generateSessionQuestions: services.generateSessionQuestions,
@@ -58,7 +58,7 @@ const cache = vi.hoisted(() => ({
   invalidateSessionCache: vi.fn(),
   invalidateApplicationPhaseCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
-  invalidateAssessmentCache: vi.fn(),
+  invalidateExerciseAttemptCache: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -68,7 +68,7 @@ import {
   completeSessionAction,
   generateSessionQuestionsAction,
   markSessionNoShowAction,
-  openSessionTestAction,
+  openSessionExerciseAction,
   rescheduleSessionAction,
   saveSessionQuestionsAction,
   scheduleSessionAction,
@@ -158,12 +158,12 @@ describe("session lifecycle actions", () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  it("cancels and expires the session test", async () => {
+  it("cancels and expires the session exercise attempt", async () => {
     services.cancelSession.mockResolvedValue(ref);
     const result = await cancelSessionAction({ sessionId: "sess-1" });
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateAssessmentCache).toHaveBeenCalledWith({
-      assessmentId: undefined,
+    expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalledWith({
+      exerciseAttemptId: undefined,
       sessionId: "sess-1",
     });
   });
@@ -182,14 +182,14 @@ describe("session lifecycle actions", () => {
     });
   });
 
-  it("completes the session and expires its assessment", async () => {
+  it("completes the session and expires its exercise attempt", async () => {
     services.completeSession.mockResolvedValue({
       ...ref,
-      assessmentId: "ass-1",
+      exerciseAttemptId: "ass-1",
     });
     await completeSessionAction({ sessionId: "sess-1" });
-    expect(cache.invalidateAssessmentCache).toHaveBeenCalledWith({
-      assessmentId: "ass-1",
+    expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalledWith({
+      exerciseAttemptId: "ass-1",
       sessionId: "sess-1",
     });
   });
@@ -282,23 +282,23 @@ describe("saveSessionQuestionsAction", () => {
   });
 });
 
-describe("openSessionTestAction", () => {
-  it("returns the candidate link of the live test", async () => {
-    services.openSessionTest.mockResolvedValue({
+describe("openSessionExerciseAction", () => {
+  it("returns the candidate link of the live exercise attempt", async () => {
+    services.openSessionExercise.mockResolvedValue({
       ...ref,
-      assessmentId: "ass-1",
+      exerciseAttemptId: "ass-1",
       token: "token-1",
       created: true,
     });
 
-    const result = await openSessionTestAction({ sessionId: "sess-1" });
+    const result = await openSessionExerciseAction({ sessionId: "sess-1" });
 
     expect(result).toEqual({
       success: true,
       url: "http://localhost:3000/recruiting/token-1",
     });
-    expect(cache.invalidateAssessmentCache).toHaveBeenCalledWith({
-      assessmentId: "ass-1",
+    expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalledWith({
+      exerciseAttemptId: "ass-1",
       sessionId: "sess-1",
     });
   });

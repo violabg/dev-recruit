@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 /** Section of the dashboard the widget belongs to: its stripe and icon colour */
 const SECTION = {
   positions: { stripe: "border-l-section-positions", icon: "text-section-positions" },
-  quizzes: { stripe: "border-l-section-quizzes", icon: "text-section-quizzes" },
+  exercises: { stripe: "border-l-section-exercises", icon: "text-section-exercises" },
   candidates: { stripe: "border-l-section-candidates", icon: "text-section-candidates" },
 } as const;
 

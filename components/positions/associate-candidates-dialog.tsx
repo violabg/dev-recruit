@@ -418,9 +418,7 @@ function CandidateItem({
   positionId: string;
 }) {
   const eligibility = getCandidatePickerEligibility(option, positionId);
-  const isDisabled =
-    eligibility.status === "already_in_position" ||
-    eligibility.status === "max_positions";
+  const isDisabled = eligibility.status === "already_in_position";
 
   return (
     <ComboboxItem value={option.id} disabled={isDisabled}>
@@ -442,9 +440,6 @@ function CandidateItem({
               Già in selezione ·{" "}
               {getApplicationStagePresentation(eligibility.stage).label}
             </span>
-          )}
-          {eligibility.status === "max_positions" && (
-            <span className="text-muted-foreground">Massimo 10 posizioni</span>
           )}
           {option.doNotContact && (
             <span className="text-warning">Da non contattare</span>

@@ -19,7 +19,7 @@ type PositionPageProps = { params: Promise<{ id: string }> };
 /**
  * Administrators only: the flow's state rules do not apply here, so any
  * field of a position in any state can be corrected, and deleting it removes
- * its applications, tests and sessions with it.
+ * its applications, exercises and sessions with it.
  */
 async function PositionAdminContent({ params }: PositionPageProps) {
   const { id } = await params;
@@ -53,7 +53,7 @@ async function PositionAdminContent({ params }: PositionPageProps) {
           <DeleteWithConfirm
             deleteAction={adminDeletePositionAction.bind(null, position.id)}
             title="Elimina la posizione?"
-            description="Elimina la posizione con le sue fasi, le preparazioni, i test, le candidature e le sessioni."
+            description="Elimina la posizione con le sue fasi, le preparazioni, gli esercizi, le candidature e le sessioni."
             label="Elimina posizione"
             successMessage="Posizione eliminata"
             variant="outline"

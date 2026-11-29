@@ -16,7 +16,7 @@ describe("sections", () => {
     expect(SECTIONS.settings.href).toBe("/dashboard/settings/reference-data");
     expect(SECTIONS.mcp.label).toBe("MCP");
     expect(SECTIONS.mcp.href).toBe("/dashboard/settings/mcp");
-    expect(SECTIONS.quizzes.label).toBe("Test");
+    expect(SECTIONS.exercises.label).toBe("Esercizi");
     expect(SECTIONS.agenda.label).toBe("Agenda");
     expect(SECTIONS.applications.label).toBe("Candidature");
   });
@@ -37,7 +37,7 @@ describe("sidebar per actor", () => {
   it("gives the Responsabile the work-area flow", () => {
     const groups = navGroupsFor("owner");
 
-    expect(groups).toHaveLength(1);
+    expect(groups).toHaveLength(2);
     expect(groups[0].label).toBeUndefined();
     expect(groups[0].items.map((item) => item.key)).toEqual([
       "overview",
@@ -45,16 +45,28 @@ describe("sidebar per actor", () => {
       "candidates",
       "agenda",
     ]);
+    expect(groups[1].label).toBe("Libreria");
+    expect(groups[1].items.map((item) => item.key)).toEqual([
+      "exercises",
+      "presets",
+      "settings",
+    ]);
   });
 
   it("gives the Intervistatore his actions, the positions and the agenda", () => {
     const groups = navGroupsFor("interviewer");
 
-    expect(groups).toHaveLength(1);
+    expect(groups).toHaveLength(2);
     expect(groups[0].items.map((item) => item.key)).toEqual([
       "overview",
       "positions",
       "agenda",
+    ]);
+    expect(groups[1].label).toBe("Libreria");
+    expect(groups[1].items.map((item) => item.key)).toEqual([
+      "exercises",
+      "presets",
+      "settings",
     ]);
   });
 
@@ -72,7 +84,7 @@ describe("sidebar per actor", () => {
       "adminSessions",
       "adminFeedbacks",
       "adminDecisions",
-      "adminQuizzes",
+      "adminExercises",
       "adminQuestions",
       "adminReasons",
     ]);
@@ -107,6 +119,10 @@ describe("sidebar per actor", () => {
     for (const key of interviewerKeys) {
       expect(key.startsWith("admin")).toBe(false);
     }
+  });
+
+  it("has no section without a route", () => {
+    expect(SECTIONS).not.toHaveProperty("exerciseAttempts");
   });
 
   it("no longer marks a section as admin only", () => {

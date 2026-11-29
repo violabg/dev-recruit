@@ -12,6 +12,7 @@ import {
   positionCreateSchema,
   positionEditSchema,
   positionFormSchema,
+  type PositionStatus,
   type PositionCreateData,
   type PositionEditData,
   type PositionFormData,
@@ -177,7 +178,7 @@ export async function updatePosition(
 
 /**
  * Deletes a position and, by cascade, its phases, their preparations and
- * tests. A position with applications is closed, never deleted.
+ * exercises. A position with applications is closed, never deleted.
  */
 export async function deletePosition(
   actor: Actor,
@@ -232,4 +233,63 @@ export async function publishPositionDraft(
   });
 
   return { positionId };
+}
+
+const STATUS_LABELS: Record<PositionStatus, string> = {
+  draft: "in bozza",
+  open: "aperta",
+  closed: "chiusa",
+};
+
+/** UI name of each status */
+const STATUS_NAMES: Record<PositionStatus, string> = {
+  draft: "Bozza",
+  open: "Aperta",
+  closed: "Chiusa",
+};
+
+/** Allowed moves of Position.status: publish, close, reopen. */
+const STATUS_TRANSITIONS: Record<PositionStatus, PositionStatus[]> = {
+  draft: ["open"],
+  open: ["closed"],
+  closed: ["open"],
+};
+
+/**
+ * Opens, closes or reopens a position. A closed position never goes back to
+ * draft; closing deletes nothing. The same status is refused.
+ */
+export async function updatePositionStatus(
+  actor: Actor,
+  positionId: string,
+  status: PositionStatus,
+): Promise<{ status: PositionStatus }> {
+  await assertActorEnabled(prisma, actor);
+
+  const position = await prisma.position.findUnique({
+    where: { id: positionId },
+    select: { status: true },
+  });
+
+  if (!position) {
+    throw new UserError("Posizione non trovata");
+  }
+
+  const current = position.status as PositionStatus;
+
+  if (current === status) {
+    throw new UserError(`La posizione è già ${STATUS_LABELS[status]}`);
+  }
+  if (!STATUS_TRANSITIONS[current].includes(status)) {
+    throw new UserError(
+      `Una posizione ${STATUS_LABELS[current]} non può passare allo stato ${STATUS_NAMES[status]}`,
+    );
+  }
+
+  await prisma.position.update({
+    where: { id: positionId },
+    data: { status },
+  });
+
+  return { status };
 }

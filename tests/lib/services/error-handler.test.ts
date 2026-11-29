@@ -2,13 +2,13 @@
  * Tests for Error Handler Service
  */
 import {
-  createQuizError,
+  createExerciseError,
   ErrorHandler,
   getErrorMessage,
   getUserFriendlyErrorMessage,
-  isQuizSystemError,
-  QuizErrorCode,
-  QuizSystemError,
+  isExerciseSystemError,
+  ExerciseErrorCode,
+  ExerciseSystemError,
 } from "@/lib/services/error-handler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,24 +36,24 @@ vi.mock("@/lib/services/ai-service", () => ({
   },
 }));
 
-describe("QuizSystemError", () => {
+describe("ExerciseSystemError", () => {
   it("should create error with message and code", () => {
-    const error = new QuizSystemError(
+    const error = new ExerciseSystemError(
       "Test error",
-      QuizErrorCode.INVALID_INPUT
+      ExerciseErrorCode.INVALID_INPUT
     );
 
     expect(error.message).toBe("Test error");
-    expect(error.code).toBe(QuizErrorCode.INVALID_INPUT);
-    expect(error.name).toBe("QuizSystemError");
+    expect(error.code).toBe(ExerciseErrorCode.INVALID_INPUT);
+    expect(error.name).toBe("ExerciseSystemError");
     expect(error.context).toBeUndefined();
   });
 
   it("should create error with context", () => {
-    const context = { userId: "123", quizId: "456" };
-    const error = new QuizSystemError(
+    const context = { userId: "123", exerciseId: "456" };
+    const error = new ExerciseSystemError(
       "Test error",
-      QuizErrorCode.QUIZ_NOT_FOUND,
+      ExerciseErrorCode.EXERCISE_NOT_FOUND,
       context
     );
 
@@ -61,49 +61,49 @@ describe("QuizSystemError", () => {
   });
 
   it("should be instanceof Error", () => {
-    const error = new QuizSystemError("Test", QuizErrorCode.INTERNAL_ERROR);
+    const error = new ExerciseSystemError("Test", ExerciseErrorCode.INTERNAL_ERROR);
 
     expect(error).toBeInstanceOf(Error);
-    expect(error).toBeInstanceOf(QuizSystemError);
+    expect(error).toBeInstanceOf(ExerciseSystemError);
   });
 });
 
-describe("QuizErrorCode", () => {
+describe("ExerciseErrorCode", () => {
   it("should have all expected error codes", () => {
-    expect(QuizErrorCode.INVALID_INPUT).toBe("INVALID_INPUT");
-    expect(QuizErrorCode.INVALID_QUIZ_PARAMS).toBe("INVALID_QUIZ_PARAMS");
-    expect(QuizErrorCode.UNAUTHORIZED).toBe("UNAUTHORIZED");
-    expect(QuizErrorCode.POSITION_NOT_FOUND).toBe("POSITION_NOT_FOUND");
-    expect(QuizErrorCode.QUIZ_NOT_FOUND).toBe("QUIZ_NOT_FOUND");
-    expect(QuizErrorCode.AI_GENERATION_FAILED).toBe("AI_GENERATION_FAILED");
-    expect(QuizErrorCode.AI_MODEL_UNAVAILABLE).toBe("AI_MODEL_UNAVAILABLE");
-    expect(QuizErrorCode.DATABASE_ERROR).toBe("DATABASE_ERROR");
-    expect(QuizErrorCode.INTERNAL_ERROR).toBe("INTERNAL_ERROR");
-    expect(QuizErrorCode.SERVICE_UNAVAILABLE).toBe("SERVICE_UNAVAILABLE");
-    expect(QuizErrorCode.TIMEOUT).toBe("TIMEOUT");
-    expect(QuizErrorCode.RATE_LIMITED).toBe("RATE_LIMITED");
+    expect(ExerciseErrorCode.INVALID_INPUT).toBe("INVALID_INPUT");
+    expect(ExerciseErrorCode.INVALID_EXERCISE_PARAMS).toBe("INVALID_EXERCISE_PARAMS");
+    expect(ExerciseErrorCode.UNAUTHORIZED).toBe("UNAUTHORIZED");
+    expect(ExerciseErrorCode.POSITION_NOT_FOUND).toBe("POSITION_NOT_FOUND");
+    expect(ExerciseErrorCode.EXERCISE_NOT_FOUND).toBe("EXERCISE_NOT_FOUND");
+    expect(ExerciseErrorCode.AI_GENERATION_FAILED).toBe("AI_GENERATION_FAILED");
+    expect(ExerciseErrorCode.AI_MODEL_UNAVAILABLE).toBe("AI_MODEL_UNAVAILABLE");
+    expect(ExerciseErrorCode.DATABASE_ERROR).toBe("DATABASE_ERROR");
+    expect(ExerciseErrorCode.INTERNAL_ERROR).toBe("INTERNAL_ERROR");
+    expect(ExerciseErrorCode.SERVICE_UNAVAILABLE).toBe("SERVICE_UNAVAILABLE");
+    expect(ExerciseErrorCode.TIMEOUT).toBe("TIMEOUT");
+    expect(ExerciseErrorCode.RATE_LIMITED).toBe("RATE_LIMITED");
   });
 });
 
 describe("getUserFriendlyErrorMessage", () => {
   it("should return Italian message for INVALID_INPUT", () => {
-    const error = new QuizSystemError("Error", QuizErrorCode.INVALID_INPUT);
+    const error = new ExerciseSystemError("Error", ExerciseErrorCode.INVALID_INPUT);
     expect(getUserFriendlyErrorMessage(error)).toBe(
       "I dati inseriti non sono validi. Controlla e riprova."
     );
   });
 
   it("should return Italian message for UNAUTHORIZED", () => {
-    const error = new QuizSystemError("Error", QuizErrorCode.UNAUTHORIZED);
+    const error = new ExerciseSystemError("Error", ExerciseErrorCode.UNAUTHORIZED);
     expect(getUserFriendlyErrorMessage(error)).toBe(
       "Non hai i permessi per eseguire questa operazione."
     );
   });
 
   it("should return Italian message for AI_GENERATION_FAILED", () => {
-    const error = new QuizSystemError(
+    const error = new ExerciseSystemError(
       "Error",
-      QuizErrorCode.AI_GENERATION_FAILED
+      ExerciseErrorCode.AI_GENERATION_FAILED
     );
     expect(getUserFriendlyErrorMessage(error)).toBe(
       "Generazione AI fallita. Riprova tra qualche minuto."
@@ -111,21 +111,21 @@ describe("getUserFriendlyErrorMessage", () => {
   });
 
   it("should return Italian message for TIMEOUT", () => {
-    const error = new QuizSystemError("Error", QuizErrorCode.TIMEOUT);
+    const error = new ExerciseSystemError("Error", ExerciseErrorCode.TIMEOUT);
     expect(getUserFriendlyErrorMessage(error)).toBe(
       "L'operazione ha richiesto troppo tempo. Riprova con parametri più semplici."
     );
   });
 
   it("should return Italian message for RATE_LIMITED", () => {
-    const error = new QuizSystemError("Error", QuizErrorCode.RATE_LIMITED);
+    const error = new ExerciseSystemError("Error", ExerciseErrorCode.RATE_LIMITED);
     expect(getUserFriendlyErrorMessage(error)).toBe(
       "Troppe richieste. Attendi un minuto prima di riprovare."
     );
   });
 
   it("should return default message for unknown error code", () => {
-    const error = new QuizSystemError("Error", "UNKNOWN_CODE" as QuizErrorCode);
+    const error = new ExerciseSystemError("Error", "UNKNOWN_CODE" as ExerciseErrorCode);
     expect(getUserFriendlyErrorMessage(error)).toBe(
       "Si è verificato un errore imprevisto."
     );
@@ -141,14 +141,14 @@ describe("ErrorHandler", () => {
   });
 
   describe("handleError", () => {
-    it("should handle QuizSystemError", async () => {
-      const error = new QuizSystemError(
+    it("should handle ExerciseSystemError", async () => {
+      const error = new ExerciseSystemError(
         "Test error",
-        QuizErrorCode.INVALID_INPUT,
+        ExerciseErrorCode.INVALID_INPUT,
         { field: "title" }
       );
 
-      await errorHandler.handleError(error, { operation: "createQuiz" });
+      await errorHandler.handleError(error, { operation: "createExercise" });
 
       // Should have called logger.error
       const { logger } = await import("@/lib/services/logger");
@@ -195,99 +195,99 @@ describe("ErrorHandler", () => {
       };
       const result = errorHandler.mapAIError(aiError);
 
-      expect(result).toBeInstanceOf(QuizSystemError);
-      expect(result.code).toBe(QuizErrorCode.AI_GENERATION_FAILED);
+      expect(result).toBeInstanceOf(ExerciseSystemError);
+      expect(result.code).toBe(ExerciseErrorCode.AI_GENERATION_FAILED);
     });
 
     it("should map MODEL_UNAVAILABLE to AI_MODEL_UNAVAILABLE", () => {
       const aiError = { code: "MODEL_UNAVAILABLE", message: "Model down" };
       const result = errorHandler.mapAIError(aiError);
 
-      expect(result.code).toBe(QuizErrorCode.AI_MODEL_UNAVAILABLE);
+      expect(result.code).toBe(ExerciseErrorCode.AI_MODEL_UNAVAILABLE);
     });
 
     it("should map TIMEOUT to TIMEOUT", () => {
       const aiError = { code: "TIMEOUT", message: "Timed out" };
       const result = errorHandler.mapAIError(aiError);
 
-      expect(result.code).toBe(QuizErrorCode.TIMEOUT);
+      expect(result.code).toBe(ExerciseErrorCode.TIMEOUT);
     });
 
     it("should map RATE_LIMITED to RATE_LIMITED", () => {
       const aiError = { code: "RATE_LIMITED", message: "Too many requests" };
       const result = errorHandler.mapAIError(aiError);
 
-      expect(result.code).toBe(QuizErrorCode.RATE_LIMITED);
+      expect(result.code).toBe(ExerciseErrorCode.RATE_LIMITED);
     });
 
     it("should map QUOTA_EXCEEDED to SERVICE_UNAVAILABLE", () => {
       const aiError = { code: "QUOTA_EXCEEDED", message: "Quota exceeded" };
       const result = errorHandler.mapAIError(aiError);
 
-      expect(result.code).toBe(QuizErrorCode.SERVICE_UNAVAILABLE);
+      expect(result.code).toBe(ExerciseErrorCode.SERVICE_UNAVAILABLE);
     });
 
     it("should map unknown AI errors to AI_GENERATION_FAILED", () => {
       const aiError = { code: "UNKNOWN", message: "Unknown error" };
       const result = errorHandler.mapAIError(aiError);
 
-      expect(result.code).toBe(QuizErrorCode.AI_GENERATION_FAILED);
+      expect(result.code).toBe(ExerciseErrorCode.AI_GENERATION_FAILED);
     });
 
     it("should handle non-object AI errors", () => {
       const result = errorHandler.mapAIError("String error");
 
-      expect(result).toBeInstanceOf(QuizSystemError);
-      expect(result.code).toBe(QuizErrorCode.AI_GENERATION_FAILED);
+      expect(result).toBeInstanceOf(ExerciseSystemError);
+      expect(result.code).toBe(ExerciseErrorCode.AI_GENERATION_FAILED);
     });
   });
 });
 
-describe("createQuizError", () => {
-  it("should create QuizSystemError with all params", () => {
-    const context = { quizId: "123" };
-    const error = createQuizError(
+describe("createExerciseError", () => {
+  it("should create ExerciseSystemError with all params", () => {
+    const context = { exerciseId: "123" };
+    const error = createExerciseError(
       "Custom error",
-      QuizErrorCode.QUIZ_NOT_FOUND,
+      ExerciseErrorCode.EXERCISE_NOT_FOUND,
       context
     );
 
-    expect(error).toBeInstanceOf(QuizSystemError);
+    expect(error).toBeInstanceOf(ExerciseSystemError);
     expect(error.message).toBe("Custom error");
-    expect(error.code).toBe(QuizErrorCode.QUIZ_NOT_FOUND);
+    expect(error.code).toBe(ExerciseErrorCode.EXERCISE_NOT_FOUND);
     expect(error.context).toEqual(context);
   });
 
-  it("should create QuizSystemError without context", () => {
-    const error = createQuizError("Error", QuizErrorCode.INTERNAL_ERROR);
+  it("should create ExerciseSystemError without context", () => {
+    const error = createExerciseError("Error", ExerciseErrorCode.INTERNAL_ERROR);
 
-    expect(error).toBeInstanceOf(QuizSystemError);
+    expect(error).toBeInstanceOf(ExerciseSystemError);
     expect(error.context).toBeUndefined();
   });
 });
 
-describe("isQuizSystemError", () => {
-  it("should return true for QuizSystemError", () => {
-    const error = new QuizSystemError("Test", QuizErrorCode.INTERNAL_ERROR);
-    expect(isQuizSystemError(error)).toBe(true);
+describe("isExerciseSystemError", () => {
+  it("should return true for ExerciseSystemError", () => {
+    const error = new ExerciseSystemError("Test", ExerciseErrorCode.INTERNAL_ERROR);
+    expect(isExerciseSystemError(error)).toBe(true);
   });
 
   it("should return false for standard Error", () => {
     const error = new Error("Test");
-    expect(isQuizSystemError(error)).toBe(false);
+    expect(isExerciseSystemError(error)).toBe(false);
   });
 
   it("should return false for non-Error values", () => {
-    expect(isQuizSystemError(null)).toBe(false);
-    expect(isQuizSystemError(undefined)).toBe(false);
-    expect(isQuizSystemError("string")).toBe(false);
-    expect(isQuizSystemError({})).toBe(false);
+    expect(isExerciseSystemError(null)).toBe(false);
+    expect(isExerciseSystemError(undefined)).toBe(false);
+    expect(isExerciseSystemError("string")).toBe(false);
+    expect(isExerciseSystemError({})).toBe(false);
   });
 });
 
 describe("getErrorMessage", () => {
-  it("should return user-friendly message for QuizSystemError", () => {
-    const error = new QuizSystemError("Error", QuizErrorCode.UNAUTHORIZED);
+  it("should return user-friendly message for ExerciseSystemError", () => {
+    const error = new ExerciseSystemError("Error", ExerciseErrorCode.UNAUTHORIZED);
     expect(getErrorMessage(error)).toBe(
       "Non hai i permessi per eseguire questa operazione."
     );

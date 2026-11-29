@@ -239,7 +239,7 @@ export const getPositionItemsForSelect = cache(async () => {
 });
 
 /**
- * Cached filter options for quiz list page
+ * Cached filter options for exercise list page
  */
 export const getPositionLevelsForSelect = cache(async () => {
   "use cache";

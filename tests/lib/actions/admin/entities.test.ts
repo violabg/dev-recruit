@@ -21,8 +21,8 @@ const services = vi.hoisted(() => ({
   adminUpdateApplication: vi.fn(),
   adminDeleteApplication: vi.fn(),
   adminUpdateDecision: vi.fn(),
-  adminUpdateQuiz: vi.fn(),
-  adminDeleteQuiz: vi.fn(),
+  adminUpdateExercise: vi.fn(),
+  adminDeleteExercise: vi.fn(),
   adminDeleteQuestion: vi.fn(),
   adminUpdateApplicationPhase: vi.fn(),
   adminDeleteApplicationPhase: vi.fn(),
@@ -38,7 +38,7 @@ const cache = vi.hoisted(() => ({
   invalidatePositionPhaseCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
   invalidateApplicationPhaseCache: vi.fn(),
-  invalidateQuizCache: vi.fn(),
+  invalidateExerciseCache: vi.fn(),
   invalidateQuestionCache: vi.fn(),
   invalidateSessionCache: vi.fn(),
   invalidateSessionFeedbackCache: vi.fn(),
@@ -60,7 +60,7 @@ import {
   adminDeletePositionAction,
   adminDeletePositionPhaseAction,
   adminDeleteQuestionAction,
-  adminDeleteQuizAction,
+  adminDeleteExerciseAction,
   adminDeleteSessionAction,
   adminUpdateApplicationAction,
   adminUpdateApplicationPhaseAction,
@@ -69,7 +69,7 @@ import {
   adminUpdateFeedbackAction,
   adminUpdatePositionAction,
   adminUpdatePositionPhaseAction,
-  adminUpdateQuizAction,
+  adminUpdateExerciseAction,
   adminUpdateSessionAction,
 } from "@/lib/actions/admin/entities";
 import { requireAdmin } from "@/lib/auth-server";
@@ -268,41 +268,41 @@ describe("applications and decisions", () => {
   });
 });
 
-describe("tests and questions", () => {
-  it("updates a quiz", async () => {
-    services.adminUpdateQuiz.mockResolvedValue({
-      quizId: "quiz-1",
+describe("exercises and questions", () => {
+  it("updates an exercise", async () => {
+    services.adminUpdateExercise.mockResolvedValue({
+      exerciseId: "exercise-1",
       positionId: "pos-1",
     });
-    await adminUpdateQuizAction("quiz-1", { title: "Test", timeLimit: null });
-    expect(cache.invalidateQuizCache).toHaveBeenCalledWith({
-      quizId: "quiz-1",
+    await adminUpdateExerciseAction("exercise-1", { title: "Test", timeLimit: null });
+    expect(cache.invalidateExerciseCache).toHaveBeenCalledWith({
+      exerciseId: "exercise-1",
       positionId: "pos-1",
     });
   });
 
-  it("deletes a quiz and redirects", async () => {
-    services.adminDeleteQuiz.mockResolvedValue({
-      quizId: "quiz-1",
+  it("deletes an exercise and redirects", async () => {
+    services.adminDeleteExercise.mockResolvedValue({
+      exerciseId: "exercise-1",
       positionId: "pos-1",
     });
-    await adminDeleteQuizAction("quiz-1");
-    expect(cache.invalidateQuizCache).toHaveBeenCalledWith(
+    await adminDeleteExerciseAction("exercise-1");
+    expect(cache.invalidateExerciseCache).toHaveBeenCalledWith(
       expect.objectContaining({ deleted: true }),
     );
-    expect(redirect).toHaveBeenCalledWith("/admin/quizzes");
+    expect(redirect).toHaveBeenCalledWith("/admin/exercises");
   });
 
-  it("deletes a question and every quiz that linked it", async () => {
+  it("deletes a question and every exercise that linked it", async () => {
     services.adminDeleteQuestion.mockResolvedValue({
       questionId: "q-1",
-      quizIds: ["quiz-1", "quiz-2"],
+      exerciseIds: ["exercise-1", "exercise-2"],
     });
     await adminDeleteQuestionAction("q-1");
     expect(cache.invalidateQuestionCache).toHaveBeenCalledWith({
       questionId: "q-1",
     });
-    expect(cache.invalidateQuizCache).toHaveBeenCalledTimes(2);
+    expect(cache.invalidateExerciseCache).toHaveBeenCalledTimes(2);
     expect(redirect).toHaveBeenCalledWith("/admin/questions");
   });
 });
@@ -364,7 +364,7 @@ describe("application phases, sessions and feedbacks", () => {
     services.adminUpdateFeedback.mockResolvedValue(ref);
     const result = await adminUpdateFeedbackAction("fb-1", {
       notes: null,
-      testOutcome: null,
+      exerciseOutcome: null,
       reopen: true,
     });
     expect(result).toEqual({ success: true });

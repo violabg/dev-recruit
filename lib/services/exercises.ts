@@ -1,0 +1,99 @@
+/**
+ * Exercises
+ *
+ * The single save path of an exercise with its ordered questions, shared by the
+ * dashboard and MCP. Domain logic only: no Next.js import and no cache call.
+ * It throws UserError for expected failures; the callers invalidate the
+ * cache.
+ */
+
+import prisma from "@/lib/prisma";
+import { saveExerciseSchema, type SaveExerciseInput } from "@/lib/schemas";
+import { assertActorEnabled, type Actor } from "./actor";
+import { syncExerciseQuestions } from "./exercise-questions";
+import { UserError } from "./user-error";
+
+/**
+ * Create or update an exercise together with its ordered question set.
+ * With `exerciseId` it updates that exercise, keeping its links; without it, it
+ * creates the exercise of `positionPhaseId`, authored by the actor.
+ */
+export async function saveExercise(
+  actor: Actor,
+  input: SaveExerciseInput,
+): Promise<{ exerciseId: string; positionId: string; created: boolean }> {
+  await assertActorEnabled(prisma, actor);
+
+  const parsed = saveExerciseSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new UserError(
+      parsed.error.issues[0]?.message ?? "Dati dell'esercizio non validi",
+    );
+  }
+  const { exerciseId, positionPhaseId, title, timeLimit } = parsed.data;
+
+  if (exerciseId) {
+    const exercise = await prisma.exercise.findUnique({
+      where: { id: exerciseId },
+      select: { positionId: true },
+    });
+
+    if (!exercise) {
+      throw new UserError("Esercizio non trovato o accesso negato.");
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.exercise.update({
+        where: { id: exerciseId },
+        data: { title, timeLimit },
+      });
+      await syncExerciseQuestions(tx, exerciseId, parsed.data.questions, actor.userId);
+    });
+
+    return { exerciseId, positionId: exercise.positionId, created: false };
+  }
+
+  if (!positionPhaseId) {
+    throw new UserError("La fase è obbligatoria per creare un esercizio");
+  }
+
+  const phase = await prisma.positionPhase.findUnique({
+    where: { id: positionPhaseId },
+    select: { id: true, positionId: true },
+  });
+
+  if (!phase) {
+    throw new UserError("Fase non trovata");
+  }
+
+  const existing = await prisma.exercise.findUnique({
+    where: { positionPhaseId: phase.id },
+    select: { id: true },
+  });
+
+  if (existing) {
+    throw new UserError("Questa fase ha già un esercizio");
+  }
+
+  const exercise = await prisma.$transaction(async (tx) => {
+    const newExercise = await tx.exercise.create({
+      data: {
+        title,
+        positionId: phase.positionId,
+        positionPhaseId: phase.id,
+        timeLimit,
+        createdBy: actor.userId,
+      },
+      select: { id: true },
+    });
+    await syncExerciseQuestions(
+      tx,
+      newExercise.id,
+      parsed.data.questions,
+      actor.userId,
+    );
+    return newExercise;
+  });
+
+  return { exerciseId: exercise.id, positionId: phase.positionId, created: true };
+}

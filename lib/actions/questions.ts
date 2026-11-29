@@ -1,10 +1,10 @@
 "use server";
 import { requireUser } from "../auth-server";
 import prisma from "../prisma";
-import { removeQuestionFromQuizSchema } from "../schemas";
+import { removeQuestionFromExerciseSchema } from "../schemas";
 import {
   invalidateQuestionCache,
-  invalidateQuizCache,
+  invalidateExerciseCache,
 } from "../utils/cache-utils";
 import type { ActionResult } from "../utils/action-result";
 import { runAction, UserError } from "./run-action";
@@ -45,13 +45,13 @@ export async function toggleQuestionFavoriteAction(questionId: string) {
 }
 
 /**
- * Delete a question from a quiz.
+ * Delete a question from an exercise.
  * The Question row is deleted only when the question is not a favorite and no
- * other quiz links it (the same rule the quiz save applies): otherwise only
- * this quiz's link is removed and the question stays available.
+ * other exercise links it (the same rule the exercise save applies): otherwise only
+ * this exercise's link is removed and the question stays available.
  */
-export async function deleteQuestionFromQuizAction(
-  quizId: string,
+export async function deleteQuestionFromExerciseAction(
+  exerciseId: string,
   questionId: string,
 ): Promise<
   ActionResult<{
@@ -60,11 +60,11 @@ export async function deleteQuestionFromQuizAction(
     wasLinkedElsewhere: boolean;
   }>
 > {
-  return runAction("deleteQuestionFromQuizAction", async () => {
+  return runAction("deleteQuestionFromExerciseAction", async () => {
     await requireUser();
 
-    const validatedInput = removeQuestionFromQuizSchema.parse({
-      quizId,
+    const validatedInput = removeQuestionFromExerciseSchema.parse({
+      exerciseId,
       questionId,
     });
 
@@ -77,32 +77,32 @@ export async function deleteQuestionFromQuizAction(
       throw new UserError("Domanda non trovata");
     }
 
-    const links = await prisma.quizQuestion.findMany({
+    const links = await prisma.exerciseQuestion.findMany({
       where: { questionId: validatedInput.questionId },
-      select: { quizId: true },
+      select: { exerciseId: true },
     });
     const linkedElsewhere = links.some(
-      (link) => link.quizId !== validatedInput.quizId,
+      (link) => link.exerciseId !== validatedInput.exerciseId,
     );
     const canDelete = !question.isFavorite && !linkedElsewhere;
 
     if (canDelete) {
-      // The cascade removes this quiz's link as well
+      // The cascade removes this exercise's link as well
       await prisma.question.delete({
         where: { id: validatedInput.questionId },
       });
       invalidateQuestionCache({ questionId: validatedInput.questionId });
     } else {
-      // A favorite or shared question only loses this quiz's link
-      await prisma.quizQuestion.deleteMany({
+      // A favorite or shared question only loses this exercise's link
+      await prisma.exerciseQuestion.deleteMany({
         where: {
-          quizId: validatedInput.quizId,
+          exerciseId: validatedInput.exerciseId,
           questionId: validatedInput.questionId,
         },
       });
     }
 
-    invalidateQuizCache({ quizId: validatedInput.quizId });
+    invalidateExerciseCache({ exerciseId: validatedInput.exerciseId });
 
     return {
       wasDeleted: canDelete,

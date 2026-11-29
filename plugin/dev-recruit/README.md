@@ -9,10 +9,10 @@ Plugin per chi lavora alla selezione (responsabili delle posizioni e intervistat
   - `action-center`: mostra e ordina il lavoro che ti aspetta ("Le mie azioni");
   - `create-position`: prepara una nuova posizione in bozza;
   - `phase-preparation`: prepara o migliora checklist, domande e intervistatori di una fase;
-  - `quiz-for-candidate`: prepara il test di una fase e lo mostra in anteprima;
+  - `exercise-for-candidate`: prepara l'esercizio di una fase e lo mostra in anteprima;
   - `schedule-session`: pianifica la sessione di una fase (data, link della riunione, intervistatori);
   - `session-prep`: aiuta a prepararsi a una sessione e propone le domande personalizzate dal CV.
-- **Riquadri interattivi** (dove il client li supporta: claude.ai, Claude desktop): "Le mie azioni", posizione, candidatura, i moduli della nuova posizione, del test e della sessione (gli stessi campi della dashboard) e l'anteprima delle bozze con il pulsante di conferma.
+- **Riquadri interattivi** (dove il client li supporta: claude.ai, Claude desktop): "Le mie azioni", posizione, candidatura, i moduli della nuova posizione, dell'esercizio e della sessione (gli stessi campi della dashboard) e l'anteprima delle bozze con il pulsante di conferma.
 - **Connessione al server MCP di dev-recruit**: un server remoto via HTTPS, autorizzato con OAuth. Il plugin non contiene credenziali, hook o programmi: installarlo non esegue nulla sul tuo computer.
 
 ## Requisiti
@@ -38,7 +38,7 @@ Permessi:
 | Permesso | Cosa consente |
 |---|---|
 | `recruit:read` | Leggere i dati della selezione |
-| `recruit:draft` | Preparare bozze: posizione in bozza, anteprima e salvataggio del test di una fase, proposta e salvataggio della preparazione di una fase, domande personalizzate di una sessione, modulo della sessione |
+| `recruit:draft` | Preparare bozze: posizione in bozza, anteprima e salvataggio dell'esercizio di una fase, proposta e salvataggio della preparazione di una fase, domande personalizzate di una sessione, modulo della sessione |
 | `recruit:write` | Confermare: pubblicare una posizione, pianificare una sessione |
 
 Un amministratore può revocare il collegamento in qualsiasi momento dalla pagina "Accesso MCP" della dashboard; il client dovrà autorizzarsi di nuovo.
@@ -54,7 +54,7 @@ In sola lettura:
 | `action_center` | "Le mie azioni" con le code del tuo attore |
 | `list_positions` | Le posizioni, filtrabili per titolo e stato |
 | `get_position` | Una posizione con le fasi del percorso (pronte o da preparare) e le candidature per fase |
-| `get_phase_preparation` | La preparazione di una fase: checklist, domande, intervistatori predefiniti, test |
+| `get_phase_preparation` | La preparazione di una fase: checklist, domande, intervistatori predefiniti, esercizio |
 | `get_application` | Una candidatura con fasi e sessioni (al responsabile anche i riscontri inviati), mai la decisione né punteggi; il CV completo solo se richiesto |
 | `list_sessions` | Le sessioni pianificate e in corso, o quelle di una candidatura |
 | `get_session` | La preparazione di una sessione, come la vede l'intervistatore; il CV solo se richiesto |
@@ -68,12 +68,12 @@ Bozze (l'assistente le prepara, una persona le conferma):
 | `open_position_form` | Apre il modulo di una nuova posizione nel riquadro, precompilato dall'assistente | "Salva bozza" e poi "Pubblica la posizione" nel riquadro |
 | `create_position_draft` | Crea una posizione in bozza, non visibile ai candidati | "Pubblica la posizione" nel riquadro, o "Pubblica" nella pagina della posizione |
 | `propose_phase_preparation` | Mostra l'anteprima della checklist e delle domande di una fase, senza salvarle | "Salva la preparazione" nel riquadro, o dalla pagina della fase |
-| `open_quiz_form` | Apre nel riquadro i parametri del test di una fase, precompilati dall'assistente: premi "Genera con l'assistente" | L'assistente scrive le domande e mostra l'anteprima: "Salva il test" nel riquadro |
-| `save_quiz_draft` | Mostra l'anteprima del test di una fase, senza salvarlo | "Salva il test" nel riquadro; il test si apre durante la sessione, nessun candidato viene invitato |
+| `open_exercise_form` | Apre nel riquadro i parametri dell'esercizio di una fase, precompilati dall'assistente: premi "Genera con l'assistente" | L'assistente scrive le domande e mostra l'anteprima: "Salva l'esercizio" nel riquadro |
+| `save_exercise_draft` | Mostra l'anteprima dell'esercizio di una fase, senza salvarlo | "Salva l'esercizio" nel riquadro; l'esercizio si apre durante la sessione, nessun candidato viene invitato |
 | `open_schedule_form` | Apre il modulo della sessione di una fase (data, durata, link, intervistatori), precompilato dall'assistente | "Pianifica" nel riquadro; nessuna email |
 | `propose_session_questions` | Mostra l'anteprima delle domande personalizzate di una sessione, dal CV e dalle sue lacune | "Salva le domande" nel riquadro, o dalla pagina della sessione |
 
-I pulsanti di conferma chiamano strumenti che l'assistente non può usare: solo una persona può confermare. Nei client senza riquadri (per esempio VS Code senza le MCP Apps) si conferma dalla dashboard, con il link restituito; solo il salvataggio del test richiede il riquadro.
+I pulsanti di conferma chiamano strumenti che l'assistente non può usare: solo una persona può confermare. Nei client senza riquadri (per esempio VS Code senza le MCP Apps) si conferma dalla dashboard, con il link restituito; solo il salvataggio dell'esercizio richiede il riquadro.
 
 ## Cosa resta solo nella dashboard
 

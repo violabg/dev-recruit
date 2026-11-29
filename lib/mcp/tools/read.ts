@@ -118,7 +118,7 @@ export const getPositionTool = defineTool({
   name: "get_position",
   title: "Dettaglio posizione",
   description:
-    "Una posizione: descrizione, tipo di ingaggio, fasi del percorso con la loro preparazione (positionPhaseId, da preparare o pronta, test) e candidature per fase.",
+    "Una posizione: descrizione, tipo di ingaggio, fasi del percorso con la loro preparazione (positionPhaseId, da preparare o pronta, esercizio) e candidature per fase.",
   scope: "recruit:read",
   group: "read",
   inputSchema: getPositionInputSchema,
@@ -141,6 +141,7 @@ export const getPositionTool = defineTool({
       phases,
       applications,
       waitingApplicationIds(actions),
+      actor.actorType,
     );
 
     return {
@@ -149,7 +150,7 @@ export const getPositionTool = defineTool({
         "Percorso:",
         ...phases.map(
           (phase) =>
-            `- ${phase.name} (positionPhaseId ${phase.id}): ${phase.isPrepared ? "pronta" : "da preparare"}${phase.hasTest ? ", con test" : ""}`,
+            `- ${phase.name} (positionPhaseId ${phase.id}): ${phase.isPrepared ? "pronta" : "da preparare"}${phase.hasExercise ? ", con esercizio" : ""}`,
         ),
         `Apri in dev-recruit: ${widget.url}`,
       ),
@@ -174,15 +175,20 @@ export const getPositionTool = defineTool({
           checklistCount: phase.checklistCount,
           questionCount: phase.questionCount,
           interviewers: phase.interviewerNames,
-          hasTest: phase.hasTest,
+          hasExercise: phase.hasExercise,
         })),
         applications: applications.map((application) => ({
           applicationId: application.applicationId,
           candidateName: application.candidateName,
-          stage: application.stage,
-          currentPhase: application.currentPhase,
-          finalPending: application.finalPending,
           doNotContact: application.doNotContact,
+          // Stage, phase status and pending final decision: owner and admin only
+          ...(actor.actorType === "interviewer"
+            ? {}
+            : {
+                stage: application.stage,
+                currentPhase: application.currentPhase,
+                finalPending: application.finalPending,
+              }),
         })),
         widget,
       },
@@ -217,7 +223,13 @@ export const getApplicationTool = defineTool({
 
     return {
       text: lines(
-        `${application.candidate.name} · ${application.position.title} · ${application.stage}`,
+        [
+          application.candidate.name,
+          application.position.title,
+          "stage" in application ? application.stage : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         `Apri in dev-recruit: ${application.url}`,
       ),
       structured: {
@@ -288,7 +300,7 @@ export const getSessionTool = defineTool({
   name: "get_session",
   title: "Preparazione della sessione",
   description:
-    "La preparazione di una sessione, come la vede l'intervistatore: quando, intervistatori, checklist e domande della fase, domande personalizzate, test, link della riunione. Mai i riscontri delle fasi precedenti né le decisioni. Il testo del CV solo con includeCv: true.",
+    "La preparazione di una sessione, come la vede l'intervistatore: quando, intervistatori, checklist e domande della fase, domande personalizzate, esercizio, link della riunione. Mai i riscontri delle fasi precedenti né le decisioni. Il testo del CV solo con includeCv: true.",
   scope: "recruit:read",
   group: "read",
   inputSchema: getSessionInputSchema,
@@ -305,7 +317,7 @@ export const getSessionTool = defineTool({
     return {
       text: lines(
         `${view.candidateName} · ${view.phase.name} · ${view.scheduledAt} (${view.status})`,
-        `Checklist: ${view.checklist.length} · domande della fase: ${view.phaseQuestions.length} · domande personalizzate: ${view.personalizedQuestions.length}${view.test ? ` · test: ${view.test.title}` : ""}`,
+        `Checklist: ${view.checklist.length} · domande della fase: ${view.phaseQuestions.length} · domande personalizzate: ${view.personalizedQuestions.length}${view.exercise ? ` · esercizio: ${view.exercise.title}` : ""}`,
         `Apri in dev-recruit: ${view.url}`,
       ),
       structured: { session: view },
@@ -318,7 +330,7 @@ export const getPhasePreparationTool = defineTool({
   name: "get_phase_preparation",
   title: "Preparazione della fase",
   description:
-    "La preparazione di una fase della posizione, condivisa da tutti i candidati: checklist, domande, intervistatori predefiniti, test e la versione da usare per modificarla. Pronta con almeno una voce di checklist e un intervistatore predefinito.",
+    "La preparazione di una fase della posizione, condivisa da tutti i candidati: checklist, domande, intervistatori predefiniti, esercizio e la versione da usare per modificarla. Pronta con almeno una voce di checklist e un intervistatore predefinito.",
   scope: "recruit:read",
   group: "read",
   inputSchema: getPhasePreparationInputSchema,
@@ -331,7 +343,7 @@ export const getPhasePreparationTool = defineTool({
     return {
       text: lines(
         `${view.phaseName} (${view.phaseType}): ${view.prepared ? "pronta" : "da preparare"}.`,
-        `Checklist: ${view.checklist.length} · domande: ${view.questions.length} · intervistatori: ${view.interviewers.map((person) => person.name).join(", ") || "nessuno"}${view.test ? ` · test: ${view.test.title}` : ""}`,
+        `Checklist: ${view.checklist.length} · domande: ${view.questions.length} · intervistatori: ${view.interviewers.map((person) => person.name).join(", ") || "nessuno"}${view.exercise ? ` · esercizio: ${view.exercise.title}` : ""}`,
         `Apri in dev-recruit: ${view.url}`,
       ),
       structured: { preparation: view },

@@ -10,25 +10,27 @@ import { GUIDE_SECTION } from "@/components/guide/sections";
 const meta = GUIDE_SECTION.arrivo;
 
 const flow = `flowchart LR
-    subgraph Esterno["Lato candidato (senza account)"]
+    subgraph Esterno["Lato candidato"]
         F["<b>Form pubblico</b><br/>/recruiting"]:::step --> CV["<b>Carica il CV</b>"]:::step
         L["<b>Link di una posizione</b><br/>/recruiting/positions/…"]:::step --> CV
     end
-    subgraph Interno["Lato recruiter"]
+    subgraph Interno["Lato responsabile"]
         N["<b>Nuovo candidato</b><br/>/dashboard/candidates/new"]:::step
         P["<b>Dalla posizione</b><br/>tab Candidati"]:::step
-        AP["<b>Candidatura creata</b><br/>fase: Candidato"]:::entity
+        A2["<b>Da un'altra posizione</b><br/>candidatura scartata"]:::step
+        AP["<b>Candidatura creata</b><br/>stato: Triage"]:::entity
     end
     CV --> AP
     N --> AP
     P --> AP
-    AP --> LIST["<b>Visibile ovunque</b><br/>elenco candidature e kanban della posizione"]:::outcome`;
+    A2 --> AP
+    AP --> LIST["<b>Visibile ovunque</b><br/>board della posizione e Le mie azioni"]:::outcome`;
 
 export function ArrivoSection() {
   return (
     <GuideSection meta={meta}>
       <GuideText>
-        <strong>Quattro modi per creare una candidatura:</strong>
+        <strong>Cinque modi per creare una candidatura:</strong>
       </GuideText>
 
       <GuideDiagram chart={flow} title="Come arriva una candidatura" />
@@ -56,8 +58,8 @@ export function ArrivoSection() {
         </li>
         <li>
           <strong>Da dashboard</strong> (Candidati → Nuovo Candidato): il
-          recruiter inserisce i dati, carica il CV e sceglie una o più posizioni.
-          Si crea una candidatura per ogni posizione.
+          responsabile inserisce i dati, carica il CV e sceglie una o più
+          posizioni. Si crea una candidatura per ogni posizione.
         </li>
         <li>
           <strong>Dalla posizione</strong> (Posizioni → la posizione → tab
@@ -66,24 +68,29 @@ export function ArrivoSection() {
           con la posizione già scelta; <strong>Associa candidati</strong> apre
           un dropdown dei candidati già presenti, con ricerca e filtri (altra
           posizione, fase, nascondi non contattabili) per trovare i più adatti.
-          Se il candidato si era ritirato da quella posizione, la candidatura si
-          riapre; chi è già candidato per quella posizione non si può aggiungere
-          di nuovo; ogni
-          candidato può avere al massimo 10 posizioni.
+          chi è già candidato per quella posizione non si può aggiungere di
+          nuovo. Il flag <strong>Non ricontattare</strong> del candidato resta
+          visibile come avviso.
+        </li>
+        <li>
+          <strong>Da un&apos;altra posizione</strong>: da una candidatura
+          scartata, <strong>Aggiungi a un&apos;altra posizione</strong> crea una
+          nuova candidatura per la stessa persona su una posizione aperta; parte
+          dal triage e la vecchia resta, con il suo motivo.
         </li>
       </GuideList>
 
       <GuideText>
-        La candidatura nasce in fase <strong>Candidato</strong>. Da lì in poi la
-        fase avanza con le azioni (valutare il CV, inviare un test, pianificare
-        un colloquio) e può sempre essere spostata a mano dal menu{" "}
-        <strong>Sposta fase</strong>.
+        La candidatura nasce in <strong>Triage</strong>: il responsabile legge
+        CV e modulo e sceglie <strong>In selezione</strong> o{" "}
+        <strong>Scarta</strong> (con un motivo). Da lì in poi segue le fasi del
+        percorso della posizione (vedi il percorso C).
       </GuideText>
 
       <GuideFigure
         src="/guida/13-form-pubblico.png"
         alt="Form pubblico di candidatura con scelta della posizione e caricamento del CV"
-        caption="Il form che vede il candidato, senza account"
+        caption="Il form che vede il candidato"
         width={1440}
         height={1000}
       />

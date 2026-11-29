@@ -1,4 +1,4 @@
-import { CodeHighlight } from "@/components/quiz/code-highlight";
+import { CodeHighlight } from "@/components/exercises/code-highlight";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -39,8 +39,8 @@ export default async function Home() {
                     Selezione tecnica potenziata dall&apos;AI
                   </h1>
                   <p className="max-w-[600px] text-muted-foreground md:text-xl">
-                    Valuta le competenze tecniche dei candidati con test
-                    personalizzati e test in tempo reale supportati
+                    Valuta le competenze tecniche dei candidati con esercizi
+                    personalizzati e svolgimento in tempo reale supportati
                     dall&apos;intelligenza artificiale.
                   </p>
                 </div>
@@ -62,7 +62,7 @@ export default async function Home() {
                   <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-2 font-semibold text-lg">
                       <BrainCircuit className="w-5 h-5 text-primary" />
-                      <span>Test generato dall&apos;AI</span>
+                      <span>Esercizio generato dall&apos;AI</span>
                     </div>
                     <div className="flex flex-col gap-3 text-sm">
                       <div className="bg-muted/50 p-3 border rounded-lg">
@@ -122,10 +122,10 @@ export default async function Home() {
                   <BrainCircuit className="w-7 h-7 text-primary" />
                 </div>
                 <h3 className="font-bold text-xl">
-                  Test personalizzati con AI
+                  Esercizi personalizzati con AI
                 </h3>
                 <p className="text-muted-foreground">
-                  Genera automaticamente test tecnici su misura per ogni
+                  Genera automaticamente esercizi tecnici su misura per ogni
                   posizione e livello di esperienza.
                 </p>
               </div>
@@ -133,7 +133,7 @@ export default async function Home() {
                 <div className="bg-primary/10 p-4 border border-primary/20 rounded-2xl">
                   <Users className="w-7 h-7 text-primary" />
                 </div>
-                <h3 className="font-bold text-xl">Test in tempo reale</h3>
+                <h3 className="font-bold text-xl">Esercizi in tempo reale</h3>
                 <p className="text-muted-foreground">
                   Visualizza e valuta le risposte dei candidati.
                 </p>

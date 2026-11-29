@@ -85,7 +85,7 @@ describe("isWidgetModel", () => {
   });
 
   it("refuses a removed kind and the React widgets", () => {
-    expect(isWidgetModel({ kind: "interview-prep" })).toBe(false);
+    expect(isWidgetModel({ kind: "unknown" })).toBe(false);
     // The scheduling form is drawn by the React bundle
     expect(isWidgetModel({ kind: "schedule-form" })).toBe(false);
     expect(isWidgetModel(null)).toBe(false);
@@ -123,6 +123,25 @@ describe("renderWidget", () => {
     const element = renderWidget(flow, actions());
     expect(element.textContent).toContain("La decisione finale è registrata: si legge nella dashboard.");
     expect(element.textContent).toContain("Apri la decisione");
+  });
+
+  it("renders the application flow without the stage", () => {
+    const flow: ApplicationFlowWidget = {
+      kind: "application-flow",
+      candidateName: "Elena Ricci",
+      positionTitle: "Backend",
+      doNotContact: false,
+      owner: "Anna Conti",
+      track: [],
+      decisionUrl: null,
+      sessions: [],
+      url: "https://app.example.com/dashboard/applications/app-1",
+    };
+    const element = renderWidget(flow, actions());
+    expect(element.textContent).toContain("Elena Ricci");
+    expect(element.textContent).toContain("Backend · responsabile Anna Conti");
+    expect(element.textContent).not.toContain("in fase dal");
+    expect(element.querySelector(".badge")).toBeNull();
   });
 
   it("renders the draft with its confirm button", () => {

@@ -48,10 +48,10 @@ describe("getQuestionsPage", () => {
     question: "Come progetteresti una coda?",
     isFavorite: true,
     createdAt: new Date("2026-11-01T09:00:00Z"),
-    _count: { quizQuestions: 3 },
+    _count: { exerciseQuestions: 3 },
   };
 
-  it("paginates the questions and maps the number of tests", async () => {
+  it("paginates the questions and maps the number of exercises", async () => {
     vi.mocked(prisma.question.findMany).mockResolvedValueOnce([row as any]);
     vi.mocked(prisma.question.count).mockResolvedValueOnce(25);
 
@@ -60,7 +60,7 @@ describe("getQuestionsPage", () => {
     expect(cacheLife).toHaveBeenCalledWith("hours");
     expect(cacheTag).toHaveBeenCalledWith(
       CacheTags.QUESTIONS,
-      CacheTags.QUIZZES,
+      CacheTags.EXERCISES,
     );
     expect(prisma.question.findMany).toHaveBeenCalledWith({
       where: {},
@@ -73,7 +73,7 @@ describe("getQuestionsPage", () => {
         question: true,
         isFavorite: true,
         createdAt: true,
-        _count: { select: { quizQuestions: true } },
+        _count: { select: { exerciseQuestions: true } },
       },
     });
     expect(result.questions).toEqual([
@@ -82,7 +82,7 @@ describe("getQuestionsPage", () => {
         type: "open_question",
         question: "Come progetteresti una coda?",
         isFavorite: true,
-        quizCount: 3,
+        exerciseCount: 3,
         createdAt: row.createdAt,
       },
     ]);
@@ -131,13 +131,13 @@ describe("getQuestionAdminDetail", () => {
     language: null,
     isFavorite: false,
     createdAt: new Date("2026-11-01T09:00:00Z"),
-    quizQuestions: [
-      { quiz: { id: "quiz-1", title: "Test React" } },
-      { quiz: { id: "quiz-2", title: "Test JS" } },
+    exerciseQuestions: [
+      { exercise: { id: "exercise-1", title: "Test React" } },
+      { exercise: { id: "exercise-2", title: "Test JS" } },
     ],
   };
 
-  it("returns the question with its tests and the editor data", async () => {
+  it("returns the question with its exercises and the editor data", async () => {
     vi.mocked(prisma.question.findUnique).mockResolvedValueOnce(row as any);
 
     const result = await getQuestionAdminDetail("q1");
@@ -145,7 +145,7 @@ describe("getQuestionAdminDetail", () => {
     expect(cacheLife).toHaveBeenCalledWith("hours");
     expect(cacheTag).toHaveBeenCalledWith(
       CacheTags.QUESTIONS,
-      CacheTags.QUIZZES,
+      CacheTags.EXERCISES,
       entityTag.question("q1"),
     );
     expect(prisma.question.findUnique).toHaveBeenCalledWith(
@@ -153,10 +153,10 @@ describe("getQuestionAdminDetail", () => {
     );
     expect(result).toMatchObject({
       id: "q1",
-      quizCount: 2,
-      quizzes: [
-        { id: "quiz-1", title: "Test React" },
-        { id: "quiz-2", title: "Test JS" },
+      exerciseCount: 2,
+      exercises: [
+        { id: "exercise-1", title: "Test React" },
+        { id: "exercise-2", title: "Test JS" },
       ],
     });
     expect(result?.data).toEqual({

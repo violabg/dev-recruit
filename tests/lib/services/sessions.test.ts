@@ -15,8 +15,8 @@ const prismaMock = vi.hoisted(() => ({
   },
   user: { count: vi.fn() },
   sessionFeedback: { count: vi.fn() },
-  assessment: { findUnique: vi.fn(), update: vi.fn() },
-  quiz: { findUnique: vi.fn() },
+  exerciseAttempt: { findUnique: vi.fn(), update: vi.fn() },
+  exercise: { findUnique: vi.fn() },
   applicationPhase: { findUnique: vi.fn(), update: vi.fn() },
   sessionPreparationItem: { deleteMany: vi.fn(), createMany: vi.fn() },
   $transaction: vi.fn(),
@@ -26,11 +26,11 @@ vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 
 const refreshPhaseStatus = vi.hoisted(() => vi.fn());
 const createFeedbackDrafts = vi.hoisted(() => vi.fn());
-const cancelSessionTest = vi.hoisted(() => vi.fn());
+const cancelSessionExercise = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/services/application-phases", () => ({ refreshPhaseStatus }));
 vi.mock("@/lib/services/session-feedback", () => ({ createFeedbackDrafts }));
-vi.mock("@/lib/services/session-tests", () => ({ cancelSessionTest }));
+vi.mock("@/lib/services/session-exercises", () => ({ cancelSessionExercise }));
 
 import {
   assertInterviewersExist,
@@ -77,7 +77,7 @@ beforeEach(() => {
   );
   refreshPhaseStatus.mockResolvedValue("session_planned");
   createFeedbackDrafts.mockResolvedValue(["fb-1"]);
-  cancelSessionTest.mockResolvedValue("ass-1");
+  cancelSessionExercise.mockResolvedValue("ass-1");
 });
 
 describe("loadSession", () => {
@@ -357,7 +357,7 @@ describe("cancelSession and markSessionNoShow", () => {
     ).rejects.toThrow("Operazione non consentita nello stato attuale della sessione");
   });
 
-  it("closes the session, cancels its test and refreshes the phase", async () => {
+  it("closes the session, cancels its exercise attempt and refreshes the phase", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
 
     await cancelSession(actor, { sessionId: "sess-1" });
@@ -366,7 +366,7 @@ describe("cancelSession and markSessionNoShow", () => {
       where: { id: "sess-1" },
       data: { status: "cancelled" },
     });
-    expect(cancelSessionTest).toHaveBeenCalledWith(prismaMock, "sess-1");
+    expect(cancelSessionExercise).toHaveBeenCalledWith(prismaMock, "sess-1");
     expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
   });
 
@@ -411,52 +411,52 @@ describe("completeSession", () => {
     ).rejects.toThrow("Operazione non consentita nello stato attuale della sessione");
   });
 
-  it("completes an in-progress test with the answers given", async () => {
+  it("completes an in-progress exercise attempt with the answers given", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(
       sessionRow({ status: "in_progress" }),
     );
-    prismaMock.assessment.findUnique.mockResolvedValue({
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
       id: "ass-1",
       status: "in_progress",
     });
 
     const result = await completeSession(actor, { sessionId: "sess-1" });
 
-    expect(prismaMock.assessment.update).toHaveBeenCalledWith({
+    expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
       where: { id: "ass-1" },
       data: { status: "completed", completedAt: expect.any(Date) },
     });
     expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
-    expect(result.assessmentId).toBe("ass-1");
+    expect(result.exerciseAttemptId).toBe("ass-1");
   });
 
-  it("cancels a pending test", async () => {
+  it("cancels a pending exercise attempt", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(
       sessionRow({ status: "in_progress" }),
     );
-    prismaMock.assessment.findUnique.mockResolvedValue({
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
       id: "ass-2",
       status: "pending",
     });
 
     await completeSession(actor, { sessionId: "sess-1" });
 
-    expect(prismaMock.assessment.update).toHaveBeenCalledWith({
+    expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
       where: { id: "ass-2" },
       data: { status: "cancelled" },
     });
   });
 
-  it("returns no assessment when the session has no test", async () => {
+  it("returns no exercise attempt when the session has no exercise", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(
       sessionRow({ status: "in_progress" }),
     );
-    prismaMock.assessment.findUnique.mockResolvedValue(null);
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
 
     const result = await completeSession(actor, { sessionId: "sess-1" });
 
-    expect(prismaMock.assessment.update).not.toHaveBeenCalled();
-    expect(result.assessmentId).toBeNull();
+    expect(prismaMock.exerciseAttempt.update).not.toHaveBeenCalled();
+    expect(result.exerciseAttemptId).toBeNull();
   });
 });
 

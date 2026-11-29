@@ -1,4 +1,4 @@
-import { TEST_OUTCOME_LABEL, WORK_MODE_LABEL } from "@/components/sessions/session-presentation";
+import { EXERCISE_OUTCOME_LABEL, WORK_MODE_LABEL } from "@/components/sessions/session-presentation";
 import type { StoryPhase } from "@/lib/data/applications";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -30,9 +30,9 @@ export function SubmittedFeedbacks({
             </span>
           </div>
 
-          {feedback.testOutcome && (
+          {feedback.exerciseOutcome && (
             <p className="text-sm">
-              Esito del test: {TEST_OUTCOME_LABEL[feedback.testOutcome]}
+              Esito dell&apos;esercizio: {EXERCISE_OUTCOME_LABEL[feedback.exerciseOutcome]}
             </p>
           )}
 

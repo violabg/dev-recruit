@@ -196,9 +196,9 @@ export const convertToStrictQuestions = (
 };
 
 /**
- * Input for removing a question from a quiz
+ * Input for removing a question from an exercise
  */
-export const removeQuestionFromQuizSchema = z.object({
-  quizId: z.string().min(1, "Il test è obbligatorio"),
+export const removeQuestionFromExerciseSchema = z.object({
+  exerciseId: z.string().min(1, "L'esercizio è obbligatorio"),
   questionId: z.string().min(1, "La domanda è obbligatoria"),
 });

@@ -139,7 +139,7 @@ describe("updatePositionPhaseAction", () => {
 });
 
 describe("removePositionPhaseAction", () => {
-  it("removes the phase and expires its preparation and test", async () => {
+  it("removes the phase and expires its preparation and exercise", async () => {
     const result = await removePositionPhaseAction("phase-1");
 
     expect(result).toEqual({ success: true });

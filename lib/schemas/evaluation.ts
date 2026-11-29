@@ -34,10 +34,10 @@ export const resumeEvaluationRequestSchema = z.object({
   positionId: baseSchemas.id,
 });
 
-// Input of completeAssessmentEvaluationAction: per-question results keyed by
+// Input of completeExerciseAttemptEvaluationAction: per-question results keyed by
 // question id
-export const assessmentEvaluationInputSchema = z.object({
-  assessmentId: baseSchemas.id,
+export const exerciseAttemptEvaluationInputSchema = z.object({
+  exerciseAttemptId: baseSchemas.id,
   questionEvaluations: z.record(
     z.string(),
     evaluationResultSchema.extend({ maxScore: z.number().optional() }),
@@ -57,18 +57,12 @@ export const answerEvaluationsSchema = z.record(
 );
 
 // Input of recalculateAnswerEvaluationsAction (same per-question payload as
-// assessmentEvaluationInputSchema)
+// exerciseAttemptEvaluationInputSchema)
 export const recalculateAnswerEvaluationsSchema =
-  assessmentEvaluationInputSchema;
+  exerciseAttemptEvaluationInputSchema;
 
 // Shape the model returns for a CV evaluation: the overall fields.
 export const resumeEvaluationResultSchema = overallEvaluationSchema;
-
-// Input of updateEvaluationNotesAction
-export const evaluationNotesSchema = z.object({
-  id: baseSchemas.id,
-  notes: z.string().max(10000, "Le note non possono superare 10000 caratteri"),
-});
 
 // ====================
 // TYPE EXPORTS

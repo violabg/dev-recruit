@@ -1,8 +1,8 @@
 /**
- * Audio transcription of an assessment answer.
+ * Audio transcription of an exercise attempt answer.
  *
  * Lives in the AI layer like every other provider call: the server action
- * keeps the assessment-token and size checks, and this module only turns audio
+ * keeps the exercise-attempt-token and size checks, and this module only turns audio
  * bytes into text (see knowledge/ai_generation.md).
  */
 
@@ -11,7 +11,7 @@ import { transcribe } from "ai";
 import { LLM_MODELS } from "./models";
 import { AIErrorCode, AIGenerationError } from "./types";
 
-/** Transcribe spoken audio with the Whisper model used for assessments. */
+/** Transcribe spoken audio with the Whisper model used for exercise attempts. */
 export async function transcribeAudio(audio: Uint8Array): Promise<string> {
   try {
     const { text } = await transcribe({

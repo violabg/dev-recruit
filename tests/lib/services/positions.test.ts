@@ -26,6 +26,7 @@ import {
   deletePosition,
   publishPositionDraft,
   updatePosition,
+  updatePositionStatus,
 } from "@/lib/services/positions";
 
 const actor: Actor = { userId: "user-123", role: "user" };
@@ -352,6 +353,70 @@ describe("publishPositionDraft", () => {
       "Sessione scaduta. Accedi di nuovo per continuare.",
     );
     expect(prisma.position.findUnique).not.toHaveBeenCalled();
+    expect(prisma.position.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("updatePositionStatus", () => {
+  it.each([
+    ["draft", "open"],
+    ["open", "closed"],
+    ["closed", "open"],
+  ] as const)("moves %s to %s", async (from, to) => {
+    vi.mocked(prisma.position.findUnique).mockResolvedValueOnce({
+      status: from,
+    } as never);
+
+    const result = await updatePositionStatus(actor, "pos-123", to);
+
+    expect(result).toEqual({ status: to });
+    expect(prisma.position.update).toHaveBeenCalledWith({
+      where: { id: "pos-123" },
+      data: { status: to },
+    });
+  });
+
+  it.each([
+    ["draft", "closed", "Una posizione in bozza non può passare allo stato Chiusa"],
+    ["open", "draft", "Una posizione aperta non può passare allo stato Bozza"],
+    ["closed", "draft", "Una posizione chiusa non può passare allo stato Bozza"],
+  ] as const)("refuses %s to %s", async (from, to, message) => {
+    vi.mocked(prisma.position.findUnique).mockResolvedValueOnce({
+      status: from,
+    } as never);
+
+    await expect(updatePositionStatus(actor, "pos-123", to)).rejects.toThrow(
+      message,
+    );
+    expect(prisma.position.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses the same status", async () => {
+    vi.mocked(prisma.position.findUnique).mockResolvedValueOnce({
+      status: "open",
+    } as never);
+
+    await expect(
+      updatePositionStatus(actor, "pos-123", "open"),
+    ).rejects.toThrow("La posizione è già aperta");
+    expect(prisma.position.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing position", async () => {
+    vi.mocked(prisma.position.findUnique).mockResolvedValueOnce(null);
+
+    await expect(
+      updatePositionStatus(actor, "nope", "open"),
+    ).rejects.toThrow("Posizione non trovata");
+    expect(prisma.position.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a disabled actor", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null);
+
+    await expect(
+      updatePositionStatus(actor, "pos-123", "open"),
+    ).rejects.toThrow("Sessione scaduta. Accedi di nuovo per continuare.");
     expect(prisma.position.update).not.toHaveBeenCalled();
   });
 });

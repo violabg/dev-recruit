@@ -1,7 +1,7 @@
 "use client";
 
 import { DictationButton } from "@/components/sessions/dictation-button";
-import { compensationLabel, TEST_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
+import { compensationLabel, EXERCISE_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
 import { Button } from "@/components/ui/button";
 import {
   CheckboxField,
@@ -35,26 +35,26 @@ type FeedbackItem = {
 
 const OUTCOME_OPTIONS = (
   ["positive", "partial", "negative", "not_taken"] as const
-).map((value) => ({ value, label: TEST_OUTCOME_LABEL[value] }));
+).map((value) => ({ value, label: EXERCISE_OUTCOME_LABEL[value] }));
 
-/** Feedback form: items, notes, test outcome and practical information. */
+/** Feedback form: items, notes, exercise outcome and practical information. */
 export function SessionFeedbackForm({
   sessionId,
   sessionStatus,
-  hasTest,
+  hasExercise,
   engagementType,
   items,
   notes,
-  testOutcome,
+  exerciseOutcome,
   practicalInfo,
 }: {
   sessionId: string;
   sessionStatus: string;
-  hasTest: boolean;
+  hasExercise: boolean;
   engagementType: EngagementType;
   items: FeedbackItem[];
   notes: string | null;
-  testOutcome: "positive" | "partial" | "negative" | "not_taken" | null;
+  exerciseOutcome: "positive" | "partial" | "negative" | "not_taken" | null;
   practicalInfo: {
     expectedCompensation?: number;
     noticePeriod?: string;
@@ -78,7 +78,7 @@ export function SessionFeedbackForm({
         note: item.note ?? undefined,
       })),
       notes: notes ?? "",
-      testOutcome: testOutcome ?? undefined,
+      exerciseOutcome: exerciseOutcome ?? undefined,
       practicalInfo: practicalInfo ?? undefined,
     },
   });
@@ -163,11 +163,11 @@ export function SessionFeedbackForm({
         }}
       />
 
-      {hasTest && (
+      {hasExercise && (
         <SelectField
           control={form.control}
-          name="testOutcome"
-          label="Esito del test"
+          name="exerciseOutcome"
+          label="Esito dell'esercizio"
           placeholder="Scegli l'esito"
           options={OUTCOME_OPTIONS}
           required

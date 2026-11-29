@@ -3,16 +3,16 @@
 import { requireUser } from "../auth-server";
 import prisma from "../prisma";
 import {
-  assessmentEvaluationInputSchema,
+  exerciseAttemptEvaluationInputSchema,
   baseSchemas,
   recalculateAnswerEvaluationsSchema,
   resumeEvaluationRequestSchema,
 } from "../schemas";
 import {
-  completeAssessmentEvaluation,
-  evaluateAssessmentAnswer,
+  completeExerciseAttemptEvaluation,
+  evaluateExerciseAttemptAnswer,
   recalculateAnswerEvaluations,
-} from "../services/assessment-evaluation";
+} from "../services/exercise-attempt-evaluation";
 import {
   invalidateCandidateCache,
   invalidateEvaluationCache,
@@ -20,18 +20,18 @@ import {
 import { runAction } from "./run-action";
 
 /**
- * Score one answer of an assessment. The answer and the question are read on
+ * Score one answer of an exercise attempt. The answer and the question are read on
  * the server; the client only names them.
  */
-export async function evaluateAssessmentAnswerAction(
-  assessmentId: string,
+export async function evaluateExerciseAttemptAnswerAction(
+  exerciseAttemptId: string,
   questionId: string,
 ) {
-  return runAction("evaluateAssessmentAnswerAction", async () => {
+  return runAction("evaluateExerciseAttemptAnswerAction", async () => {
     await requireUser();
 
-    const evaluation = await evaluateAssessmentAnswer(
-      baseSchemas.id.parse(assessmentId),
+    const evaluation = await evaluateExerciseAttemptAnswer(
+      baseSchemas.id.parse(exerciseAttemptId),
       baseSchemas.id.parse(questionId),
     );
 
@@ -40,24 +40,24 @@ export async function evaluateAssessmentAnswerAction(
 }
 
 /**
- * Generate the overall evaluation of an assessment from the per-question
- * results and store it. The quiz score is computed on the server.
+ * Generate the overall evaluation of an exercise attempt from the per-question
+ * results and store it. The exercise score is computed on the server.
  */
-export async function completeAssessmentEvaluationAction(input: unknown) {
-  return runAction("completeAssessmentEvaluationAction", async () => {
+export async function completeExerciseAttemptEvaluationAction(input: unknown) {
+  return runAction("completeExerciseAttemptEvaluationAction", async () => {
     const user = await requireUser();
-    const { assessmentId, questionEvaluations } =
-      assessmentEvaluationInputSchema.parse(input);
+    const { exerciseAttemptId, questionEvaluations } =
+      exerciseAttemptEvaluationInputSchema.parse(input);
 
-    const result = await completeAssessmentEvaluation({
-      assessmentId,
+    const result = await completeExerciseAttemptEvaluation({
+      exerciseAttemptId,
       questionEvaluations,
       userId: user.id,
     });
 
     invalidateEvaluationCache({
       evaluationId: result.evaluationId,
-      assessmentId,
+      exerciseAttemptId,
     });
 
     return result;
@@ -77,7 +77,7 @@ export async function syncResumeEvaluationAction(input: unknown) {
       resumeEvaluationRequestSchema.parse(input);
 
     const evaluation = await prisma.evaluation.findFirst({
-      where: { candidateId, positionId, assessmentId: null },
+      where: { candidateId, positionId, exerciseAttemptId: null },
       select: {
         id: true,
         fitScore: true,
@@ -105,23 +105,23 @@ export async function syncResumeEvaluationAction(input: unknown) {
 
 /**
  * Store the per-answer detail ("Ricalcola dettaglio risposte") on an
- * evaluation saved without it. Only answerEvaluations is written: quizScore
+ * evaluation saved without it. Only answerEvaluations is written: exerciseScore
  * and fitScore stay as they were.
  */
 export async function recalculateAnswerEvaluationsAction(input: unknown) {
   return runAction("recalculateAnswerEvaluationsAction", async () => {
     await requireUser();
-    const { assessmentId, questionEvaluations } =
+    const { exerciseAttemptId, questionEvaluations } =
       recalculateAnswerEvaluationsSchema.parse(input);
 
     const result = await recalculateAnswerEvaluations({
-      assessmentId,
+      exerciseAttemptId,
       questionEvaluations,
     });
 
     invalidateEvaluationCache({
       evaluationId: result.evaluationId,
-      assessmentId,
+      exerciseAttemptId,
     });
 
     return result;

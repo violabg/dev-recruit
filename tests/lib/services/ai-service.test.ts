@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   AIErrorCode,
   AIGenerationError,
-  AIQuizService,
+  AIExerciseService,
   DEFAULT_CONFIG,
-  aiQuizService,
+  aiExerciseService,
   sanitizeInput,
   streamPositionDescription,
   withRetry,
@@ -55,25 +55,25 @@ describe("ai-service exports", () => {
     });
   });
 
-  describe("AIQuizService class", () => {
+  describe("AIExerciseService class", () => {
     it("is constructable without config", () => {
-      const service = new AIQuizService();
-      expect(service).toBeInstanceOf(AIQuizService);
+      const service = new AIExerciseService();
+      expect(service).toBeInstanceOf(AIExerciseService);
     });
 
     it("is constructable with config", () => {
       const config = { ...DEFAULT_CONFIG, timeout: 10000 };
-      const service = new AIQuizService(config);
-      expect(service).toBeInstanceOf(AIQuizService);
+      const service = new AIExerciseService(config);
+      expect(service).toBeInstanceOf(AIExerciseService);
     });
 
-    it("has generateQuiz method", () => {
-      const service = new AIQuizService();
-      expect(typeof service.generateQuiz).toBe("function");
+    it("has generateExercise method", () => {
+      const service = new AIExerciseService();
+      expect(typeof service.generateExercise).toBe("function");
     });
 
     it("has generateQuestion method", () => {
-      const service = new AIQuizService();
+      const service = new AIExerciseService();
       expect(typeof service.generateQuestion).toBe("function");
     });
   });
@@ -102,17 +102,17 @@ describe("ai-service exports", () => {
     });
   });
 
-  describe("aiQuizService singleton", () => {
-    it("is an instance of AIQuizService", () => {
-      expect(aiQuizService).toBeInstanceOf(AIQuizService);
+  describe("aiExerciseService singleton", () => {
+    it("is an instance of AIExerciseService", () => {
+      expect(aiExerciseService).toBeInstanceOf(AIExerciseService);
     });
 
-    it("has generateQuiz method", () => {
-      expect(typeof aiQuizService.generateQuiz).toBe("function");
+    it("has generateExercise method", () => {
+      expect(typeof aiExerciseService.generateExercise).toBe("function");
     });
 
     it("has generateQuestion method", () => {
-      expect(typeof aiQuizService.generateQuestion).toBe("function");
+      expect(typeof aiExerciseService.generateQuestion).toBe("function");
     });
   });
 
@@ -249,14 +249,14 @@ describe("ai-service exports", () => {
       expect(DEFAULT_CONFIG.timeout).toBeDefined();
     });
 
-    it("exports GenerateQuizParams type", () => {
+    it("exports GenerateExerciseParams type", () => {
       // Type-only check via method signature
-      expect(typeof aiQuizService.generateQuiz).toBe("function");
+      expect(typeof aiExerciseService.generateExercise).toBe("function");
     });
 
     it("exports GenerateQuestionParams type", () => {
       // Type-only check via method signature
-      expect(typeof aiQuizService.generateQuestion).toBe("function");
+      expect(typeof aiExerciseService.generateQuestion).toBe("function");
     });
 
     it("exports GeneratePositionDescriptionParams type", () => {

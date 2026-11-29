@@ -5,19 +5,19 @@
  *
  * Usage:
  * ```ts
- * import { aiQuizService, streamPositionDescription, sanitizeInput } from '@/lib/services/ai';
+ * import { aiExerciseService, streamPositionDescription, sanitizeInput } from '@/lib/services/ai';
  * ```
  */
 
 // Core service
-export { AIQuizService, aiQuizService } from "./core";
+export { AIExerciseService, aiExerciseService } from "./core";
 
 // Prompts
 export {
   buildPositionDescriptionPrompt,
   buildQuestionPrompts,
-  buildQuizPrompt,
-  buildQuizSystemPrompt,
+  buildExercisePrompt,
+  buildExerciseSystemPrompt,
   questionPromptBuilders,
 } from "./prompts";
 
@@ -40,7 +40,7 @@ export {
   type CodeSnippetQuestionParams,
   type GeneratePositionDescriptionParams,
   type GenerateQuestionParams,
-  type GenerateQuizParams,
+  type GenerateExerciseParams,
   type MultipleChoiceQuestionParams,
   type OpenQuestionParams,
 } from "./types";

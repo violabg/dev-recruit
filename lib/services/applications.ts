@@ -18,7 +18,6 @@ import {
   type UpdatePracticalInfoInput,
 } from "@/lib/schemas";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
-import { MAX_CANDIDATE_POSITIONS } from "@/lib/utils/candidate-picker";
 import type { Actor } from "./actor";
 import { enterPhase } from "./application-phases";
 import { UserError } from "./user-error";
@@ -247,17 +246,6 @@ export async function addApplicationToPosition(
     throw new UserError("Il candidato è già candidato per questa posizione");
   }
 
-  const openCount = await prisma.application.count({
-    where: {
-      candidateId: source.candidateId,
-      stage: { notIn: [...CLOSED_STAGES] },
-    },
-  });
-
-  if (openCount >= MAX_CANDIDATE_POSITIONS) {
-    throw new UserError("Il candidato ha già 10 candidature aperte");
-  }
-
   const created = await prisma.application.create({
     data: {
       candidateId: source.candidateId,
@@ -304,7 +292,7 @@ export async function addCandidatesToPosition(
     where: { id: { in: ids } },
     select: {
       id: true,
-      applications: { select: { positionId: true, stage: true } },
+      applications: { select: { positionId: true } },
     },
   });
 
@@ -325,14 +313,6 @@ export async function addCandidatesToPosition(
     ) {
       result.skipped.push(candidateId);
       continue;
-    }
-
-    const openCount = candidate.applications.filter(
-      (application) => !CLOSED_STAGES.includes(application.stage),
-    ).length;
-
-    if (openCount >= MAX_CANDIDATE_POSITIONS) {
-      throw new UserError("Il candidato ha già 10 candidature aperte");
     }
 
     const created = await tx.application.create({

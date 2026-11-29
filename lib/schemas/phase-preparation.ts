@@ -4,7 +4,7 @@ import { z } from "zod";
 // PHASE PREPARATION SCHEMAS
 // ====================
 // The preparation of one phase: checklist items, questions and predefined
-// interviewers. The phase's test is saved by saveQuiz, never here.
+// interviewers. The phase's exercise is saved by saveExercise, never here.
 
 export const phasePreparationItemSchema = z.object({
   kind: z.enum(["checklist", "question"]),

@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 
 describe("getPhasePreparation", () => {
-  it("returns the phase, its ordered items, the interviewers and the test", async () => {
+  it("returns the phase, its ordered items, the interviewers and the exercise", async () => {
     vi.mocked(prisma.positionPhase.findUnique).mockResolvedValueOnce({
       id: "ph1",
       positionId: "p1",
@@ -51,7 +51,7 @@ describe("getPhasePreparation", () => {
           { userId: "u2", user: { name: "Anna Bianchi" } },
         ],
       },
-      quizzes: [{ id: "q1", title: "Test tecnico" }],
+      exercises: [{ id: "q1", title: "Esercizio tecnico" }],
     } as never);
 
     const preparation = await getPhasePreparation("ph1");
@@ -82,7 +82,7 @@ describe("getPhasePreparation", () => {
         { userId: "u1", name: "Mario Rossi" },
         { userId: "u2", name: "Anna Bianchi" },
       ],
-      test: { id: "q1", title: "Test tecnico" },
+      exercise: { id: "q1", title: "Esercizio tecnico" },
     });
   });
 
@@ -93,7 +93,7 @@ describe("getPhasePreparation", () => {
       name: "Tecnico",
       type: "technical",
       preparation: null,
-      quizzes: [],
+      exercises: [],
     } as never);
 
     const preparation = await getPhasePreparation("ph1");
@@ -106,7 +106,7 @@ describe("getPhasePreparation", () => {
       version: 0,
       items: [],
       interviewers: [],
-      test: null,
+      exercise: null,
     });
   });
 
@@ -116,7 +116,7 @@ describe("getPhasePreparation", () => {
     expect(await getPhasePreparation("nope")).toBeNull();
   });
 
-  it("reads the items in order and the first test", async () => {
+  it("reads the items in order and the first exercise", async () => {
     vi.mocked(prisma.positionPhase.findUnique).mockResolvedValueOnce(null);
 
     await getPhasePreparation("ph1");
@@ -130,20 +130,20 @@ describe("getPhasePreparation", () => {
         interviewers: { select: { userId: true, user: { select: { name: true } } } },
       },
     });
-    expect(query.select.quizzes).toEqual({
+    expect(query.select.exercises).toEqual({
       take: 1,
       select: { id: true, title: true },
     });
   });
 
-  it("tags the preparation, the phase, the tests, the users and the position", async () => {
+  it("tags the preparation, the phase, the exercises, the users and the position", async () => {
     vi.mocked(prisma.positionPhase.findUnique).mockResolvedValueOnce({
       id: "ph1",
       positionId: "p1",
       name: "Tecnico",
       type: "technical",
       preparation: null,
-      quizzes: [],
+      exercises: [],
     } as never);
 
     await getPhasePreparation("ph1");
@@ -152,7 +152,7 @@ describe("getPhasePreparation", () => {
     expect(cacheTag).toHaveBeenCalledWith(
       "phase-preparations",
       "position-phases",
-      "quizzes",
+      "exercises",
       "users",
       "position-phase-ph1",
     );

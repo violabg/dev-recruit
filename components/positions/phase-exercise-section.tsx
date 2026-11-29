@@ -1,0 +1,147 @@
+"use client";
+
+import { EditExerciseForm } from "@/components/exercises/edit-exercise-form";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { Preset } from "@/lib/data/presets";
+import type { QuestionWithMetadata } from "@/lib/data/questions";
+import type { ExerciseForEdit } from "@/lib/data/exercises";
+import { cn } from "cn";
+import { Plus } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  AddExistingExercisesDialog,
+  type ExerciseCopyOption,
+} from "./add-existing-exercises-dialog";
+
+export type PhaseExerciseSectionProps = {
+  positionId: string;
+  positionPhaseId: string;
+  exercise: { id: string; title: string } | null;
+  position: {
+    id: string;
+    title: string;
+    experienceLevel: string;
+    skills: string[];
+  };
+  presetsPromise: Promise<Preset[]>;
+  favoriteQuestionsPromise: Promise<QuestionWithMetadata[]>;
+  exercisesPromise: Promise<ExerciseCopyOption[]>;
+  languageOptions?: React.ReactNode;
+};
+
+/**
+ * The exercise of a phase: the current one, or the actions to create it or copy
+ * an existing one. Saving goes through upsertExerciseAction with the phase id.
+ */
+export function PhaseExerciseSection({
+  positionId,
+  positionPhaseId,
+  exercise,
+  position,
+  presetsPromise,
+  favoriteQuestionsPromise,
+  exercisesPromise,
+  languageOptions,
+}: PhaseExerciseSectionProps) {
+  const router = useRouter();
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const blankExercise: ExerciseForEdit = {
+    id: `new-${positionPhaseId}`,
+    title: `Esercizio per ${position.title}`,
+    positionId,
+    questions: [],
+    timeLimit: null,
+  };
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-wrap flex-row items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <CardTitle>4. Esercizio</CardTitle>
+          <CardDescription>
+            Facoltativo. L&apos;intervistatore lo apre durante la call e
+            incolla il link nella chat della riunione. Si salva a parte.
+          </CardDescription>
+        </div>
+        {exercise ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/dashboard/exercises/${exercise.id}`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Vedi l&apos;esercizio
+            </Link>
+            <Link
+              href={`/dashboard/exercises/${exercise.id}/edit`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Modifica l&apos;esercizio
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus className="mr-1 size-4" />
+              Crea un esercizio
+            </Button>
+            <AddExistingExercisesDialog
+              positionPhaseId={positionPhaseId}
+              exercisesPromise={exercisesPromise}
+            />
+          </div>
+        )}
+      </CardHeader>
+      <CardContent>
+        {exercise ? (
+          <p className="font-medium">{exercise.title}</p>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            Nessun esercizio per questa fase.
+          </p>
+        )}
+      </CardContent>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Nuovo esercizio</DialogTitle>
+          </DialogHeader>
+          <EditExerciseForm
+            exercise={blankExercise}
+            position={position}
+            mode="create"
+            positionPhaseId={positionPhaseId}
+            onSaveSuccess={() => {
+              setCreateOpen(false);
+              router.refresh();
+            }}
+            languageOptions={languageOptions}
+            presetsPromise={presetsPromise}
+            favoriteQuestionsPromise={favoriteQuestionsPromise}
+          />
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}

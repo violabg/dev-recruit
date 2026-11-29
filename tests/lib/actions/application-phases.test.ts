@@ -8,7 +8,7 @@ vi.mock("@/lib/services/application-phases", () => services);
 
 const cache = vi.hoisted(() => ({
   invalidateApplicationPhaseCache: vi.fn(),
-  invalidateAssessmentCache: vi.fn(),
+  invalidateExerciseAttemptCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
   invalidateSessionCache: vi.fn(),
 }));
@@ -111,7 +111,7 @@ describe("advanceApplicationPhaseAction", () => {
 });
 
 describe("stopApplicationAction", () => {
-  it("stops and invalidates phase, session, assessment and candidate", async () => {
+  it("stops and invalidates phase, session, exercise attempt and candidate", async () => {
     services.stopApplication.mockResolvedValue({
       ...ref,
       applicationPhaseId: "ap-1",
@@ -135,7 +135,7 @@ describe("stopApplicationAction", () => {
       candidateId: "cand-1",
       positionId: "pos-1",
     });
-    expect(cache.invalidateAssessmentCache).toHaveBeenCalled();
+    expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalled();
     expect(cache.invalidateCandidateCache).toHaveBeenCalled();
   });
 

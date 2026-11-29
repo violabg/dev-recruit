@@ -11,7 +11,7 @@ type ApplicationStagePresentation = {
 
 /**
  * Label and tint of every application stage. The single presentation map of
- * application stages, separate from the assessment one: change a stage colour
+ * application stages, separate from the exercise attempt one: change a stage colour
  * only here.
  */
 export const APPLICATION_STAGE_PRESENTATION: Record<

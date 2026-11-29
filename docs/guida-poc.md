@@ -22,7 +22,7 @@ Gli altri amministratori si nominano dall'app, in Impostazioni → Utenti.
 
 L'applicazione ha due canali AI, con costi e capacità diversi:
 
-- **Dentro l'app** (Groq, modelli del piano gratuito): genera descrizioni, criteri, test, valutazioni e preparazioni. Costa poco ed è adatto ai compiti brevi e strutturati, ma i modelli gratuiti sono meno capaci: su richieste lunghe e articolate, come leggere più CV, incrociare criteri e storico e scrivere una bozza coerente, sbagliano o si fermano prima.
+- **Dentro l'app** (Groq, modelli del piano gratuito): genera descrizioni, criteri, esercizi, valutazioni e preparazioni. Costa poco ed è adatto ai compiti brevi e strutturati, ma i modelli gratuiti sono meno capaci: su richieste lunghe e articolate, come leggere più CV, incrociare criteri e storico e scrivere una bozza coerente, sbagliano o si fermano prima.
 - **Fuori dall'app** (assistente collegato via MCP: Claude, VS Code): il ragionamento lo fa il modello incluso nell'abbonamento che il recruiter ha già. Non si paga una chiamata API a consumo per ogni token, nei limiti dell'abbonamento, e si usa una capacità già acquistata.
 
 Questa è la ragione principale degli MCP: **spostare il lavoro pesante sull'abbonamento invece che sulle API**, e tenere le API per ciò che serve davvero. La scala dei costi, dal più economico al più capace:
@@ -73,7 +73,7 @@ Questa sezione è deliberatamente schietta: serve a decidere cosa fare dopo il P
 | 15 | **L'avvocato del diavolo non ha una soglia minima garantita** di motivi (il prompt ne chiede 3–5, il codice taglia a 5) | Basso | Validare il numero o mostrare un avviso |
 | 16 | **I divieti legali sono solo nel prompt** (età, famiglia, religione, salute…) | Alto in uso reale | Controlli automatici sul testo delle domande + revisione |
 | 17 | **Nessun registro delle generazioni AI in-app** (modello, prompt, esito) per costi e audit; le chiamate MCP sono invece nel registro MCP | Medio/alto con l'AI Act | Log delle generazioni in-app e delle conferme |
-| 18 | **L'analisi per risposta può mancare** su una valutazione di test finché non si ricalcola a mano | Basso | Ricalcolo automatico in background |
+| 18 | **L'analisi per risposta può mancare** su una valutazione di un esercizio finché non si ricalcola a mano | Basso | Ricalcolo automatico in background |
 | 19 | **Dati identificativi nei prompt**: sono già esclusi da preparazione e decisione, ma una trascrizione dei colloqui riaprirebbe il tema | Da valutare se si aggiunge la trascrizione | Anonimizzazione e consenso |
 
 ---
@@ -92,9 +92,9 @@ Questa sezione è deliberatamente schietta: serve a decidere cosa fare dopo il P
 ## 5. Percorso consigliato per la demo (10–12 minuti)
 
 1. **Le mie azioni** — "ecco cosa aspetta il recruiter" (30 s).
-2. **Posizione** — Criteri e domande: criteri e pesi, test, traccia e copertura (30–60 s).
+2. **Posizione** — Criteri e domande: criteri e pesi, esercizi, traccia e copertura (30–60 s).
 3. **Candidatura di Giulia** — storia delle fermate, fermata corrente e colonna laterale (1 min).
-4. **Test** — invio e valutazione AI con analisi per risposta (1 min).
+4. **Esercizio** — invio e valutazione AI con analisi per risposta (1 min).
 5. **Colloqui** — pianificazione, preparazione, modalità live con copertura criteri (2 min).
 6. **Proposta dell'assistente** (se mostri anche l'assistente) — Claude propone un colloquio; in "Proposte da confermare" **Pianifica** lo crea come la pianificazione (30 s).
 7. **Feedback** — invio bloccante e indipendenza (1 min).

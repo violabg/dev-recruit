@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 /**
  * The flow language of the dashboard: every sequence the user moves through
- * (application stages, interview steps, the home queues) is drawn as
+ * (application stages, session steps, the home queues) is drawn as
  * stations on a line. Passed stations are brand green, the current one is
  * brand blue with a halo, the rest sit on the grey rail. Server-safe.
  */
@@ -36,7 +36,7 @@ function StationNode({
       className={cn(
         "relative z-10 flex justify-center items-center rounded-full shrink-0",
         size === "md" ? "border-4 size-[22px]" : "border-[3px] size-3.5",
-        state === "done" && "bg-track-done border-track-done text-white",
+        state === "done" && "bg-track-done border-track-done text-secondary-foreground",
         state === "current" && "bg-band border-primary ring-4 ring-primary/20",
         state === "todo" && "bg-band border-track-rail",
       )}
@@ -141,64 +141,6 @@ export function StationTrack({
       })}
     </ol>
   );
-}
-
-/**
- * "Prossima azione": the one thing to do next, with its action. When it
- * belongs to a track, `pointer` (0–1) aims its notch at the current station.
- */
-export function NextActionCallout({
-  title,
-  description,
-  action,
-  pointer,
-  children,
-  className,
-}: {
-  title: ReactNode;
-  description?: ReactNode;
-  action?: ReactNode;
-  /** Horizontal position of the notch, as a fraction of the width */
-  pointer?: number;
-  /** Extra content under the main row (e.g. a warning) */
-  children?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "relative flex flex-col gap-3 bg-primary/10 dark:bg-primary/20 px-4 py-3 rounded-xl",
-        pointer !== undefined && "mt-3",
-        className,
-      )}
-    >
-      {pointer !== undefined && (
-        <span
-          aria-hidden
-          className="-top-2 absolute bg-inherit w-4 h-2 -translate-x-1/2 [clip-path:polygon(50%_0,100%_100%,0_100%)]"
-          style={{ left: `clamp(1.5rem, ${pointer * 100}%, calc(100% - 1.5rem))` }}
-        />
-      )}
-      <div className="flex flex-wrap justify-between items-center gap-3">
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="font-semibold text-primary-ink text-xs">
-            Prossima azione
-          </span>
-          <span className="font-semibold text-foreground">{title}</span>
-          {description && (
-            <span className="text-muted-foreground text-sm">{description}</span>
-          )}
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-/** Notch position of station `index` on a track of `count` stations. */
-export function stationPointer(index: number, count: number) {
-  return (index + 0.5) / count;
 }
 
 export type StopTone = "active" | "clear" | "warn";

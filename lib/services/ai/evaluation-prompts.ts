@@ -1,7 +1,7 @@
 /**
  * Evaluation prompts
  *
- * Prompt builders for scoring assessment answers, summarising an assessment
+ * Prompt builders for scoring exercise attempt answers, summarising an exercise attempt
  * and evaluating a resume against a position.
  */
 
@@ -230,7 +230,7 @@ export function buildAnswerEvaluationPrompt(
 }
 
 /**
- * Prompt asking the model for the overall assessment evaluation.
+ * Prompt asking the model for the overall exercise attempt evaluation.
  * The candidate is never named: the evaluation rests on the answers only.
  */
 export function buildOverallEvaluationPrompt(params: {
@@ -245,7 +245,7 @@ export function buildOverallEvaluationPrompt(params: {
   const allWeaknesses = params.evaluations.flatMap((e) => e.weaknesses ?? []);
 
   return prompt`
-    Provide an overall evaluation of the candidate based on their technical quiz responses.
+    Provide an overall evaluation of the candidate based on their technical exercise responses.
 
     The candidate answered ${answeredCount} questions out of ${totalCount}.
     The overall score is ${percentageScore}%.
@@ -260,7 +260,7 @@ export function buildOverallEvaluationPrompt(params: {
     - Merge repeated or similar points: strengths and weaknesses are 2-6 distinct themes each, specific to the skills shown.
     - evaluation: one paragraph (4-8 sentences) on the level shown, consistent with the score.
     - recommendation: one concrete next step (for example proceed with a technical interview focused on the weak themes, consider a different seniority, do not proceed) and why.
-    - fitScore: 0-100, close to the quiz score (within about 15 points) unless the pattern of strengths and weaknesses clearly justifies more; unanswered questions lower it.
+    - fitScore: 0-100, close to the exercise score (within about 15 points) unless the pattern of strengths and weaknesses clearly justifies more; unanswered questions lower it.
 
     You must return a JSON object with these exact field names:
     - evaluation: string
@@ -338,7 +338,7 @@ export function buildResumeEvaluationPrompt(params: {
     - evaluation: una valutazione in italiano (un paragrafo di 5-8 frasi)
     - strengths: array di 2-6 punti di forza concreti, ciascuno legato a un fatto del CV
     - weaknesses: array di 2-6 lacune o aree da verificare rispetto alla posizione
-    - recommendation: un prossimo passo concreto (per esempio test tecnico su certi temi, colloquio, scarto) e perché
+    - recommendation: un prossimo passo concreto (per esempio esercizio tecnico su certi temi, colloquio, scarto) e perché
     - fitScore: un punteggio da 0 a 100 che indica l'idoneità complessiva per la posizione (80-100 copre quasi tutti i requisiti con esperienza solida; 60-79 buona corrispondenza con lacune colmabili; 40-59 corrispondenza parziale; sotto 40 profilo lontano dalla posizione)
 
     IMPORTANTE: Rispondi SOLO con un oggetto JSON valido, senza markdown o altri formati. L'oggetto deve avere questa struttura esatta:

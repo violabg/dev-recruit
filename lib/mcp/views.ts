@@ -2,7 +2,7 @@
  * Structured payloads of the read tools, built from the data layer for the
  * token user's actor. They follow the MCP rules of the project:
  * - never a decision or a computed score (no final decision, no phase
- *   outcome reason, no fit score, no test score): the person decides;
+ *   outcome reason, no fit score, no exercise score): the person decides;
  * - interviewer material follows the independence rule: an interviewer never
  *   receives previous phases' feedbacks, outcomes, reasons, the triage note
  *   or the practical information already recorded;
@@ -17,7 +17,7 @@ import { ENGAGEMENT_TYPE_LABEL } from "@/components/positions/position-status";
 import {
   PREPARATION_ITEM_ORIGIN_LABEL,
   SESSION_STATUS_PRESENTATION,
-  TEST_OUTCOME_LABEL,
+  EXERCISE_OUTCOME_LABEL,
 } from "@/components/sessions/session-presentation";
 import type { ApplicationDetail } from "@/lib/data/applications";
 import type { PhasePreparationRow } from "@/lib/data/phase-preparations";
@@ -43,7 +43,8 @@ export type McpApplicationView = ReturnType<typeof buildApplicationView>;
 /**
  * One application for the token user. The responsible (and the
  * administrator) receives the story of the phases with the submitted
- * feedbacks; an interviewer receives only the path and their own sessions.
+ * feedbacks; an interviewer receives only the path and their own sessions,
+ * never the stage (outcome) of the application.
  */
 export function buildApplicationView(
   detail: ApplicationDetail,
@@ -53,7 +54,6 @@ export function buildApplicationView(
 ) {
   const base = {
     id: detail.id,
-    stage: getApplicationStagePresentation(detail.stage).label,
     candidate: {
       id: detail.candidate.id,
       name: fullName(detail.candidate),
@@ -102,6 +102,9 @@ export function buildApplicationView(
 
   return {
     ...base,
+    // The outcome of the application (Assunto, Scartato, ...) is for the
+    // responsible and the administrator only
+    stage: getApplicationStagePresentation(detail.stage).label,
     candidate: {
       ...base.candidate,
       doNotContactNote: detail.candidate.doNotContactNote,
@@ -129,8 +132,8 @@ export function buildApplicationView(
         feedbacks: session.feedbacks.map((feedback) => ({
           interviewer: feedback.interviewerName,
           notes: feedback.notes,
-          testOutcome: feedback.testOutcome
-            ? TEST_OUTCOME_LABEL[feedback.testOutcome]
+          exerciseOutcome: feedback.exerciseOutcome
+            ? EXERCISE_OUTCOME_LABEL[feedback.exerciseOutcome]
             : null,
           items: feedback.items.map((item) => ({
             text: item.text,
@@ -159,7 +162,7 @@ export function buildApplicationView(
 /**
  * The preparation of one session: only what the session page shows the
  * interviewer (CV on request, checklist and questions of the phase, the
- * session's personalized questions, test, meeting link).
+ * session's personalized questions, exercise, meeting link).
  */
 export function buildSessionView(
   session: SessionPreparationView,
@@ -191,11 +194,11 @@ export function buildSessionView(
         ] ?? item.origin,
       sourceRef: item.sourceRef,
     })),
-    test: session.test
+    exercise: session.exercise
       ? {
-          title: session.test.title,
-          timeLimit: session.test.timeLimit,
-          questionCount: session.test.questionCount,
+          title: session.exercise.title,
+          timeLimit: session.exercise.timeLimit,
+          questionCount: session.exercise.questionCount,
         }
       : null,
     url: links.session(session.id),
@@ -238,7 +241,7 @@ export function buildPhasePreparationView(row: PhasePreparationRow) {
       userId: person.userId,
       name: person.name,
     })),
-    test: row.test ? { id: row.test.id, title: row.test.title } : null,
+    exercise: row.exercise ? { id: row.exercise.id, title: row.exercise.title } : null,
     url: links.phasePreparation(row.positionId, row.positionPhaseId),
   };
 }

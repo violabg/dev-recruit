@@ -5,7 +5,7 @@ import { APPLICATION_STAGE_VALUES, type ApplicationStage } from "@/lib/schemas";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
-// Prisma type for candidate with applications and assessments
+// Prisma type for candidate with applications and exercise attempts
 export type CandidateWithRelations = Prisma.CandidateGetPayload<{
   include: {
     applications: {
@@ -27,7 +27,7 @@ export type CandidateWithRelations = Prisma.CandidateGetPayload<{
         };
       };
     };
-    assessments: {
+    exerciseAttempts: {
       select: {
         id: true;
         status: true;
@@ -63,7 +63,7 @@ const CANDIDATE_INCLUDE = {
       stageChangedAt: "desc" as const,
     },
   },
-  assessments: {
+  exerciseAttempts: {
     select: {
       id: true,
       status: true,
@@ -143,12 +143,12 @@ export async function getFilteredCandidates(
 ): Promise<PaginatedCandidates> {
   "use cache";
   cacheLife("hours");
-  // CANDIDATE_INCLUDE joins applications (positions, phases) + assessments
+  // CANDIDATE_INCLUDE joins applications (positions, phases) + exercise attempts
   cacheTag(
     CacheTags.CANDIDATES,
     CacheTags.POSITIONS,
     CacheTags.APPLICATION_PHASES,
-    CacheTags.ASSESSMENTS,
+    CacheTags.EXERCISE_ATTEMPTS,
   );
 
   const {
@@ -220,7 +220,7 @@ export const getCandidateWithDetails = async (
     CacheTags.CANDIDATES,
     CacheTags.POSITIONS,
     CacheTags.APPLICATION_PHASES,
-    CacheTags.ASSESSMENTS,
+    CacheTags.EXERCISE_ATTEMPTS,
     entityTag.candidate(id),
   );
 
@@ -228,8 +228,8 @@ export const getCandidateWithDetails = async (
     where: { id },
     include: {
       ...CANDIDATE_INCLUDE,
-      assessments: {
-        ...CANDIDATE_INCLUDE.assessments,
+      exerciseAttempts: {
+        ...CANDIDATE_INCLUDE.exerciseAttempts,
         orderBy: { createdAt: "desc" },
       },
     },

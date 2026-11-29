@@ -190,7 +190,7 @@ describe("get_position", () => {
         checklistCount: 0,
         questionCount: 0,
         interviewerNames: [],
-        hasTest: false,
+        hasExercise: false,
       },
     ]);
     data.getApplicationsByPosition.mockResolvedValue([
@@ -217,6 +217,53 @@ describe("get_position", () => {
       { label: "Tecnico", state: "current", count: 1 },
     ]);
     expect(widget.phases[0].badge).toEqual({ label: "da preparare", tone: "warning" });
+  });
+
+  it("hides the stage of the applications from an interviewer", async () => {
+    data.getPositionById.mockResolvedValue({
+      id: "pos-1",
+      title: "Backend",
+      status: "open",
+      engagementType: "internal",
+      experienceLevel: "senior",
+      skills: [],
+      softSkills: [],
+      contractType: null,
+      description: null,
+    });
+    data.getPositionPhases.mockResolvedValue([]);
+    data.getApplicationsByPosition.mockResolvedValue([
+      {
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        candidateName: "Elena Ricci",
+        stage: "rejected",
+        currentPhase: null,
+        finalPending: true,
+        doNotContact: false,
+        createdAt: new Date(),
+      },
+    ]);
+    data.getActionCenterForUser.mockResolvedValue({ actor: "interviewer", data: emptyQueues });
+
+    const result = await getPositionTool.handler(interviewer, { positionId: "pos-1" });
+    const structured = result.structured as {
+      applications: Record<string, unknown>[];
+      widget: { applications: { badge?: unknown; meta: string }[]; closedCount: number };
+    };
+
+    expect(structured.applications[0]).toEqual({
+      applicationId: "app-1",
+      candidateName: "Elena Ricci",
+      doNotContact: false,
+    });
+    expect(structured.widget.applications[0].badge).toBeUndefined();
+    expect(structured.widget.applications[0].meta).not.toContain("Decisione finale");
+    expect(structured.widget.closedCount).toBe(0);
+
+    const asOwner = await getPositionTool.handler(owner, { positionId: "pos-1" });
+    const ownerView = asOwner.structured as { applications: { stage?: string }[] };
+    expect(ownerView.applications[0].stage).toBe("rejected");
   });
 });
 
@@ -266,19 +313,19 @@ const detail = {
           scheduledAt: new Date("2026-11-21T10:00:00.000Z"),
           meetingUrl: null,
           interviewers: [{ userId: "user-other", name: "Giulia" }],
-          testOutcomeSummary: [],
+          exerciseOutcomeSummary: [],
           feedbacks: [
             {
               id: "fb-1",
               interviewerName: "Giulia",
               submittedAt: new Date(),
               notes: "Comunicativa",
-              testOutcome: null,
+              exerciseOutcome: null,
               practicalInfo: null,
               items: [],
             },
           ],
-          assessment: { id: "as-1", status: "completed", quizScore: 80 },
+          exerciseAttempt: { id: "as-1", status: "completed", exerciseScore: 80 },
         },
       ],
     },
@@ -302,9 +349,9 @@ const detail = {
           scheduledAt: new Date("2026-11-30T10:00:00.000Z"),
           meetingUrl: null,
           interviewers: [{ userId: "user-int", name: "Marco" }],
-          testOutcomeSummary: [],
+          exerciseOutcomeSummary: [],
           feedbacks: [],
-          assessment: null,
+          exerciseAttempt: null,
         },
       ],
     },
@@ -329,8 +376,9 @@ describe("get_application", () => {
 
     expect(result.text).toContain("Elena Ricci · Backend · In fase");
     expect(json).toContain("Comunicativa");
+    expect(result.structured).toMatchObject({ application: { stage: "In fase" } });
     expect(json).not.toContain("fitScore");
-    expect(json).not.toContain("quizScore");
+    expect(json).not.toContain("exerciseScore");
     expect(json).not.toContain("Ottima motivazione");
     expect(json).not.toContain("resumes/cand-1");
     expect(data.loadCandidateCvText).not.toHaveBeenCalled();
@@ -352,6 +400,8 @@ describe("get_application", () => {
     expect(json).not.toContain("Profilo forte");
     expect(json).not.toContain("45000");
     expect(json).not.toContain("Avanti");
+    expect(structured.application).not.toHaveProperty("stage");
+    expect(result.text).not.toContain("In fase");
     expect(result.auditSummary).toBe("application=app-1 actor=interviewer cv=false");
   });
 
@@ -429,7 +479,7 @@ const sessionPreparation = {
   personalizedQuestions: [
     { id: "q1", text: "Raccontami il progetto X", order: 0, origin: "cv", sourceRef: "Progetto X" },
   ],
-  test: null,
+  exercise: null,
 };
 
 describe("get_session", () => {
@@ -489,7 +539,7 @@ describe("get_phase_preparation", () => {
         { id: "i2", kind: "question", origin: "position", text: "Domanda", order: 2 },
       ],
       interviewers: [{ userId: "user-int", name: "Marco" }],
-      test: null,
+      exercise: null,
     });
 
     const result = await getPhasePreparationTool.handler(owner, { positionPhaseId: "ph-1" });
@@ -500,7 +550,7 @@ describe("get_phase_preparation", () => {
     expect(result.text).toContain("Tecnico (Tecnico): pronta.");
   });
 
-  it("is to prepare without a checklist, even with questions and a test", async () => {
+  it("is to prepare without a checklist, even with questions and a exercise", async () => {
     data.getPhasePreparation.mockResolvedValue({
       positionPhaseId: "ph-1",
       positionId: "pos-1",
@@ -509,7 +559,7 @@ describe("get_phase_preparation", () => {
       version: 1,
       items: [{ id: "i2", kind: "question", origin: "position", text: "Domanda", order: 1 }],
       interviewers: [{ userId: "user-int", name: "Marco" }],
-      test: { id: "quiz-1", title: "Test Node" },
+      exercise: { id: "exercise-1", title: "Esercizio Node" },
     });
 
     const result = await getPhasePreparationTool.handler(owner, { positionPhaseId: "ph-1" });
