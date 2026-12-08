@@ -22,6 +22,7 @@ type QuestionsListProps = {
   aiLoading: boolean;
   hasQuestionChanges: (index: number) => boolean;
   languageOptions?: React.ReactNode;
+  skillSuggestions?: string[];
 };
 
 export const QuestionsList = ({
@@ -37,6 +38,7 @@ export const QuestionsList = ({
   aiLoading,
   hasQuestionChanges,
   languageOptions,
+  skillSuggestions,
 }: QuestionsListProps) => {
   // Re-render when any question changes (fine-grained subscription)
   useWatch({ control: form.control, name: "questions" });
@@ -71,6 +73,7 @@ export const QuestionsList = ({
             aiLoading={aiLoading}
             hasQuestionChanges={hasQuestionChanges(actualIndex)}
             languageOptions={languageOptions}
+            skillSuggestions={skillSuggestions}
           />
         );
       })}

@@ -21,6 +21,7 @@ export async function ExerciseSettingsContent({ params }: Props) {
     ["open_question", "aperte"],
     ["code_snippet", "codice"],
     ["behavioral_scenario", "scenari"],
+    ["codebase", "codebase"],
   ]
     .map(([type, label]) => {
       const count = exercise.questions.filter((q) => q.type === type).length;

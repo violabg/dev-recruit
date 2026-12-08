@@ -1,5 +1,6 @@
 import {
   BehavioralScenarioDisplay,
+  CodebaseDisplay,
   CodeSnippetDisplay,
   MultipleChoiceDisplay,
   OpenQuestionDisplay,
@@ -30,6 +31,7 @@ export async function ExerciseQuestionsContent({ params }: Props) {
     open_question: "Domanda aperta",
     behavioral_scenario: "Scenario comportamentale",
     code_snippet: "Snippet di codice",
+    codebase: "Codebase",
   };
 
   return (
@@ -65,6 +67,10 @@ export async function ExerciseQuestionsContent({ params }: Props) {
 
               {question.type === "behavioral_scenario" && (
                 <BehavioralScenarioDisplay question={question} />
+              )}
+
+              {question.type === "codebase" && (
+                <CodebaseDisplay question={question} />
               )}
 
             </CardContent>

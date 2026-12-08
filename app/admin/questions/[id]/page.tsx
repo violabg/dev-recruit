@@ -7,6 +7,7 @@ import { adminDeleteQuestionAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getQuestionAdminDetail } from "@/lib/data/questions";
 import { sectionTrail } from "@/components/breadcrumbs";
+import { formatArchiveSize, isSafeHttpUrl } from "@/lib/utils/codebase-url";
 import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -102,6 +103,41 @@ async function QuestionContent({ params }: QuestionPageProps) {
             value={data.sampleSolution ?? "—"}
           />
           <Field label="Linguaggio" value={data.language ?? "—"} />
+          {data.type === "codebase" && (
+            <>
+              <Field
+                label="URL repository Git"
+                value={data.repositoryUrl ?? "—"}
+              />
+              <div className="flex flex-col gap-1">
+                <dt className="font-medium text-muted-foreground text-sm">
+                  Archivio ZIP
+                </dt>
+                <dd className="text-sm">
+                  {data.archiveUrl && isSafeHttpUrl(data.archiveUrl) ? (
+                    <a
+                      href={data.archiveUrl}
+                      download={data.archiveName || true}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline"
+                    >
+                      {data.archiveName || "Scarica archivio ZIP"}
+                      {formatArchiveSize(data.archiveSize)
+                        ? ` (${formatArchiveSize(data.archiveSize)})`
+                        : ""}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <Field
+                label="Tempo limite fase Codebase"
+                value={data.timeLimit ? `${data.timeLimit} minuti` : "—"}
+              />
+            </>
+          )}
         </dl>
       </section>
 

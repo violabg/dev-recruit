@@ -6,6 +6,7 @@ import { EditExerciseForm } from "@/components/exercises/edit-exercise-form";
 import { ProgrammingLanguageSelectItems } from "@/components/exercises/programming-language-select-items";
 import { getAllPresets } from "@/lib/data/presets";
 import { getFavoriteQuestions } from "@/lib/data/questions";
+import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getExerciseData } from "@/lib/data/exercises";
 import { sectionTrail } from "@/components/breadcrumbs";
 import { notFound } from "next/navigation";
@@ -34,11 +35,15 @@ async function EditExerciseContent({
   const presetsPromise = getAllPresets().catch(() => []);
   const favoriteQuestionsPromise = getFavoriteQuestions().catch(() => []);
   const awaitedParams = await params;
-  const data = await getExerciseData(awaitedParams.id);
+  const [data, fieldOptions] = await Promise.all([
+    getExerciseData(awaitedParams.id),
+    getPositionFieldOptions().catch(() => ({ allSkills: [] })),
+  ]);
 
   if (!data) return notFound();
 
   const { exercise, position } = data;
+  const skillSuggestions = fieldOptions.allSkills.map((skill) => skill.label);
 
   return (
     <div className="flex flex-col gap-6">
@@ -55,6 +60,7 @@ async function EditExerciseContent({
         position={position}
         presetsPromise={presetsPromise}
         favoriteQuestionsPromise={favoriteQuestionsPromise}
+        skillSuggestions={skillSuggestions}
         languageOptions={
           <Suspense key="languages" fallback={<SelectOptionsSkeleton />}>
             <ProgrammingLanguageSelectItems />

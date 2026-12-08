@@ -50,6 +50,7 @@ const baseSession = (
     id: "att-1",
     token: "tok-1",
     status: "completed",
+    codebaseStartedAt: null,
     answers: { "q-1": "1", "q-2": "0" },
     questions: [
       {

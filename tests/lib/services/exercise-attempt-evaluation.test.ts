@@ -120,6 +120,47 @@ describe("evaluateExerciseAttemptAnswer", () => {
     );
   });
 
+  it("refuses AI evaluation for a codebase question", async () => {
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(
+      exerciseAttemptRow({
+        answers: { cb1: "anything" },
+        exercise: {
+          title: "Esercizio tecnico",
+          exerciseQuestions: [
+            {
+              order: 0,
+              question: {
+                id: "cb1",
+                type: "codebase",
+                question: "Starter repo",
+                keywords: ["TypeScript"],
+                explanation: null,
+                options: [],
+                correctAnswer: null,
+                sampleAnswer: null,
+                codeSnippet: null,
+                sampleSolution: null,
+                language: null,
+                repositoryUrl: "https://github.com/org/repo.git",
+                archiveUrl: null,
+                archiveName: null,
+                archiveSize: null,
+                timeLimit: 45,
+                isFavorite: false,
+              },
+            },
+          ],
+        },
+      }),
+    );
+
+    await expect(
+      evaluateExerciseAttemptAnswer("ass-1", "cb1"),
+    ).rejects.toThrow(
+      "Le domande di tipo Codebase si valutano manualmente nei riscontri",
+    );
+  });
+
   it("scores the answer with the deterministic evaluator", async () => {
     generateStructured.mockResolvedValue({
       evaluation: "Buona",

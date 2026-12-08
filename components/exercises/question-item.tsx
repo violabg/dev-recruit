@@ -2,6 +2,7 @@
 import { useAction } from "@/hooks/use-action";
 import {
   BehavioralScenarioForm,
+  CodebaseForm,
   CodeSnippetForm,
   MultipleChoiceForm,
   OpenQuestionForm,
@@ -44,6 +45,7 @@ type QuestionItemProps = {
   aiLoading: boolean;
   hasQuestionChanges: boolean;
   languageOptions?: React.ReactNode;
+  skillSuggestions?: string[];
 };
 
 export const QuestionItem = ({
@@ -58,6 +60,7 @@ export const QuestionItem = ({
   aiLoading,
   hasQuestionChanges,
   languageOptions,
+  skillSuggestions,
 }: QuestionItemProps) => {
   // Track local optimistic update state for favorite toggle
   // null means use the field value, boolean means we have a pending/optimistic update
@@ -126,6 +129,11 @@ export const QuestionItem = ({
             <Badge variant="secondary" className="font-normal text-xs">
               {getQuestionTypeLabel(field.type)}
             </Badge>
+            {field.type === "codebase" && (
+              <Badge variant="outline" className="font-normal text-xs">
+                Fase 2 · al termine
+              </Badge>
+            )}
 
           </div>
           <div className="flex items-center gap-1">
@@ -160,23 +168,25 @@ export const QuestionItem = ({
               </TooltipContent>
             </Tooltip>
 
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="w-8 h-8"
-                    onClick={() => onRegenerate(actualIndex)}
-                    disabled={aiLoading}
-                  />
-                }
-              >
-                <Sparkles className="size-4 text-primary" />
-              </TooltipTrigger>
-              <TooltipContent>Rigenera domanda con AI</TooltipContent>
-            </Tooltip>
+            {field.type !== "codebase" && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="w-8 h-8"
+                      onClick={() => onRegenerate(actualIndex)}
+                      disabled={aiLoading}
+                    />
+                  }
+                >
+                  <Sparkles className="size-4 text-primary" />
+                </TooltipTrigger>
+                <TooltipContent>Rigenera domanda con AI</TooltipContent>
+              </Tooltip>
+            )}
 
             {exerciseId && hasDbId ? (
               <DeleteWithConfirm
@@ -258,8 +268,16 @@ export const QuestionItem = ({
               <InputField
                 control={form.control}
                 name={`questions.${actualIndex}.question`}
-                label="Testo della domanda"
-                placeholder="Inserisci il testo della domanda"
+                label={
+                  field.type === "codebase"
+                    ? "Titolo / consegna breve"
+                    : "Testo della domanda"
+                }
+                placeholder={
+                  field.type === "codebase"
+                    ? "es. Refactoring del servizio ordini in TypeScript"
+                    : "Inserisci il testo della domanda"
+                }
                 required
                 maxLength={500}
                 className="bg-background"
@@ -281,6 +299,12 @@ export const QuestionItem = ({
                   index={actualIndex}
                   field={field as CodeSnippetQuestion}
                   languageOptions={languageOptions}
+                />
+              )}
+              {field.type === "codebase" && (
+                <CodebaseForm
+                  index={actualIndex}
+                  skillSuggestions={skillSuggestions}
                 />
               )}
             </div>

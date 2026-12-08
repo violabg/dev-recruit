@@ -6,13 +6,15 @@
  * The validateResumeFile function is fully tested as it has no env dependency.
  */
 
-import { validateResumeFile } from "@/lib/services/r2-storage";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
 import {
   extractKeyFromResumeUrl,
+  hasZipMagicBytes,
+  MAX_CODEBASE_ARCHIVE_BYTES,
   resumePublicUrl,
+  validateCodebaseArchiveFile,
+  validateResumeFile,
 } from "@/lib/services/r2-storage";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock AWS SDK
 vi.mock("@aws-sdk/client-s3", () => ({
@@ -236,6 +238,50 @@ describe("r2-storage", () => {
       expect(extractKeyFromResumeUrl("resumes/verifica-marco.pdf")).toBe(
         "resumes/verifica-marco.pdf",
       );
+    });
+  });
+
+  describe("validateCodebaseArchiveFile and hasZipMagicBytes", () => {
+    it("accepts a valid ZIP file within 25MB", () => {
+      const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]);
+      const file = new File([zipBytes], "starter.zip", {
+        type: "application/zip",
+      });
+      expect(validateCodebaseArchiveFile(file)).toEqual({ valid: true });
+      expect(hasZipMagicBytes(zipBytes)).toBe(true);
+    });
+
+    it("rejects empty, oversized, or non-zip files", () => {
+      const empty = new File([], "empty.zip", { type: "application/zip" });
+      expect(validateCodebaseArchiveFile(empty).valid).toBe(false);
+
+      const nonZip = new File(["hello"], "code.tar.gz", {
+        type: "application/gzip",
+      });
+      expect(validateCodebaseArchiveFile(nonZip).valid).toBe(false);
+
+      const badMime = new File(["hello"], "fake.zip", { type: "text/html" });
+      expect(validateCodebaseArchiveFile(badMime).valid).toBe(false);
+
+      const oversized = {
+        name: "huge.zip",
+        type: "application/zip",
+        size: MAX_CODEBASE_ARCHIVE_BYTES + 1,
+      } as File;
+      expect(validateCodebaseArchiveFile(oversized).valid).toBe(false);
+    });
+
+    it("detects valid vs invalid ZIP magic bytes", () => {
+      expect(hasZipMagicBytes(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).toBe(
+        true,
+      );
+      expect(hasZipMagicBytes(new Uint8Array([0x50, 0x4b, 0x05, 0x06]))).toBe(
+        true,
+      );
+      expect(hasZipMagicBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46]))).toBe(
+        false,
+      );
+      expect(hasZipMagicBytes(new Uint8Array([0x50, 0x4b]))).toBe(false);
     });
   });
 

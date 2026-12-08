@@ -110,14 +110,16 @@ type PerQuestionResults = Record<
   Pick<QuestionEvaluation, "score" | "strengths" | "weaknesses">
 >;
 
-/** Ids of the questions of the exercise attempt that have an answer */
+/** Ids of the AI-evaluable questions of the exercise attempt that have an answer */
 function answeredQuestionIds(
   questions: SavedQuestion[],
   answers: StoredAnswers,
 ): Set<string> {
   return new Set(
     questions
-      .filter((q) => answerToText(q, answers[q.dbId]) !== null)
+      .filter(
+        (q) => q.type !== "codebase" && answerToText(q, answers[q.dbId]) !== null,
+      )
       .map((q) => q.dbId),
   );
 }
@@ -151,6 +153,12 @@ export async function evaluateExerciseAttemptAnswer(
   const question = questions.find((q) => q.dbId === questionId);
   if (!question) {
     throw new UserError("Domanda non trovata in questo esercizio");
+  }
+
+  if (question.type === "codebase") {
+    throw new UserError(
+      "Le domande di tipo Codebase si valutano manualmente nei riscontri",
+    );
   }
 
   const answer = answerToText(question, answers[questionId]);
@@ -193,7 +201,8 @@ export async function completeExerciseAttemptEvaluation(params: {
     throw new UserError("Esiste già una valutazione per questo esercizio");
   }
 
-  const answeredIds = answeredQuestionIds(questions, answers);
+  const evaluableQuestions = questions.filter((q) => q.type !== "codebase");
+  const answeredIds = answeredQuestionIds(evaluableQuestions, answers);
 
   const evaluated = Object.entries(questionEvaluations);
   if (evaluated.length === 0) {
@@ -212,7 +221,7 @@ export async function completeExerciseAttemptEvaluation(params: {
     system: OVERALL_EVALUATION_SYSTEM_PROMPT,
     prompt: buildOverallEvaluationPrompt({
       answeredCount: answeredIds.size,
-      totalCount: questions.length,
+      totalCount: evaluableQuestions.length,
       percentageScore: exerciseScore,
       evaluations: results,
     }),

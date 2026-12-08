@@ -27,6 +27,7 @@ import {
 } from "@/lib/data/sessions";
 import { getUserOptions } from "@/lib/data/users";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
+import { formatArchiveSize, isSafeHttpUrl } from "@/lib/utils/codebase-url";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
@@ -226,14 +227,76 @@ async function SessionContent({ params }: Props) {
                 <section className="flex flex-col gap-1.5">
                   <h3 className="font-semibold">Esercizio</h3>
                   {session.exercise ? (
-                    <p>
-                      {session.exercise.title} · {session.exercise.questionCount}{" "}
-                      domande
-                      {session.exercise.timeLimit
-                        ? ` · ${session.exercise.timeLimit} minuti`
-                        : ""}
-                      . Si apre durante la call.
-                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      <p>
+                        {session.exercise.title}
+                        {session.exercise.regularQuestionCount > 0
+                          ? ` · ${session.exercise.regularQuestionCount} domande`
+                          : ""}
+                        {session.exercise.timeLimit &&
+                        session.exercise.regularQuestionCount > 0
+                          ? ` · ${session.exercise.timeLimit} minuti`
+                          : ""}
+                        {session.exercise.codebase
+                          ? ` · Codebase (${
+                              session.exercise.codebase.archiveUrl
+                                ? "ZIP"
+                                : "Git"
+                            }${
+                              session.exercise.codebase.timeLimit
+                                ? `, ${session.exercise.codebase.timeLimit} min`
+                                : ""
+                            })`
+                          : ""}
+                        . Si apre durante la call.
+                      </p>
+                      {session.exercise.codebase && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-medium">
+                            {session.exercise.codebase.title}
+                          </span>
+                          {session.exercise.codebase.repositoryUrl &&
+                            (isSafeHttpUrl(
+                              session.exercise.codebase.repositoryUrl,
+                            ) ? (
+                              <a
+                                href={session.exercise.codebase.repositoryUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary hover:underline break-all"
+                              >
+                                {session.exercise.codebase.repositoryUrl}
+                              </a>
+                            ) : (
+                              <code className="font-mono break-all">
+                                {session.exercise.codebase.repositoryUrl}
+                              </code>
+                            ))}
+                          {session.exercise.codebase.archiveUrl &&
+                            isSafeHttpUrl(
+                              session.exercise.codebase.archiveUrl,
+                            ) && (
+                              <a
+                                href={session.exercise.codebase.archiveUrl}
+                                download={
+                                  session.exercise.codebase.archiveName || true
+                                }
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary hover:underline"
+                              >
+                                Scarica{" "}
+                                {session.exercise.codebase.archiveName || "ZIP"}
+                                {formatArchiveSize(
+                                  session.exercise.codebase.archiveSize,
+                                )
+                                  ? ` (${formatArchiveSize(session.exercise.codebase.archiveSize)})`
+                                  : ""}
+                              </a>
+                            )}
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <p className="text-muted-foreground">
                       Nessun esercizio in questa fase.

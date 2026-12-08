@@ -23,7 +23,7 @@ export function AiSection() {
           ],
           [
             "Esercizio",
-            "Le domande dell'esercizio, con i preset",
+            "Le domande dell'esercizio, con i preset (escluso il tipo manuale Codebase)",
             "Rivede, modifica, salva",
           ],
           [
@@ -38,7 +38,7 @@ export function AiSection() {
           ],
           [
             "Svolgimento dell'esercizio",
-            "Valutazione delle risposte aperte e di codice",
+            "Valutazione delle risposte aperte e di codice (la fase Codebase è sempre manuale)",
             "La corregge a mano e scrive l'esito nei riscontri",
           ],
           [

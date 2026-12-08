@@ -23,9 +23,22 @@ import {
 import { openSessionExerciseAction, startSessionAction } from "@/lib/actions/sessions";
 import { saveSessionFeedbackDraftAction } from "@/lib/actions/session-feedback";
 import type { SessionLiveView } from "@/lib/data/sessions";
-import { resolveMultipleChoiceAnswer } from "@/lib/utils/question-utils";
+import { formatArchiveSize, isSafeHttpUrl } from "@/lib/utils/codebase-url";
+import {
+  resolveMultipleChoiceAnswer,
+  splitExerciseQuestions,
+} from "@/lib/utils/question-utils";
 import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
-import { Copy, Loader2, Play } from "lucide-react";
+import {
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  FileArchive,
+  GitBranch,
+  Loader2,
+  Play,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -320,95 +333,205 @@ export function SessionLiveMode({
         <p className="text-sm text-success">Riscontri inviati.</p>
       )}
 
-      {session.exerciseAttempt && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display font-semibold text-heading">
-              Risposte del candidato
-            </h2>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.refresh()}
-            >
-              Aggiorna risposte
-            </Button>
-          </div>
+      {session.exerciseAttempt && (() => {
+        const { regularQuestions, codebaseQuestion } = splitExerciseQuestions(
+          session.exerciseAttempt.questions,
+        );
 
-          <ul className="flex flex-col gap-3">
-            {session.exerciseAttempt.questions.map((question) => {
-              const answer = (session.exerciseAttempt!.answers as Record<string, unknown>)?.[
-                question.dbId
-              ];
-              const isMultiple = question.type === "multiple_choice";
-              const resolved = isMultiple
-                ? resolveMultipleChoiceAnswer(question, answer)
-                : null;
-              const correct = resolved?.isCorrect ?? null;
-              const answerText =
-                answer == null
-                  ? "—"
-                  : resolved
-                    ? resolved.optionText
-                    : typeof answer === "object" && answer && "code" in answer
-                      ? String((answer as { code: unknown }).code)
-                      : String(answer);
+        return (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display font-semibold text-heading">
+                Risposte del candidato
+              </h2>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => router.refresh()}
+              >
+                Aggiorna risposte
+              </Button>
+            </div>
 
-              return (
-                <li key={question.dbId} className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
-                  <span className="font-medium">{question.question}</span>
-                  <span className="text-muted-foreground">
-                    Risposta: {answerText}
-                  </span>
-                  {correct !== null && (
-                    <span className={correct ? "text-success" : "text-destructive"}>
-                      {correct ? "Corretta" : "Errata"}
-                    </span>
-                  )}
-                  {!isMultiple && answer != null && (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => evaluate(question.dbId)}
-                        disabled={isPending}
-                      >
-                        Valuta con AI
-                      </Button>
-                      {scores[question.dbId] !== undefined && (
-                        <span className="font-medium">
-                          {scores[question.dbId]}/10
+            {regularQuestions.length > 0 && (
+              <ul className="flex flex-col gap-3">
+                {regularQuestions.map((question) => {
+                  const answer = (
+                    session.exerciseAttempt!.answers as Record<string, unknown>
+                  )?.[question.dbId];
+                  const isMultiple = question.type === "multiple_choice";
+                  const resolved = isMultiple
+                    ? resolveMultipleChoiceAnswer(question, answer)
+                    : null;
+                  const correct = resolved?.isCorrect ?? null;
+                  const answerText =
+                    answer == null
+                      ? "—"
+                      : resolved
+                        ? resolved.optionText
+                        : typeof answer === "object" && answer && "code" in answer
+                          ? String((answer as { code: unknown }).code)
+                          : String(answer);
+
+                  return (
+                    <li
+                      key={question.dbId}
+                      className="flex flex-col gap-1 rounded-lg border p-3 text-sm"
+                    >
+                      <span className="font-medium">{question.question}</span>
+                      <span className="text-muted-foreground">
+                        Risposta: {answerText}
+                      </span>
+                      {correct !== null && (
+                        <span
+                          className={
+                            correct ? "text-success" : "text-destructive"
+                          }
+                        >
+                          {correct ? "Corretta" : "Errata"}
                         </span>
                       )}
+                      {!isMultiple && answer != null && (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => evaluate(question.dbId)}
+                            disabled={isPending}
+                          >
+                            Valuta con AI
+                          </Button>
+                          {scores[question.dbId] !== undefined && (
+                            <span className="font-medium">
+                              {scores[question.dbId]}/10
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {codebaseQuestion && (
+              <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">
+                    Fase pratica (Codebase): {codebaseQuestion.question}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {codebaseQuestion.timeLimit ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="size-3.5" />
+                        {codebaseQuestion.timeLimit} min
+                      </span>
+                    ) : null}
+                    <span>
+                      {session.exerciseAttempt.codebaseStartedAt
+                        ? "Avviata dal candidato"
+                        : "Non ancora avviata"}
+                    </span>
+                  </div>
+                </div>
+
+                {codebaseQuestion.repositoryUrl && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <GitBranch className="size-4 text-primary shrink-0" />
+                    <code className="font-mono text-xs break-all">
+                      git clone {codebaseQuestion.repositoryUrl}
+                    </code>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(
+                          `git clone ${codebaseQuestion.repositoryUrl}`,
+                        );
+                        toast.success("Comando git clone copiato");
+                      }}
+                    >
+                      <Copy className="size-3.5" />
+                      Copia
+                    </Button>
+                    {isSafeHttpUrl(codebaseQuestion.repositoryUrl) && (
+                      <a
+                        href={codebaseQuestion.repositoryUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({
+                          variant: "outline",
+                          size: "sm",
+                        })}
+                      >
+                        <ExternalLink className="size-3.5" />
+                        Apri
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {codebaseQuestion.archiveUrl &&
+                  isSafeHttpUrl(codebaseQuestion.archiveUrl) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <FileArchive className="size-4 text-primary shrink-0" />
+                      <span>
+                        {codebaseQuestion.archiveName || "Archivio ZIP"}
+                        {formatArchiveSize(codebaseQuestion.archiveSize)
+                          ? ` (${formatArchiveSize(codebaseQuestion.archiveSize)})`
+                          : ""}
+                      </span>
+                      <a
+                        href={codebaseQuestion.archiveUrl}
+                        download={codebaseQuestion.archiveName || true}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({
+                          variant: "outline",
+                          size: "sm",
+                        })}
+                      >
+                        <Download className="size-3.5" />
+                        Scarica ZIP
+                      </a>
                     </div>
                   )}
-                </li>
-              );
-            })}
-          </ul>
 
-          {session.exerciseAttempt.evaluation ? (
-            <div className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
-              <span className="font-medium">
-                Valutazione complessiva: {session.exerciseAttempt.evaluation.exerciseScore ?? "—"}/100
-              </span>
-              {session.exerciseAttempt.evaluation.evaluation && (
-                <p className="whitespace-pre-wrap">
-                  {session.exerciseAttempt.evaluation.evaluation}
+                <p className="text-muted-foreground text-xs">
+                  Valutazione manuale: registra l&apos;esito nei riscontri.
                 </p>
-              )}
-            </div>
-          ) : (
-            Object.keys(scores).length > 0 && (
-              <Button type="button" variant="outline" onClick={completeEvaluation}>
-                Completa la valutazione
-              </Button>
-            )
-          )}
-        </section>
-      )}
+              </div>
+            )}
+
+            {session.exerciseAttempt.evaluation ? (
+              <div className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
+                <span className="font-medium">
+                  Valutazione complessiva:{" "}
+                  {session.exerciseAttempt.evaluation.exerciseScore ?? "—"}/100
+                </span>
+                {session.exerciseAttempt.evaluation.evaluation && (
+                  <p className="whitespace-pre-wrap">
+                    {session.exerciseAttempt.evaluation.evaluation}
+                  </p>
+                )}
+              </div>
+            ) : (
+              Object.keys(scores).length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={completeEvaluation}
+                >
+                  Completa la valutazione
+                </Button>
+              )
+            )}
+          </section>
+        );
+      })()}
 
       {session.otherFeedbacks.length > 0 && (
         <section className="flex flex-col gap-2">

@@ -133,7 +133,13 @@ export function PosizioneSection() {
                 già un esercizio&quot;). <strong>Rimuovi dalla fase</strong>{" "}
                 toglie l&apos;esercizio dalla fase senza eliminarlo: la fase
                 resta senza e può riceverne un altro, mentre l&apos;esercizio
-                resta nella libreria con le sue prove già svolte.
+                resta nella libreria con le sue prove già svolte. Oltre alle
+                domande standard (scelta multipla, aperta, snippet di codice,
+                scenario comportamentale), un esercizio può includere al massimo
+                una domanda manuale di tipo <strong>Codebase</strong> con URL
+                Git o archivio ZIP (fino a 25 MB), istruzioni, tag tecnologici
+                per il riuso dalle <strong>Domande Preferite</strong> e un
+                tempo limite indipendente.
               </>
             ),
           },

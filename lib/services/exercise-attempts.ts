@@ -25,21 +25,90 @@ async function closeAttempt(id: string) {
   });
 }
 
-/** Starts a pending attempt; an attempt already started keeps its time. */
+/**
+ * Starts a pending attempt; an attempt already started keeps its time.
+ * For a codebase-only exercise (0 regular questions), also starts the Phase 2
+ * codebase timer in the same write.
+ */
 export async function startExerciseAttempt(token: string) {
   const attempt = await assertTokenLive(prisma, token);
   if (attempt.status !== "pending") {
     return {
       exerciseAttemptId: null,
       startedAt: attempt.startedAt ?? new Date(),
+      codebaseStartedAt: attempt.codebaseStartedAt ?? null,
     };
   }
+
+  const exercise = await prisma.exercise.findUnique({
+    where: { id: attempt.exerciseId },
+    select: {
+      exerciseQuestions: { select: { question: { select: { type: true } } } },
+    },
+  });
+  const types =
+    exercise?.exerciseQuestions.map((link) => link.question.type) ?? [];
+  const hasRegularQuestions = types.some((type) => type !== "codebase");
+  const hasCodebaseQuestion = types.includes("codebase");
+  const isCodebaseOnly = !hasRegularQuestions && hasCodebaseQuestion;
+
   const startedAt = new Date();
+  const codebaseStartedAt = isCodebaseOnly ? startedAt : null;
+
   await prisma.exerciseAttempt.update({
     where: { id: attempt.id },
-    data: { status: "in_progress", startedAt },
+    data: {
+      status: "in_progress",
+      startedAt,
+      ...(codebaseStartedAt ? { codebaseStartedAt } : {}),
+    },
   });
-  return { exerciseAttemptId: attempt.id, startedAt };
+  return { exerciseAttemptId: attempt.id, startedAt, codebaseStartedAt };
+}
+
+/**
+ * Starts the independent Phase 2 (codebase) timer. Idempotent: once started,
+ * the original `codebaseStartedAt` timestamp is kept across refreshes.
+ */
+export async function startCodebaseStep(token: string): Promise<{
+  exerciseAttemptId: string | null;
+  codebaseStartedAt: Date;
+}> {
+  const attempt = await assertTokenLive(prisma, token);
+
+  const exercise = await prisma.exercise.findUnique({
+    where: { id: attempt.exerciseId },
+    select: {
+      exerciseQuestions: { select: { question: { select: { type: true } } } },
+    },
+  });
+  const hasCodebase =
+    exercise?.exerciseQuestions.some(
+      (link) => link.question.type === "codebase",
+    ) ?? false;
+  if (!hasCodebase) {
+    throw new UserError("Questo esercizio non prevede una fase Codebase");
+  }
+
+  if (attempt.codebaseStartedAt) {
+    return {
+      exerciseAttemptId: null,
+      codebaseStartedAt: attempt.codebaseStartedAt,
+    };
+  }
+
+  const codebaseStartedAt = new Date();
+  await prisma.exerciseAttempt.update({
+    where: { id: attempt.id },
+    data: {
+      codebaseStartedAt,
+      ...(attempt.status === "pending"
+        ? { status: "in_progress", startedAt: codebaseStartedAt }
+        : {}),
+    },
+  });
+
+  return { exerciseAttemptId: attempt.id, codebaseStartedAt };
 }
 
 /** The attempt ran out of time while answering: it was closed. */
@@ -63,10 +132,22 @@ export async function submitExerciseAnswer(
 
   const exercise = await prisma.exercise.findUnique({
     where: { id: attempt.exerciseId },
-    select: { exerciseQuestions: { select: { questionId: true } } },
+    select: {
+      exerciseQuestions: {
+        select: { questionId: true, question: { select: { type: true } } },
+      },
+    },
   });
-  if (!exercise?.exerciseQuestions.some((l) => l.questionId === questionId)) {
+  const link = exercise?.exerciseQuestions.find(
+    (l) => l.questionId === questionId,
+  );
+  if (!link) {
     throw new UserError("Domanda non valida per questo esercizio");
+  }
+  if (link.question.type === "codebase") {
+    throw new UserError(
+      "Le domande di tipo Codebase non prevedono una risposta nel browser",
+    );
   }
 
   const timing = {

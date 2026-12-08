@@ -51,6 +51,8 @@ async function ExerciseAttemptContent({
           string | { code: string } | null
         > | null,
         startedAt: exerciseAttemptData.startedAt?.toISOString() ?? null,
+        codebaseStartedAt:
+          exerciseAttemptData.codebaseStartedAt?.toISOString() ?? null,
       }}
       exercise={{
         title: exerciseAttemptData.exercise.title,

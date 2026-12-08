@@ -29,6 +29,7 @@ import { ChevronDown, ChevronUp, Heart, Plus } from "lucide-react";
 
 type QuestionsHeaderProps = {
   fieldsLength: number;
+  hasCodebase: boolean;
   questionTypeFilter: QuestionTypeFilter;
   setQuestionTypeFilter: (filter: QuestionTypeFilter) => void;
   expandAllQuestions: () => void;
@@ -39,6 +40,7 @@ type QuestionsHeaderProps = {
 
 export const QuestionsHeader = ({
   fieldsLength,
+  hasCodebase,
   questionTypeFilter,
   setQuestionTypeFilter,
   expandAllQuestions,
@@ -103,19 +105,34 @@ export const QuestionsHeader = ({
 
           <div className="flex flex-wrap gap-2 ml-auto">
             {questionTypes.map((type) => {
-              return type.value !== "all" ? (
+              if (type.value === "all") return null;
+              const disabled = type.value === "codebase" && hasCodebase;
+              const button = (
                 <Button
                   key={type.value}
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={disabled}
                   onClick={() => onAddQuestion(type.value as QuestionType)}
                   className="gap-2"
                 >
                   <Plus className="mr-1 size-4 text-primary" />
                   {getQuestionTypeLabel(type.value as QuestionType)}
                 </Button>
-              ) : null;
+              );
+
+              if (disabled) {
+                return (
+                  <Tooltip key={type.value}>
+                    <TooltipTrigger render={<span>{button}</span>} />
+                    <TooltipContent>
+                      Un esercizio può contenere al massimo una domanda Codebase
+                    </TooltipContent>
+                  </Tooltip>
+                );
+              }
+              return button;
             })}
             {onOpenFavorites && (
               <Tooltip>

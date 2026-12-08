@@ -45,6 +45,7 @@ export type PhaseExerciseSectionProps = {
   favoriteQuestionsPromise: Promise<QuestionWithMetadata[]>;
   exercisesPromise: Promise<ExerciseCopyOption[]>;
   languageOptions?: React.ReactNode;
+  skillSuggestions?: string[];
 };
 
 /**
@@ -60,6 +61,7 @@ export function PhaseExerciseSection({
   favoriteQuestionsPromise,
   exercisesPromise,
   languageOptions,
+  skillSuggestions,
 }: PhaseExerciseSectionProps) {
   const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
@@ -154,6 +156,7 @@ export function PhaseExerciseSection({
               router.refresh();
             }}
             languageOptions={languageOptions}
+            skillSuggestions={skillSuggestions}
             presetsPromise={presetsPromise}
             favoriteQuestionsPromise={favoriteQuestionsPromise}
           />

@@ -47,6 +47,7 @@ export const questionTypes = [
   { value: "open_question", label: "Domanda aperta" },
   { value: "code_snippet", label: "Snippet di codice" },
   { value: "behavioral_scenario", label: "Scenario comportamentale" },
+  { value: "codebase", label: "Codebase" },
 ] as const;
 
 export const getQuestionTypeLabel = (type: string) => {
@@ -59,6 +60,8 @@ export const getQuestionTypeLabel = (type: string) => {
       return "Codice";
     case "behavioral_scenario":
       return "Scenario";
+    case "codebase":
+      return "Codebase";
     default:
       return type;
   }

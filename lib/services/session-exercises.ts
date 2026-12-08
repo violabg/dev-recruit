@@ -118,6 +118,7 @@ export async function assertTokenLive(
   exerciseId: string;
   status: string;
   startedAt: Date | null;
+  codebaseStartedAt: Date | null;
   answers: Prisma.JsonValue;
   timeLimit: number | null;
 }> {
@@ -129,6 +130,7 @@ export async function assertTokenLive(
         exerciseId: true,
         status: true,
         startedAt: true,
+        codebaseStartedAt: true,
         answers: true,
         phaseSession: { select: { status: true } },
         exercise: { select: { timeLimit: true } },
@@ -149,6 +151,7 @@ export async function assertTokenLive(
     exerciseId: exerciseAttempt.exerciseId,
     status: exerciseAttempt.status,
     startedAt: exerciseAttempt.startedAt,
+    codebaseStartedAt: exerciseAttempt.codebaseStartedAt,
     answers: exerciseAttempt.answers ?? null,
     timeLimit: exerciseAttempt.exercise.timeLimit,
   };

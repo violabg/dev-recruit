@@ -12,6 +12,7 @@ export type ExerciseAttemptByTokenResult = {
   id: string;
   status: ExerciseAttemptStatus;
   startedAt: Date | null;
+  codebaseStartedAt: Date | null;
   answers: Prisma.JsonValue;
   sessionLive: boolean;
   exercise: {
@@ -31,6 +32,7 @@ export const getExerciseAttemptByToken = async (
       id: true,
       status: true,
       startedAt: true,
+      codebaseStartedAt: true,
       answers: true,
       phaseSession: { select: { status: true } },
       candidate: { select: { firstName: true } },
@@ -53,6 +55,7 @@ export const getExerciseAttemptByToken = async (
     id: exerciseAttempt.id,
     status: exerciseAttempt.status,
     startedAt: exerciseAttempt.startedAt,
+    codebaseStartedAt: exerciseAttempt.codebaseStartedAt ?? null,
     answers: exerciseAttempt.answers ?? null,
     sessionLive: exerciseAttempt.phaseSession.status === "in_progress",
     exercise: {

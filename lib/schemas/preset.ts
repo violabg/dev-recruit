@@ -45,7 +45,7 @@ export const presetSchema = z.object({
   label: z.string().min(1, "L'etichetta è obbligatoria").max(100),
   description: z.string().max(500).optional().nullable(),
   icon: z.string().min(1, "Il nome dell'icona è obbligatorio"),
-  questionType: baseSchemas.questionType,
+  questionType: baseSchemas.aiQuestionType,
   instructions: optionalTrimmedString(1000),
   focusAreas: optionalStringArray,
   distractorComplexity: optionalEnum(distractorComplexitySchema),

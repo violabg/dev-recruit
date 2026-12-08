@@ -47,6 +47,7 @@ import {
   adminUpdateExercise,
   adminUpdateSession,
 } from "@/lib/services/admin-corrections";
+import { deleteUnreferencedCodebaseArchives } from "@/lib/services/codebase-archive";
 import { storageLogger } from "@/lib/services/logger";
 import { deleteResumeFromR2 } from "@/lib/services/r2-storage";
 import type { ActionResult } from "@/lib/utils/action-result";
@@ -306,9 +307,13 @@ export async function adminDeleteQuestionAction(
     await requireAdmin();
     const questionId = baseSchemas.id.parse(id);
 
-    const { exerciseIds } = await prisma.$transaction((tx) =>
+    const { exerciseIds, archiveUrl } = await prisma.$transaction((tx) =>
       adminDeleteQuestion(tx, questionId),
     );
+
+    if (archiveUrl) {
+      await deleteUnreferencedCodebaseArchives([archiveUrl]);
+    }
 
     invalidateQuestionCache({ questionId });
     for (const exerciseId of exerciseIds) {

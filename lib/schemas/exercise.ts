@@ -84,7 +84,13 @@ export const exerciseEditorSchema = z.object({
   timeLimit: baseSchemas.timeLimit,
   questions: z
     .array(questionSchemas.flexible)
-    .min(1, "Almeno una domanda è obbligatoria"),
+    .min(1, "Almeno una domanda è obbligatoria")
+    .refine(
+      (questions) => questions.filter((q) => q.type === "codebase").length <= 1,
+      {
+        message: "Un esercizio può contenere al massimo una domanda Codebase",
+      },
+    ),
 });
 
 // Input of upsertExerciseAction: with exerciseId it updates, without it creates. The

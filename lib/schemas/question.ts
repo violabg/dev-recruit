@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  isSafeHttpUrl,
+  isValidRepositoryUrl,
+} from "../utils/codebase-url";
 import { baseSchemas } from "./base";
 
 // ====================
@@ -43,12 +47,22 @@ const codeSnippetQuestionSchema = baseQuestionSchema.extend({
   language: z.string().min(1, "Il linguaggio di programmazione è obbligatorio"),
 });
 
+const codebaseQuestionSchema = baseQuestionSchema.extend({
+  type: z.literal("codebase"),
+  repositoryUrl: z.string().optional(),
+  archiveUrl: z.string().optional(),
+  archiveName: z.string().optional(),
+  archiveSize: z.number().int().positive().optional(),
+  timeLimit: baseSchemas.codebaseTimeLimit,
+});
+
 // Question type schemas for automatic type inference
 const questionTypeSchemas = [
   multipleChoiceQuestionSchema,
   openQuestionSchema,
   codeSnippetQuestionSchema,
   behavioralScenarioQuestionSchema,
+  codebaseQuestionSchema,
 ] as const;
 
 // Discriminated union for type safety
@@ -72,6 +86,11 @@ export const questionSchemas = {
       language: z.string().optional(),
       codeSnippet: z.string().optional(),
       sampleSolution: z.string().optional(),
+      repositoryUrl: z.string().optional(),
+      archiveUrl: z.string().optional(),
+      archiveName: z.string().optional(),
+      archiveSize: z.coerce.number<number>().int().positive().optional(),
+      timeLimit: baseSchemas.codebaseTimeLimit,
       isFavorite: z.boolean().optional(),
     })
     .superRefine((data, ctx) => {
@@ -112,6 +131,49 @@ export const questionSchemas = {
           });
         }
       }
+
+      if (data.type === "codebase") {
+        const repo = data.repositoryUrl?.trim() ?? "";
+        const archive = data.archiveUrl?.trim() ?? "";
+        const hasRepo = repo.length > 0;
+        const hasArchive = archive.length > 0;
+
+        if (!hasRepo && !hasArchive) {
+          ctx.issues.push({
+            code: "custom",
+            path: ["repositoryUrl"],
+            error:
+              "Inserisci l'URL del repository Git oppure carica un archivio ZIP",
+            input: "",
+          });
+        } else if (hasRepo && hasArchive) {
+          ctx.issues.push({
+            code: "custom",
+            path: ["repositoryUrl"],
+            error: "Scegli una sola sorgente: URL Git oppure archivio ZIP",
+            input: repo,
+          });
+        }
+
+        if (hasRepo && !isValidRepositoryUrl(repo)) {
+          ctx.issues.push({
+            code: "custom",
+            path: ["repositoryUrl"],
+            error:
+              "URL del repository non valido (usa https://, http:// oppure git@...)",
+            input: repo,
+          });
+        }
+
+        if (hasArchive && !isSafeHttpUrl(archive)) {
+          ctx.issues.push({
+            code: "custom",
+            path: ["archiveUrl"],
+            error: "URL dell'archivio ZIP non valido",
+            input: archive,
+          });
+        }
+      }
     }),
 
   // Individual schemas for targeted validation
@@ -119,6 +181,7 @@ export const questionSchemas = {
   openQuestion: openQuestionSchema,
   codeSnippet: codeSnippetQuestionSchema,
   behavioralScenario: behavioralScenarioQuestionSchema,
+  codebase: codebaseQuestionSchema,
 
   // Base schema for common fields
   base: baseQuestionSchema,
@@ -132,6 +195,7 @@ export type MultipleChoiceQuestion = z.infer<
 >;
 export type OpenQuestion = z.infer<typeof openQuestionSchema>;
 export type CodeSnippetQuestion = z.infer<typeof codeSnippetQuestionSchema>;
+export type CodebaseQuestion = z.infer<typeof codebaseQuestionSchema>;
 
 // SavedQuestion is a FlexibleQuestion with required dbId (for questions loaded from DB)
 export type SavedQuestion = FlexibleQuestion & { dbId: string };
@@ -148,6 +212,10 @@ export const isOpenQuestion = (
 export const isCodeSnippetQuestion = (
   q: Question | FlexibleQuestion,
 ): q is CodeSnippetQuestion => q.type === "code_snippet";
+
+export const isCodebaseQuestion = (
+  q: Question | FlexibleQuestion,
+): q is CodebaseQuestion => q.type === "codebase";
 
 // Question conversion utilities
 export const convertToStrictQuestion = (

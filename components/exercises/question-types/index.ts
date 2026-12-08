@@ -1,5 +1,6 @@
 export { BehavioralScenarioForm } from "./behavioral-scenario-form";
 export { CodeSnippetForm } from "./code-snippet-form";
+export { CodebaseForm } from "./codebase-form";
 export { MultipleChoiceForm } from "./multiple-choice-form";
 export { OpenQuestionForm } from "./open-question-form";
 

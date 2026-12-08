@@ -640,16 +640,17 @@ model Exercise {
 
 // The live test of one session
 model ExerciseAttempt {
-  id             String                @id @default(cuid())
-  phaseSessionId String                @unique
-  candidateId    String
-  exerciseId     String
-  status         ExerciseAttemptStatus @default(pending)
-  startedAt      DateTime?
-  completedAt    DateTime?
-  answers        Json?
-  token          String                @unique
-  createdAt      DateTime              @default(now())
+  id                String                @id @default(cuid())
+  phaseSessionId    String                @unique
+  candidateId       String
+  exerciseId        String
+  status            ExerciseAttemptStatus @default(pending)
+  startedAt         DateTime?
+  codebaseStartedAt DateTime?
+  completedAt       DateTime?
+  answers           Json?
+  token             String                @unique
+  createdAt         DateTime              @default(now())
 
   phaseSession PhaseSession @relation(fields: [phaseSessionId], references: [id], onDelete: Cascade)
   candidate    Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
@@ -686,6 +687,13 @@ model Question {
   sampleSolution String?
   language       String?
 
+  // Codebase fields (Git repository URL or uploaded ZIP archive)
+  repositoryUrl String?
+  archiveUrl    String?
+  archiveName   String?
+  archiveSize   Int?
+  timeLimit     Int?
+
   // Favorites feature
   isFavorite Boolean @default(false)
 
@@ -720,6 +728,7 @@ enum QuestionType {
   open_question
   code_snippet
   behavioral_scenario
+  codebase
 }
 
 // AI-generated evaluations for exercise attempts (exercise-based) and candidates (resume-based)

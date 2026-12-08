@@ -97,7 +97,7 @@ Position status (`Position.status`): `draft` Bozza · `open` Aperta · `closed` 
 
 Decision outcome (`DECISION_OUTCOME_VALUES`): `hired` Assunto · `engaged` Ingaggiato · `rejected` Scartato.
 
-Question type (`QuestionType`): `multiple_choice` Scelta multipla · `open_question` Domanda aperta · `code_snippet` Snippet di codice · `behavioral_scenario` Scenario comportamentale.
+Question type (`QuestionType`): `multiple_choice` Scelta multipla · `open_question` Domanda aperta · `code_snippet` Snippet di codice · `behavioral_scenario` Scenario comportamentale · `codebase` Codebase (manuale, al massimo una per esercizio, con URL Git o archivio ZIP e timer indipendente; sempre mostrata come fase pratica finale, esclusa da AI e preset).
 
 Difficulty (1–5): Molto Facile · Facile · Medio · Difficile · Molto Difficile.
 

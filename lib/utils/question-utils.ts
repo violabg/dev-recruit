@@ -18,6 +18,11 @@ type ExerciseQuestionWithQuestion = {
     codeSnippet: string | null;
     sampleSolution: string | null;
     language: string | null;
+    repositoryUrl?: string | null;
+    archiveUrl?: string | null;
+    archiveName?: string | null;
+    archiveSize?: number | null;
+    timeLimit?: number | null;
     isFavorite: boolean;
   };
 };
@@ -42,6 +47,11 @@ export function mapExerciseQuestionsToFlexible(
     codeSnippet: qq.question.codeSnippet || undefined,
     sampleSolution: qq.question.sampleSolution || undefined,
     language: qq.question.language || undefined,
+    repositoryUrl: qq.question.repositoryUrl || undefined,
+    archiveUrl: qq.question.archiveUrl || undefined,
+    archiveName: qq.question.archiveName || undefined,
+    archiveSize: qq.question.archiveSize ?? undefined,
+    timeLimit: qq.question.timeLimit ?? undefined,
     isFavorite: qq.question.isFavorite,
   }));
 }
@@ -55,6 +65,9 @@ export function prepareQuestionForCreate(
   question: FlexibleQuestion,
   userId: string
 ) {
+  const repositoryUrl = question.repositoryUrl?.trim() || null;
+  const archiveUrl = question.archiveUrl?.trim() || null;
+
   return {
     type: question.type,
     question: question.question,
@@ -66,6 +79,11 @@ export function prepareQuestionForCreate(
     codeSnippet: question.codeSnippet,
     sampleSolution: question.sampleSolution,
     language: question.language,
+    repositoryUrl,
+    archiveUrl,
+    archiveName: archiveUrl ? (question.archiveName?.trim() || null) : null,
+    archiveSize: archiveUrl ? (question.archiveSize ?? null) : null,
+    timeLimit: question.type === "codebase" ? (question.timeLimit ?? null) : null,
     isFavorite: question.isFavorite ?? false,
     createdBy: userId,
   };
@@ -77,6 +95,9 @@ export function prepareQuestionForCreate(
  * Does NOT include createdBy as that should not change on update
  */
 export function prepareQuestionForUpdate(question: FlexibleQuestion) {
+  const repositoryUrl = question.repositoryUrl?.trim() || null;
+  const archiveUrl = question.archiveUrl?.trim() || null;
+
   return {
     type: question.type,
     question: question.question,
@@ -88,8 +109,43 @@ export function prepareQuestionForUpdate(question: FlexibleQuestion) {
     codeSnippet: question.codeSnippet,
     sampleSolution: question.sampleSolution,
     language: question.language,
+    repositoryUrl,
+    archiveUrl,
+    archiveName: archiveUrl ? (question.archiveName?.trim() || null) : null,
+    archiveSize: archiveUrl ? (question.archiveSize ?? null) : null,
+    timeLimit: question.type === "codebase" ? (question.timeLimit ?? null) : null,
     // isFavorite is not updated here - it's managed separately
   };
+}
+
+/**
+ * Splits an exercise's questions into Phase 1 (in-browser questions) and
+ * Phase 2 (the optional codebase step shown at the end).
+ */
+export function splitExerciseQuestions<T extends Pick<FlexibleQuestion, "type">>(
+  questions: readonly T[],
+): { regularQuestions: T[]; codebaseQuestion: T | null } {
+  const regularQuestions: T[] = [];
+  let codebaseQuestion: T | null = null;
+
+  for (const question of questions) {
+    if (question.type === "codebase" && codebaseQuestion === null) {
+      codebaseQuestion = question;
+    } else if (question.type !== "codebase") {
+      regularQuestions.push(question);
+    }
+  }
+
+  return { regularQuestions, codebaseQuestion };
+}
+
+/** Orders non-codebase questions first (preserving order) and codebase last. */
+export function orderCodebaseQuestionsLast<
+  T extends Pick<FlexibleQuestion, "type">,
+>(questions: readonly T[]): T[] {
+  const regular = questions.filter((q) => q.type !== "codebase");
+  const codebase = questions.filter((q) => q.type === "codebase");
+  return [...regular, ...codebase];
 }
 
 export type ResolvedMultipleChoiceAnswer = {

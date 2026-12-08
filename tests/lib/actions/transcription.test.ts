@@ -38,6 +38,7 @@ const liveExerciseAttempt = {
   exerciseId: "exercise-1",
   status: "in_progress",
   startedAt: new Date(),
+  codebaseStartedAt: null,
   answers: {},
   timeLimit: 30,
 };

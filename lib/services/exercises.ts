@@ -10,6 +10,7 @@
 import prisma from "@/lib/prisma";
 import { saveExerciseSchema, type SaveExerciseInput } from "@/lib/schemas";
 import { assertActorEnabled, type Actor } from "./actor";
+import { deleteUnreferencedCodebaseArchives } from "./codebase-archive";
 import { ExerciseErrorCode, ExerciseSystemError } from "./error-handler";
 import { syncExerciseQuestions } from "./exercise-questions";
 import { findOrThrow } from "./find-or-throw";
@@ -43,13 +44,20 @@ export async function saveExercise(
       "Esercizio non trovato o accesso negato.",
     );
 
-    await prisma.$transaction(async (tx) => {
+    const { candidateArchiveUrls } = await prisma.$transaction(async (tx) => {
       await tx.exercise.update({
         where: { id: exerciseId },
         data: { title, timeLimit },
       });
-      await syncExerciseQuestions(tx, exerciseId, parsed.data.questions, actor.userId);
+      return syncExerciseQuestions(
+        tx,
+        exerciseId,
+        parsed.data.questions,
+        actor.userId,
+      );
     });
+
+    await deleteUnreferencedCodebaseArchives(candidateArchiveUrls);
 
     return { exerciseId, positionId: exercise.positionId, created: false };
   }

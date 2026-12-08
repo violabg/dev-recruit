@@ -7,6 +7,7 @@ import {
   closeExpiredExerciseAttempt,
   completeExerciseAttempt,
   ExerciseAttemptClosedError,
+  startCodebaseStep,
   startExerciseAttempt,
   submitExerciseAnswer,
 } from "../services/exercise-attempts";
@@ -20,9 +21,22 @@ import { runAction } from "./run-action";
 
 export async function startExerciseAttemptAction(token: string) {
   return runAction("startExerciseAttemptAction", async () => {
-    const { exerciseAttemptId, startedAt } = await startExerciseAttempt(token);
+    const { exerciseAttemptId, startedAt, codebaseStartedAt } =
+      await startExerciseAttempt(token);
     if (exerciseAttemptId) invalidateExerciseAttemptCache({ exerciseAttemptId });
-    return { startedAt: startedAt.toISOString() };
+    return {
+      startedAt: startedAt.toISOString(),
+      codebaseStartedAt: codebaseStartedAt?.toISOString() ?? null,
+    };
+  });
+}
+
+export async function startCodebaseStepAction(token: string) {
+  return runAction("startCodebaseStepAction", async () => {
+    const { exerciseAttemptId, codebaseStartedAt } =
+      await startCodebaseStep(token);
+    if (exerciseAttemptId) invalidateExerciseAttemptCache({ exerciseAttemptId });
+    return { codebaseStartedAt: codebaseStartedAt.toISOString() };
   });
 }
 

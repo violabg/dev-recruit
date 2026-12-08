@@ -119,13 +119,36 @@ export const useEditExerciseForm = ({
           ...base,
           sampleAnswer: "Risposta di esempio da fornire",
         };
+      case "codebase":
+        return {
+          ...base,
+          repositoryUrl: "",
+          archiveUrl: undefined,
+          archiveName: undefined,
+          archiveSize: undefined,
+          timeLimit: null,
+        };
       default:
         return base;
     }
   };
 
   const addBlankQuestion = (type: QuestionType) => {
-    prepend(createEmptyQuestion(type));
+    if (
+      type === "codebase" &&
+      form.getValues("questions").some((q) => q.type === "codebase")
+    ) {
+      toast.error(
+        "Un esercizio può contenere al massimo una domanda Codebase",
+      );
+      return;
+    }
+    const created = createEmptyQuestion(type);
+    if (type === "codebase") {
+      append(created);
+    } else {
+      prepend(created);
+    }
   };
 
   const save = (data: EditExerciseFormData) =>
@@ -191,6 +214,11 @@ export const useEditExerciseForm = ({
         codeSnippet: q.codeSnippet || "",
         sampleSolution: q.sampleSolution || "",
         sampleAnswer: q.sampleAnswer || "",
+        repositoryUrl: q.repositoryUrl || "",
+        archiveUrl: q.archiveUrl || "",
+        archiveName: q.archiveName || "",
+        archiveSize: q.archiveSize ?? null,
+        timeLimit: q.timeLimit ?? null,
         keywords: q.keywords || [],
       });
 

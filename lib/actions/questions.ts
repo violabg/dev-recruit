@@ -5,6 +5,7 @@ import {
   removeQuestionFromExercise,
   toggleQuestionFavorite,
 } from "../services/questions";
+import { uploadCodebaseArchiveToR2 } from "../services/r2-storage";
 import {
   invalidateExerciseCache,
   invalidateQuestionCache,
@@ -47,5 +48,17 @@ export async function deleteQuestionFromExerciseAction(
     }
     invalidateExerciseCache({ exerciseId: input.exerciseId });
     return result;
+  });
+}
+
+/** Upload a validated ZIP codebase archive to R2 for a codebase question. */
+export async function uploadCodebaseArchiveAction(formData: FormData) {
+  return runAction("uploadCodebaseArchiveAction", async () => {
+    await requireUser();
+    const file = formData.get("file");
+    if (!(file instanceof File)) {
+      throw new UserError("Seleziona un archivio ZIP da caricare");
+    }
+    return uploadCodebaseArchiveToR2(file);
   });
 }

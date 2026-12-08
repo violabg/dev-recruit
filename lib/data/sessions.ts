@@ -159,6 +159,16 @@ export type SessionPreparationView = {
     title: string;
     timeLimit: number | null;
     questionCount: number;
+    regularQuestionCount: number;
+    codebase: {
+      title: string;
+      repositoryUrl: string | null;
+      archiveUrl: string | null;
+      archiveName: string | null;
+      archiveSize: number | null;
+      timeLimit: number | null;
+      keywords: string[];
+    } | null;
   } | null;
   interviewers: { userId: string; name: string }[];
 };
@@ -205,6 +215,23 @@ async function readSessionPreparation(
                   title: true,
                   timeLimit: true,
                   _count: { select: { exerciseQuestions: true } },
+                  exerciseQuestions: {
+                    orderBy: { order: "asc" },
+                    select: {
+                      question: {
+                        select: {
+                          type: true,
+                          question: true,
+                          repositoryUrl: true,
+                          archiveUrl: true,
+                          archiveName: true,
+                          archiveSize: true,
+                          timeLimit: true,
+                          keywords: true,
+                        },
+                      },
+                    },
+                  },
                 },
               },
             },
@@ -240,6 +267,17 @@ async function readSessionPreparation(
   const phase = session.applicationPhase.positionPhase;
   const exercise = phase.exercises[0] ?? null;
   const items = phase.preparation?.items ?? [];
+  const exerciseQuestionRows = exercise?.exerciseQuestions ?? [];
+  const codebaseRow =
+    exerciseQuestionRows.find((row) => row.question.type === "codebase")
+      ?.question ?? null;
+  const totalQuestionCount =
+    exercise?._count?.exerciseQuestions ?? exerciseQuestionRows.length;
+  const regularQuestionCount =
+    exerciseQuestionRows.length > 0
+      ? exerciseQuestionRows.filter((row) => row.question.type !== "codebase")
+          .length
+      : totalQuestionCount;
 
   return {
     id: session.id,
@@ -278,7 +316,19 @@ async function readSessionPreparation(
           exerciseId: exercise.id,
           title: exercise.title,
           timeLimit: exercise.timeLimit,
-          questionCount: exercise._count.exerciseQuestions,
+          questionCount: totalQuestionCount,
+          regularQuestionCount,
+          codebase: codebaseRow
+            ? {
+                title: codebaseRow.question,
+                repositoryUrl: codebaseRow.repositoryUrl,
+                archiveUrl: codebaseRow.archiveUrl,
+                archiveName: codebaseRow.archiveName,
+                archiveSize: codebaseRow.archiveSize,
+                timeLimit: codebaseRow.timeLimit,
+                keywords: codebaseRow.keywords,
+              }
+            : null,
         }
       : null,
     interviewers: session.interviewers.map((interviewer) => ({
@@ -329,6 +379,7 @@ export type SessionLiveView = SessionPreparationView & {
     id: string;
     token: string;
     status: string;
+    codebaseStartedAt: Date | null;
     answers: Prisma.JsonValue;
     questions: SavedQuestion[];
     evaluation: {
@@ -388,6 +439,7 @@ export async function getSessionLive(
         id: true,
         token: true,
         status: true,
+        codebaseStartedAt: true,
         answers: true,
         exercise: {
           select: {
@@ -459,6 +511,7 @@ export async function getSessionLive(
           id: exerciseAttemptRow.id,
           token: exerciseAttemptRow.token,
           status: exerciseAttemptRow.status,
+          codebaseStartedAt: exerciseAttemptRow.codebaseStartedAt ?? null,
           answers: exerciseAttemptRow.answers ?? null,
           questions: mapExerciseQuestionsToFlexible(
             exerciseAttemptRow.exercise.exerciseQuestions,

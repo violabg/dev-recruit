@@ -15,6 +15,7 @@ vi.mock("@/lib/utils/cache-utils", () => cache);
 import {
   closeExpiredExerciseAttemptAction,
   completeExerciseAttemptAction,
+  startCodebaseStepAction,
   startExerciseAttemptAction,
   submitAnswerAction,
 } from "@/lib/actions/exercise-attempts";
@@ -26,6 +27,7 @@ const live = {
   exerciseId: "exercise-1",
   status: "pending",
   startedAt: null,
+  codebaseStartedAt: null,
   answers: {},
   timeLimit: null,
 };
@@ -64,8 +66,27 @@ describe("startExerciseAttemptAction", () => {
     expect(result).toEqual({
       success: true,
       startedAt: startedAt.toISOString(),
+      codebaseStartedAt: null,
     });
     expect(prismaMock.exerciseAttempt.update).not.toHaveBeenCalled();
+  });
+
+  it("starts codebaseStartedAt immediately for a codebase-only exercise", async () => {
+    prismaMock.exercise.findUnique.mockResolvedValue({
+      exerciseQuestions: [{ question: { type: "codebase" } }],
+    });
+
+    const result = await startExerciseAttemptAction("token-1");
+
+    expect(result.success).toBe(true);
+    expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
+      where: { id: "ass-1" },
+      data: {
+        status: "in_progress",
+        startedAt: expect.any(Date),
+        codebaseStartedAt: expect.any(Date),
+      },
+    });
   });
 
   it("returns the refusal of an ended session", async () => {
@@ -94,12 +115,31 @@ describe("submitAnswerAction", () => {
   it("refuses answers on a completed exercise attempt", async () => {
     assertTokenLive.mockResolvedValue({ ...live, status: "completed" });
     prismaMock.exercise.findUnique.mockResolvedValue({
-      exerciseQuestions: [{ questionId: "q1" }],
+      exerciseQuestions: [
+        { questionId: "q1", question: { type: "multiple_choice" } },
+      ],
     });
 
     expect(await submitAnswerAction("token-1", "q1", 1)).toEqual({
       success: false,
       error: "L'esercizio è già concluso",
+    });
+  });
+
+  it("refuses answers on a codebase question", async () => {
+    assertTokenLive.mockResolvedValue({
+      ...live,
+      status: "in_progress",
+      startedAt: new Date(),
+    });
+    prismaMock.exercise.findUnique.mockResolvedValue({
+      exerciseQuestions: [{ questionId: "cb-1", question: { type: "codebase" } }],
+    });
+
+    expect(await submitAnswerAction("token-1", "cb-1", "done")).toEqual({
+      success: false,
+      error:
+        "Le domande di tipo Codebase non prevedono una risposta nel browser",
     });
   });
 
@@ -111,7 +151,9 @@ describe("submitAnswerAction", () => {
       timeLimit: 30,
     });
     prismaMock.exercise.findUnique.mockResolvedValue({
-      exerciseQuestions: [{ questionId: "q1" }],
+      exerciseQuestions: [
+        { questionId: "q1", question: { type: "multiple_choice" } },
+      ],
     });
 
     expect(await submitAnswerAction("token-1", "q1", 1)).toEqual({
@@ -132,7 +174,9 @@ describe("submitAnswerAction", () => {
       answers: { q0: 3 },
     });
     prismaMock.exercise.findUnique.mockResolvedValue({
-      exerciseQuestions: [{ questionId: "q1" }],
+      exerciseQuestions: [
+        { questionId: "q1", question: { type: "multiple_choice" } },
+      ],
     });
 
     const result = await submitAnswerAction("token-1", "q1", 1);
@@ -148,6 +192,54 @@ describe("submitAnswerAction", () => {
     const result = await submitAnswerAction("", "q1", 1);
     expect(result.success).toBe(false);
     expect(assertTokenLive).not.toHaveBeenCalled();
+  });
+});
+
+describe("startCodebaseStepAction", () => {
+  it("records codebaseStartedAt on first start and keeps it on repeat", async () => {
+    prismaMock.exercise.findUnique.mockResolvedValue({
+      exerciseQuestions: [{ question: { type: "codebase" } }],
+    });
+
+    const first = await startCodebaseStepAction("token-1");
+    expect(first.success).toBe(true);
+    expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
+      where: { id: "ass-1" },
+      data: {
+        status: "in_progress",
+        startedAt: expect.any(Date),
+        codebaseStartedAt: expect.any(Date),
+      },
+    });
+
+    vi.clearAllMocks();
+    const existing = new Date("2026-12-08T10:30:00.000Z");
+    assertTokenLive.mockResolvedValue({
+      ...live,
+      status: "completed",
+      codebaseStartedAt: existing,
+    });
+    prismaMock.exercise.findUnique.mockResolvedValue({
+      exerciseQuestions: [{ question: { type: "codebase" } }],
+    });
+
+    const second = await startCodebaseStepAction("token-1");
+    expect(second).toEqual({
+      success: true,
+      codebaseStartedAt: existing.toISOString(),
+    });
+    expect(prismaMock.exerciseAttempt.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the exercise has no codebase question", async () => {
+    prismaMock.exercise.findUnique.mockResolvedValue({
+      exerciseQuestions: [{ question: { type: "open_question" } }],
+    });
+
+    expect(await startCodebaseStepAction("token-1")).toEqual({
+      success: false,
+      error: "Questo esercizio non prevede una fase Codebase",
+    });
   });
 });
 

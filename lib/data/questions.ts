@@ -22,6 +22,11 @@ export type QuestionWithMetadata = {
   codeSnippet: string | null;
   sampleSolution: string | null;
   language: string | null;
+  repositoryUrl: string | null;
+  archiveUrl: string | null;
+  archiveName: string | null;
+  archiveSize: number | null;
+  timeLimit: number | null;
   isFavorite: boolean;
   createdBy: string;
   createdAt: Date;
@@ -125,6 +130,11 @@ type QuestionRowForEditor = {
   codeSnippet: string | null;
   sampleSolution: string | null;
   language: string | null;
+  repositoryUrl: string | null;
+  archiveUrl: string | null;
+  archiveName: string | null;
+  archiveSize: number | null;
+  timeLimit: number | null;
   isFavorite: boolean;
 };
 
@@ -145,6 +155,11 @@ function toFlexibleQuestion(row: QuestionRowForEditor): FlexibleQuestion {
     codeSnippet: row.codeSnippet || undefined,
     sampleSolution: row.sampleSolution || undefined,
     language: row.language || undefined,
+    repositoryUrl: row.repositoryUrl || undefined,
+    archiveUrl: row.archiveUrl || undefined,
+    archiveName: row.archiveName || undefined,
+    archiveSize: row.archiveSize ?? undefined,
+    timeLimit: row.timeLimit ?? undefined,
     isFavorite: row.isFavorite,
   };
 }
@@ -180,6 +195,11 @@ export async function getQuestionAdminDetail(
       codeSnippet: true,
       sampleSolution: true,
       language: true,
+      repositoryUrl: true,
+      archiveUrl: true,
+      archiveName: true,
+      archiveSize: true,
+      timeLimit: true,
       isFavorite: true,
       createdAt: true,
       exerciseQuestions: {

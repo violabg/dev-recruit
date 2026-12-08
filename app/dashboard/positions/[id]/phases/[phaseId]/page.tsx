@@ -12,6 +12,7 @@ import { getPhasePreparation } from "@/lib/data/phase-preparations";
 import { getAllPresets } from "@/lib/data/presets";
 import { getPositionById } from "@/lib/data/positions";
 import { getFavoriteQuestions } from "@/lib/data/questions";
+import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getExerciseById, getExercisePickerOptions } from "@/lib/data/exercises";
 import { getSelectableUsers } from "@/lib/data/users";
 import type { ExerciseCopyOption } from "@/components/positions/add-existing-exercises-dialog";
@@ -52,7 +53,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
   const presetsPromise = getAllPresets().catch(() => []);
   const favoriteQuestionsPromise = getFavoriteQuestions().catch(() => []);
 
-  const [preparation, position, users, pickerOptions, phases, user] =
+  const [preparation, position, users, pickerOptions, phases, user, fieldOptions] =
     await Promise.all([
       getPhasePreparation(phaseId),
       getPositionById(id),
@@ -60,6 +61,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
       getExercisePickerOptions(),
       getPositionPhases(id),
       getCurrentUser(),
+      getPositionFieldOptions().catch(() => ({ allSkills: [] })),
     ]);
 
   if (!preparation || preparation.positionId !== id || !position) {
@@ -97,6 +99,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
     presetsPromise,
     favoriteQuestionsPromise,
     exercisesPromise: Promise.resolve(exerciseCopies),
+    skillSuggestions: fieldOptions.allSkills.map((skill) => skill.label),
     languageOptions: (
       <Suspense fallback={<SelectOptionsSkeleton />}>
         <ProgrammingLanguageSelectItems />

@@ -488,10 +488,18 @@ export async function adminDeleteExercise(
 export async function adminDeleteQuestion(
   client: AdminClient,
   id: string
-): Promise<{ questionId: string; exerciseIds: string[] }> {
+): Promise<{
+  questionId: string;
+  exerciseIds: string[];
+  archiveUrl: string | null;
+}> {
   const question = await client.question.findUnique({
     where: { id },
-    select: { id: true, exerciseQuestions: { select: { exerciseId: true } } },
+    select: {
+      id: true,
+      archiveUrl: true,
+      exerciseQuestions: { select: { exerciseId: true } },
+    },
   });
   if (!question) {
     throw new UserError(NOT_FOUND_MESSAGE);
@@ -502,6 +510,7 @@ export async function adminDeleteQuestion(
   return {
     questionId: id,
     exerciseIds: unique(question.exerciseQuestions.map((row) => row.exerciseId)),
+    archiveUrl: question.archiveUrl,
   };
 }
 

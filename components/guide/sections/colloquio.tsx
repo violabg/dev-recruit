@@ -103,7 +103,13 @@ export function ColloquioSection() {
                 trascrizione, e il link vale solo per quella sessione. Le
                 risposte a scelta multipla si correggono da sole; per le risposte
                 aperte e di codice si può chiedere una valutazione AI, che
-                l&apos;intervistatore corregge a mano.{" "}
+                l&apos;intervistatore corregge a mano. Se l&apos;esercizio
+                include una domanda <strong>Codebase</strong> (repository Git o
+                archivio ZIP), viene sempre presentata al termine delle altre
+                domande come seconda fase pratica con un proprio timer
+                indipendente, così il candidato clona o scarica il progetto sul
+                proprio computer; questa fase è esclusa dalla valutazione AI e
+                si valuta a mano nei riscontri.{" "}
                 <strong>Termina la sessione</strong> si trova sia in Durante la
                 call (porta direttamente ai Riscontri) sia nella pagina della
                 sessione e nei Riscontri finché la sessione è in corso. Se il

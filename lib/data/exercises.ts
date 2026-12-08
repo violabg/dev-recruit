@@ -315,6 +315,7 @@ const QUESTION_TYPE_ORDER: QuestionType[] = [
   "open_question",
   "code_snippet",
   "behavioral_scenario",
+  "codebase",
 ];
 
 /**

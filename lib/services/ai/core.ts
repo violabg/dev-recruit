@@ -11,7 +11,7 @@ import {
   FlexibleQuestion,
   Question,
   questionSchemas,
-  type QuestionType,
+  type AiQuestionType,
 } from "../../schemas";
 import { aiLogger } from "../logger";
 import { generateStructured } from "./generate";
@@ -96,7 +96,7 @@ export class AIExerciseService {
       params.includeOpenQuestions && "open_question",
       params.includeCodeSnippets && "code_snippet",
       params.includeBehavioralScenarios && "behavioral_scenario",
-    ].filter((type): type is QuestionType => Boolean(type));
+    ].filter((type): type is AiQuestionType => Boolean(type));
 
     const questions: FlexibleQuestion[] = [];
     const asked = new Set<string>();

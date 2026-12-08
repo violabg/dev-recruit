@@ -8,7 +8,7 @@
  */
 
 import { z } from "zod";
-import type { QuestionType } from "../../schemas";
+import type { AiQuestionType } from "../../schemas";
 
 const keywords = z.array(z.string());
 
@@ -44,12 +44,12 @@ const VARIANTS = {
     keywords,
     explanation: z.string(),
   }),
-} as const satisfies Record<QuestionType, z.ZodObject>;
+} as const satisfies Record<AiQuestionType, z.ZodObject>;
 
-const ALL_TYPES = Object.keys(VARIANTS) as QuestionType[];
+const ALL_TYPES = Object.keys(VARIANTS) as AiQuestionType[];
 
 /** Output shape of one question of the given types */
-export function questionOutputSchema(types: QuestionType[]): z.ZodType {
+export function questionOutputSchema(types: AiQuestionType[]): z.ZodType {
   const selected: z.ZodType[] = (types.length > 0 ? types : ALL_TYPES).map(
     (type) => VARIANTS[type],
   );
@@ -59,7 +59,7 @@ export function questionOutputSchema(types: QuestionType[]): z.ZodType {
 }
 
 /** Output shape of a whole exercise */
-export function exerciseOutputSchema(types: QuestionType[]): z.ZodType {
+export function exerciseOutputSchema(types: AiQuestionType[]): z.ZodType {
   return z.object({
     title: z.string(),
     questions: z.array(questionOutputSchema(types)),

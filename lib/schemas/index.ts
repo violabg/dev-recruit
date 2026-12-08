@@ -80,6 +80,7 @@ export * from "./mcp";
 
 // Re-export any utility types or functions needed across the application
 export type {
+  AiQuestionType,
   ExerciseAttemptStatus,
   QuestionType,
 } from "./base";

@@ -52,6 +52,7 @@ const QUESTION_TYPES: QuestionType[] = [
   "open_question",
   "code_snippet",
   "behavioral_scenario",
+  "codebase",
 ];
 
 const SORT_ITEMS = [

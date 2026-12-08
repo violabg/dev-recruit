@@ -54,6 +54,8 @@ type EditExerciseFormProps = {
   positionPhaseId?: string;
   onSaveSuccess?: (result?: SaveExerciseResult) => void;
   languageOptions?: React.ReactNode;
+  /** Optional tag suggestions (languages, frameworks, tools) for codebase questions */
+  skillSuggestions?: string[];
   /** Un-awaited server promise of presets (see getAllPresets) */
   presetsPromise: Promise<Preset[]>;
   /** Un-awaited server promise of favorite questions (see getFavoriteQuestions) */
@@ -67,6 +69,7 @@ export function EditExerciseForm({
   positionPhaseId,
   onSaveSuccess,
   languageOptions,
+  skillSuggestions,
   presetsPromise,
   favoriteQuestionsPromise,
 }: EditExerciseFormProps) {
@@ -142,14 +145,40 @@ export function EditExerciseForm({
   const [fullExerciseDialogOpen, setFullExerciseDialogOpen] = useState(false);
   const [favoritesDialogOpen, setFavoritesDialogOpen] = useState(false);
 
+  const hasCodebase = fields.some((field) => field.type === "codebase");
+
+  // Merge position skills first, then reference-data suggestions (deduped)
+  const mergedSkillSuggestions = Array.from(
+    new Set([...(position.skills ?? []), ...(skillSuggestions ?? [])]),
+  );
+
   // Handle adding favorite questions
   const handleAddFavoriteQuestions = useCallback(
     (questions: FlexibleQuestion[]) => {
+      let codebasePresent = fields.some((field) => field.type === "codebase");
+      let skippedCodebase = false;
+
       // useFieldArray will generate its own 'id' for tracking
       // The question's 'dbId' is preserved for database linking
       questions.forEach((q) => {
-        prepend(q);
+        if (q.type === "codebase") {
+          if (codebasePresent) {
+            skippedCodebase = true;
+            return;
+          }
+          codebasePresent = true;
+          append(q);
+        } else {
+          prepend(q);
+        }
       });
+
+      if (skippedCodebase) {
+        toast.info(
+          "Un esercizio può contenere al massimo una domanda Codebase: le eccedenti non sono state aggiunte.",
+        );
+      }
+
       // Expand newly added questions
       setExpandedQuestions((prev) => {
         const newSet = new Set(prev);
@@ -162,7 +191,7 @@ export function EditExerciseForm({
         return newSet;
       });
     },
-    [prepend, fields, setExpandedQuestions],
+    [append, prepend, fields, setExpandedQuestions],
   );
 
   // A generated exercise replaces the editor content as UNSAVED changes: the
@@ -248,6 +277,7 @@ export function EditExerciseForm({
                 {/* Questions Management */}
                 <QuestionsHeader
                   fieldsLength={fields.length}
+                  hasCodebase={hasCodebase}
                   questionTypeFilter={questionTypeFilter}
                   setQuestionTypeFilter={setQuestionTypeFilter}
                   expandAllQuestions={expandAllQuestions}
@@ -269,6 +299,7 @@ export function EditExerciseForm({
                   aiLoading={aiLoading}
                   hasQuestionChanges={hasQuestionChanges}
                   languageOptions={languageOptions}
+                  skillSuggestions={mergedSkillSuggestions}
                 />
               </div>
             </div>
@@ -352,6 +383,7 @@ export function EditExerciseForm({
         onOpenChange={setFavoritesDialogOpen}
         onAddQuestions={handleAddFavoriteQuestions}
         favoriteQuestionsPromise={favoriteQuestionsPromise}
+        hasCodebase={hasCodebase}
       />
     </>
   );

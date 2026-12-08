@@ -25,8 +25,8 @@ import {
   getQuestionTypeLabel,
   questionTypes,
 } from "@/lib/utils/exercise-form-utils";
-import { Heart, Search } from "lucide-react";
-import { Suspense, use, useState } from "react";
+import { Clock, FileArchive, GitBranch, Heart, Search } from "lucide-react";
+import { Suspense, use, useMemo, useState } from "react";
 
 type FavoriteQuestionsDialogProps = {
   open: boolean;
@@ -34,6 +34,8 @@ type FavoriteQuestionsDialogProps = {
   onAddQuestions: (questions: FlexibleQuestion[]) => void;
   /** Favorite questions read on the server; resolved with `use()` below */
   favoriteQuestionsPromise: Promise<QuestionWithMetadata[]>;
+  /** Whether the exercise already contains a codebase question */
+  hasCodebase?: boolean;
 };
 
 // Convert database entity to FlexibleQuestion format for the form
@@ -52,6 +54,11 @@ const convertToFlexibleQuestion = (
     codeSnippet: question.codeSnippet ?? undefined,
     sampleSolution: question.sampleSolution ?? undefined,
     language: question.language ?? undefined,
+    repositoryUrl: question.repositoryUrl ?? undefined,
+    archiveUrl: question.archiveUrl ?? undefined,
+    archiveName: question.archiveName ?? undefined,
+    archiveSize: question.archiveSize ?? undefined,
+    timeLimit: question.timeLimit ?? undefined,
     isFavorite: true, // Mark as favorite since it comes from favorites
   };
 };
@@ -61,6 +68,7 @@ export function FavoriteQuestionsDialog({
   onOpenChange,
   onAddQuestions,
   favoriteQuestionsPromise,
+  hasCodebase = false,
 }: FavoriteQuestionsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -88,6 +96,7 @@ export function FavoriteQuestionsDialog({
             favoriteQuestionsPromise={favoriteQuestionsPromise}
             onAddQuestions={onAddQuestions}
             onOpenChange={onOpenChange}
+            hasCodebase={hasCodebase}
           />
         </Suspense>
       </DialogContent>
@@ -99,19 +108,39 @@ type FavoriteQuestionsContentProps = {
   favoriteQuestionsPromise: Promise<QuestionWithMetadata[]>;
   onAddQuestions: (questions: FlexibleQuestion[]) => void;
   onOpenChange: (open: boolean) => void;
+  hasCodebase: boolean;
 };
 
 function FavoriteQuestionsContent({
   favoriteQuestionsPromise,
   onAddQuestions,
   onOpenChange,
+  hasCodebase,
 }: FavoriteQuestionsContentProps) {
   const questions = use(favoriteQuestionsPromise);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string | null>("all");
+  const [tagFilter, setTagFilter] = useState<string | null>("all");
 
-  // Filter questions based on search and type
+  const tagItems = useMemo(() => {
+    const tags = new Map<string, string>();
+    for (const q of questions) {
+      for (const keyword of q.keywords) {
+        const trimmed = keyword.trim();
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase();
+        if (!tags.has(key)) tags.set(key, trimmed);
+      }
+    }
+    const sorted = [...tags.values()].sort((a, b) => a.localeCompare(b, "it"));
+    return [
+      { value: "all", label: "Tutti i tag" },
+      ...sorted.map((tag) => ({ value: tag.toLowerCase(), label: tag })),
+    ];
+  }, [questions]);
+
+  // Filter questions based on search, type, and tag
   const filteredQuestions = questions.filter((q) => {
     const matchesSearch =
       searchQuery === "" ||
@@ -120,24 +149,52 @@ function FavoriteQuestionsContent({
         k.toLowerCase().includes(searchQuery.toLowerCase()),
       );
     const matchesType = typeFilter === "all" || q.type === typeFilter;
-    return matchesSearch && matchesType;
+    const matchesTag =
+      tagFilter === "all" ||
+      !tagFilter ||
+      q.keywords.some((k) => k.trim().toLowerCase() === tagFilter);
+    return matchesSearch && matchesType && matchesTag;
   });
 
-  const toggleQuestion = (id: string) => {
+  const selectedHasCodebase = questions.some(
+    (q) => selectedIds.has(q.id) && q.type === "codebase",
+  );
+
+  const isDisabledQuestion = (q: QuestionWithMetadata) => {
+    if (q.type !== "codebase") return false;
+    if (selectedIds.has(q.id)) return false;
+    return hasCodebase || selectedHasCodebase;
+  };
+
+  const toggleQuestion = (question: QuestionWithMetadata) => {
+    if (isDisabledQuestion(question)) return;
     const newSelected = new Set(selectedIds);
-    if (newSelected.has(id)) {
-      newSelected.delete(id);
+    if (newSelected.has(question.id)) {
+      newSelected.delete(question.id);
     } else {
-      newSelected.add(id);
+      newSelected.add(question.id);
     }
     setSelectedIds(newSelected);
   };
 
+  const selectableFiltered = filteredQuestions.filter(
+    (q) => !hasCodebase || q.type !== "codebase",
+  );
+
   const toggleAll = () => {
-    if (selectedIds.size === filteredQuestions.length) {
+    if (selectedIds.size > 0 && selectedIds.size >= selectableFiltered.length) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(filteredQuestions.map((q) => q.id)));
+      const next = new Set<string>();
+      let addedCodebase = hasCodebase;
+      for (const q of selectableFiltered) {
+        if (q.type === "codebase") {
+          if (addedCodebase) continue;
+          addedCodebase = true;
+        }
+        next.add(q.id);
+      }
+      setSelectedIds(next);
     }
   };
 
@@ -154,11 +211,11 @@ function FavoriteQuestionsContent({
   return (
     <>
       {/* Filters */}
-      <div className="flex gap-2 py-2">
-        <div className="relative flex-1">
+      <div className="flex flex-wrap gap-2 py-2">
+        <div className="relative flex-1 min-w-44">
           <Search className="top-1/2 left-3 absolute size-4 text-muted-foreground -translate-y-1/2 transform" />
           <Input
-            placeholder="Cerca domande..."
+            placeholder="Cerca domande o tag..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -169,7 +226,7 @@ function FavoriteQuestionsContent({
           value={typeFilter}
           onValueChange={setTypeFilter}
         >
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger className="w-[170px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -180,6 +237,24 @@ function FavoriteQuestionsContent({
             ))}
           </SelectContent>
         </Select>
+        {tagItems.length > 1 && (
+          <Select
+            items={tagItems}
+            value={tagFilter}
+            onValueChange={setTagFilter}
+          >
+            <SelectTrigger className="w-[160px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {tagItems.map((tag) => (
+                <SelectItem key={tag.value} value={tag.value}>
+                  {tag.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       {/* Questions List */}
@@ -211,32 +286,69 @@ function FavoriteQuestionsContent({
             </div>
 
             {/* Questions */}
-            {filteredQuestions.map((question) => (
-              <div
-                key={question.id}
-                className="flex items-start gap-3 hover:bg-muted/50 p-3 border rounded-lg transition-colors cursor-pointer"
-                onClick={() => toggleQuestion(question.id)}
-              >
-                <Checkbox
-                  checked={selectedIds.has(question.id)}
-                  onCheckedChange={() => toggleQuestion(question.id)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="inline-flex items-center bg-muted px-2 py-0.5 rounded-full font-medium text-xs">
-                      {getQuestionTypeLabel(question.type)}
-                    </span>
-                    {question.keywords.length > 0 && (
-                      <span className="text-muted-foreground text-xs">
-                        {question.keywords.slice(0, 3).join(", ")}
+            {filteredQuestions.map((question) => {
+              const disabled = isDisabledQuestion(question);
+              return (
+                <div
+                  key={question.id}
+                  className={`flex items-start gap-3 p-3 border rounded-lg transition-colors ${
+                    disabled
+                      ? "opacity-50 cursor-not-allowed"
+                      : "hover:bg-muted/50 cursor-pointer"
+                  }`}
+                  onClick={() => toggleQuestion(question)}
+                >
+                  <Checkbox
+                    checked={selectedIds.has(question.id)}
+                    disabled={disabled}
+                    onCheckedChange={() => toggleQuestion(question)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span className="inline-flex items-center bg-muted px-2 py-0.5 rounded-full font-medium text-xs">
+                        {getQuestionTypeLabel(question.type)}
                       </span>
+                      {question.type === "codebase" && (
+                        <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground text-xs">
+                          {question.archiveUrl ? (
+                            <>
+                              <FileArchive className="size-3" />
+                              ZIP
+                            </>
+                          ) : (
+                            <>
+                              <GitBranch className="size-3" />
+                              Git
+                            </>
+                          )}
+                        </span>
+                      )}
+                      {question.type === "codebase" && question.timeLimit && (
+                        <span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
+                          <Clock className="size-3" />
+                          {question.timeLimit} min
+                        </span>
+                      )}
+                      {question.keywords.slice(0, 4).map((keyword) => (
+                        <span
+                          key={keyword}
+                          className="px-1.5 py-0.5 border rounded text-muted-foreground text-xs"
+                        >
+                          {keyword}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-sm line-clamp-2">{question.question}</p>
+                    {disabled && (
+                      <p className="mt-1 text-muted-foreground text-xs">
+                        È già presente una domanda Codebase nell&apos;esercizio
+                      </p>
                     )}
                   </div>
-                  <p className="text-sm line-clamp-2">{question.question}</p>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </>
         )}
       </div>

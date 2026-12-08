@@ -65,6 +65,14 @@ export const baseSchemas = {
     .max(120, "Il tempo limite massimo è 120 minuti")
     .nullable(),
 
+  codebaseTimeLimit: z.coerce
+    .number<number>()
+    .int()
+    .min(10, "Il tempo limite minimo è 10 minuti")
+    .max(240, "Il tempo limite massimo è 240 minuti")
+    .nullable()
+    .optional(),
+
   score: z
     .number()
     .min(0, "Il punteggio non può essere negativo")
@@ -85,8 +93,21 @@ export const baseSchemas = {
   stringArray: z.array(z.string()),
 
   // Enum schemas
-  questionType: z.enum(
+  aiQuestionType: z.enum(
     ["multiple_choice", "open_question", "code_snippet", "behavioral_scenario"],
+    {
+      error: () => "Tipo di domanda non valido",
+    },
+  ),
+
+  questionType: z.enum(
+    [
+      "multiple_choice",
+      "open_question",
+      "code_snippet",
+      "behavioral_scenario",
+      "codebase",
+    ],
     {
       error: () => "Tipo di domanda non valido",
     },
@@ -146,5 +167,6 @@ export const formTransformers = {
 } as const;
 
 // Type exports for the base schemas
+export type AiQuestionType = z.infer<typeof baseSchemas.aiQuestionType>;
 export type QuestionType = z.infer<typeof baseSchemas.questionType>;
 export type ExerciseAttemptStatus = z.infer<typeof baseSchemas.exerciseAttemptStatus>;

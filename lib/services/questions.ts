@@ -8,6 +8,7 @@
  */
 
 import prisma from "@/lib/prisma";
+import { deleteUnreferencedCodebaseArchives } from "./codebase-archive";
 import { findOrThrow } from "./find-or-throw";
 
 const NOT_FOUND_MESSAGE = "Domanda non trovata";
@@ -16,7 +17,7 @@ const findQuestion = (id: string) =>
   findOrThrow(
     prisma.question.findUnique({
       where: { id },
-      select: { id: true, isFavorite: true },
+      select: { id: true, isFavorite: true, archiveUrl: true },
     }),
     NOT_FOUND_MESSAGE,
   );
@@ -50,6 +51,9 @@ export async function removeQuestionFromExercise(
   if (canDelete) {
     // The cascade removes this exercise's link as well
     await prisma.question.delete({ where: { id: questionId } });
+    if (question.archiveUrl) {
+      await deleteUnreferencedCodebaseArchives([question.archiveUrl]);
+    }
   } else {
     await prisma.exerciseQuestion.deleteMany({
       where: { exerciseId, questionId },

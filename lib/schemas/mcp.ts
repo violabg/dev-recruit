@@ -147,7 +147,8 @@ export const exerciseDraftInputSchema = exerciseEditorSchema.extend({
       "- multiple_choice: question, options (almeno 4, ognuna di almeno 3 caratteri), correctAnswer (indice da 0 a 3), explanation facoltativa;",
       "- open_question: question, sampleAnswer, keywords facoltative;",
       "- code_snippet: question, codeSnippet, sampleSolution, language;",
-      "- behavioral_scenario: question, sampleAnswer.",
+      "- behavioral_scenario: question, sampleAnswer;",
+      "- codebase (manuale, al massimo uno per esercizio, mostrato al candidato al termine delle altre domande): question, repositoryUrl (https://, http:// o git@...), explanation facoltativa, keywords facoltative, timeLimit facoltativo (10-240 minuti).",
     ].join("\n"),
   ),
 });
