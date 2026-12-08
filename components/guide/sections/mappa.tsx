@@ -36,7 +36,7 @@ export function MappaSection() {
             [
               <strong key="4">Agenda</strong>,
               "Le sessioni in calendario",
-              'Sessioni pianificate e in corso per giorno; il responsabile le vede tutte e può filtrare con "Solo i miei"',
+              'Sessioni pianificate e in corso per giorno; il responsabile le vede tutte, può filtrare con "Solo i miei" e in alto trova Da pianificare, le candidature delle sue posizioni ferme a una fase senza sessione. L\'intervistatore vede solo le sessioni in cui è indicato',
             ],
             [
               <strong key="5">Esercizi</strong>,

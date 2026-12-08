@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -15,33 +16,89 @@ import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import { formatTime, formatWeekday } from "@/lib/utils/dates";
 import { dayKey } from "@/lib/utils/session-calendar";
 import { CalendarDays } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
+
+/**
+ * Why the agenda is empty for the viewer: an interviewer waits to be added
+ * to a session; a responsabile schedules from the application (with phases
+ * waiting listed above, or none); "Solo i miei" may hide the others' sessions.
+ */
+export type AgendaEmptyKind =
+  | "interviewer"
+  | "owner"
+  | "owner-to-schedule"
+  | "mine-filtered";
+
+const EMPTY_COPY: Record<
+  AgendaEmptyKind,
+  { title: string; description: string; link?: { href: Route; label: string } }
+> = {
+  interviewer: {
+    title: "Nessuna sessione con te",
+    description:
+      "Le sessioni le pianifica il responsabile della posizione e ti indica come intervistatore: da quel momento le trovi qui e in Le mie azioni.",
+    link: { href: routes.home(), label: "Le mie azioni" },
+  },
+  owner: {
+    title: "Nessuna sessione pianificata",
+    description:
+      "Nessuna candidatura delle tue posizioni aspetta una sessione. Quando una fase è pronta, apri la candidatura dalla posizione e usa Pianifica sessione.",
+    link: { href: routes.positions(), label: "Vai alle posizioni" },
+  },
+  "owner-to-schedule": {
+    title: "Nessuna sessione pianificata",
+    description:
+      "Le candidature in Da pianificare aspettano una sessione: scegline una e pianificala.",
+  },
+  "mine-filtered": {
+    title: "Nessuna sessione tua",
+    description:
+      'Non sei responsabile né intervistatore di nessuna sessione in agenda. Togli "Solo i miei" per vederle tutte.',
+  },
+};
+
+function AgendaEmpty({ empty }: { empty: AgendaEmptyKind }) {
+  const copy = EMPTY_COPY[empty];
+  return (
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CalendarDays />
+        </EmptyMedia>
+        <EmptyTitle>{copy.title}</EmptyTitle>
+        <EmptyDescription>{copy.description}</EmptyDescription>
+      </EmptyHeader>
+      {copy.link && (
+        <EmptyContent>
+          <Link
+            href={copy.link.href}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {copy.link.label}
+          </Link>
+        </EmptyContent>
+      )}
+    </Empty>
+  );
+}
 
 /** Agenda of the sessions scheduled and in progress, grouped by day. */
 export function AgendaList({
   sessions,
   now,
   viewerId,
+  empty = "owner",
 }: {
   sessions: AgendaSession[];
   now: Date;
   /** The viewer, shown as "tu" */
   viewerId: string;
+  /** Which empty state explains the next step to the viewer */
+  empty?: AgendaEmptyKind;
 }) {
   if (sessions.length === 0) {
-    return (
-      <Empty className="border h-[240px]">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <CalendarDays />
-          </EmptyMedia>
-          <EmptyTitle>Nessuna sessione pianificata</EmptyTitle>
-          <EmptyDescription>
-            Le sessioni si pianificano dalla pagina della candidatura.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
+    return <AgendaEmpty empty={empty} />;
   }
 
   const today = dayKey(now);
