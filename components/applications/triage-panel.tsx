@@ -28,6 +28,7 @@ export function TriagePanel({
   resumeHref,
   doNotContact,
   doNotContactNote,
+  ownerName,
 }: {
   applicationId: string;
   positionId: string;
@@ -44,6 +45,8 @@ export function TriagePanel({
   resumeHref: string | null;
   doNotContact: boolean;
   doNotContactNote: string | null;
+  /** The responsible, or null when the viewer is the responsible */
+  ownerName: string | null;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -155,6 +158,11 @@ export function TriagePanel({
         />
       )}
 
+      {ownerName ? (
+        <p className="text-muted-foreground text-sm">
+          Il triage lo decide {ownerName}, responsabile della posizione.
+        </p>
+      ) : (
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -178,6 +186,7 @@ export function TriagePanel({
           trigger={<Button type="button" variant="outline">Scarta</Button>}
         />
       </div>
+      )}
     </div>
   );
 }

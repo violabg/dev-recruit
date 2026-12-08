@@ -159,6 +159,8 @@ export function CandidaturaSection() {
           oppure <strong>Scarta</strong>, che chiede un motivo da un elenco più
           una nota facoltativa. Se il candidato ha il flag{" "}
           <strong>Non ricontattare</strong>, il triage lo segnala con un avviso.
+          Chi non è il responsabile non vede i pulsanti ma la riga{" "}
+          <strong>Il triage lo decide …, responsabile della posizione</strong>.
         </GuideText>
       </GuideSubsection>
 
@@ -182,6 +184,14 @@ export function CandidaturaSection() {
             decisione finale e il pulsante Stop non c&apos;è.
           </li>
         </GuideList>
+        <GuideText>
+          Una fase decisa mostra l&apos;esito con chi l&apos;ha deciso e quando
+          (per esempio <strong>Avanti · Anna Conti · 8 dic 2026</strong>). Chi
+          non è il responsabile non vede Avanti e Stop ma la riga{" "}
+          <strong>Avanti o stop li decide …, responsabile della posizione</strong>.
+          Tra gli intervistatori, chi guarda la pagina compare come
+          &quot;tu&quot;.
+        </GuideText>
       </GuideSubsection>
 
       <GuideSubsection id="informazioni-pratiche" title="Informazioni pratiche">

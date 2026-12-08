@@ -66,6 +66,7 @@ describe("getFilteredCandidates", () => {
       title: true,
       experienceLevel: true,
       status: true,
+      owner: { select: { id: true, name: true } },
     });
     expect(include.applications.include.phases.select).toEqual({
       positionPhaseId: true,

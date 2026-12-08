@@ -16,6 +16,7 @@ export type CandidateWithRelations = Prisma.CandidateGetPayload<{
             title: true;
             experienceLevel: true;
             status: true;
+            owner: { select: { id: true; name: true } };
           };
         };
         phases: {
@@ -47,6 +48,7 @@ const CANDIDATE_INCLUDE = {
           title: true,
           experienceLevel: true,
           status: true,
+          owner: { select: { id: true, name: true } },
         },
       },
       phases: {

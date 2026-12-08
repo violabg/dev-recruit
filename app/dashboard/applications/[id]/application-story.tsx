@@ -1,5 +1,6 @@
 import { PhaseStopBody } from "@/components/applications/phase-stop-body";
 import { TriagePanel } from "@/components/applications/triage-panel";
+import { getViewerId } from "@/lib/auth-server";
 import { getApplicationDetail } from "@/lib/data/applications";
 import { getActiveReasons } from "@/lib/data/reasons";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
@@ -24,13 +25,18 @@ type Props = {
 export async function ApplicationStory({ params, searchParams }: Props) {
   const { id } = await params;
   await connection();
-  const [{ tab }, detail, reasons] = await Promise.all([
+  const [{ tab }, detail, reasons, viewerId] = await Promise.all([
     searchParams,
     getApplicationDetail(id),
     getActiveReasons(),
+    getViewerId(),
   ]);
 
   if (!detail) return null;
+
+  // Only the responsible decides: anyone else sees who does
+  const ownerName =
+    detail.position.ownerId === viewerId ? null : detail.position.ownerName;
 
   const stops = buildApplicationStory(detail, new Date());
   const open = new Set(resolveOpenStops(tab, stops));
@@ -71,6 +77,7 @@ export async function ApplicationStory({ params, searchParams }: Props) {
                 }
                 doNotContact={detail.candidate.doNotContact}
                 doNotContactNote={detail.candidate.doNotContactNote}
+                ownerName={ownerName}
               />
             )}
 
@@ -81,6 +88,8 @@ export async function ApplicationStory({ params, searchParams }: Props) {
                 phase={phase}
                 current={stop.state === "current"}
                 reasons={reasons}
+                viewerId={viewerId}
+                ownerName={ownerName}
               />
             )}
 

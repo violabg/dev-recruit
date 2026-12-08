@@ -1,3 +1,4 @@
+import { peopleNames, personName } from "@/components/people/person-label";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import { SessionActions } from "@/components/sessions/session-actions";
 import { SessionQuestionsEditor } from "@/components/sessions/session-questions-editor";
@@ -115,7 +116,17 @@ async function SessionContent({ params }: Props) {
                   )}
                 </dd>
                 <dt className="text-muted-foreground">Intervistatori</dt>
-                <dd>{session.interviewers.map((i) => i.name).join(", ")}</dd>
+                <dd>
+                  {peopleNames(
+                    session.interviewers.map((i) => ({
+                      id: i.userId,
+                      name: i.name,
+                    })),
+                    user?.id ?? "",
+                  )}
+                </dd>
+                <dt className="text-muted-foreground">Responsabile</dt>
+                <dd>{personName(session.position.owner, user?.id ?? "")}</dd>
               </dl>
             </CardContent>
           </Card>

@@ -32,6 +32,7 @@ const activePhase = {
   reasonId: null,
   note: null,
   decidedAt: null,
+  decidedByName: null,
   sessions: [session("sess-1", "scheduled")],
   isPrepared: true,
 };

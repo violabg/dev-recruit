@@ -345,7 +345,11 @@ describe("getAgendaSessions", () => {
           positionPhase: { name: "Tecnico" },
           application: {
             candidate: { firstName: "Elena", lastName: "Ricci" },
-            position: { title: "Backend", ownerId: "user-owner" },
+            position: {
+              title: "Backend",
+              ownerId: "user-owner",
+              owner: { name: "Anna Conti" },
+            },
           },
         },
       },
@@ -375,6 +379,7 @@ describe("getAgendaSessions", () => {
         positionTitle: "Backend",
         phaseName: "Tecnico",
         ownerId: "user-owner",
+        ownerName: "Anna Conti",
         interviewers: [{ userId: "user-1", name: "Marco Rossi" }],
       },
     ]);

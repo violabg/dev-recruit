@@ -61,7 +61,11 @@ async function AgendaBody({
   return (
     <>
       {user?.actor !== "interviewer" && <MineToggle />}
-      <AgendaList sessions={sessions} now={new Date()} />
+      <AgendaList
+        sessions={sessions}
+        now={new Date()}
+        viewerId={user?.id ?? ""}
+      />
     </>
   );
 }

@@ -4,6 +4,9 @@ import { getCandidateWithDetails } from "@/lib/data/candidates";
 import { formatDate } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { connection } from "next/server";
+import { personName } from "@/components/people/person-label";
+import { getViewerId } from "@/lib/auth-server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -12,7 +15,12 @@ type Props = {
 /** The candidate's applications, most recent activity first. */
 export async function CandidateApplicationsContent({ params }: Props) {
   const { id } = await params;
-  const candidate = await getCandidateWithDetails(id);
+  // The viewer is a request value: "tu" when the viewer is the responsible
+  await connection();
+  const [candidate, viewerId] = await Promise.all([
+    getCandidateWithDetails(id),
+    getViewerId(),
+  ]);
 
   if (!candidate) {
     return null;
@@ -49,6 +57,8 @@ export async function CandidateApplicationsContent({ params }: Props) {
                         {application.position.title}
                       </p>
                       <p className="text-muted-foreground text-sm">
+                        Responsabile:{" "}
+                        {personName(application.position.owner, viewerId)} ·{" "}
                         {currentPhase
                           ? `Fase: ${currentPhase.positionPhase.name} · `
                           : ""}

@@ -54,7 +54,9 @@ export function ColloquioSection() {
                 può riprogrammare con <strong>Riprogramma la sessione</strong>.
                 L&apos;app <strong>non invia email</strong>: mostra un riepilogo
                 copiabile e un file .ics da condividere. Le sessioni compaiono
-                in Agenda e in Le mie azioni degli intervistatori.
+                in Agenda e in Le mie azioni degli intervistatori. La pagina
+                della sessione e l&apos;Agenda mostrano gli intervistatori e il
+                responsabile della posizione, con &quot;tu&quot; dove sei tu.
               </>
             ),
           },

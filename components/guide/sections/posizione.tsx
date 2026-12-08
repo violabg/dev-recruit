@@ -28,6 +28,9 @@ export function PosizioneSection() {
         ogni fase e il numero di candidature che ci sono; sotto, tre tab:{" "}
         <strong>Candidati</strong>, <strong>Percorso</strong> e{" "}
         <strong>Dettagli</strong>. Una posizione nuova si apre sul tab Percorso.
+        L&apos;intestazione mostra anche il <strong>Responsabile</strong>
+        (&quot;tu&quot; se sei tu); l&apos;elenco delle posizioni ha la colonna
+        Responsabile e il filtro <strong>Le mie</strong>.
       </GuideText>
 
       <GuideDiagram chart={flow} title="Come si prepara una posizione" />

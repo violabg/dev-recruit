@@ -19,6 +19,7 @@ export function PositionsSkeleton() {
         columns={[
           { header: "Titolo" },
           { header: "Stato", cell: "badge" },
+          { header: "Responsabile", cell: "muted" },
           { header: "Livello", cell: "badge" },
           { header: "Competenze", cell: "badge" },
           { header: "Data Creazione", cell: "muted" },

@@ -12,6 +12,7 @@ type Position = {
   id: string;
   title: string;
   status: string;
+  ownerName: string;
   experienceLevel: string;
   skills: string[];
   createdAt: string;
@@ -36,6 +37,7 @@ export function PositionsTableClient({ positions }: PositionsTableClientProps) {
           <TableCell>
             <Badge className={cn("w-fit", status.badge)}>{status.label}</Badge>
           </TableCell>
+          <TableCell>{position.ownerName}</TableCell>
           <TableCell>
             <Badge variant="outline">{position.experienceLevel}</Badge>
           </TableCell>

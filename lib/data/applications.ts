@@ -133,6 +133,7 @@ export type StoryPhase = {
   reasonId: string | null;
   note: string | null;
   decidedAt: Date | null;
+  decidedByName: string | null;
   sessions: {
     id: string;
     status: SessionStatus;
@@ -309,6 +310,7 @@ export async function getApplicationDetail(
           reasonId: true,
           note: true,
           decidedAt: true,
+          decider: { select: { name: true } },
           reason: { select: { label: true } },
           positionPhase: {
             select: {
@@ -407,6 +409,7 @@ export async function getApplicationDetail(
     reasonId: phase.reasonId,
     note: phase.note,
     decidedAt: phase.decidedAt,
+    decidedByName: phase.decider?.name ?? null,
     isPrepared: isPrepared(phase.positionPhase.preparation),
     sessions: phase.sessions.map((session) => ({
       id: session.id,
@@ -539,7 +542,7 @@ export type ApplicationListItem = {
   stage: ApplicationStage;
   stageChangedAt: Date;
   candidate: { id: string; firstName: string; lastName: string; email: string };
-  position: { id: string; title: string };
+  position: { id: string; title: string; owner: { name: string } };
 };
 
 export type FetchApplicationsParams = {
@@ -614,7 +617,9 @@ export async function getFilteredApplications(
         candidate: {
           select: { id: true, firstName: true, lastName: true, email: true },
         },
-        position: { select: { id: true, title: true } },
+        position: {
+          select: { id: true, title: true, owner: { select: { name: true } } },
+        },
       },
     }),
     prisma.application.count({ where }),

@@ -13,6 +13,9 @@ import { cn } from "cn";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import Link from "next/link";
+import { connection } from "next/server";
+import { ResponsibleLabel } from "@/components/people/person-label";
+import { getViewerId } from "@/lib/auth-server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -38,9 +41,12 @@ export async function ApplicationHeader({ params }: Props) {
   }
 
   const candidateName = `${detail.candidate.firstName} ${detail.candidate.lastName}`.trim();
-  const [openPositions, appliedPositionIds] = await Promise.all([
+  // The viewer is a request value: "tu" when the viewer is the responsible
+  await connection();
+  const [openPositions, appliedPositionIds, viewerId] = await Promise.all([
     getOpenPositionsForSelect(),
     getCandidateApplicationPositionIds(detail.candidate.id),
+    getViewerId(),
   ]);
 
   const applied = new Set(appliedPositionIds);
@@ -77,9 +83,10 @@ export async function ApplicationHeader({ params }: Props) {
           <span aria-hidden className="text-muted-foreground">
             ·
           </span>
-          <span className="text-muted-foreground">
-            Responsabile: {detail.position.ownerName}
-          </span>
+          <ResponsibleLabel
+            owner={{ id: detail.position.ownerId, name: detail.position.ownerName }}
+            viewerId={viewerId}
+          />
           {detail.candidate.doNotContact && (
             <Badge className="bg-destructive/10 text-destructive">
               Non ricontattare

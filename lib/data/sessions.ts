@@ -137,7 +137,12 @@ export type SessionPreparationView = {
     resumeUrl: string | null;
   };
   applicationForm: { email: string };
-  position: { id: string; title: string; engagementType: EngagementType };
+  position: {
+    id: string;
+    title: string;
+    engagementType: EngagementType;
+    owner: { id: string; name: string };
+  };
   phase: { id: string; name: string; type: PhaseType };
   checklist: { id: string; text: string; order: number }[];
   questions: { id: string; text: string; order: number }[];
@@ -214,7 +219,12 @@ async function readSessionPreparation(
                 },
               },
               position: {
-                select: { id: true, title: true, engagementType: true },
+                select: {
+                  id: true,
+                  title: true,
+                  engagementType: true,
+                  owner: { select: { id: true, name: true } },
+                },
               },
             },
           },
@@ -488,6 +498,7 @@ export type AgendaSession = {
   positionTitle: string;
   phaseName: string;
   ownerId: string;
+  ownerName: string;
   interviewers: { userId: string; name: string }[];
 };
 
@@ -526,7 +537,13 @@ export async function getAgendaSessions(): Promise<AgendaSession[]> {
           application: {
             select: {
               candidate: { select: { firstName: true, lastName: true } },
-              position: { select: { title: true, ownerId: true } },
+              position: {
+                select: {
+                  title: true,
+                  ownerId: true,
+                  owner: { select: { name: true } },
+                },
+              },
             },
           },
         },
@@ -545,6 +562,7 @@ export async function getAgendaSessions(): Promise<AgendaSession[]> {
     positionTitle: row.applicationPhase.application.position.title,
     phaseName: row.applicationPhase.positionPhase.name,
     ownerId: row.applicationPhase.application.position.ownerId,
+    ownerName: row.applicationPhase.application.position.owner.name,
     interviewers: row.interviewers.map((interviewer) => ({
       userId: interviewer.userId,
       name: interviewer.user.name,

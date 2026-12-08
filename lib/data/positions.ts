@@ -12,8 +12,17 @@ import { Position, Prisma } from "../prisma/client";
 import type { PositionStatus } from "../schemas";
 import type { PositionPhaseRow } from "./position-phases";
 
+/** A position with its responsible (name joined: no users tag needed). */
+export type PositionWithOwner = Position & {
+  owner: { id: string; name: string };
+};
+
+const ownerSelect = {
+  owner: { select: { id: true, name: true } },
+} satisfies Prisma.PositionInclude;
+
 export type PaginatedPositions = {
-  positions: Position[];
+  positions: PositionWithOwner[];
   totalCount: number;
   currentPage: number;
   totalPages: number;
@@ -24,6 +33,8 @@ export type PaginatedPositions = {
 export const getPositions = async (params?: {
   search?: string;
   status?: PositionStatus | "all";
+  /** Only the positions of this responsible ("Le mie") */
+  ownerId?: string;
   page?: number;
   pageSize?: number;
 }): Promise<PaginatedPositions> => {
@@ -34,6 +45,7 @@ export const getPositions = async (params?: {
   const {
     search,
     status = "all",
+    ownerId,
     page = 1,
     pageSize = DEFAULT_PAGE_SIZE,
   } = params ?? {};
@@ -56,9 +68,14 @@ export const getPositions = async (params?: {
     where.status = status;
   }
 
+  if (ownerId) {
+    where.ownerId = ownerId;
+  }
+
   const [positions, totalCount] = await Promise.all([
     prisma.position.findMany({
       where,
+      include: ownerSelect,
       orderBy: { createdAt: "desc" },
       skip: (normalizedPage - 1) * normalizedPageSize,
       take: normalizedPageSize,
@@ -79,7 +96,7 @@ export const getPositions = async (params?: {
 };
 
 export const getPositionById = cache(
-  async (positionId: string): Promise<Position | null> => {
+  async (positionId: string): Promise<PositionWithOwner | null> => {
     "use cache";
     cacheLife("hours");
     cacheTag(CacheTags.POSITIONS, entityTag.position(positionId));
@@ -87,6 +104,7 @@ export const getPositionById = cache(
       where: {
         id: positionId,
       },
+      include: ownerSelect,
     });
   }
 );

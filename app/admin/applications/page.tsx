@@ -63,6 +63,10 @@ async function ApplicationsContent({
               cell: (application) => application.position.title,
             },
             {
+              header: "Responsabile",
+              cell: (application) => application.position.owner.name,
+            },
+            {
               header: "Stato",
               cell: (application) => {
                 const stage = getApplicationStagePresentation(

@@ -8,6 +8,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { peopleNames, personName } from "@/components/people/person-label";
 import type { AgendaSession } from "@/lib/data/sessions";
 import { SESSION_STATUS_PRESENTATION } from "@/components/sessions/session-presentation";
 import { APP_TIME_ZONE, dayKey } from "@/lib/utils/session-calendar";
@@ -31,9 +32,12 @@ const dayFormat = new Intl.DateTimeFormat("it-IT", {
 export function AgendaList({
   sessions,
   now,
+  viewerId,
 }: {
   sessions: AgendaSession[];
   now: Date;
+  /** The viewer, shown as "tu" */
+  viewerId: string;
 }) {
   if (sessions.length === 0) {
     return (
@@ -101,9 +105,19 @@ export function AgendaList({
                         {session.phaseName} · {session.durationMinutes} min
                       </span>
                       <span className="truncate text-muted-foreground text-sm">
-                        {session.interviewers
-                          .map((interviewer) => interviewer.name)
-                          .join(", ")}
+                        Intervistatori:{" "}
+                        {peopleNames(
+                          session.interviewers.map((interviewer) => ({
+                            id: interviewer.userId,
+                            name: interviewer.name,
+                          })),
+                          viewerId,
+                        )}{" "}
+                        · Responsabile:{" "}
+                        {personName(
+                          { id: session.ownerId, name: session.ownerName },
+                          viewerId,
+                        )}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">

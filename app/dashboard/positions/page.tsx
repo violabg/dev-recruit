@@ -1,4 +1,5 @@
 import PageHeader from "@/components/page-header";
+import { PositionOwnerFilter } from "@/components/positions/position-owner-filter";
 import { PositionStatusFilter } from "@/components/positions/position-status-filter";
 import { SearchPositions } from "@/components/positions/search-positions";
 import { buttonVariants } from "@/components/ui/button";
@@ -18,8 +19,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { personName } from "@/components/people/person-label";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import { getViewerId } from "@/lib/auth-server";
 import { getPositions } from "@/lib/data/positions";
 import { POSITION_STATUS_VALUES, type PositionStatus } from "@/lib/schemas";
 import { Briefcase, Plus } from "lucide-react";
@@ -31,6 +34,7 @@ import { PositionsTableClient } from "./positions-table-client";
 type PositionsSearchParams = Promise<{
   q?: string;
   status?: string;
+  owner?: string;
   page?: string;
 }>;
 
@@ -67,6 +71,7 @@ export default async function PositionsPage({
         <Suspense fallback={<SearchPositionsSkeleton />}>
           <SearchPositions />
           <PositionStatusFilter />
+          <PositionOwnerFilter />
         </Suspense>
       </div>
       <Suspense fallback={<PositionsSkeleton />}>
@@ -85,6 +90,8 @@ const PositionsTable = async ({
   const query = params.q?.trim();
   const status = normalizeStatus(params.status);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const viewerId = await getViewerId();
+  const mine = params.owner === "mine" && viewerId !== "";
 
   const {
     positions,
@@ -96,6 +103,7 @@ const PositionsTable = async ({
   } = await getPositions({
     search: query,
     status,
+    ownerId: mine ? viewerId : undefined,
     page,
     pageSize: DEFAULT_PAGE_SIZE,
   });
@@ -110,6 +118,7 @@ const PositionsTable = async ({
                 <TableRow>
                   <TableHead>Titolo</TableHead>
                   <TableHead>Stato</TableHead>
+                  <TableHead>Responsabile</TableHead>
                   <TableHead>Livello</TableHead>
                   <TableHead>Competenze</TableHead>
                   <TableHead>Data Creazione</TableHead>
@@ -120,6 +129,7 @@ const PositionsTable = async ({
                 <PositionsTableClient
                   positions={positions.map((p) => ({
                     ...p,
+                    ownerName: personName(p.owner, viewerId),
                     createdAt: p.createdAt.toISOString(),
                   }))}
                 />
@@ -145,10 +155,12 @@ const PositionsTable = async ({
               <Briefcase />
             </EmptyMedia>
             <EmptyTitle>
-              {query ? "Nessuna posizione trovata" : "Nessuna posizione creata"}
+              {query || mine
+                ? "Nessuna posizione trovata"
+                : "Nessuna posizione creata"}
             </EmptyTitle>
             <EmptyDescription>
-              {query
+              {query || mine
                 ? "Prova a modificare i criteri di ricerca."
                 : "Non hai ancora creato posizioni. Crea la tua prima posizione per iniziare."}
             </EmptyDescription>

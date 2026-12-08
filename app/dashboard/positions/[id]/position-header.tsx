@@ -17,6 +17,9 @@ import { formatDate } from "@/lib/utils";
 import { positionTrail } from "@/lib/utils/breadcrumbs";
 import { Edit } from "lucide-react";
 import Link from "next/link";
+import { connection } from "next/server";
+import { ResponsibleLabel } from "@/components/people/person-label";
+import { getViewerId } from "@/lib/auth-server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -44,9 +47,12 @@ export async function PositionHeader({ params }: Props) {
   }
 
   const status = getPositionStatusPresentation(position.status);
-  const [phases, applications] = await Promise.all([
+  // The viewer is a request value: "tu" when the viewer is the responsible
+  await connection();
+  const [phases, applications, viewerId] = await Promise.all([
     getPositionPhases(id),
     getApplicationsByPosition(id),
+    getViewerId(),
   ]);
   const counts: Record<string, number> = {};
   for (const card of applications) {
@@ -64,6 +70,11 @@ export async function PositionHeader({ params }: Props) {
       info={
         <>
           <Badge className={cn("w-fit", status.badge)}>{status.label}</Badge>
+          <ResponsibleLabel
+            owner={position.owner}
+            viewerId={viewerId}
+            className="text-sm"
+          />
           <span className="text-muted-foreground text-sm">
             {position.experienceLevel}
           </span>

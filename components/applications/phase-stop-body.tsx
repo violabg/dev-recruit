@@ -1,6 +1,7 @@
 "use client";
 
 import { StopApplicationButton } from "@/components/applications/reason-dialog";
+import { peopleNames } from "@/components/people/person-label";
 import { SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
 import {
   SESSION_STATUS_PRESENTATION,
@@ -29,12 +30,18 @@ export function PhaseStopBody({
   phase,
   current,
   reasons,
+  viewerId,
+  ownerName,
 }: {
   applicationId: string;
   positionId: string;
   phase: StoryPhase;
   current: boolean;
   reasons: { id: string; label: string }[];
+  /** The viewer, shown as "tu" among the interviewers */
+  viewerId: string;
+  /** The responsible, or null when the viewer is the responsible */
+  ownerName: string | null;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -54,6 +61,16 @@ export function PhaseStopBody({
       }
     });
   };
+
+  const decidedBy = [
+    phase.decidedByName,
+    phase.decidedAt
+      ? format(phase.decidedAt, "d MMM yyyy", { locale: it })
+      : null,
+  ]
+    .filter(Boolean)
+    .map((part) => ` · ${part}`)
+    .join("");
 
   const preparationHref = `/dashboard/positions/${positionId}/phases/${phase.positionPhaseId}`;
   const open = phase.status !== "stopped" && phase.status !== "advanced";
@@ -124,7 +141,10 @@ export function PhaseStopBody({
               {session.interviewers.length > 0 && (
                 <p className="text-muted-foreground text-sm">
                   Intervistatori:{" "}
-                  {session.interviewers.map((i) => i.name).join(", ")}
+                  {peopleNames(
+                    session.interviewers.map((i) => ({ id: i.userId, name: i.name })),
+                    viewerId,
+                  )}
                 </p>
               )}
               {session.exerciseOutcomeSummary.length > 0 && (
@@ -146,9 +166,14 @@ export function PhaseStopBody({
           <p className="text-sm">
             Stop{phase.reason ? ` · ${phase.reason}` : ""}
             {phase.note ? ` · ${phase.note}` : ""}
+            {decidedBy}
           </p>
         ) : phase.status === "advanced" ? (
-          <p className="text-sm">Avanti</p>
+          <p className="text-sm">Avanti{decidedBy}</p>
+        ) : current && phase.status === "awaiting_decision" && ownerName ? (
+          <p className="text-muted-foreground text-sm">
+            Avanti o stop li decide {ownerName}, responsabile della posizione.
+          </p>
         ) : current && phase.status === "awaiting_decision" ? (
           <Button type="button" onClick={advance} disabled={isPending}>
             Avanti
@@ -179,7 +204,7 @@ export function PhaseStopBody({
             ) : null;
           })()
         ) : null}
-        {current && open && (
+        {current && open && !ownerName && (
           <StopApplicationButton
             applicationId={applicationId}
             reasons={reasons}
