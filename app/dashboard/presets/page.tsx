@@ -19,7 +19,8 @@ import { Plus, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PresetsListSkeleton } from "./fallbacks";
-import { SearchPresets } from "./search-presets";
+import { parsePageParam } from "@/lib/data/pagination";
+import { UrlSearchBar } from "@/components/url-filters";
 
 type PresetsSearchParams = Promise<{
   search?: string;
@@ -33,7 +34,7 @@ async function PresetsContent({
 }) {
   const params = await searchParams;
   const search = params.search?.trim();
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = parsePageParam(params.page);
 
   const {
     presets,
@@ -126,7 +127,7 @@ export default async function PresetsPage({
         }
       />
       <div className="flex flex-col gap-6">
-        <SearchPresets />
+        <UrlSearchBar placeholder="Cerca preset per nome, etichetta o tag..." />
         <Suspense fallback={<PresetsListSkeleton />}>
           <PresetsContent searchParams={searchParams} />
         </Suspense>

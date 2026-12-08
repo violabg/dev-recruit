@@ -1,7 +1,8 @@
+import { routes } from "@/lib/routes";
 import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils/dates";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -49,7 +50,7 @@ export async function CandidateApplicationsContent({ params }: Props) {
               return (
                 <li key={application.id}>
                   <Link
-                    href={`/dashboard/applications/${application.id}` as never}
+                    href={routes.application(application.id)}
                     className="group flex items-center gap-3 hover:bg-muted/70 focus-visible:bg-muted/70 px-2 py-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   >
                     <div className="flex-1 min-w-0">
@@ -63,9 +64,7 @@ export async function CandidateApplicationsContent({ params }: Props) {
                           ? `Fase: ${currentPhase.positionPhase.name} · `
                           : ""}
                         Ultimo cambio:{" "}
-                        {formatDate(
-                          new Date(application.stageChangedAt).toISOString(),
-                        )}
+                        {formatDate(application.stageChangedAt)}
                       </p>
                     </div>
                     <ApplicationStageBadge stage={application.stage} />

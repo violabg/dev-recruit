@@ -1,9 +1,9 @@
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@/lib/prisma/client";
 import { APPLICATION_STAGE_VALUES, type ApplicationStage } from "@/lib/schemas";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
+import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 // Prisma type for candidate with applications and exercise attempts
 export type CandidateWithRelations = Prisma.CandidateGetPayload<{
@@ -86,13 +86,8 @@ export type FetchCandidatesParams = {
   pageSize?: number;
 };
 
-export type PaginatedCandidates = {
+export type PaginatedCandidates = PageMeta & {
   candidates: CandidateWithRelations[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 };
 
 const ORDER_BY_MAP: Record<string, Prisma.CandidateOrderByWithRelationInput> = {
@@ -158,14 +153,12 @@ export async function getFilteredCandidates(
     stage = "all",
     positionId = "all",
     sort = "newest",
-    page = 1,
-    pageSize = DEFAULT_PAGE_SIZE,
+    page,
+    pageSize,
   } = params ?? {};
 
   // Ensure page and pageSize are valid positive numbers
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const paging = toPaging(page, pageSize);
   const where = buildCandidateWhere({ search, stage, positionId });
 
   const [candidates, totalCount] = await Promise.all([
@@ -173,22 +166,15 @@ export async function getFilteredCandidates(
       where,
       orderBy: ORDER_BY_MAP[sort] ?? ORDER_BY_MAP.newest,
       include: CANDIDATE_INCLUDE,
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
     }),
     prisma.candidate.count({ where }),
   ]);
 
-  const totalPages =
-    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
-
   return {
     candidates,
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 

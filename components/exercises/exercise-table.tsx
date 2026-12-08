@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { Badge } from "@/components/ui/badge";
 import { EntityActionsMenu } from "@/components/ui/entity-actions-menu";
 import {
@@ -13,7 +14,7 @@ import {
 import { TableRowLink } from "@/components/ui/table-row-link";
 import { deleteExerciseAction } from "@/lib/actions/exercises";
 import { Exercise } from "@/lib/data/exercises";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils/dates";
 import { ArrowUpDown, Clock } from "lucide-react";
 import Link from "next/link";
 
@@ -44,7 +45,7 @@ export function ExerciseTable({ exercises }: ExerciseTableProps) {
           {exercises.map((exercise) => (
             <TableRow key={exercise.id} className="group">
               <TableCell className="relative font-medium">
-                <TableRowLink href={`/dashboard/exercises/${exercise.id}`} />
+                <TableRowLink href={routes.exercise(exercise.id)} />
                 {exercise.title}
               </TableCell>
               <TableCell>
@@ -82,7 +83,7 @@ export function ExerciseTable({ exercises }: ExerciseTableProps) {
               <TableCell className="z-10 relative text-right">
                 <EntityActionsMenu
                   entityId={exercise.id}
-                  editHref={`/dashboard/exercises/${exercise.id}/edit`}
+                  editHref={routes.exerciseEdit(exercise.id)}
                   deleteAction={deleteExerciseAction.bind(null, exercise.id)}
                   deleteTitle="Elimina esercizio"
                   deleteDescription="Sei sicuro di voler eliminare questo esercizio? Questa azione non può essere annullata."

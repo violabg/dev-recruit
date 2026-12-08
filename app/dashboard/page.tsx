@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { ActionCenter, ActionSummary } from "@/components/dashboard/action-center";
 import { ActionCenterSkeleton } from "@/components/dashboard/action-center-skeleton";
 import PageHeader from "@/components/page-header";
@@ -30,7 +31,7 @@ async function DashboardQueues() {
 
   const user = await getCurrentUser();
   if (!user) return null;
-  if (user.actor === "admin") redirect("/admin");
+  if (user.actor === "admin") redirect(routes.admin.home());
 
   const { data, actor } = await getActionCenterForUser(
     { id: user.id, actor: user.actor },
@@ -45,7 +46,7 @@ async function DashboardQueues() {
         actionBtns={
           actor !== "interviewer" ? (
             <Link
-              href="/dashboard/positions/new"
+              href={routes.newPosition()}
               className={buttonVariants({ variant: "outline" })}
             >
               <Plus className="mr-1 size-4" />

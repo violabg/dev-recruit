@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { SelectOptionsSkeleton } from "@/components/skeletons";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
@@ -6,7 +7,7 @@ import { ProgrammingLanguageSelectItems } from "@/components/exercises/programmi
 import { getAllPresets } from "@/lib/data/presets";
 import { getFavoriteQuestions } from "@/lib/data/questions";
 import { getExerciseData } from "@/lib/data/exercises";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EditExerciseSkeleton } from "./fallbacks";
@@ -45,7 +46,7 @@ async function EditExerciseContent({
         title="Modifica esercizio"
         breadcrumbs={sectionTrail(
           SECTIONS.exercises,
-          { label: exercise.title, href: `/dashboard/exercises/${exercise.id}` },
+          { label: exercise.title, href: routes.exercise(exercise.id) },
           { label: "Modifica" },
         )}
       />

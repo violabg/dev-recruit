@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Preset } from "@/lib/data/presets";
@@ -97,9 +98,9 @@ export function EditExerciseForm({
       form.reset();
     }
     if (mode === "edit") {
-      router.push(`/dashboard/exercises/${exercise.id}`);
+      router.push(routes.exercise(exercise.id));
     } else {
-      router.push(`/dashboard/exercises`);
+      router.push(routes.exercises());
     }
   };
 

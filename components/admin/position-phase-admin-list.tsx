@@ -1,7 +1,7 @@
 "use client";
 
 import { PhaseEditDialog } from "@/components/positions/phase-edit-dialog";
-import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import {

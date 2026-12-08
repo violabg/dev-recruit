@@ -9,7 +9,7 @@ import { getPositionPhases } from "@/lib/data/position-phases";
 import { getPathTemplates } from "@/lib/data/path-templates";
 import { getPositionById } from "@/lib/data/positions";
 import { getPositionOwnerOptions } from "@/lib/data/users";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";

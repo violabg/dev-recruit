@@ -24,6 +24,7 @@ import {
   loadSession,
   requireSessionInterviewer,
 } from "./sessions";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 export type FeedbackDraft = {
@@ -52,22 +53,21 @@ export async function createFeedbackDrafts(
   tx: Prisma.TransactionClient,
   sessionId: string,
 ): Promise<string[]> {
-  const session = await tx.phaseSession.findUnique({
-    where: { id: sessionId },
-    select: {
-      id: true,
-      applicationPhase: { select: { positionPhaseId: true } },
-      interviewers: { select: { userId: true } },
-      questions: {
-        orderBy: { order: "asc" },
-        select: { id: true, text: true },
+  const session = await findOrThrow(
+    tx.phaseSession.findUnique({
+      where: { id: sessionId },
+      select: {
+        id: true,
+        applicationPhase: { select: { positionPhaseId: true } },
+        interviewers: { select: { userId: true } },
+        questions: {
+          orderBy: { order: "asc" },
+          select: { id: true, text: true },
+        },
       },
-    },
-  });
-
-  if (!session) {
-    throw new UserError("Sessione non trovata");
-  }
+    }),
+    "Sessione non trovata",
+  );
 
   const preparation = await tx.phasePreparation.findUnique({
     where: { positionPhaseId: session.applicationPhase.positionPhaseId },
@@ -156,16 +156,15 @@ async function ownFeedback(
   sessionId: string,
   userId: string,
 ) {
-  const feedback = await tx.sessionFeedback.findUnique({
-    where: {
-      sessionId_interviewerId: { sessionId, interviewerId: userId },
-    },
-    select: { id: true, status: true },
-  });
-
-  if (!feedback) {
-    throw new UserError("La sessione non è ancora iniziata");
-  }
+  const feedback = await findOrThrow(
+    tx.sessionFeedback.findUnique({
+      where: {
+        sessionId_interviewerId: { sessionId, interviewerId: userId },
+      },
+      select: { id: true, status: true },
+    }),
+    "La sessione non è ancora iniziata",
+  );
 
   if (feedback.status === "submitted") {
     throw new UserError("I riscontri sono già stati inviati");

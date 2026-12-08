@@ -1,5 +1,6 @@
 "use server";
 
+import { routes } from "@/lib/routes";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth-server";
 import { baseSchemas } from "@/lib/schemas/base";
@@ -57,6 +58,6 @@ export async function deleteReasonAction(
 
     invalidateReasonCache(reasonId, { deleted: true });
 
-    redirect("/admin/reasons" as never);
+    redirect(routes.admin.reasons());
   });
 }

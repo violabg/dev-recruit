@@ -1,3 +1,5 @@
+import { routes } from "@/lib/routes";
+import type { Route } from "next";
 import type { ActorType } from "@/lib/prisma/client";
 import {
   Briefcase,
@@ -10,7 +12,7 @@ import {
   type LucideIcon,
   MessageSquareText,
   PlugZap,
-  Route,
+  Route as RouteIcon,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -55,7 +57,7 @@ export type SectionKey =
 export type Section = {
   key: SectionKey;
   label: string;
-  href: string;
+  href: Route;
   icon: LucideIcon;
   /** Icon colour */
   text: string;
@@ -69,7 +71,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   overview: {
     key: "overview",
     label: "Le mie azioni",
-    href: "/dashboard",
+    href: routes.home(),
     icon: LayoutDashboard,
     text: "text-primary",
     tile: "bg-primary/12 ring-primary/20",
@@ -78,7 +80,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   positions: {
     key: "positions",
     label: "Posizioni",
-    href: "/dashboard/positions",
+    href: routes.positions(),
     icon: Briefcase,
     text: "text-section-positions",
     tile: "bg-section-positions/12 ring-section-positions/20",
@@ -88,7 +90,8 @@ export const SECTIONS: Record<SectionKey, Section> = {
   applications: {
     key: "applications",
     label: "Candidature",
-    href: "/dashboard/applications",
+    // URL prefix of the application pages: there is no list page
+    href: "/dashboard/applications" as Route,
     icon: SquareKanban,
     text: "text-section-candidates",
     tile: "bg-section-candidates/12 ring-section-candidates/20",
@@ -97,7 +100,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   candidates: {
     key: "candidates",
     label: "Candidati",
-    href: "/dashboard/candidates",
+    href: routes.candidates(),
     icon: Users,
     text: "text-section-candidates",
     tile: "bg-section-candidates/12 ring-section-candidates/20",
@@ -107,7 +110,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   agenda: {
     key: "agenda",
     label: "Agenda",
-    href: "/dashboard/agenda",
+    href: routes.agenda(),
     icon: CalendarDays,
     text: "text-section-candidates",
     tile: "bg-section-candidates/12 ring-section-candidates/20",
@@ -116,7 +119,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   exercises: {
     key: "exercises",
     label: "Esercizi",
-    href: "/dashboard/exercises",
+    href: routes.exercises(),
     icon: FileQuestion,
     text: "text-section-exercises",
     tile: "bg-section-exercises/12 ring-section-exercises/20",
@@ -125,7 +128,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   presets: {
     key: "presets",
     label: "Preset",
-    href: "/dashboard/presets",
+    href: routes.presets(),
     icon: Sparkles,
     text: "text-section-presets",
     tile: "bg-section-presets/12 ring-section-presets/20",
@@ -143,7 +146,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   mcp: {
     key: "mcp",
     label: "MCP",
-    href: "/dashboard/settings/mcp",
+    href: routes.settingsMcp(),
     icon: PlugZap,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -153,7 +156,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   users: {
     key: "users",
     label: "Utenti",
-    href: "/admin/users",
+    href: routes.admin.users(),
     icon: UserCog,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -162,7 +165,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminHome: {
     key: "adminHome",
     label: "Area admin",
-    href: "/admin",
+    href: routes.admin.home(),
     icon: ShieldCheck,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -171,7 +174,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminPositions: {
     key: "adminPositions",
     label: "Posizioni",
-    href: "/admin/positions",
+    href: routes.admin.positions(),
     icon: Briefcase,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -180,8 +183,8 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminPathTemplates: {
     key: "adminPathTemplates",
     label: "Modelli di percorso",
-    href: "/admin/path-templates",
-    icon: Route,
+    href: routes.admin.pathTemplates(),
+    icon: RouteIcon,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
     rule: "bg-section-settings",
@@ -189,7 +192,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminCandidates: {
     key: "adminCandidates",
     label: "Candidati",
-    href: "/admin/candidates",
+    href: routes.admin.candidates(),
     icon: Users,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -198,7 +201,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminApplications: {
     key: "adminApplications",
     label: "Candidature",
-    href: "/admin/applications",
+    href: routes.admin.applications(),
     icon: SquareKanban,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -207,7 +210,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminSessions: {
     key: "adminSessions",
     label: "Sessioni",
-    href: "/admin/sessions",
+    href: routes.admin.sessions(),
     icon: CalendarClock,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -216,7 +219,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminFeedbacks: {
     key: "adminFeedbacks",
     label: "Riscontri",
-    href: "/admin/feedbacks",
+    href: routes.admin.feedbacks(),
     icon: MessageSquareText,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -225,7 +228,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminDecisions: {
     key: "adminDecisions",
     label: "Decisioni",
-    href: "/admin/decisions",
+    href: routes.admin.decisions(),
     icon: Gavel,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -234,7 +237,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminExercises: {
     key: "adminExercises",
     label: "Esercizi",
-    href: "/admin/exercises",
+    href: routes.admin.exercises(),
     icon: FileQuestion,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -243,7 +246,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminQuestions: {
     key: "adminQuestions",
     label: "Domande",
-    href: "/admin/questions",
+    href: routes.admin.questions(),
     icon: ListChecks,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
@@ -252,7 +255,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   adminReasons: {
     key: "adminReasons",
     label: "Motivi",
-    href: "/admin/reasons",
+    href: routes.admin.reasons(),
     icon: Tags,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",

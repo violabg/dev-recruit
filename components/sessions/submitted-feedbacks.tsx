@@ -1,7 +1,6 @@
-import { EXERCISE_OUTCOME_LABEL, WORK_MODE_LABEL } from "@/components/sessions/session-presentation";
+import { formatDayMonthTime } from "@/lib/utils/dates";
+import { EXERCISE_OUTCOME_LABEL, WORK_MODE_LABEL } from "@/lib/presentation/session";
 import type { StoryPhase } from "@/lib/data/applications";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 
 type SubmittedFeedback = Omit<
   StoryPhase["sessions"][number]["feedbacks"][number],
@@ -29,7 +28,7 @@ export function SubmittedFeedbacks({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-medium text-sm">{feedback.interviewerName}</span>
             <span className="text-muted-foreground text-xs">
-              {format(feedback.submittedAt, "d MMM HH:mm", { locale: it })}
+              {formatDayMonthTime(feedback.submittedAt)}
             </span>
           </div>
 

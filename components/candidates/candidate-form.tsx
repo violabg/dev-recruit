@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -12,7 +14,6 @@ import {
   createCandidateAction,
   updateCandidateAction,
 } from "@/lib/actions/candidates";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import { Candidate } from "@/lib/prisma/client";
 import {
@@ -23,7 +24,7 @@ import { validateResumeFile } from "@/lib/services/r2-storage";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Briefcase, Loader2, User } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { FileUpload } from "../ui/file-upload";
@@ -58,7 +59,7 @@ type CandidateFormProps =
 
 export const CandidateForm = (props: CandidateFormProps) => {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [removeExistingResume, setRemoveExistingResume] = useState(false);
   const isEditMode = props.mode === "edit";
@@ -204,38 +205,24 @@ export const CandidateForm = (props: CandidateFormProps) => {
         formData.append("removeResume", "true");
       }
 
-      startTransition(async () => {
-        try {
-          unwrap(await updateCandidateAction(props.candidate.id, formData));
-          router.push(`/dashboard/candidates/${props.candidate.id}`);
-        } catch (submitError: unknown) {
-          toast.error(
-            errorMessage(
-              submitError,
-              "Errore durante l'aggiornamento del candidato",
-            ),
-          );
-        }
+      run(() => updateCandidateAction(props.candidate.id, formData), {
+        error: "Errore durante l'aggiornamento del candidato",
+        onSuccess: () =>
+          router.push(routes.candidate(props.candidate.id)),
       });
 
       return;
     }
 
-    startTransition(async () => {
-      try {
-        const { candidateId, responsibles } = unwrap(
-          await createCandidateAction(formData),
-        );
+    run(() => createCandidateAction(formData), {
+      error: "Errore nella creazione del candidato",
+      onSuccess: ({ candidateId, responsibles }) => {
         const handoff = triageHandoffMessage(responsibles);
         if (handoff) {
           toast.success("Candidato creato", { description: handoff });
         }
-        router.push(`/dashboard/candidates/${candidateId}`);
-      } catch (submitError: unknown) {
-        toast.error(
-          errorMessage(submitError, "Errore nella creazione del candidato"),
-        );
-      }
+        router.push(routes.candidate(candidateId));
+      },
     });
   };
 

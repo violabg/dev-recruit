@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
 import * as React from "react";
 
@@ -7,7 +8,7 @@ import { cn } from "cn";
 
 interface TableRowLinkProps
   extends Omit<React.ComponentProps<typeof Link>, "href"> {
-  href: string;
+  href: Route;
   className?: string;
 }
 
@@ -63,7 +64,7 @@ export function TableRowLink({
   return (
     <Link
       ref={linkRef}
-      href={href as never}
+      href={href}
       prefetch={intent ? true : undefined}
       onMouseEnter={() => setIntent(true)}
       onFocus={() => setIntent(true)}

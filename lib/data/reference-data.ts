@@ -1,12 +1,19 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
-import type { PositionFieldOptions } from "@/components/positions/position-fields";
 import {
   ReferenceCategory,
   referenceCategoryLabels,
 } from "../constants/reference-categories";
 import prisma from "../prisma";
 import { CacheTags, entityTag } from "../utils/cache-utils";
+
+/** Reference data the position fields choose from */
+export interface PositionFieldOptions {
+  allSkills: { label: string; value: string; category: string }[];
+  allSoftSkills: { label: string; value: string }[];
+  experienceLevels: string[];
+  contractTypes: string[];
+}
 
 export const getReferenceDataByCategory = cache(
   async (category: ReferenceCategory) => {

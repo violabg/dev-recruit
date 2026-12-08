@@ -1,3 +1,5 @@
+import type { Route } from "next";
+import { routes } from "@/lib/routes";
 import { SECTIONS } from "@/components/dashboard/sections";
 import type { Crumb } from "@/components/page-header";
 
@@ -26,7 +28,7 @@ export function positionTrail(
     { label: SECTIONS.positions.label, href: SECTIONS.positions.href },
     {
       label: position.title,
-      href: tail.length ? `/dashboard/positions/${position.id}` : undefined,
+      href: tail.length ? routes.position(position.id) : undefined,
     },
     ...tail,
   ]);
@@ -46,7 +48,7 @@ export function applicationTrail(
 ): Crumb[] {
   return positionTrail(app.position, {
     label: app.candidateName,
-    href: tail.length ? `/dashboard/applications/${app.id}` : undefined,
+    href: tail.length ? routes.application(app.id) : undefined,
   }, ...tail);
 }
 
@@ -64,7 +66,7 @@ export function sessionTrail(session: {
     { label: SECTIONS.positions.label, href: SECTIONS.positions.href },
     {
       label: session.positionTitle,
-      href: `/dashboard/positions/${session.positionId}`,
+      href: routes.position(session.positionId),
     },
     { label: session.phaseName },
     { label: "Sessione" },
@@ -82,7 +84,7 @@ export function decisionTrail(app: {
 
 /** A section root trail, for the inner pages of that section. */
 export function sectionTrail(
-  section: { label: string; href: string },
+  section: { label: string; href: Route },
   ...tail: Crumb[]
 ): Crumb[] {
   return lastStepIsCurrent([{ label: section.label, href: section.href }, ...tail]);

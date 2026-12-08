@@ -1,14 +1,14 @@
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
-import { DECISION_OUTCOME_LABEL } from "@/components/applications/decision/decision-presentation";
+import { fullName } from "@/lib/presentation/person";
+import { formatLongDate } from "@/lib/utils/dates";
+import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { FinalDecisionForm } from "@/components/applications/final-decision-form";
 import PageHeader from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getFinalDecisionPage } from "@/lib/data/applications";
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getActiveReasons } from "@/lib/data/reasons";
-import { applicationTrail } from "@/lib/utils/breadcrumbs";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
+import { applicationTrail } from "@/components/breadcrumbs";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { DecisionPageSkeleton } from "./fallbacks";
@@ -42,7 +42,7 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
 
   if (!detail) notFound();
 
-  const candidateName = `${detail.candidate.firstName} ${detail.candidate.lastName}`.trim();
+  const candidateName = fullName(detail.candidate);
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,7 +88,7 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
             </span>
             <span className="text-muted-foreground">
               {[detail.decision.decidedByName, detail.decision.decidedAt
-                ? format(detail.decision.decidedAt, "d MMMM yyyy", { locale: it })
+                ? formatLongDate(detail.decision.decidedAt)
                 : null]
                 .filter(Boolean)
                 .join(" · ")}

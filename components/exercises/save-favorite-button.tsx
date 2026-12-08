@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,10 +9,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { toggleQuestionFavoriteAction } from "@/lib/actions/questions";
-import { errorMessage } from "@/lib/utils/action-result";
 import { FlexibleQuestion } from "@/lib/schemas";
 import { Heart } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 type SaveFavoriteButtonProps = {
@@ -20,7 +20,7 @@ type SaveFavoriteButtonProps = {
 
 export function SaveFavoriteButton({ question }: SaveFavoriteButtonProps) {
   const [isFavorite, setIsFavorite] = useState(question.isFavorite ?? false);
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   // Check if this question has a database ID (is linked to Question entity)
   const hasDbId = !!question.dbId;
@@ -31,18 +31,12 @@ export function SaveFavoriteButton({ question }: SaveFavoriteButtonProps) {
       return;
     }
 
-    startTransition(async () => {
-      const result = await toggleQuestionFavoriteAction(question.dbId!);
-      if (result.success) {
-        setIsFavorite(result.isFavorite);
-        toast.success(
-          result.isFavorite
-            ? "Domanda aggiunta ai preferiti"
-            : "Domanda rimossa dai preferiti"
-        );
-      } else {
-        toast.error(errorMessage(result.error));
-      }
+    run(() => toggleQuestionFavoriteAction(question.dbId!), {
+      success: ({ isFavorite }) =>
+        isFavorite
+          ? "Domanda aggiunta ai preferiti"
+          : "Domanda rimossa dai preferiti",
+      onSuccess: ({ isFavorite }) => setIsFavorite(isFavorite),
     });
   };
 

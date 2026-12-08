@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -34,22 +35,17 @@ import {
   type BanUserFormData,
   type SetUserPasswordFormData,
 } from "@/lib/schemas";
-import {
-  errorMessage,
-  GENERIC_ERROR,
-  type ActionResult,
-} from "@/lib/utils/action-result";
+import type { ActionResult } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { cn } from "cn";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import {
   ACTOR_TYPE_OPTIONS,
   getUserStatusPresentation,
-} from "./user-presentation";
+} from "@/lib/presentation/user";
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
@@ -68,7 +64,7 @@ type UserAccessCardProps = {
  */
 export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run: runAction, isPending } = useAction();
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [banOpen, setBanOpen] = useState(false);
   const actorId = useId();
@@ -80,21 +76,12 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
     successMessage: string,
     onSuccess?: () => void,
   ) => {
-    startTransition(async () => {
-      try {
-        const result = await call();
-
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        toast.success(successMessage);
+    runAction(call, {
+      success: successMessage,
+      onSuccess: () => {
         onSuccess?.();
         router.refresh();
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
+      },
     });
   };
 

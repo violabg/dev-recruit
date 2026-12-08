@@ -1,4 +1,6 @@
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import type { Route } from "next";
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
 import {
   isPhasePrepared,
   preparationReadinessSelect,
@@ -28,6 +30,7 @@ import { isTodayOrTomorrow } from "@/lib/utils/session-calendar";
 import { cacheLife, cacheTag } from "next/cache";
 import { nextTurn, type NextTurn, type TurnSession } from "@/lib/utils/next-turn";
 import { getUserOptions } from "./users";
+import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 /**
  * Applications data layer. An application has no cache tag of its own: its
@@ -37,8 +40,6 @@ import { getUserOptions } from "./users";
  * the uncached getActionCenterForUser filters by a given user and time.
  */
 
-const fullName = (candidate: { firstName: string; lastName: string }) =>
-  `${candidate.firstName} ${candidate.lastName}`.trim();
 
 // ====================
 // BOARD AND DETAIL
@@ -612,13 +613,8 @@ export type FetchApplicationsParams = {
   pageSize?: number;
 };
 
-export type PaginatedApplications = {
+export type PaginatedApplications = PageMeta & {
   applications: ApplicationListItem[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 };
 
 /** Filtered, paginated list of applications */
@@ -633,13 +629,11 @@ export async function getFilteredApplications(
     search = "",
     stage = "all",
     positionId = "all",
-    page = 1,
-    pageSize = DEFAULT_PAGE_SIZE,
+    page,
+    pageSize,
   } = params ?? {};
 
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const paging = toPaging(page, pageSize);
   const searchTerm = search.trim();
 
   const where: Prisma.ApplicationWhereInput = {};
@@ -666,8 +660,8 @@ export async function getFilteredApplications(
     prisma.application.findMany({
       where,
       orderBy: { stageChangedAt: "desc" },
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
       select: {
         id: true,
         stage: true,
@@ -683,16 +677,9 @@ export async function getFilteredApplications(
     prisma.application.count({ where }),
   ]);
 
-  const totalPages =
-    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
-
   return {
     applications,
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 
@@ -1243,7 +1230,7 @@ function toDecidedApplicationItem(
 ): DecidedApplicationItem {
   return {
     id: row.id,
-    candidateName: `${row.candidate.firstName} ${row.candidate.lastName}`.trim(),
+    candidateName: fullName(row.candidate),
     positionTitle: row.position.title,
     decision: row.decision ?? "",
     decidedAt: row.decidedAt,
@@ -1261,22 +1248,15 @@ export async function getDecidedApplications(params?: {
   search?: string;
   page?: number;
   pageSize?: number;
-}): Promise<{
+}): Promise<PageMeta & {
   applications: DecidedApplicationItem[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 }> {
   "use cache";
   cacheLife("hours");
   cacheTag(CacheTags.CANDIDATES, CacheTags.POSITIONS);
 
-  const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const { search, page, pageSize } = params ?? {};
+  const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
   const where: Prisma.ApplicationWhereInput = { decision: { not: null } };
@@ -1299,25 +1279,18 @@ export async function getDecidedApplications(params?: {
     prisma.application.findMany({
       where,
       orderBy: { decidedAt: "desc" },
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
       select: decidedApplicationSelect,
     }),
     prisma.application.count({ where }),
   ]);
 
-  const totalPages =
-    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
-
   return {
     applications: rows
       .filter((row) => row.decision !== null)
       .map(toDecidedApplicationItem),
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 
@@ -1374,7 +1347,7 @@ export async function getAdminDecisionDetail(
 
 export type PendingWorkRow = {
   key: string;
-  href: string;
+  href: Route;
   candidateName: string;
   positionTitle: string;
   /** Who the work waits for */
@@ -1401,7 +1374,7 @@ export async function getPendingWorkOverview(): Promise<PendingWorkRow[]> {
   const rows: PendingWorkRow[] = [
     ...data.triage.map((row) => ({
       key: `triage-${row.applicationId}`,
-      href: `/dashboard/applications/${row.applicationId}`,
+      href: routes.application(row.applicationId),
       candidateName: row.candidateName,
       positionTitle: row.positionTitle,
       who: name(row.ownerId),
@@ -1410,7 +1383,7 @@ export async function getPendingWorkOverview(): Promise<PendingWorkRow[]> {
     })),
     ...data.withoutSession.map((row) => ({
       key: `session-${row.applicationPhaseId}`,
-      href: `/dashboard/applications/${row.applicationId}`,
+      href: routes.application(row.applicationId),
       candidateName: row.candidateName,
       positionTitle: row.positionTitle,
       who: name(row.ownerId),
@@ -1419,7 +1392,7 @@ export async function getPendingWorkOverview(): Promise<PendingWorkRow[]> {
     })),
     ...data.feedbackToWrite.map((row) => ({
       key: `feedback-${row.sessionId}-${row.interviewerId}`,
-      href: `/dashboard/sessions/${row.sessionId}`,
+      href: routes.session(row.sessionId),
       candidateName: row.candidateName,
       positionTitle: row.positionTitle,
       who: name(row.interviewerId),
@@ -1428,7 +1401,7 @@ export async function getPendingWorkOverview(): Promise<PendingWorkRow[]> {
     })),
     ...data.readyForDecision.map((row) => ({
       key: `decision-${row.applicationPhaseId}`,
-      href: `/dashboard/applications/${row.applicationId}`,
+      href: routes.application(row.applicationId),
       candidateName: row.candidateName,
       positionTitle: row.positionTitle,
       who: name(row.ownerId),
@@ -1437,7 +1410,7 @@ export async function getPendingWorkOverview(): Promise<PendingWorkRow[]> {
     })),
     ...data.finalDecisions.map((row) => ({
       key: `final-${row.applicationId}`,
-      href: `/dashboard/applications/${row.applicationId}/decision`,
+      href: routes.applicationDecision(row.applicationId),
       candidateName: row.candidateName,
       positionTitle: row.positionTitle,
       who: name(row.ownerId),

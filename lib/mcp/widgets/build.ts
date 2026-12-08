@@ -4,22 +4,23 @@
  * widget shows the same words and colours as the app.
  */
 
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
-import { getApplicationStagePresentation } from "@/components/applications/application-stage";
+import { fullName } from "@/lib/presentation/person";
+import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import { getApplicationStagePresentation } from "@/lib/presentation/application-stage";
 import {
   QUEUE_TITLES,
   queuesForActor,
-} from "@/components/dashboard/action-center";
+} from "@/lib/presentation/action-queues";
 import {
   PHASE_TYPE_LABEL,
   UNPREPARED_PHASE_LABEL,
-} from "@/components/positions/phase-presentation";
+} from "@/lib/presentation/phase";
 import {
   ENGAGEMENT_TYPE_LABEL,
   getPositionStatusPresentation,
-} from "@/components/positions/position-status";
-import { SESSION_STATUS_PRESENTATION } from "@/components/sessions/session-presentation";
-import { ACTOR_TYPE_LABEL } from "@/components/users/user-presentation";
+} from "@/lib/presentation/position-status";
+import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
+import { ACTOR_TYPE_LABEL } from "@/lib/presentation/user";
 import type {
   ActionCenterForUser,
   ApplicationCard,
@@ -311,7 +312,7 @@ export function buildApplicationFlowWidget(
 ): ApplicationFlowWidget {
   const interviewer = actorType === "interviewer";
   const closed = !interviewer && CLOSED_STAGES.includes(detail.stage);
-  const candidateName = `${detail.candidate.firstName} ${detail.candidate.lastName}`.trim();
+  const candidateName = fullName(detail.candidate);
   const currentIndex = detail.phases.findIndex(
     (phase) => phase.status !== "advanced",
   );

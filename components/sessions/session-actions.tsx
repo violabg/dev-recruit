@@ -1,4 +1,8 @@
 "use client";
+import type { Route } from "next";
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
+import type { ActionResult } from "@/lib/utils/action-result";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
@@ -9,7 +13,6 @@ import {
   startSessionAction,
 } from "@/lib/actions/sessions";
 import type { SessionPreparationView } from "@/lib/data/sessions";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import {
   buildSessionIcs,
   buildSessionSummary,
@@ -18,7 +21,6 @@ import {
 import { CalendarPlus, ClipboardCheck, Copy, Loader2, Radio } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { toast } from "sonner";
 
 /** Actions of the session page by status, with the .ics and the summary. */
@@ -30,7 +32,7 @@ export function SessionActions({
   currentUserId: string;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run: runAction, isPending } = useAction();
 
   const inviteData = {
     sessionId: session.id,
@@ -62,18 +64,14 @@ export function SessionActions({
     toast.success("Riepilogo copiato");
   };
 
-  const run = (action: () => Promise<unknown>, next?: string) => {
-    startTransition(async () => {
-      try {
-        unwrap((await action()) as never);
-        toast.success("Sessione aggiornata");
-        if (next) router.push(next as never);
+  const run = (action: () => Promise<ActionResult | void>, next?: Route) =>
+    runAction(action, {
+      success: "Sessione aggiornata",
+      onSuccess: () => {
+        if (next) router.push(next);
         else router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+      },
     });
-  };
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -85,7 +83,7 @@ export function SessionActions({
             onClick={() =>
               run(
                 () => startSessionAction({ sessionId: session.id }),
-                `/dashboard/sessions/${session.id}/live`,
+                routes.sessionLive(session.id),
               )
             }
           >
@@ -122,7 +120,7 @@ export function SessionActions({
       {session.status === "in_progress" && (
         <>
           <Link
-            href={`/dashboard/sessions/${session.id}/live` as never}
+            href={routes.sessionLive(session.id)}
             className={buttonVariants()}
           >
             <Radio className="size-4" />
@@ -146,7 +144,7 @@ export function SessionActions({
           (interviewer) => interviewer.userId === currentUserId,
         ) && (
           <Link
-            href={`/dashboard/sessions/${session.id}/feedback` as never}
+            href={routes.sessionFeedback(session.id)}
             className={buttonVariants()}
           >
             <ClipboardCheck className="size-4" />

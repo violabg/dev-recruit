@@ -20,9 +20,11 @@ import {
   invalidateExerciseCache,
 } from "../utils/cache-utils";
 import {
+  deleteExercise,
   detachExerciseFromPhase,
   saveExercise,
 } from "../services/exercises";
+import { routes } from "../routes";
 import { runAction, UserError } from "./run-action";
 
 /**
@@ -93,27 +95,8 @@ export async function deleteExerciseAction(exerciseId: string) {
 
     const id = baseSchemas.id.parse(exerciseId);
 
-    const exercise = await prisma.exercise.findUnique({
-      where: { id },
-      select: { positionId: true },
-    });
-
-    if (!exercise) {
-      throw new ExerciseSystemError("Exercise not found", ExerciseErrorCode.EXERCISE_NOT_FOUND, {
-        exerciseId: id,
-      });
-    }
-
-    await prisma.exercise.delete({ where: { id } });
-
-    // Invalidate cache
-    invalidateExerciseCache({
-      exerciseId: id,
-      positionId: exercise.positionId ?? undefined,
-      deleted: true,
-    });
-
-    redirect("/dashboard/exercises");
+    invalidateExerciseCache({ ...(await deleteExercise(id)), deleted: true });
+    redirect(routes.exercises());
   });
 }
 

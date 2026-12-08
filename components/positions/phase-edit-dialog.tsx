@@ -1,6 +1,7 @@
 "use client";
 
-import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
+import { useAction } from "@/hooks/use-action";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,13 +17,12 @@ import {
   positionPhaseFormSchema,
   type PositionPhaseFormData,
 } from "@/lib/schemas/position-phase";
-import { errorMessage, type ActionResult } from "@/lib/utils/action-result";
+import type { ActionResult } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 const TYPE_OPTIONS = [
   { value: "screening", label: PHASE_TYPE_LABEL.screening },
@@ -43,7 +43,7 @@ export function PhaseEditDialog({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const form = useForm<PositionPhaseFormData>({
     resolver: zodResolver(positionPhaseFormSchema),
@@ -51,17 +51,12 @@ export function PhaseEditDialog({
   });
 
   const onSubmit = (values: PositionPhaseFormData) => {
-    startTransition(async () => {
-      const result = await save(phase.id, values);
-
-      if (result && !result.success) {
-        toast.error(errorMessage(result.error));
-        return;
-      }
-
-      toast.success("Fase aggiornata");
-      setOpen(false);
-      router.refresh();
+    run(() => save(phase.id, values), {
+      success: "Fase aggiornata",
+      onSuccess: () => {
+        setOpen(false);
+        router.refresh();
+      },
     });
   };
 

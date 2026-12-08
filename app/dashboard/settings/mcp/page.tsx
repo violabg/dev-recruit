@@ -11,9 +11,10 @@ import {
   getMcpAudit,
 } from "@/lib/data/mcp-admin";
 import { SECTIONS } from "@/components/dashboard/sections";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { parsePageParam } from "@/lib/data/pagination";
 
 type McpSearchParams = Promise<{
   tab?: string;
@@ -48,7 +49,7 @@ async function AuditSection({
   tool?: string;
 }) {
   const data = await getMcpAudit({ page, userId, tool, pageSize: AUDIT_PAGE_SIZE });
-  return <McpAuditTable data={data} page={page} pageSize={AUDIT_PAGE_SIZE} />;
+  return <McpAuditTable data={data} />;
 }
 
 const TokensSkeleton = () => (
@@ -91,7 +92,7 @@ async function McpContent({ searchParams }: { searchParams: McpSearchParams }) {
   const tab: McpTab = TABS.includes(params.tab as McpTab)
     ? (params.tab as McpTab)
     : "token";
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = parsePageParam(params.page);
   const userId = params.user?.trim() || undefined;
   const tool = params.tool?.trim() || undefined;
 

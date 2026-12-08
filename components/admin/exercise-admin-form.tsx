@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField } from "@/components/ui/rhf-inputs";
@@ -8,12 +9,9 @@ import {
   adminExerciseFormSchema,
   type AdminExerciseFormData,
 } from "@/lib/schemas/admin";
-import { errorMessage, GENERIC_ERROR } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 type ExerciseFormValues = {
   title: string;
@@ -26,7 +24,7 @@ export function ExerciseAdminForm({
 }: {
   exercise: { id: string; title: string; timeLimit: number | null };
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const form = useForm<ExerciseFormValues>({
     resolver: zodResolver(adminExerciseFormSchema) as never,
@@ -45,19 +43,10 @@ export function ExerciseAdminForm({
           : values.timeLimit,
     };
 
-    startTransition(async () => {
-      try {
-        const result = await adminUpdateExerciseAction(exercise.id, payload);
+    run(() => adminUpdateExerciseAction(exercise.id, payload), {
 
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
+      success: "Esercizio aggiornato",
 
-        toast.success("Esercizio aggiornato");
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
     });
   };
 

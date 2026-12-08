@@ -1,6 +1,7 @@
 "use client";
 
-import { DECISION_OUTCOME_OPTIONS } from "@/components/applications/decision/decision-presentation";
+import { useAction } from "@/hooks/use-action";
+import { DECISION_OUTCOME_OPTIONS } from "@/lib/presentation/decision";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField, SelectField, TextareaField } from "@/components/ui/rhf-inputs";
@@ -9,12 +10,9 @@ import {
   adminDecisionFormSchema,
   type AdminDecisionFormData,
 } from "@/lib/schemas/admin";
-import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import type { z } from "zod";
 
 /** Admin edit of a decision: outcome, reason, note and economic terms. */
@@ -36,7 +34,7 @@ export function DecisionAdminForm({
   reasons: { id: string; label: string }[];
   contractTypes: string[];
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof adminDecisionFormSchema>,
     unknown,
@@ -55,13 +53,8 @@ export function DecisionAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      const result = await adminUpdateDecisionAction(decision.id, values);
-      if (!result.success) {
-        toast.error(errorMessage(result.error));
-        return;
-      }
-      toast.success("Decisione aggiornata");
+    run(() => adminUpdateDecisionAction(decision.id, values), {
+      success: "Decisione aggiornata",
     });
   });
 

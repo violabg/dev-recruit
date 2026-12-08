@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { cn } from "cn";
 import { Check } from "lucide-react";
 import Link from "next/link";
@@ -19,7 +20,7 @@ export type Station = {
   /** Short line under the label (e.g. "da 2 giorni") */
   hint?: ReactNode;
   /** Makes the station a link */
-  href?: string;
+  href?: Route;
 };
 
 /** Node of a station: filled when passed, ringed when current, hollow ahead. */
@@ -128,7 +129,7 @@ export function StationTrack({
             )}
             {station.href ? (
               <Link
-                href={station.href as never}
+                href={station.href}
                 className="group flex flex-col items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-w-full [&>span:last-child]:hover:underline"
               >
                 {content}
@@ -231,7 +232,7 @@ export type QueueSummaryItem = {
   key: string;
   label: string;
   count: number;
-  href: string;
+  href: Route;
   /** Warning queues sit apart, after the flow */
   tone?: "flow" | "warn";
 };
@@ -295,7 +296,7 @@ export function QueueRow({
   verb,
   primary = false,
 }: {
-  href: string;
+  href: Route;
   title: string;
   /** Secondary line under the title (e.g. the position) */
   context?: ReactNode;
@@ -307,7 +308,7 @@ export function QueueRow({
   return (
     <li>
       <Link
-        href={href as never}
+        href={href}
         className="group items-center gap-x-4 gap-y-1 grid grid-cols-[1fr_auto] md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] hover:bg-muted/60 focus-visible:bg-muted/60 px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-colors"
       >
         <span className="flex flex-col min-w-0">

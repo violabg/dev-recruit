@@ -1,7 +1,7 @@
 import {
   APPLICATION_PHASE_STATUS_PRESENTATION,
   PHASE_OUTCOME_LABEL,
-} from "@/components/applications/application-phase-presentation";
+} from "@/lib/presentation/application-phase";
 
 describe("APPLICATION_PHASE_STATUS_PRESENTATION", () => {
   it("maps every status to its Italian label and token tints", () => {

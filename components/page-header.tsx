@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import {
   SectionMark,
   SectionMarkPlaceholder,
@@ -14,7 +15,7 @@ import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 
 /** One step of a page trail: a real name, with a link unless it is the page. */
-export type Crumb = { label: string; href?: string };
+export type Crumb = { label: string; href?: Route };
 
 type PageHeaderProps = {
   title: string;
@@ -76,7 +77,7 @@ const PageHeader = ({
                           <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
                         ) : crumb.href ? (
                           <BreadcrumbLink
-                            render={<Link href={crumb.href as never} />}
+                            render={<Link href={crumb.href} />}
                           >
                             {crumb.label}
                           </BreadcrumbLink>

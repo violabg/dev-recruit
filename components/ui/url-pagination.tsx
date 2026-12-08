@@ -1,7 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useUrlParams } from "@/hooks/use-url-params";
 
 import {
   Pagination,
@@ -12,15 +11,11 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import type { PageMeta } from "@/lib/data/pagination";
 import { cn } from "cn";
 
-export type PaginationInfo = {
-  currentPage: number;
-  totalPages: number;
-  totalCount: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
-};
+/** The page meta every paginated read returns */
+export type PaginationInfo = PageMeta;
 
 type UrlPaginationProps = {
   pagination: PaginationInfo;
@@ -47,10 +42,7 @@ export function UrlPagination({
   itemLabel = "elemento",
   itemLabelPlural = "elementi",
 }: UrlPaginationProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+  const { hrefWith, setParams, isPending } = useUrlParams();
 
   const { currentPage, totalPages, totalCount, hasNextPage, hasPrevPage } =
     pagination;
@@ -64,23 +56,14 @@ export function UrlPagination({
     ) : null;
   }
 
-  const createPageUrl = (page: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (page === 1) {
-      params.delete("page");
-    } else {
-      params.set("page", page.toString());
-    }
-    const queryString = params.toString();
-    const url = queryString ? `${pathname}?${queryString}` : pathname;
-    return url as "/dashboard/positions";
-  };
+  const createPageUrl = (page: number) =>
+    hrefWith({ page: String(page) }, { keepPage: true, defaults: { page: "1" } });
 
-  const navigateToPage = (page: number) => {
-    startTransition(() => {
-      router.push(createPageUrl(page));
-    });
-  };
+  const navigateToPage = (page: number) =>
+    setParams(
+      { page: String(page) },
+      { keepPage: true, push: true, defaults: { page: "1" } },
+    );
 
   // Generate page numbers to display
   const generatePageNumbers = () => {

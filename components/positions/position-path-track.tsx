@@ -1,15 +1,17 @@
-import { BOARD_CLOSED_LABEL } from "@/components/applications/application-stage";
+import { routes } from "@/lib/routes";
+import type { Route } from "next";
+import { BOARD_CLOSED_LABEL } from "@/lib/presentation/application-stage";
 import type { PositionPhaseRow } from "@/lib/data/position-phases";
 import { cn } from "cn";
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { UNPREPARED_PHASE_LABEL } from "./phase-presentation";
+import { UNPREPARED_PHASE_LABEL } from "@/lib/presentation/phase";
 
 type PathStation = {
   key: string;
   label: string;
   count: number;
-  href: string;
+  href: Route;
   /** Phases only: prepared or still to prepare */
   prepared?: boolean;
 };
@@ -33,14 +35,14 @@ export function PositionPathTrack({
   /** Candidates per board column key (`triage`, `phase:<id>`, `closed`) */
   counts: Record<string, number>;
 }) {
-  const board = `/dashboard/positions/${positionId}?tab=candidati`;
+  const board = routes.position(positionId, "candidati");
   const stations: PathStation[] = [
     { key: "triage", label: "Triage", count: counts.triage ?? 0, href: board },
     ...phases.map((phase) => ({
       key: `phase:${phase.id}`,
       label: phase.name,
       count: counts[`phase:${phase.id}`] ?? 0,
-      href: `/dashboard/positions/${positionId}/phases/${phase.id}`,
+      href: routes.positionPhase(positionId, phase.id),
       prepared: phase.isPrepared,
     })),
     {
@@ -72,7 +74,7 @@ export function PositionPathTrack({
               />
             )}
             <Link
-              href={station.href as never}
+              href={station.href}
               className="group relative flex flex-col items-start gap-1.5 pr-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span

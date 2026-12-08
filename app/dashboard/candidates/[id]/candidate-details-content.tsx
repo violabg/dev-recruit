@@ -1,7 +1,6 @@
+import { formatLongDate } from "@/lib/utils/dates";
 import { Fact, FactStrip } from "@/components/detail-blocks";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import { Cake, ExternalLink, FileText, Mail, PhoneOff } from "lucide-react";
 
 type Props = {
@@ -23,9 +22,7 @@ export async function CandidateDetailsContent({ params }: Props) {
       </Fact>
       <Fact icon={Cake} label="Data di nascita">
         {candidate.dateOfBirth
-          ? format(new Date(candidate.dateOfBirth), "dd MMMM yyyy", {
-              locale: it,
-            })
+          ? formatLongDate(candidate.dateOfBirth)
           : "—"}
       </Fact>
       <Fact icon={FileText} label="Curriculum">

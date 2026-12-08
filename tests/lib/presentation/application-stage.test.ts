@@ -2,10 +2,9 @@ import {
   APPLICATION_STAGE_PRESENTATION,
   BOARD_CLOSED_LABEL,
   getApplicationStagePresentation,
-  TOCCA_A_TE_LABEL,
   WAITING_FOR_YOU_LABEL,
-} from "@/components/applications/application-stage";
-import { DECISION_OUTCOME_LABEL } from "@/components/applications/decision/decision-presentation";
+} from "@/lib/presentation/application-stage";
+import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 
 describe("APPLICATION_STAGE_PRESENTATION", () => {
   it("maps every stage to its Italian label and token tints", () => {
@@ -47,7 +46,6 @@ describe("board labels", () => {
   it("names the closed column and the waiting marker", () => {
     expect(BOARD_CLOSED_LABEL).toBe("Chiuse");
     expect(WAITING_FOR_YOU_LABEL).toBe("Tocca a te");
-    expect(TOCCA_A_TE_LABEL).toBe(WAITING_FOR_YOU_LABEL);
   });
 });
 

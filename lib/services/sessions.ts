@@ -28,6 +28,7 @@ import {
 } from "./applications";
 import { createFeedbackDrafts } from "./session-feedback";
 import { cancelSessionExercise } from "./session-exercises";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 const ACTIVE_SESSION_STATUSES = ["scheduled", "in_progress"] as const;
@@ -49,29 +50,28 @@ export async function loadSession(
   client: DbClient,
   sessionId: string,
 ): Promise<SessionWithContext> {
-  const session = await client.phaseSession.findUnique({
-    where: { id: sessionId },
-    select: {
-      id: true,
-      status: true,
-      applicationPhaseId: true,
-      scheduledAt: true,
-      interviewers: { select: { userId: true } },
-      applicationPhase: {
-        select: {
-          applicationId: true,
-          positionPhaseId: true,
-          application: {
-            select: { candidateId: true, positionId: true },
+  const session = await findOrThrow(
+    client.phaseSession.findUnique({
+      where: { id: sessionId },
+      select: {
+        id: true,
+        status: true,
+        applicationPhaseId: true,
+        scheduledAt: true,
+        interviewers: { select: { userId: true } },
+        applicationPhase: {
+          select: {
+            applicationId: true,
+            positionPhaseId: true,
+            application: {
+              select: { candidateId: true, positionId: true },
+            },
           },
         },
       },
-    },
-  });
-
-  if (!session) {
-    throw new UserError("Sessione non trovata");
-  }
+    }),
+    "Sessione non trovata",
+  );
 
   return {
     id: session.id,
@@ -105,14 +105,13 @@ export async function requireSessionInterviewer(
   sessionId: string,
   userId: string,
 ): Promise<void> {
-  const interviewer = await client.sessionInterviewer.findUnique({
-    where: { sessionId_userId: { sessionId, userId } },
-    select: { id: true },
-  });
-
-  if (!interviewer) {
-    throw new UserError("Non partecipi a questa sessione");
-  }
+  const interviewer = await findOrThrow(
+    client.sessionInterviewer.findUnique({
+      where: { sessionId_userId: { sessionId, userId } },
+      select: { id: true },
+    }),
+    "Non partecipi a questa sessione",
+  );
 }
 
 /** Throws UserError when a user id is missing, banned or not eligible. */

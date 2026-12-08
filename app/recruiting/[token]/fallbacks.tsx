@@ -1,3 +1,7 @@
+import {
+  ExerciseInstructions,
+  ExerciseLeaveWarning,
+} from "@/components/recruiting/exercise-intro";
 import { TextSkeleton } from "@/components/skeletons";
 import {
   Card,
@@ -51,34 +55,10 @@ export function ExerciseAttemptSkeleton() {
             </div>
           </div>
 
-          <div className="p-4 border rounded-lg">
-            <h3 className="font-medium">Istruzioni</h3>
-            <ul className="flex flex-col gap-2 mt-2 text-sm">
-              <li>• Leggi attentamente ogni domanda prima di rispondere</li>
-              <li>
-                • Puoi navigare tra le domande utilizzando i pulsanti
-                avanti/indietro
-              </li>
-              <li>• Le tue risposte vengono salvate automaticamente</li>
-              <li>
-                <TextSkeleton className="w-96 max-w-full" />
-              </li>
-              <li>
-                • Clicca su &quot;Completa&quot; quando hai finito di
-                rispondere a tutte le domande
-              </li>
-            </ul>
-          </div>
-
-          <div className="bg-warning/10 p-4 border border-warning/30 rounded-lg">
-            <h3 className="font-medium text-warning">
-              Importante
-            </h3>
-            <p className="mt-1 text-warning text-sm">
-              Non chiudere o aggiornare questa pagina durante l&apos;esercizio. Farlo
-              potrebbe causare la perdita delle tue risposte.
-            </p>
-          </div>
+          <ExerciseInstructions
+            timeLimit={<TextSkeleton className="w-96 max-w-full" />}
+          />
+          <ExerciseLeaveWarning />
         </CardContent>
         <CardFooter>
           <Skeleton className="rounded-lg w-full h-8" />

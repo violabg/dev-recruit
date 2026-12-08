@@ -14,6 +14,8 @@ import {
   invalidateSessionCache,
   invalidateSessionCacheInRouteHandler,
   invalidateSessionFeedbackCache,
+  invalidateSessionChange,
+  mergePlans,
 } from "@/lib/utils/cache-utils";
 
 beforeEach(() => {
@@ -253,5 +255,44 @@ describe("route-handler variants used by MCP tools", () => {
     ]) {
       expect(revalidatePath).toHaveBeenCalledWith(path);
     }
+  });
+});
+
+describe("composite changes", () => {
+  it("merges plans keeping the first occurrence of each tag and path", () => {
+    expect(
+      mergePlans(
+        { tags: ["a", "b"], paths: ["/x"] },
+        { tags: ["b", "c"], paths: ["/x", "/y"] },
+      ),
+    ).toEqual({ tags: ["a", "b", "c"], paths: ["/x", "/y"] });
+  });
+
+  it("expires a session change once per tag, with the application progress", () => {
+    invalidateSessionChange(
+      {
+        sessionId: "sess-1",
+        applicationPhaseId: "ap-1",
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+      },
+      { deleted: true, exerciseAttemptId: null },
+    );
+
+    const tags = vi.mocked(updateTag).mock.calls.map(([tag]) => tag);
+    expect(new Set(tags).size).toBe(tags.length);
+    expect(tags).toEqual(
+      expect.arrayContaining([
+        entityTag.phaseSession("sess-1"),
+        entityTag.applicationPhase("ap-1"),
+        entityTag.candidate("cand-1"),
+        CacheTags.EXERCISE_ATTEMPTS,
+        CacheTags.EVALUATIONS,
+      ]),
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard/sessions/sess-1/live");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard/candidates/cand-1");
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 });

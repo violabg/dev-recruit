@@ -1,21 +1,60 @@
-import PageHeader from "@/components/page-header";
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
 import { SECTIONS } from "@/components/dashboard/sections";
-import { AdminSearch } from "@/components/admin/admin-search";
 import { AdminListTable } from "@/components/admin/admin-list-table";
-import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
-import { getApplicationStagePresentation } from "@/components/applications/application-stage";
+import {
+  AdminListFallback,
+  AdminListHeader,
+  defineAdminList,
+} from "@/components/admin/admin-list-page";
+import { getApplicationStagePresentation } from "@/lib/presentation/application-stage";
 import { cn } from "cn";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getFilteredApplications } from "@/lib/data/applications";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { parsePageParam } from "@/lib/data/pagination";
 
 type ApplicationsSearchParams = Promise<{ search?: string; page?: string }>;
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
+
+const LIST = defineAdminList<Awaited<ReturnType<typeof getFilteredApplications>>["applications"][number]>({
+  title: "Candidature",
+  description: "Correggi lo stato di una candidatura o eliminala.",
+  section: SECTIONS.adminApplications,
+  search: "Cerca per candidato o posizione",
+  columns: [
+    {
+      header: "Candidato",
+      cell: (application) =>
+        fullName(application.candidate),
+    },
+    {
+      header: "Posizione",
+      cell: (application) => application.position.title,
+    },
+    {
+      header: "Responsabile",
+      cell: (application) => application.position.owner.name,
+    },
+    {
+      header: "Stato",
+      cell: (application) => {
+        const stage = getApplicationStagePresentation(
+          application.stage,
+        );
+        return (
+          <span className={cn(BADGE_CLASS, stage.badge)}>
+            {stage.label}
+          </span>
+        );
+      },
+    },
+  ],
+});
 
 /** Administrators only: every application with its current stage. */
 async function ApplicationsContent({
@@ -28,7 +67,7 @@ async function ApplicationsContent({
   await requireAdminPage();
 
   const search = params.search?.trim();
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = parsePageParam(params.page);
 
   const data = await getFilteredApplications({
     search,
@@ -38,57 +77,19 @@ async function ApplicationsContent({
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      <PageHeader
-        title="Candidature"
-        description="Correggi lo stato di una candidatura o eliminala."
-        breadcrumbs={sectionTrail(SECTIONS.adminApplications)}
-      />
-      <AdminSearch placeholder="Cerca per candidato o posizione" />
+      <AdminListHeader list={LIST} />
       <div className="flex flex-col gap-6">
         <AdminListTable
           rows={data.applications}
-          hrefFor={(application) => `/admin/applications/${application.id}`}
+          hrefFor={(application) => routes.admin.application(application.id)}
           labelFor={(application) =>
-            `${application.candidate.firstName} ${application.candidate.lastName}`.trim()
+            fullName(application.candidate)
           }
           emptyText="Nessuna candidatura trovata"
-          columns={[
-            {
-              header: "Candidato",
-              cell: (application) =>
-                `${application.candidate.firstName} ${application.candidate.lastName}`.trim(),
-            },
-            {
-              header: "Posizione",
-              cell: (application) => application.position.title,
-            },
-            {
-              header: "Responsabile",
-              cell: (application) => application.position.owner.name,
-            },
-            {
-              header: "Stato",
-              cell: (application) => {
-                const stage = getApplicationStagePresentation(
-                  application.stage,
-                );
-                return (
-                  <span className={cn(BADGE_CLASS, stage.badge)}>
-                    {stage.label}
-                  </span>
-                );
-              },
-            },
-          ]}
+          columns={LIST.columns}
         />
         <UrlPagination
-          pagination={{
-            currentPage: data.currentPage,
-            totalPages: data.totalPages,
-            totalCount: data.totalCount,
-            hasNextPage: data.hasNextPage,
-            hasPrevPage: data.hasPrevPage,
-          }}
+          pagination={data}
           itemLabel="candidatura"
           itemLabelPlural="candidature"
         />
@@ -103,15 +104,7 @@ export default function AdminApplicationsPage({
   searchParams: ApplicationsSearchParams;
 }) {
   return (
-    <Suspense
-      fallback={
-        <AdminListSkeleton
-          title="Candidature"
-          description="Correggi lo stato di una candidatura o eliminala."
-          columns={["Candidato", "Posizione", "Stato"]}
-        />
-      }
-    >
+    <Suspense fallback={<AdminListFallback list={LIST} />}>
       <ApplicationsContent searchParams={searchParams} />
     </Suspense>
   );

@@ -11,6 +11,7 @@ const cache = vi.hoisted(() => ({
   invalidateExerciseAttemptCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
   invalidateSessionCache: vi.fn(),
+  invalidateApplicationProgress: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -50,14 +51,15 @@ describe("advanceApplicationPhaseAction", () => {
       stage: "in_phases",
       nextApplicationPhaseId: "ap-2",
     });
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationPhaseId: "ap-1",
-      phaseIds: ["ap-1", "ap-2"],
-    });
-    expect(cache.invalidateCandidateCache).toHaveBeenCalled();
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
+      expect.objectContaining({
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+        applicationPhaseId: "ap-1",
+        phaseIds: ["ap-1", "ap-2"],
+      }),
+    );
   });
 
   it("invalidates only the finished phase after the last one", async () => {
@@ -69,7 +71,7 @@ describe("advanceApplicationPhaseAction", () => {
 
     await advanceApplicationPhaseAction({ applicationPhaseId: "ap-1" });
 
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith(
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
       expect.objectContaining({ phaseIds: ["ap-1"] }),
     );
   });
@@ -98,7 +100,7 @@ describe("advanceApplicationPhaseAction", () => {
       success: false,
       error: "La fase non ha ancora tutti i riscontri",
     });
-    expect(cache.invalidateApplicationPhaseCache).not.toHaveBeenCalled();
+    expect(cache.invalidateApplicationProgress).not.toHaveBeenCalled();
   });
 
   it("refuses an empty id before the service", async () => {
@@ -123,12 +125,14 @@ describe("stopApplicationAction", () => {
     });
 
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationPhaseId: "ap-1",
-    });
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
+      expect.objectContaining({
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+        applicationPhaseId: "ap-1",
+      }),
+    );
     expect(cache.invalidateSessionCache).toHaveBeenCalledWith({
       applicationPhaseId: "ap-1",
       applicationId: "app-1",
@@ -136,7 +140,6 @@ describe("stopApplicationAction", () => {
       positionId: "pos-1",
     });
     expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalled();
-    expect(cache.invalidateCandidateCache).toHaveBeenCalled();
   });
 
   it("skips the session invalidation without a current phase", async () => {

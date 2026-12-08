@@ -1,9 +1,11 @@
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
+import type { Route } from "next";
+import { routes } from "@/lib/routes";
+import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
 import {
   BOARD_CLOSED_LABEL,
   WAITING_FOR_YOU_LABEL,
-} from "@/components/applications/application-stage";
-import { UNPREPARED_PHASE_LABEL } from "@/components/positions/phase-presentation";
+} from "@/lib/presentation/application-stage";
+import { UNPREPARED_PHASE_LABEL } from "@/lib/presentation/phase";
 import { turnLabel } from "@/components/people/person-label";
 import { Badge } from "@/components/ui/badge";
 import type { ApplicationCard } from "@/lib/data/applications";
@@ -15,7 +17,7 @@ type Column = {
   key: string;
   title: string;
   /** Phase columns: the phase preparation */
-  href?: string;
+  href?: Route;
   unprepared?: boolean;
 };
 
@@ -43,7 +45,7 @@ export function ApplicationBoard({
     ...phases.map((phase) => ({
       key: `phase:${phase.id}`,
       title: phase.name,
-      href: `/dashboard/positions/${positionId}/phases/${phase.id}`,
+      href: routes.positionPhase(positionId, phase.id),
       unprepared: !phase.isPrepared,
     })),
     { key: "closed", title: BOARD_CLOSED_LABEL },
@@ -78,7 +80,7 @@ export function ApplicationBoard({
             <header className="flex flex-col gap-1">
               <h3 className="font-display font-semibold text-heading">
                 {column.href ? (
-                  <Link href={column.href as never} className="hover:underline">
+                  <Link href={column.href} className="hover:underline">
                     {column.title}
                   </Link>
                 ) : (
@@ -90,7 +92,7 @@ export function ApplicationBoard({
               </h3>
               {column.href && (
                 <Link
-                  href={column.href as never}
+                  href={column.href}
                   className={
                     column.unprepared
                       ? "font-medium text-warning text-xs hover:underline"
@@ -113,7 +115,7 @@ export function ApplicationBoard({
                 return (
                   <li key={card.applicationId}>
                     <Link
-                      href={`/dashboard/applications/${card.applicationId}` as never}
+                      href={routes.application(card.applicationId)}
                       className="flex flex-col gap-1 bg-card hover:bg-muted/60 p-3 border rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                     >
                       <span className="flex items-center gap-2 min-w-0">

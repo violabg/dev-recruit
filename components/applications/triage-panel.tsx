@@ -1,15 +1,14 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { ReasonDialog } from "@/components/applications/reason-dialog";
 import { StreamingSummary } from "@/components/applications/triage/streaming-summary";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { triageApplicationAction } from "@/lib/actions/applications";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { toast } from "sonner";
 
 type ResumeEvaluation = {
   fitScore: number | null;
@@ -53,23 +52,16 @@ export function TriagePanel({
   hasPhases: boolean;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
-  const run = (input: Parameters<typeof triageApplicationAction>[0]) => {
-    startTransition(async () => {
-      try {
-        unwrap(await triageApplicationAction(input));
-        toast.success(
-          input.outcome === "in_selection"
-            ? "Candidatura in selezione"
-            : "Candidatura scartata",
-        );
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+  const submitTriage = (input: Parameters<typeof triageApplicationAction>[0]) =>
+    run(() => triageApplicationAction(input), {
+      success:
+        input.outcome === "in_selection"
+          ? "Candidatura in selezione"
+          : "Candidatura scartata",
+      onSuccess: () => router.refresh(),
     });
-  };
 
   if (!current) {
     return (
@@ -167,7 +159,7 @@ export function TriagePanel({
           La posizione non ha ancora fasi: senza un percorso la candidatura
           non può entrare in selezione.{" "}
           <Link
-            href={`/dashboard/positions/${positionId}?tab=percorso` as never}
+            href={routes.position(positionId, "percorso")}
             className="font-medium underline"
           >
             Aggiungi le fasi nel Percorso
@@ -185,7 +177,9 @@ export function TriagePanel({
           <Button
             type="button"
             disabled={isPending}
-            onClick={() => run({ applicationId, outcome: "in_selection" })}
+            onClick={() =>
+              submitTriage({ applicationId, outcome: "in_selection" })
+            }
           >
             In selezione
           </Button>
@@ -195,7 +189,7 @@ export function TriagePanel({
           confirmLabel="Scarta"
           reasons={reasons}
           onConfirm={(values) =>
-            run({
+            submitTriage({
               applicationId,
               outcome: "rejected",
               reasonId: values.reasonId,

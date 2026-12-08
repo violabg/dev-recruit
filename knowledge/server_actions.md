@@ -12,6 +12,7 @@ editable: true
 - Two channels share one domain: server actions (web app) and MCP tools (route handler). Both are thin shells over the domain services.
 - Domain rules (state guards, checks 2–3 of the domain model, account state) live in services. A service receives an explicit `Actor`, throws `UserError`, and never reads the session, cookies or `next/*`. A rule written only in an action is bypassed by MCP.
 - Page reads come from the cached data layer, never from actions. A read action is acceptable only for data a client loads after a user event.
+- An action holds no Prisma query of its own beyond a transaction boundary or the ids an invalidation needs: lookups, guards and writes are service functions.
 
 ## Action shape
 
@@ -35,7 +36,7 @@ export async function doThingAction(input: ThingInput) {
 - Nothing escapes as a throw: `runAction` turns it into `{ success: false, error }`.
 - An expected failure is `throw new UserError("…")` with an Italian message: the only way to show custom text. A `ZodError` shows its first issue; AI errors show the `describeAIError` text (actions and MCP tools alike); a missing session shows the session-expired text; anything else is logged and shows the generic text.
 - MCP tools apply the same contract; `ExerciseSystemError` shows its friendly message. Any other failure the user must read is a `UserError` in the service.
-- `redirect()` and `notFound()` go at the top level of the body, after invalidation, never inside `try/catch`. A redirecting action resolves to nothing on success: callers check `result && !result.success`.
+- `redirect()` and `notFound()` go at the top level of the body, after invalidation, never inside `try/catch`, with the URL from `routes`. A redirecting action resolves to nothing on success.
 
 ## Authentication
 
@@ -52,7 +53,8 @@ export async function doThingAction(input: ThingInput) {
 
 ## Client forms
 
-- `useForm` with `zodResolver` on the shared schema; fields from the `rhf-inputs` wrappers; submit inside `startTransition`; feedback with sonner `toast`; error text from `errorMessage(error)`.
+- Every client call to a server action goes through `useAction`: it owns the pending state, the success and error toasts, the action's own error message, and hands a redirect back to Next. Components never combine `useTransition`, `toast` and result checks by hand; a stream or `fetch` flow is the only exception.
+- `useForm` with `zodResolver` on the shared schema; fields from the `rhf-inputs` wrappers; submit through `useAction`.
 - When schema defaults make input differ from output, type `useForm<z.input<typeof schema>, unknown, Output>`.
 - Use `values`, not `defaultValues`, so the form follows server data after a save; give `useFieldArray` a `keyName` other than `id` (questions carry `dbId`).
 - `datetime-local` stays a local string and is converted with the browser offset before validation.
@@ -64,7 +66,7 @@ export async function doThingAction(input: ThingInput) {
 ## Prohibitions
 
 - NEVER `throw new Error("…")` for an expected failure, or write an English `UserError` or Zod message.
-- NEVER return a hand-built `{ success, … }` instead of `runAction`.
+- NEVER return a hand-built `{ success, … }` instead of `runAction`, or handle an action result by hand in a component instead of `useAction`.
 - NEVER skip `requireUser()` because "the page is protected", or parse input or touch the database before it.
 - NEVER put a domain rule only in an action, or gate an action on actor, role or ownership beyond the domain model's three checks.
 - NEVER write a decision, recommendation or score through a feedback action.

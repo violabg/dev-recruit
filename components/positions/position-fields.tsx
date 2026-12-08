@@ -7,20 +7,13 @@
  */
 
 import { SelectItem } from "@/components/ui/select";
+import type { PositionFieldOptions } from "@/lib/data/reference-data";
 import type { PositionFormData } from "@/lib/schemas";
 import type { Control } from "react-hook-form";
 import { InputField } from "../ui/rhf-inputs/input-field";
 import { MultiSelectField } from "../ui/rhf-inputs/multi-select-field";
 import { SelectField } from "../ui/rhf-inputs/select-field";
 import { TextareaField } from "../ui/rhf-inputs/textarea-field";
-
-/** Reference data the position fields choose from */
-export interface PositionFieldOptions {
-  allSkills: { label: string; value: string; category: string }[];
-  allSoftSkills: { label: string; value: string }[];
-  experienceLevels: string[];
-  contractTypes: string[];
-}
 
 type FieldsProps = { control: Control<PositionFormData> };
 

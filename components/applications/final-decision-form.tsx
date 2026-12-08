@@ -1,6 +1,7 @@
 "use client";
 
-import { DECISION_OUTCOME_LABEL } from "@/components/applications/decision/decision-presentation";
+import { useAction } from "@/hooks/use-action";
+import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { Button } from "@/components/ui/button";
 import { InputField, SelectField, TextareaField } from "@/components/ui/rhf-inputs";
 import { recordApplicationDecisionAction } from "@/lib/actions/application-decisions";
@@ -9,12 +10,9 @@ import {
   recordApplicationDecisionSchema,
   type RecordApplicationDecisionInput,
 } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
 import type { z } from "zod";
 
 const OUTCOMES_BY_ENGAGEMENT: Record<
@@ -41,7 +39,7 @@ export function FinalDecisionForm({
   reasons: { id: string; label: string }[];
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof recordApplicationDecisionSchema>,
     unknown,
@@ -68,14 +66,9 @@ export function FinalDecisionForm({
   };
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      try {
-        unwrap(await recordApplicationDecisionAction(values));
-        toast.success("Decisione registrata");
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+    run(() => recordApplicationDecisionAction(values), {
+      success: "Decisione registrata",
+      onSuccess: () => router.refresh(),
     });
   });
 

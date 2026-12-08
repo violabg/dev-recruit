@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -25,7 +26,6 @@ import { upsertExerciseAction } from "@/lib/actions/exercises";
 import type { ExercisePickerOption } from "@/lib/data/exercises";
 import type { QuestionType } from "@/lib/prisma/client";
 import type { FlexibleQuestion, SaveExerciseInput } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import {
   DEFAULT_EXERCISE_PICKER_FILTERS,
   filterExercisePickerOptions,
@@ -45,7 +45,6 @@ import {
   useState,
   useTransition,
 } from "react";
-import { toast } from "sonner";
 
 /** Question types in enum order */
 const QUESTION_TYPES: QuestionType[] = [
@@ -136,7 +135,7 @@ function AddExistingExercisesContent({
   const all = use(exercisesPromise);
   const options = useMemo(() => all, [all]);
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const [filters, setFilters] = useState<ExercisePickerFilters>(
     DEFAULT_EXERCISE_PICKER_FILTERS,
   );
@@ -202,16 +201,13 @@ function AddExistingExercisesContent({
     const option = selected ? byId.get(selected) : undefined;
     if (!option) return;
 
-    startTransition(async () => {
-      try {
-        unwrap(await upsertExerciseAction(copyInput(option)));
-        toast.success("Esercizio aggiunto alla fase");
+    run(() => upsertExerciseAction(copyInput(option)), {
+      success: "Esercizio aggiunto alla fase",
+      onSuccess: () => {
         setSelected(null);
         onClose();
         router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+      },
     });
   };
 

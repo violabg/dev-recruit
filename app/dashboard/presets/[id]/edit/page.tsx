@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { cn } from "cn";
 import PageHeader from "@/components/page-header";
 import { PresetForm } from "@/components/presets/preset-form";
@@ -7,7 +8,7 @@ import {
   CardContent,
   } from "@/components/ui/card";
 import { getPresetData } from "@/lib/data/presets";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { Route } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -49,7 +50,7 @@ async function EditPresetContent({ params }: EditPresetPageProps) {
         description={`${preset.name}`}
         breadcrumbs={sectionTrail(
           SECTIONS.presets,
-          { label: preset.name, href: `/dashboard/presets/${preset.id}` },
+          { label: preset.name, href: routes.preset(preset.id) },
           { label: "Modifica" },
         )}
       />

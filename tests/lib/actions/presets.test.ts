@@ -63,6 +63,7 @@ describe("createPresetAction", () => {
     expect(result).toEqual({ success: true, presetId: "preset-1" });
     expect(prisma.preset.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ name: "react-hooks" }),
+      select: { id: true },
     });
     expect(invalidatePresetCache).toHaveBeenCalledWith("preset-1");
   });
@@ -104,6 +105,7 @@ describe("updatePresetAction", () => {
     expect(prisma.preset.update).toHaveBeenCalledWith({
       where: { id: "preset-1" },
       data: expect.objectContaining({ label: "Nuova etichetta" }),
+      select: { id: true },
     });
     expect(invalidatePresetCache).toHaveBeenCalledWith("preset-1");
   });

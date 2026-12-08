@@ -1,9 +1,8 @@
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
-import { DECISION_OUTCOME_LABEL } from "@/components/applications/decision/decision-presentation";
-import { SESSION_STATUS_PRESENTATION } from "@/components/sessions/session-presentation";
+import { formatDayMonth } from "@/lib/utils/dates";
+import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
+import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import type { ApplicationDetail } from "@/lib/data/applications";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 
 /**
  * Vertical story of an application: triage, one stop per phase of the path,
@@ -25,8 +24,7 @@ export type StoryStop = {
   positionPhaseId?: string;
 };
 
-const dateLabel = (date: Date) =>
-  format(date, "d MMM", { locale: it });
+const dateLabel = formatDayMonth;
 
 const PHASE_UNLOCK = "Si sblocca con Avanti sulla fase precedente";
 const DECISION_UNLOCK = "Si sblocca con Avanti sull'ultima fase";

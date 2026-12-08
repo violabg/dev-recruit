@@ -1,10 +1,10 @@
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import prisma from "@/lib/prisma";
 import type { ActorType } from "@/lib/prisma/client";
 import { Prisma } from "@/lib/prisma/client";
 import { POSITION_OWNER_ACTORS } from "@/lib/services/position-owner";
 import { CacheTags } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
+import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 export type UserOption = { id: string; name: string; email: string };
 
@@ -87,13 +87,8 @@ export type UsersFilterParams = {
   pageSize?: number;
 };
 
-export type PaginatedUsers = {
+export type PaginatedUsers = PageMeta & {
   users: UserListItem[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 };
 
 export type UserActivity = { lastLoginAt: Date | null; activeSessions: number };
@@ -118,11 +113,8 @@ export async function getUsersPage(
   cacheLife("minutes");
   cacheTag(CacheTags.USERS);
 
-  const { search, actor, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
-  // Avoid Math.max() which calls .valueOf() and fails with temporary client references
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const { search, actor, page, pageSize } = params ?? {};
+  const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
   const where: Prisma.UserWhereInput = searchTerm
@@ -141,8 +133,8 @@ export async function getUsersPage(
     prisma.user.findMany({
       where,
       orderBy: [{ name: "asc" }, { createdAt: "asc" }],
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
       select: {
         id: true,
         name: true,
@@ -156,19 +148,12 @@ export async function getUsersPage(
     prisma.user.count({ where }),
   ]);
 
-  const totalPages =
-    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
-
   return {
     users: rows.map((row) => ({
       ...row,
       banned: row.banned === true,
     })),
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 

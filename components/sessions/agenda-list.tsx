@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,23 +11,11 @@ import {
 } from "@/components/ui/empty";
 import { peopleNames, personName } from "@/components/people/person-label";
 import type { AgendaSession } from "@/lib/data/sessions";
-import { SESSION_STATUS_PRESENTATION } from "@/components/sessions/session-presentation";
-import { APP_TIME_ZONE, dayKey } from "@/lib/utils/session-calendar";
+import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
+import { formatTime, formatWeekday } from "@/lib/utils/dates";
+import { dayKey } from "@/lib/utils/session-calendar";
 import { CalendarDays } from "lucide-react";
 import Link from "next/link";
-
-const timeFormat = new Intl.DateTimeFormat("it-IT", {
-  timeZone: APP_TIME_ZONE,
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-const dayFormat = new Intl.DateTimeFormat("it-IT", {
-  timeZone: APP_TIME_ZONE,
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-});
 
 /** Agenda of the sessions scheduled and in progress, grouped by day. */
 export function AgendaList({
@@ -79,7 +68,7 @@ export function AgendaList({
                 ? "Oggi"
                 : key === tomorrow
                   ? "Domani"
-                  : dayFormat.format(rows[0].scheduledAt)}
+                  : formatWeekday(rows[0].scheduledAt)}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -92,11 +81,11 @@ export function AgendaList({
                     className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 lg:flex-row lg:items-center"
                   >
                     <span className="w-14 shrink-0 font-mono text-sm tabular-nums">
-                      {timeFormat.format(session.scheduledAt)}
+                      {formatTime(session.scheduledAt)}
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <Link
-                        href={`/dashboard/sessions/${session.sessionId}` as never}
+                        href={routes.session(session.sessionId)}
                         className="truncate font-medium hover:underline"
                       >
                         {session.candidateName} · {session.positionTitle}
@@ -123,7 +112,7 @@ export function AgendaList({
                     <div className="flex items-center gap-2">
                       <Badge className={status.badge}>{status.label}</Badge>
                       <Link
-                        href={`/dashboard/sessions/${session.sessionId}` as never}
+                        href={routes.session(session.sessionId)}
                         className={buttonVariants({ variant: "outline", size: "sm" })}
                       >
                         Apri

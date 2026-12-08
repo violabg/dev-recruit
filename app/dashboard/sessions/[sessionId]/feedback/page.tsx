@@ -1,17 +1,14 @@
+import { formatLongDateTime } from "@/lib/utils/dates";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import { SessionFeedbackForm } from "@/components/sessions/session-feedback-form";
 import { SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
-import PageHeader from "@/components/page-header";
-import { SessionSteps } from "@/components/sessions/session-steps";
+import { SessionPageHeader } from "@/components/sessions/session-page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getSessionFeedbackPage } from "@/lib/data/sessions";
-import { sessionTrail } from "@/lib/utils/breadcrumbs";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import { SessionFeedbackSkeleton } from "../fallbacks";
 
 type Props = { params: Promise<{ sessionId: string }> };
@@ -34,23 +31,11 @@ async function SessionFeedbackContent({ params }: Props) {
 
   if (!session) notFound();
 
-  const candidateName = `${session.candidate.firstName} ${session.candidate.lastName}`.trim();
   const my = session.myFeedback;
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={`Riscontri · ${candidateName}`}
-        description={`${session.position.title} · ${session.phase.name}`}
-        breadcrumbs={sessionTrail({
-          sessionId,
-          positionId: session.position.id,
-          positionTitle: session.position.title,
-          phaseName: session.phase.name,
-        })}
-      >
-        <SessionSteps sessionId={sessionId} status={session.status} />
-      </PageHeader>
+      <SessionPageHeader step="Riscontri" session={session} />
 
       <LegalReminder />
 
@@ -123,7 +108,7 @@ async function SessionFeedbackContent({ params }: Props) {
       )}
 
       <p className="text-muted-foreground text-xs">
-        {format(session.scheduledAt, "d MMMM yyyy, HH:mm", { locale: it })}
+        {formatLongDateTime(session.scheduledAt)}
       </p>
     </div>
   );

@@ -1,21 +1,62 @@
-import PageHeader from "@/components/page-header";
+import { routes } from "@/lib/routes";
+import { formatDateTime } from "@/lib/utils/dates";
 import { SECTIONS } from "@/components/dashboard/sections";
-import { AdminSearch } from "@/components/admin/admin-search";
 import { AdminListTable } from "@/components/admin/admin-list-table";
-import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
-import { SESSION_STATUS_PRESENTATION } from "@/components/sessions/session-presentation";
+import {
+  AdminListFallback,
+  AdminListHeader,
+  defineAdminList,
+} from "@/components/admin/admin-list-page";
+import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import { cn } from "cn";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getAdminSessions } from "@/lib/data/sessions";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { parsePageParam } from "@/lib/data/pagination";
 
 type SessionsSearchParams = Promise<{ search?: string; page?: string }>;
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
+
+const LIST = defineAdminList<Awaited<ReturnType<typeof getAdminSessions>>["sessions"][number]>({
+  title: "Sessioni",
+  description: "Correggi data, durata, link e stato di una sessione.",
+  section: SECTIONS.adminSessions,
+  search: "Cerca per candidato o posizione",
+  columns: [
+    {
+      header: "Candidato",
+      cell: (session) => session.candidateName,
+    },
+    {
+      header: "Posizione",
+      cell: (session) => session.positionTitle,
+    },
+    {
+      header: "Data",
+      cell: (session) =>
+        formatDateTime(session.scheduledAt),
+    },
+    {
+      header: "Stato",
+      cell: (session) => {
+        const status = SESSION_STATUS_PRESENTATION[session.status];
+        return (
+          <span className={cn(BADGE_CLASS, status.badge)}>
+            {status.label}
+          </span>
+        );
+      },
+    },
+    {
+      header: "Intervistatori",
+      cell: (session) => session.interviewerNames.join(", "),
+    },
+  ],
+});
 
 /** Administrators only: every session (today's sessions) with its panel. */
 async function SessionsContent({
@@ -28,7 +69,7 @@ async function SessionsContent({
   await requireAdminPage();
 
   const search = params.search?.trim();
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = parsePageParam(params.page);
 
   const data = await getAdminSessions({
     search,
@@ -38,60 +79,17 @@ async function SessionsContent({
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      <PageHeader
-        title="Sessioni"
-        description="Correggi data, durata, link e stato di una sessione."
-        breadcrumbs={sectionTrail(SECTIONS.adminSessions)}
-      />
-      <AdminSearch placeholder="Cerca per candidato o posizione" />
+      <AdminListHeader list={LIST} />
       <div className="flex flex-col gap-6">
         <AdminListTable
           rows={data.sessions}
-          hrefFor={(session) => `/admin/sessions/${session.id}`}
+          hrefFor={(session) => routes.admin.session(session.id)}
           labelFor={(session) => session.candidateName}
           emptyText="Nessuna sessione trovata"
-          columns={[
-            {
-              header: "Candidato",
-              cell: (session) => session.candidateName,
-            },
-            {
-              header: "Posizione",
-              cell: (session) => session.positionTitle,
-            },
-            {
-              header: "Data",
-              cell: (session) =>
-                new Date(session.scheduledAt).toLocaleString("it-IT", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }),
-            },
-            {
-              header: "Stato",
-              cell: (session) => {
-                const status = SESSION_STATUS_PRESENTATION[session.status];
-                return (
-                  <span className={cn(BADGE_CLASS, status.badge)}>
-                    {status.label}
-                  </span>
-                );
-              },
-            },
-            {
-              header: "Intervistatori",
-              cell: (session) => session.interviewerNames.join(", "),
-            },
-          ]}
+          columns={LIST.columns}
         />
         <UrlPagination
-          pagination={{
-            currentPage: data.currentPage,
-            totalPages: data.totalPages,
-            totalCount: data.totalCount,
-            hasNextPage: data.hasNextPage,
-            hasPrevPage: data.hasPrevPage,
-          }}
+          pagination={data}
           itemLabel="sessione"
           itemLabelPlural="sessioni"
         />
@@ -106,21 +104,7 @@ export default function AdminSessionsPage({
   searchParams: SessionsSearchParams;
 }) {
   return (
-    <Suspense
-      fallback={
-        <AdminListSkeleton
-          title="Sessioni"
-          description="Correggi data, durata, link e stato di una sessione."
-          columns={[
-            "Candidato",
-            "Posizione",
-            "Data",
-            "Stato",
-            "Intervistatori",
-          ]}
-        />
-      }
-    >
+    <Suspense fallback={<AdminListFallback list={LIST} />}>
       <SessionsContent searchParams={searchParams} />
     </Suspense>
   );

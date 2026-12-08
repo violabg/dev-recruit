@@ -13,15 +13,18 @@ export function AdminListSkeleton({
   title,
   description,
   columns,
+  search = true,
 }: {
   title: string;
   description?: string;
   columns: string[];
+  /** The list has a search box */
+  search?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-6 w-full">
       <PageHeaderSkeleton title={title} description={description} />
-      <FilterBarSkeleton selects={0} />
+      {search && <FilterBarSkeleton selects={0} />}
       <TableSkeleton
         className="rounded-lg"
         rows={5}

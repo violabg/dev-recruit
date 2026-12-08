@@ -48,7 +48,7 @@ function AdminHomeLink({ section }: { section: Section }) {
   return (
     <li>
       <Link
-        href={section.href as never}
+        href={section.href}
         className="flex items-center gap-3 p-3 border hover:bg-muted/50 rounded-lg transition-colors"
       >
         <span

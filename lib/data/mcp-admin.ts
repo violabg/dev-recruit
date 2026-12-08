@@ -10,6 +10,7 @@
 
 import prisma from "@/lib/prisma";
 import { isMcpEnabledGlobally } from "@/lib/services/mcp-access";
+import { pageMeta, toPaging, type PageMeta } from "./pagination";
 
 export interface ActiveMcpToken {
   /** Refresh token or opaque access token id, accepted by revokeMcpToken */
@@ -139,9 +140,8 @@ export async function getMcpAudit(filter: {
   to?: Date;
   page: number;
   pageSize?: number;
-}): Promise<{ rows: McpAuditRow[]; total: number }> {
-  const pageSize = filter.pageSize ?? AUDIT_PAGE_SIZE;
-  const page = Math.max(1, Math.floor(filter.page) || 1);
+}): Promise<PageMeta & { rows: McpAuditRow[] }> {
+  const paging = toPaging(Math.floor(filter.page), filter.pageSize ?? AUDIT_PAGE_SIZE);
 
   const where = {
     ...(filter.userId ? { userId: filter.userId } : {}),
@@ -160,8 +160,8 @@ export async function getMcpAudit(filter: {
     prisma.mcpAuditLog.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      skip: paging.skip,
+      take: paging.take,
     }),
     prisma.mcpAuditLog.count({ where }),
   ]);
@@ -192,7 +192,7 @@ export async function getMcpAudit(filter: {
       summary: entry.summary,
       createdAt: entry.createdAt,
     })),
-    total,
+    ...pageMeta(total, paging),
   };
 }
 

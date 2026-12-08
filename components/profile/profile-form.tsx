@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,14 +14,11 @@ import { Input } from "@/components/ui/input";
 import { InputField } from "@/components/ui/rhf-inputs";
 import { updateProfileAction } from "@/lib/actions/profile";
 import type { Profile } from "@/lib/data/profile";
-import { unwrap, errorMessage } from "@/lib/utils/action-result";
 import { ProfileFormData, profileSchema } from "@/lib/schemas";
 import { cn } from "cn";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 type ProfileFormValues = ProfileFormData;
 
@@ -35,7 +34,7 @@ export const ProfileForm = ({
   className,
   ...props
 }: ProfileFormProps) => {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const router = useRouter();
 
   const form = useForm<ProfileFormValues>({
@@ -49,16 +48,10 @@ export const ProfileForm = ({
   const { handleSubmit } = form;
 
   const onSubmit = (values: ProfileFormValues) => {
-    startTransition(async () => {
-      try {
-        unwrap(await updateProfileAction(values));
-        toast.success("Profilo aggiornato con successo");
-        router.push("/dashboard/profile");
-      } catch (error) {
-        toast.error(
-          errorMessage(error, "Errore nell'aggiornamento del profilo"),
-        );
-      }
+    run(() => updateProfileAction(values), {
+      success: "Profilo aggiornato con successo",
+      error: "Errore nell'aggiornamento del profilo",
+      onSuccess: () => router.push(routes.profile()),
     });
   };
 

@@ -5,7 +5,7 @@ import {
   Card,
   CardContent,
   } from "@/components/ui/card";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 
 export default function NewPresetPage() {
   return (

@@ -15,9 +15,8 @@ import {
 } from "../services/application-phases";
 import type { ActionResult } from "../utils/action-result";
 import {
-  invalidateApplicationPhaseCache,
+  invalidateApplicationProgress,
   invalidateExerciseAttemptCache,
-  invalidateCandidateCache,
   invalidateSessionCache,
 } from "../utils/cache-utils";
 import { runAction } from "./run-action";
@@ -37,19 +36,11 @@ export async function advanceApplicationPhaseAction(
 
     const result = await advanceApplicationPhase(toActor(user), payload);
 
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationPhaseId: result.applicationPhaseId,
+    invalidateApplicationProgress({
+      ...result,
       phaseIds: result.nextApplicationPhaseId
         ? [result.applicationPhaseId, result.nextApplicationPhaseId]
         : [result.applicationPhaseId],
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
     });
 
     return {
@@ -69,10 +60,8 @@ export async function stopApplicationAction(
 
     const result = await stopApplication(toActor(user), payload);
 
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
+    invalidateApplicationProgress({
+      ...result,
       applicationPhaseId: result.applicationPhaseId ?? undefined,
     });
 
@@ -86,10 +75,5 @@ export async function stopApplicationAction(
     }
 
     invalidateExerciseAttemptCache();
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
   });
 }

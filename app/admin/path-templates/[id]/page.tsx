@@ -5,7 +5,7 @@ import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import { deletePathTemplateAction } from "@/lib/actions/admin/path-templates";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getPathTemplateById } from "@/lib/data/path-templates";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";

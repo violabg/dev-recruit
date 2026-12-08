@@ -1,18 +1,16 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField } from "@/components/ui/rhf-inputs";
 import { updateUserAction } from "@/lib/actions/users";
 import type { UserDetail } from "@/lib/data/users";
 import { userDataSchema, type UserDataFormData } from "@/lib/schemas";
-import { errorMessage, GENERIC_ERROR } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 /**
  * Form values from the stored user. Accounts created by the sign-up form
@@ -39,7 +37,7 @@ function toFormValues(user: UserDetail): UserDataFormData {
 
 export function UserDataForm({ user }: { user: UserDetail }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   // `values`, not defaultValues: the form follows the server data after a save
   const form = useForm<UserDataFormData>({
@@ -48,20 +46,9 @@ export function UserDataForm({ user }: { user: UserDetail }) {
   });
 
   const onSubmit = (values: UserDataFormData) => {
-    startTransition(async () => {
-      try {
-        const result = await updateUserAction(user.id, values);
-
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        toast.success("Dati salvati");
-        router.refresh();
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
+    run(() => updateUserAction(user.id, values), {
+      success: "Dati salvati",
+      onSuccess: () => router.refresh(),
     });
   };
 

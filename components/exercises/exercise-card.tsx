@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/lib/routes";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -11,7 +12,7 @@ import {
 import { EntityActionsMenu } from "@/components/ui/entity-actions-menu";
 import { deleteExerciseAction } from "@/lib/actions/exercises";
 import { Exercise } from "@/lib/data/exercises";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils/dates";
 import { Clock, Eye } from "lucide-react";
 import Link from "next/link";
 
@@ -29,7 +30,7 @@ export function ExerciseCard({
           <CardTitle className="text-lg line-clamp-1">{title}</CardTitle>
           <EntityActionsMenu
             entityId={id}
-            editHref={`/dashboard/exercises/${id}/edit`}
+            editHref={routes.exerciseEdit(id)}
             deleteAction={deleteExerciseAction.bind(null, id)}
             deleteTitle="Elimina esercizio"
             deleteDescription="Sei sicuro di voler eliminare questo esercizio? Questa azione non può essere annullata."
@@ -64,7 +65,7 @@ export function ExerciseCard({
       <CardFooter className="mt-auto pt-2">
         <div className="flex justify-between gap-2 w-full">
           <Link
-            href={`/dashboard/exercises/${id}`}
+            href={routes.exercise(id)}
             className={buttonVariants({
               size: "sm",
               variant: "outline",

@@ -135,20 +135,22 @@ Reference data categories: `programmingLanguage` Linguaggi · `framework` Framew
 | `app/auth/` | Login, sign-up and password pages |
 | `app/api/` | Route handlers: auth library, resume-evaluation stream, position-description stream |
 | `proxy.ts` | Redirects every visitor without a session to `/auth/login?callbackUrl=…`, except `/auth`, `/recruiting`, `/guida`, `/.well-known`; same in both modes |
-| `lib/data/` | Cached reads, one module per entity |
+| `lib/data/` | Cached reads, one module per entity; `pagination.ts` (`toPaging`, `pageMeta`, `paginate`, `parsePageParam`) |
 | `lib/actions/` | Server actions, one module per entity, plus `run-action.ts` |
-| `lib/services/` | Domain logic without Next.js: positions and paths, applications and phases, sessions and feedback, decisions, exercises, exercise attempts and evaluations, exercise-question sync, reasons, R2 storage, logger, `UserError` |
+| `lib/services/` | Domain logic without Next.js: positions and paths, candidates, applications and phases, sessions and feedback, decisions, exercises, questions, presets, reference data, exercise attempts and evaluations, exercise-question sync, reasons, R2 storage, logger, `UserError`, `findOrThrow` |
 | `lib/services/ai/` | AI layer: `generate.ts`, `models.ts`, `core.ts`, `prompts.ts`, `evaluation-prompts.ts`, `streaming.ts`, `transcription.ts`, `retry.ts`, `sanitize.ts`, `types.ts` |
 | `lib/schemas/` | Zod schemas and inferred types (barrel `index.ts`) |
-| `lib/utils/` | `action-result.ts`, `cache-utils.ts`, `exercise-attempt-utils.ts`, `application-stage.ts`, `application-story.ts`, `question-utils.ts`, `question-prompt-helpers.ts`, `exercise-form-utils.tsx`, `exercise-picker.ts`, `preset-icons.ts`, `token.ts`, `session-status.ts`, and the presentation modules |
-| `lib/` root | `auth.ts`, `auth-server.ts` (`getCurrentUser`, `requireUser`, `requireAdmin`, `requireAdminPage`), `poc.ts` (`isPocMode`, `POC_USER_COOKIE`), `prisma.ts`, `utils.ts` (`cn`), `zod-config.ts` |
+| `lib/utils/` | `action-result.ts`, `cache-utils.ts` (invalidation plans), `dates.ts` (every displayed date format), `exercise-attempt-utils.ts`, `application-stage.ts`, `application-story.ts`, `question-utils.ts`, `question-prompt-helpers.ts`, `exercise-form-utils.tsx`, `exercise-picker.ts`, `preset-icons.ts`, `token.ts`, `session-status.ts` |
+| `lib/presentation/` | Presentation modules: labels, options and badge tints of every state (stage, phase, position status, session, decision, actor, MCP, action queues), `fullName` |
+| `lib/routes.ts` | Every page URL (`routes.*`), typed as `Route`; links, redirects, breadcrumbs, revalidation and MCP deep links build on it |
+| `lib/` root | `auth.ts`, `auth-server.ts` (`getCurrentUser`, `requireUser`, `requireAdmin`, `requireAdminPage`), `poc.ts` (`isPocMode`, `POC_USER_COOKIE`), `prisma.ts`, `utils.ts` (`getInitials`), `zod-config.ts`, `constants/` |
 | `lib/prisma/` | Generated Prisma client — do not edit |
 | `prisma/` | `schema.prisma`, `migrations/` (baseline `0_init` and the procedure `README.md`), `seed.ts` and `load-env.ts` |
 | `components/ui/`, `components/ui/rhf-inputs/` | UI primitives and react-hook-form field wrappers |
 | `components/dashboard/` | Shell shared by working and admin area (`app-shell.tsx`, sidebar, breadcrumbs, `sections.ts` with `NAV_BY_ACTOR`, `user-selector.tsx`, action center) |
-| `components/admin/` | Admin-area lists and forms |
-| `components/<entity>/` | Feature components; root files `page-header.tsx`, `skeletons.tsx` |
-| `hooks/` | Client hooks (exercise editor, AI generation, autosave) |
+| `components/admin/` | Admin-area lists (`defineAdminList`, `AdminListHeader`, `AdminListFallback`, `AdminListTable`) and forms |
+| `components/<entity>/` | Feature components; root files `page-header.tsx`, `breadcrumbs.ts` (trail helpers), `url-filters.tsx` (URL-bound search, selects, reset), `skeletons.tsx` |
+| `hooks/` | Client hooks: `use-action.ts` (every server action call), `use-url-params.ts` (list state in the URL), exercise editor, AI generation, autosave |
 | `tests/` | Vitest tests mirroring the source tree; `setup.ts`, `mocks/` |
 | `knowledge/` | Project knowledge documents (changed only by the knowledge-builder role) |
 | `agentic-system/` | Agentic runtime; sessions in `agentic-system-sessions/` |

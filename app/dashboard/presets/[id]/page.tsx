@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { Fact, FactStrip } from "@/components/detail-blocks";
 import PageHeader from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,7 @@ import { deletePresetAction } from "@/lib/actions/presets";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { getPresetData } from "@/lib/data/presets";
 import { getRecentPresetIds } from "@/lib/data/presets";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { Edit, Gauge, Hash, ListChecks, Star } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -143,7 +144,7 @@ async function PresetDetailContent({
           <>
             <Link
               href={
-                `/dashboard/presets/${preset.id}/edit` as Route<`/dashboard/presets/${string}/edit`>
+                routes.presetEdit(preset.id)
               }
               className={buttonVariants({
                 variant: "outline",

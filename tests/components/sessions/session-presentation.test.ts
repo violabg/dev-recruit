@@ -6,7 +6,7 @@ import {
   EXERCISE_OUTCOME_LABEL,
   EXERCISE_OUTCOME_TINT,
   WORK_MODE_LABEL,
-} from "@/components/sessions/session-presentation";
+} from "@/lib/presentation/session";
 
 describe("SESSION_STATUS_PRESENTATION", () => {
   it("labels every session status in Italian", () => {

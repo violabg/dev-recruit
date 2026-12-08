@@ -18,6 +18,7 @@ const cache = vi.hoisted(() => ({
   invalidateSessionFeedbackCache: vi.fn(),
   invalidateApplicationPhaseCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
+  invalidateFeedbackChange: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -100,14 +101,15 @@ describe("submitSessionFeedbackAction", () => {
       feedbackId: "fb-1",
       phaseStatus: "awaiting_decision",
     });
-    expect(cache.invalidateSessionFeedbackCache).toHaveBeenCalled();
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationPhaseId: "ap-1",
-    });
-    expect(cache.invalidateCandidateCache).toHaveBeenCalled();
+    expect(cache.invalidateFeedbackChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: "sess-1",
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+        applicationPhaseId: "ap-1",
+      }),
+    );
   });
 
   it("returns the refusal of a non-interviewer", async () => {

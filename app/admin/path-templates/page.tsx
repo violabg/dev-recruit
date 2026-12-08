@@ -1,15 +1,32 @@
-import PageHeader from "@/components/page-header";
+import { routes } from "@/lib/routes";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { AdminListTable } from "@/components/admin/admin-list-table";
-import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
+import {
+  AdminListFallback,
+  AdminListHeader,
+  defineAdminList,
+} from "@/components/admin/admin-list-page";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getPathTemplates } from "@/lib/data/path-templates";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+
+const LIST = defineAdminList<Awaited<ReturnType<typeof getPathTemplates>>[number]>({
+  title: "Modelli di percorso",
+  description: "I modelli da copiare in una posizione quando la crei.",
+  section: SECTIONS.adminPathTemplates,
+  columns: [
+    { header: "Nome", cell: (template) => template.name },
+    {
+      header: "Fasi",
+      cell: (template) =>
+        template.phases.map((phase) => phase.name).join(" → "),
+    },
+  ],
+});
 
 /** Administrators only: every path template with its ordered phases. */
 async function PathTemplatesContent() {
@@ -20,13 +37,11 @@ async function PathTemplatesContent() {
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      <PageHeader
-        title="Modelli di percorso"
-        description="I modelli da copiare in una posizione quando la crei."
-        breadcrumbs={sectionTrail(SECTIONS.adminPathTemplates)}
-        actionBtns={
+      <AdminListHeader
+        list={LIST}
+        actions={
           <Link
-            href={"/admin/path-templates/new" as never}
+            href={routes.admin.newPathTemplate()}
             className={buttonVariants({ variant: "default", size: "sm" })}
           >
             <Plus className="mr-1 size-4" />
@@ -36,17 +51,10 @@ async function PathTemplatesContent() {
       />
       <AdminListTable
         rows={templates}
-        hrefFor={(template) => `/admin/path-templates/${template.id}`}
+        hrefFor={(template) => routes.admin.pathTemplate(template.id)}
         labelFor={(template) => template.name}
         emptyText="Nessun modello di percorso"
-        columns={[
-          { header: "Nome", cell: (template) => template.name },
-          {
-            header: "Fasi",
-            cell: (template) =>
-              template.phases.map((phase) => phase.name).join(" → "),
-          },
-        ]}
+        columns={LIST.columns}
       />
     </div>
   );
@@ -54,15 +62,7 @@ async function PathTemplatesContent() {
 
 export default function AdminPathTemplatesPage() {
   return (
-    <Suspense
-      fallback={
-        <AdminListSkeleton
-          title="Modelli di percorso"
-          description="I modelli da copiare in una posizione quando la crei."
-          columns={["Nome", "Fasi"]}
-        />
-      }
-    >
+    <Suspense fallback={<AdminListFallback list={LIST} />}>
       <PathTemplatesContent />
     </Suspense>
   );

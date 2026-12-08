@@ -1,6 +1,7 @@
+import { routes } from "@/lib/routes";
 import { cn } from "cn";
 import PageHeader from "@/components/page-header";
-import { getPositionStatusPresentation } from "@/components/positions/position-status";
+import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
 import { CopyApplyLinkButton } from "@/components/positions/copy-apply-link-button";
 import { PositionStatusActions } from "@/components/positions/position-status-actions";
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +14,8 @@ import { getApplicationsByPosition } from "@/lib/data/applications";
 import { getPositionPhases } from "@/lib/data/position-phases";
 import { getPositionById } from "@/lib/data/positions";
 import { boardColumnOf } from "@/lib/utils/application-stage";
-import { formatDate } from "@/lib/utils";
-import { positionTrail } from "@/lib/utils/breadcrumbs";
+import { formatDate } from "@/lib/utils/dates";
+import { positionTrail } from "@/components/breadcrumbs";
 import { Edit } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -34,7 +35,7 @@ export async function PositionHeader({ params }: Props) {
       <div className="flex flex-col justify-center items-center h-100">
         <p className="font-medium text-lg">Posizione non trovata</p>
         <Link
-          href="/dashboard/positions"
+          href={routes.positions()}
           className={cn(
             "mt-4",
             buttonVariants({ variant: "outline", size: "sm" }),
@@ -84,11 +85,11 @@ export async function PositionHeader({ params }: Props) {
             </span>
           )}
           <span className="text-muted-foreground text-sm">
-            Creata il {formatDate(position.createdAt.toISOString())}
+            Creata il {formatDate(position.createdAt)}
           </span>
           {phases.length === 0 && (
             <Link
-              href={`/dashboard/positions/${position.id}?tab=percorso` as never}
+              href={routes.position(position.id, "percorso")}
               className="font-medium text-warning text-sm hover:underline"
             >
               Percorso vuoto: le candidature restano in triage finché non
@@ -108,7 +109,7 @@ export async function PositionHeader({ params }: Props) {
             <CopyApplyLinkButton positionId={position.id} />
           )}
           <Link
-            href={`/dashboard/positions/${position.id}/edit`}
+            href={routes.positionEdit(position.id)}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
               "inline-flex",

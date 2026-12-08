@@ -1,4 +1,5 @@
 "use server";
+import { routes } from "@/lib/routes";
 import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
 import {
@@ -31,7 +32,7 @@ export async function createPositionAction(values: PositionCreateData) {
     invalidatePositionCache(positionId);
     invalidatePositionPhaseCache(positionId);
 
-    redirect(`/dashboard/positions/${positionId}?tab=percorso`);
+    redirect(routes.position(positionId, "percorso"));
   });
 }
 
@@ -44,7 +45,7 @@ export async function updatePositionAction(id: string, values: PositionEditData)
     invalidatePositionCache(id);
     invalidatePositionPhaseCache(id);
 
-    redirect(`/dashboard/positions/${id}`);
+    redirect(routes.position(id));
   });
 }
 
@@ -76,6 +77,6 @@ export async function deletePositionAction(id: string) {
     invalidatePositionCache(id, { deleted: true });
     invalidatePositionPhaseCache(id, undefined, { deleted: true });
 
-    redirect("/dashboard/positions");
+    redirect(routes.positions());
   });
 }

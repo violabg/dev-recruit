@@ -1,5 +1,8 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { formatLongDateTime, formatShortDate } from "@/lib/utils/dates";
+import { useAction } from "@/hooks/use-action";
 import { StopApplicationButton } from "@/components/applications/reason-dialog";
 import { peopleNames } from "@/components/people/person-label";
 import { storyTurnSession } from "@/lib/utils/application-turn";
@@ -8,18 +11,13 @@ import { SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
 import {
   SESSION_STATUS_PRESENTATION,
   EXERCISE_OUTCOME_LABEL,
-} from "@/components/sessions/session-presentation";
+} from "@/lib/presentation/session";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { advanceApplicationPhaseAction } from "@/lib/actions/application-phases";
 import type { StoryPhase } from "@/lib/data/applications";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { toast } from "sonner";
 
 /**
  * Body of a phase stop: the preparation link, sessions (each opens its page,
@@ -46,35 +44,32 @@ export function PhaseStopBody({
   ownerName: string | null;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const advance = () => {
-    startTransition(async () => {
-      try {
-        unwrap(
-          await advanceApplicationPhaseAction({
-            applicationPhaseId: phase.applicationPhaseId,
-          }),
-        );
-        toast.success("Fase avanzata");
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
-    });
+    run(
+      () =>
+        advanceApplicationPhaseAction({
+          applicationPhaseId: phase.applicationPhaseId,
+        }),
+      {
+        success: "Fase avanzata",
+        onSuccess: () => router.refresh(),
+      },
+    );
   };
 
   const decidedBy = [
     phase.decidedByName,
     phase.decidedAt
-      ? format(phase.decidedAt, "d MMM yyyy", { locale: it })
+      ? formatShortDate(phase.decidedAt)
       : null,
   ]
     .filter(Boolean)
     .map((part) => ` · ${part}`)
     .join("");
 
-  const preparationHref = `/dashboard/positions/${positionId}/phases/${phase.positionPhaseId}`;
+  const preparationHref = routes.positionPhase(positionId, phase.positionPhaseId);
   const open = phase.status !== "stopped" && phase.status !== "advanced";
 
   return (
@@ -83,7 +78,7 @@ export function PhaseStopBody({
         <p className="text-muted-foreground text-sm">
           Preparazione della fase pronta.{" "}
           <Link
-            href={preparationHref as never}
+            href={preparationHref}
             className="font-medium text-primary-ink hover:underline"
           >
             Vedi o modifica la preparazione
@@ -93,7 +88,7 @@ export function PhaseStopBody({
         <p className="bg-warning/10 px-3 py-2 rounded-md text-warning text-sm">
           Fase da preparare: mancano la checklist o gli intervistatori.{" "}
           <Link
-            href={preparationHref as never}
+            href={preparationHref}
             className="font-medium underline"
           >
             Prepara la fase
@@ -117,9 +112,7 @@ export function PhaseStopBody({
                   {SESSION_STATUS_PRESENTATION[session.status].label}
                 </Badge>
                 <span className="text-sm">
-                  {format(session.scheduledAt, "d MMMM yyyy, HH:mm", {
-                    locale: it,
-                  })}
+                  {formatLongDateTime(session.scheduledAt)}
                 </span>
                 {session.meetingUrl && (
                   <a
@@ -132,7 +125,7 @@ export function PhaseStopBody({
                   </a>
                 )}
                 <Link
-                  href={`/dashboard/sessions/${session.id}` as never}
+                  href={routes.session(session.id)}
                   className={`ml-auto ${buttonVariants({ variant: "outline", size: "sm" })}`}
                 >
                   {session.status === "scheduled"
@@ -203,7 +196,7 @@ export function PhaseStopBody({
         ) : current && phase.status === "pending" ? (
           <Link
             href={
-              `/dashboard/applications/${applicationId}/sessions/new?phase=${phase.applicationPhaseId}` as never
+              routes.newSession(applicationId, phase.applicationPhaseId)
             }
             className={buttonVariants()}
           >
@@ -218,7 +211,7 @@ export function PhaseStopBody({
             );
             return active ? (
               <Link
-                href={`/dashboard/sessions/${active.id}` as never}
+                href={routes.session(active.id)}
                 className={buttonVariants()}
               >
                 Apri la sessione

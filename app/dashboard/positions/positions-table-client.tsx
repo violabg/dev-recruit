@@ -1,11 +1,12 @@
 "use client";
-import { getPositionStatusPresentation } from "@/components/positions/position-status";
+import { routes } from "@/lib/routes";
+import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
 import { Badge } from "@/components/ui/badge";
 import { EntityActionsMenu } from "@/components/ui/entity-actions-menu";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { TableRowLink } from "@/components/ui/table-row-link";
 import { deletePositionAction } from "@/lib/actions/positions";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils/dates";
 import { cn } from "cn";
 
 type Position = {
@@ -31,7 +32,7 @@ export function PositionsTableClient({ positions }: PositionsTableClientProps) {
         return (
         <TableRow key={position.id} className="group">
           <TableCell className="relative font-medium">
-            <TableRowLink href={`/dashboard/positions/${position.id}`} />
+            <TableRowLink href={routes.position(position.id)} />
             {position.title}
           </TableCell>
           <TableCell>
@@ -57,7 +58,7 @@ export function PositionsTableClient({ positions }: PositionsTableClientProps) {
           <TableCell className="z-10 relative text-right">
             <EntityActionsMenu
               entityId={position.id}
-              editHref={`/dashboard/positions/${position.id}/edit`}
+              editHref={routes.positionEdit(position.id)}
               deleteAction={deletePositionAction.bind(null, position.id)}
               deleteTitle="Elimina posizione"
               deleteDescription="Sei sicuro di voler eliminare questa posizione? Questa azione non può essere annullata."

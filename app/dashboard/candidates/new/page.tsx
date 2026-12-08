@@ -6,7 +6,7 @@ import {
   CardContent,
   } from "@/components/ui/card";
 import { getOpenPositionsForSelect } from "@/lib/data/positions";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { Suspense } from "react";
 import { CandidateFormSkeleton } from "./fallbacks";
 

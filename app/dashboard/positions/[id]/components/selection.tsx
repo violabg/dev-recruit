@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { ApplicationBoard } from "@/components/applications/application-board";
 import { AssociateCandidatesDialog } from "@/components/positions/associate-candidates-dialog";
 import { buttonVariants } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export default async function Selection({ params }: Props) {
 
   const isOpen = position?.status === "open";
   const candidatesPromise = getCandidatePickerOptions().catch(() => []);
-  const newCandidateHref = `/dashboard/candidates/new?positionId=${id}`;
+  const newCandidateHref = routes.newCandidate(id);
 
   return (
     <>
@@ -58,7 +59,7 @@ export default async function Selection({ params }: Props) {
         <div className="flex flex-wrap gap-2">
           {isOpen && (
             <Link
-              href={newCandidateHref as never}
+              href={newCandidateHref}
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
               <Plus className="mr-1 size-4" />
@@ -73,7 +74,7 @@ export default async function Selection({ params }: Props) {
           />
           {isOpen && (
             <Link
-              href={`/recruiting/positions/${id}` as never}
+              href={routes.publicPosition(id)}
               target="_blank"
               rel="noreferrer"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}

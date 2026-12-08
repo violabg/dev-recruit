@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/table";
 import { TableRowLink } from "@/components/ui/table-row-link";
 import type { PendingWorkRow } from "@/lib/data/applications";
-import { formatDate } from "@/lib/utils";
+import { formatOptional } from "@/lib/utils/dates";
 
 /**
  * Admin overview: everything waiting for someone, with who has to act. Each
@@ -53,7 +53,7 @@ export function PendingWork({ rows }: { rows: PendingWorkRow[] }) {
                     {row.positionTitle}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {row.since ? formatDate(row.since.toISOString()) : "—"}
+                    {formatOptional(row.since)}
                   </TableCell>
                 </TableRow>
               ))}

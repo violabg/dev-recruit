@@ -1,5 +1,6 @@
 "use server";
 
+import { routes } from "@/lib/routes";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
@@ -32,51 +33,11 @@ import { extractTextFromPDF } from "../services/resume-evaluation";
 import { resumePublicUrl } from "../services/r2-storage";
 import type { ActionResult } from "../utils/action-result";
 import {
-  invalidateApplicationPhaseCache,
   invalidateExerciseAttemptCache,
-  invalidateCandidateCache,
   invalidateSessionCache,
+  invalidateSessionChange,
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
-
-type SessionRef = {
-  sessionId: string;
-  applicationPhaseId: string;
-  applicationId: string;
-  candidateId: string;
-  positionId: string;
-};
-
-function invalidateSession(
-  result: SessionRef,
-  options?: { exerciseAttemptId?: string | null },
-) {
-  invalidateSessionCache({
-    sessionId: result.sessionId,
-    applicationPhaseId: result.applicationPhaseId,
-    applicationId: result.applicationId,
-    candidateId: result.candidateId,
-    positionId: result.positionId,
-  });
-  invalidateApplicationPhaseCache({
-    applicationId: result.applicationId,
-    candidateId: result.candidateId,
-    positionId: result.positionId,
-    applicationPhaseId: result.applicationPhaseId,
-  });
-  invalidateCandidateCache({
-    candidateId: result.candidateId,
-    positionId: result.positionId,
-    applicationId: result.applicationId,
-  });
-
-  if (options?.exerciseAttemptId !== undefined) {
-    invalidateExerciseAttemptCache({
-      exerciseAttemptId: options.exerciseAttemptId ?? undefined,
-      sessionId: result.sessionId,
-    });
-  }
-}
 
 /** Creates the session and opens its page. Any signed-in user may schedule. */
 export async function scheduleSessionAction(
@@ -88,9 +49,9 @@ export async function scheduleSessionAction(
 
     const result = await scheduleSession(toActor(user), payload);
 
-    invalidateSession(result);
+    invalidateSessionChange(result);
 
-    redirect(`/dashboard/sessions/${result.sessionId}` as never);
+    redirect(routes.session(result.sessionId));
   });
 }
 
@@ -104,7 +65,7 @@ export async function rescheduleSessionAction(
 
     const result = await rescheduleSession(toActor(user), payload);
 
-    invalidateSession(result);
+    invalidateSessionChange(result);
   });
 }
 
@@ -117,7 +78,7 @@ export async function cancelSessionAction(
 
     const result = await cancelSession(toActor(user), payload);
 
-    invalidateSession(result, { exerciseAttemptId: null });
+    invalidateSessionChange(result, { exerciseAttemptId: null });
   });
 }
 
@@ -130,7 +91,7 @@ export async function markSessionNoShowAction(
 
     const result = await markSessionNoShow(toActor(user), payload);
 
-    invalidateSession(result, { exerciseAttemptId: null });
+    invalidateSessionChange(result, { exerciseAttemptId: null });
   });
 }
 
@@ -143,7 +104,7 @@ export async function startSessionAction(
 
     const result = await startSession(toActor(user), payload);
 
-    invalidateSession(result);
+    invalidateSessionChange(result);
   });
 }
 
@@ -156,7 +117,7 @@ export async function completeSessionAction(
 
     const result = await completeSession(toActor(user), payload);
 
-    invalidateSession(result, { exerciseAttemptId: result.exerciseAttemptId });
+    invalidateSessionChange(result, { exerciseAttemptId: result.exerciseAttemptId });
   });
 }
 
@@ -237,7 +198,7 @@ export async function saveSessionQuestionsAction(
 
     const result = await saveSessionQuestions(toActor(user), payload);
 
-    invalidateSession(result);
+    invalidateSessionChange(result);
   });
 }
 

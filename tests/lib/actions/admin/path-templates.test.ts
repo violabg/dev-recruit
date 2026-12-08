@@ -11,7 +11,8 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/lib/services/path-templates", () => ({
+vi.mock("@/lib/services/path-templates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/services/path-templates")>()),
   savePathTemplate: vi.fn(),
 }));
 

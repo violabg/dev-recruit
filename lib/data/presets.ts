@@ -1,19 +1,14 @@
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { Prisma } from "@/lib/prisma/client";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import prisma from "../prisma";
+import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 // Re-export Prisma Preset type for consumers
 export type Preset = Prisma.PresetModel;
 
-export type PaginatedPresets = {
+export type PaginatedPresets = PageMeta & {
   presets: Preset[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 };
 
 export type PresetsFilterParams = {
@@ -33,11 +28,8 @@ export async function getPresetsData(
   cacheLife("minutes");
   cacheTag(CacheTags.PRESETS);
 
-  const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
-  // Avoid Math.max() which calls .valueOf() and fails with temporary client references
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const { search, page, pageSize } = params ?? {};
+  const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
   const where: Prisma.PresetWhereInput = searchTerm
@@ -54,22 +46,15 @@ export async function getPresetsData(
     prisma.preset.findMany({
       where,
       orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
     }),
     prisma.preset.count({ where }),
   ]);
 
-  const totalPages =
-    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
-
   return {
     presets,
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 

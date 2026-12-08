@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,7 +20,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { addApplicationToPositionAction } from "@/lib/actions/applications";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
@@ -41,7 +42,7 @@ export function AddToPositionDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [positionId, setPositionId] = useState("");
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const items = positions.map((position) => ({
     value: position.id,
@@ -51,19 +52,14 @@ export function AddToPositionDialog({
   const confirm = () => {
     if (!positionId) return;
 
-    startTransition(async () => {
-      try {
-        const result = unwrap(
-          await addApplicationToPositionAction({ applicationId, positionId }),
-        );
+    run(() => addApplicationToPositionAction({ applicationId, positionId }), {
+      onSuccess: (result) => {
         toast.success("Candidatura creata in triage", {
           description: triageHandoffMessage(result.responsibles),
         });
         setOpen(false);
-        router.push(`/dashboard/applications/${result.applicationId}` as never);
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+        router.push(routes.application(result.applicationId));
+      },
     });
   };
 

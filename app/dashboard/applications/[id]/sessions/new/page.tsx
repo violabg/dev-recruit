@@ -1,8 +1,9 @@
+import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { ScheduleSessionForm } from "@/components/sessions/schedule-session-form";
 import { buttonVariants } from "@/components/ui/button";
 import { getSchedulingData } from "@/lib/data/sessions";
-import { positionTrail } from "@/lib/utils/breadcrumbs";
+import { positionTrail } from "@/components/breadcrumbs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -49,7 +50,7 @@ async function NewSessionContent({ params, searchParams }: Props) {
         <p className="text-sm">
           La fase ha già una sessione attiva.{" "}
           <Link
-            href={`/dashboard/sessions/${data.activeSessionId}` as never}
+            href={routes.session(data.activeSessionId)}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Apri la sessione

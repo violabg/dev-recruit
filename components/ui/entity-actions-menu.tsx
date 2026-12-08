@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import { Button } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import {
@@ -14,16 +15,17 @@ import {
 import { Edit, MoreHorizontal, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { ReactNode, useState } from "react";
+import type { ActionResult } from "@/lib/utils/action-result";
 
 export interface EntityActionsMenuProps {
   /** The ID of the entity (used for delete dialog state) */
   entityId: string;
   /** Link to the edit page */
-  editHref?: string;
+  editHref?: Route;
   /** Label for the edit action (default: "Modifica") */
   editLabel?: string;
   /** Delete action function */
-  deleteAction?: () => Promise<void | { success: boolean; error?: string }>;
+  deleteAction?: () => Promise<ActionResult | void>;
   /** Title for delete confirmation dialog */
   deleteTitle?: string;
   /** Description for delete confirmation dialog */
@@ -69,7 +71,7 @@ export function EntityActionsMenu({
             <DropdownMenuLabel>{actionsLabel}</DropdownMenuLabel>
           </DropdownMenuGroup>
           {editHref && (
-            <DropdownMenuItem render={<Link href={editHref as never} />}>
+            <DropdownMenuItem render={<Link href={editHref} />}>
               <Edit className="mr-1 size-4" />
               {editLabel}
             </DropdownMenuItem>

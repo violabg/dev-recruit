@@ -1,3 +1,5 @@
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
 import { cn } from "cn";
 import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
 import PageHeader from "@/components/page-header";
@@ -11,7 +13,7 @@ import {
 import { deleteCandidateAction } from "@/lib/actions/candidates";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { furthestApplication } from "@/lib/utils/application-stage";
 import { Edit } from "lucide-react";
 import Link from "next/link";
@@ -29,7 +31,7 @@ export async function CandidateHeader({ params }: Props) {
       <div className="flex flex-col justify-center items-center h-100">
         <p className="font-medium text-lg">Candidato non trovato</p>
         <Link
-          href="/dashboard/candidates"
+          href={routes.candidates()}
           className={cn("mt-4", buttonVariants({ variant: "outline", size: "sm" }))}
         >
           Vai ai candidati
@@ -38,14 +40,14 @@ export async function CandidateHeader({ params }: Props) {
     );
   }
 
-  const fullName = `${candidate.firstName} ${candidate.lastName}`.trim();
+  const candidateName = fullName(candidate);
   const furthest = furthestApplication(candidate.applications);
 
   return (
     <PageHeader
-      title={fullName}
+      title={candidateName}
       description="Profilo candidato"
-      breadcrumbs={sectionTrail(SECTIONS.candidates, { label: fullName })}
+      breadcrumbs={sectionTrail(SECTIONS.candidates, { label: candidateName })}
       info={
         <>
           {furthest && <ApplicationStageBadge stage={furthest.stage} />}
@@ -70,7 +72,7 @@ export async function CandidateHeader({ params }: Props) {
       actionBtns={
         <>
           <Link
-            href={`/dashboard/candidates/${candidate.id}/edit`}
+            href={routes.candidateEdit(candidate.id)}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }), "inline-flex")}
           >
             <Edit className="mr-1 size-4" />

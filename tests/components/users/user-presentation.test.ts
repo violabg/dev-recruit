@@ -6,7 +6,7 @@ import {
   getEmailVerifiedPresentation,
   getUserStatusPresentation,
   USER_STATUS_PRESENTATION,
-} from "@/components/users/user-presentation";
+} from "@/lib/presentation/user";
 import { describe, expect, it } from "vitest";
 
 describe("actor presentation", () => {

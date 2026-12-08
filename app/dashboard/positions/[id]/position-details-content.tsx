@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +24,7 @@ export async function PositionDetailsContent({ params }: Props) {
       {position.status === "open" && (
         <div>
           <Link
-            href={`/recruiting/positions/${position.id}`}
+            href={routes.publicPosition(position.id)}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
             <ExternalLink className="mr-1 size-4" />

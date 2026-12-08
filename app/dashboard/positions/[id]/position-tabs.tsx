@@ -1,8 +1,8 @@
 "use client";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useUrlParams } from "@/hooks/use-url-params";
+import { useState, type ReactNode } from "react";
 
 export type PositionTab = "candidati" | "percorso" | "dettagli";
 
@@ -17,20 +17,21 @@ export function PositionTabs({
   tab: PositionTab;
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const { setParams } = useUrlParams();
+  // The clicked tab shows at once; a new tab from the server (a link) wins
   const [value, setValue] = useState<PositionTab>(tab);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  const [lastTab, setLastTab] = useState(tab);
+  if (tab !== lastTab) {
+    setLastTab(tab);
     setValue(tab);
-  }, [tab]);
+  }
 
   return (
     <Tabs
       value={value}
       onValueChange={(next) => {
         setValue(next as PositionTab);
-        router.replace(`?tab=${next}` as never, { scroll: false });
+        setParams({ tab: next as PositionTab }, { scroll: false });
       }}
     >
       <TabsList variant="line">

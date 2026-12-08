@@ -1,4 +1,3 @@
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import {
   isPhasePrepared,
   preparationReadinessSelect,
@@ -11,6 +10,7 @@ import { cache } from "react";
 import { Position, Prisma } from "../prisma/client";
 import type { PositionStatus } from "../schemas";
 import type { PositionPhaseRow } from "./position-phases";
+import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 /** A position with its responsible (name joined: no users tag needed). */
 export type PositionWithOwner = Position & {
@@ -21,13 +21,8 @@ const ownerSelect = {
   owner: { select: { id: true, name: true } },
 } satisfies Prisma.PositionInclude;
 
-export type PaginatedPositions = {
+export type PaginatedPositions = PageMeta & {
   positions: PositionWithOwner[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 };
 
 export const getPositions = async (params?: {
@@ -46,14 +41,11 @@ export const getPositions = async (params?: {
     search,
     status = "all",
     ownerId,
-    page = 1,
-    pageSize = DEFAULT_PAGE_SIZE,
+    page,
+    pageSize,
   } = params ?? {};
   const filter = search?.trim();
-  // Avoid Math.max() which calls .valueOf() and fails with temporary client references
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const paging = toPaging(page, pageSize);
 
   const where: Prisma.PositionWhereInput = {};
 
@@ -77,21 +69,15 @@ export const getPositions = async (params?: {
       where,
       include: ownerSelect,
       orderBy: { createdAt: "desc" },
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
     }),
     prisma.position.count({ where }),
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / normalizedPageSize));
-
   return {
     positions,
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 };
 

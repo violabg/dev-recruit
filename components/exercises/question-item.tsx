@@ -1,4 +1,5 @@
 "use client";
+import { useAction } from "@/hooks/use-action";
 import {
   BehavioralScenarioForm,
   CodeSnippetForm,
@@ -21,10 +22,9 @@ import {
 } from "@/lib/actions/questions";
 import { CodeSnippetQuestion, questionSchemas } from "@/lib/schemas";
 import { cn } from "cn";
-import { errorMessage } from "@/lib/utils/action-result";
 import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
 import { ChevronDown, ChevronUp, Heart, Sparkles, Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
@@ -64,7 +64,7 @@ export const QuestionItem = ({
   const [localFavoriteOverride, setLocalFavoriteOverride] = useState<
     boolean | null
   >(null);
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   // Use local override if set, otherwise use field value
   const isFavorite = localFavoriteOverride ?? field.isFavorite ?? false;
@@ -81,19 +81,13 @@ export const QuestionItem = ({
       return;
     }
 
-    startTransition(async () => {
-      const result = await toggleQuestionFavoriteAction(field.dbId!);
-      if (result.success) {
-        // Set local override for optimistic UI update
-        setLocalFavoriteOverride(result.isFavorite);
-        toast.success(
-          result.isFavorite
-            ? "Domanda aggiunta ai preferiti"
-            : "Domanda rimossa dai preferiti",
-        );
-      } else {
-        toast.error(errorMessage(result.error));
-      }
+    run(() => toggleQuestionFavoriteAction(field.dbId!), {
+      success: ({ isFavorite }) =>
+        isFavorite
+          ? "Domanda aggiunta ai preferiti"
+          : "Domanda rimossa dai preferiti",
+      // Local override for optimistic UI update
+      onSuccess: ({ isFavorite }) => setLocalFavoriteOverride(isFavorite),
     });
   };
 

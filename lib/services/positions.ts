@@ -7,6 +7,7 @@
  */
 
 import { getPathTemplateById } from "@/lib/data/path-templates";
+import { POSITION_STATUS_PRESENTATION } from "@/lib/presentation/position-status";
 import prisma from "@/lib/prisma";
 import {
   positionCreateSchema,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/schemas";
 import { assertActorEnabled, type Actor } from "./actor";
 import { assertPositionOwnerEligible } from "./position-owner";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 type NormalizedPosition = {
@@ -132,14 +134,13 @@ export async function updatePosition(
   await assertActorEnabled(prisma, actor);
   const payload = positionEditSchema.parse(input);
 
-  const existing = await prisma.position.findUnique({
-    where: { id: positionId },
-    select: { engagementType: true },
-  });
-
-  if (!existing) {
-    throw new UserError("Posizione non trovata");
-  }
+  const existing = await findOrThrow(
+    prisma.position.findUnique({
+      where: { id: positionId },
+      select: { engagementType: true },
+    }),
+    "Posizione non trovata",
+  );
 
   await assertPositionOwnerEligible(prisma, payload.ownerId);
 
@@ -191,14 +192,13 @@ export async function deletePosition(
 ): Promise<void> {
   await assertActorEnabled(prisma, actor);
 
-  const position = await prisma.position.findUnique({
-    where: { id: positionId },
-    select: { id: true },
-  });
-
-  if (!position) {
-    throw new UserError("Posizione non trovata");
-  }
+  const position = await findOrThrow(
+    prisma.position.findUnique({
+      where: { id: positionId },
+      select: { id: true },
+    }),
+    "Posizione non trovata",
+  );
 
   const applications = await prisma.application.count({
     where: { positionId },
@@ -220,14 +220,13 @@ export async function publishPositionDraft(
 ): Promise<{ positionId: string }> {
   await assertActorEnabled(prisma, actor);
 
-  const position = await prisma.position.findUnique({
-    where: { id: positionId },
-    select: { status: true },
-  });
-
-  if (!position) {
-    throw new UserError("Posizione non trovata");
-  }
+  const position = await findOrThrow(
+    prisma.position.findUnique({
+      where: { id: positionId },
+      select: { status: true },
+    }),
+    "Posizione non trovata",
+  );
   if (position.status !== "draft") {
     throw new UserError("La posizione non è una bozza");
   }
@@ -253,18 +252,13 @@ async function assertHasPhases(positionId: string): Promise<void> {
   }
 }
 
+/** Status as it reads inside a sentence ("La posizione è già …") */
 const STATUS_LABELS: Record<PositionStatus, string> = {
   draft: "in bozza",
   open: "aperta",
   closed: "chiusa",
 };
 
-/** UI name of each status */
-const STATUS_NAMES: Record<PositionStatus, string> = {
-  draft: "Bozza",
-  open: "Aperta",
-  closed: "Chiusa",
-};
 
 /** Allowed moves of Position.status: publish, close, reopen. */
 const STATUS_TRANSITIONS: Record<PositionStatus, PositionStatus[]> = {
@@ -285,14 +279,13 @@ export async function updatePositionStatus(
 ): Promise<{ status: PositionStatus }> {
   await assertActorEnabled(prisma, actor);
 
-  const position = await prisma.position.findUnique({
-    where: { id: positionId },
-    select: { status: true },
-  });
-
-  if (!position) {
-    throw new UserError("Posizione non trovata");
-  }
+  const position = await findOrThrow(
+    prisma.position.findUnique({
+      where: { id: positionId },
+      select: { status: true },
+    }),
+    "Posizione non trovata",
+  );
 
   const current = position.status as PositionStatus;
 
@@ -301,7 +294,7 @@ export async function updatePositionStatus(
   }
   if (!STATUS_TRANSITIONS[current].includes(status)) {
     throw new UserError(
-      `Una posizione ${STATUS_LABELS[current]} non può passare allo stato ${STATUS_NAMES[status]}`,
+      `Una posizione ${STATUS_LABELS[current]} non può passare allo stato ${POSITION_STATUS_PRESENTATION[status].label}`,
     );
   }
 

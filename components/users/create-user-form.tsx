@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
   InputField,
@@ -9,21 +11,18 @@ import {
 } from "@/components/ui/rhf-inputs";
 import { createUserAction } from "@/lib/actions/users";
 import { createUserSchema, type CreateUserFormData } from "@/lib/schemas";
-import { errorMessage, GENERIC_ERROR } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import type { z } from "zod";
-import { ACTOR_TYPE_OPTIONS } from "./user-presentation";
+import { ACTOR_TYPE_OPTIONS } from "@/lib/presentation/user";
 
 type CreateUserFormInput = z.input<typeof createUserSchema>;
 
 export function CreateUserForm() {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   // A create form: nothing on the server rewrites it, so defaultValues is fine
   const form = useForm<CreateUserFormInput, unknown, CreateUserFormData>({
@@ -39,20 +38,10 @@ export function CreateUserForm() {
   });
 
   const onSubmit = (values: CreateUserFormData) => {
-    startTransition(async () => {
-      try {
-        const result = await createUserAction(values);
-
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        toast.success("Utente creato");
-        router.push(`/admin/users/${result.userId}` as never);
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
+    run(() => createUserAction(values), {
+      success: "Utente creato",
+      onSuccess: ({ userId }) =>
+        router.push(routes.admin.user(userId)),
     });
   };
 

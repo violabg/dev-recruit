@@ -1,45 +1,31 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Switch } from "@/components/ui/switch";
 import { setMcpEnabledAction, setUserMcpDisabledAction } from "@/lib/actions/mcp";
-import { errorMessage, unwrap, type ActionResult } from "@/lib/utils/action-result";
-import { useId, useTransition } from "react";
-import { toast } from "sonner";
+import { useId } from "react";
 
 type McpAccessState = {
   enabled: boolean;
   users: { id: string; name: string; email: string; mcpDisabled: boolean }[];
 };
 
-function notify(result: ActionResult, success: string) {
-  try {
-    unwrap(result);
-    toast.success(success);
-  } catch (error) {
-    toast.error(errorMessage(error));
-  }
-}
-
 /** Global MCP switch and the per-user MCP switches. */
 export function McpSwitches({ state }: { state: McpAccessState }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const globalId = useId();
 
   const toggleGlobal = (enabled: boolean) => {
-    startTransition(async () => {
-      notify(
-        await setMcpEnabledAction(enabled),
-        enabled ? "MCP attivato per tutti" : "MCP disattivato per tutti",
-      );
+    run(() => setMcpEnabledAction(enabled), {
+      success: enabled ? "MCP attivato per tutti" : "MCP disattivato per tutti",
     });
   };
 
   const toggleUser = (userId: string, disabled: boolean) => {
-    startTransition(async () => {
-      notify(
-        await setUserMcpDisabledAction(userId, disabled),
-        disabled ? "MCP disattivato per l'utente" : "MCP riattivato per l'utente",
-      );
+    run(() => setUserMcpDisabledAction(userId, disabled), {
+      success: disabled
+        ? "MCP disattivato per l'utente"
+        : "MCP riattivato per l'utente",
     });
   };
 

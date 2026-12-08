@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { MCP_SCOPE_LABEL } from "@/components/mcp/mcp-presentation";
+import { MCP_SCOPE_LABEL } from "@/lib/presentation/mcp";
 import { auth } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/auth-server";
 import { MCP_SCOPES, type McpScope } from "@/lib/mcp/config";

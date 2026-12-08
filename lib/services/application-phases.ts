@@ -20,11 +20,14 @@ import type { Actor } from "./actor";
 import {
   assertPositionOwner,
   isApplicationClosed,
+  loadOwnedApplication,
   setApplicationStage,
+  toApplicationRef,
   type ApplicationRef,
   type DbClient,
 } from "./applications";
 import { cancelSessionExercise } from "./session-exercises";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 const ACTIVE_SESSION_STATUSES = ["scheduled", "in_progress"] as const;
@@ -99,25 +102,24 @@ export async function refreshPhaseStatus(
   tx: Prisma.TransactionClient,
   applicationPhaseId: string,
 ): Promise<ApplicationPhaseStatus> {
-  const phase = await tx.applicationPhase.findUnique({
-    where: { id: applicationPhaseId },
-    select: {
-      id: true,
-      status: true,
-      sessions: {
-        orderBy: { scheduledAt: "desc" },
-        select: {
-          status: true,
-          interviewers: { select: { userId: true } },
-          feedbacks: { select: { interviewerId: true, status: true } },
+  const phase = await findOrThrow(
+    tx.applicationPhase.findUnique({
+      where: { id: applicationPhaseId },
+      select: {
+        id: true,
+        status: true,
+        sessions: {
+          orderBy: { scheduledAt: "desc" },
+          select: {
+            status: true,
+            interviewers: { select: { userId: true } },
+            feedbacks: { select: { interviewerId: true, status: true } },
+          },
         },
       },
-    },
-  });
-
-  if (!phase) {
-    throw new UserError("Fase non trovata");
-  }
+    }),
+    "Fase non trovata",
+  );
 
   if (phase.status === "advanced" || phase.status === "stopped") {
     return phase.status;
@@ -169,32 +171,27 @@ export async function advanceApplicationPhase(
   }
 > {
   return prisma.$transaction(async (tx) => {
-    const phase = await tx.applicationPhase.findUnique({
-      where: { id: input.applicationPhaseId },
-      select: {
-        id: true,
-        status: true,
-        positionPhase: { select: { positionId: true, order: true } },
-        application: {
-          select: {
-            id: true,
-            candidateId: true,
-            positionId: true,
-            stage: true,
+    const phase = await findOrThrow(
+      tx.applicationPhase.findUnique({
+        where: { id: input.applicationPhaseId },
+        select: {
+          id: true,
+          status: true,
+          positionPhase: { select: { positionId: true, order: true } },
+          application: {
+            select: {
+              id: true,
+              candidateId: true,
+              positionId: true,
+              stage: true,
+            },
           },
         },
-      },
-    });
+      }),
+      "Fase non trovata",
+    );
 
-    if (!phase) {
-      throw new UserError("Fase non trovata");
-    }
-
-    const ref: ApplicationRef = {
-      applicationId: phase.application.id,
-      candidateId: phase.application.candidateId,
-      positionId: phase.application.positionId,
-    };
+    const ref = toApplicationRef(phase.application);
 
     await assertPositionOwner(tx, ref.positionId, actor.userId);
 
@@ -250,27 +247,12 @@ export async function stopApplication(
   input: StopApplicationInput,
 ): Promise<ApplicationRef & { applicationPhaseId: string | null }> {
   return prisma.$transaction(async (tx) => {
-    const application = await tx.application.findUnique({
-      where: { id: input.applicationId },
-      select: {
-        id: true,
-        candidateId: true,
-        positionId: true,
-        stage: true,
-      },
-    });
-
-    if (!application) {
-      throw new UserError("Candidatura non trovata");
-    }
-
-    const ref: ApplicationRef = {
-      applicationId: application.id,
-      candidateId: application.candidateId,
-      positionId: application.positionId,
-    };
-
-    await assertPositionOwner(tx, ref.positionId, actor.userId);
+    const application = await loadOwnedApplication(
+      tx,
+      input.applicationId,
+      actor,
+    );
+    const ref = toApplicationRef(application);
 
     if (isApplicationClosed(application.stage)) {
       throw new UserError("La candidatura è già chiusa");

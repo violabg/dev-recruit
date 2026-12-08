@@ -1,3 +1,5 @@
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
 import { cn } from "cn";
 import PageHeader from "@/components/page-header";
 import { CandidateForm } from "@/components/candidates/candidate-form";
@@ -9,7 +11,7 @@ import {
   } from "@/components/ui/card";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
 import { getOpenPositionsForSelect } from "@/lib/data/positions";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CandidateFormSkeleton } from "../../new/fallbacks";
@@ -45,7 +47,7 @@ async function CandidateEditContent({ params }: CandidateEditPageProps) {
           </p>
         </div>
         <Link
-          href="/dashboard/candidates"
+          href={routes.candidates()}
           className={cn(buttonVariants({ variant: "outline", size: "sm" }), "inline-flex")}
         >
           Vai ai candidati
@@ -70,16 +72,16 @@ async function CandidateEditContent({ params }: CandidateEditPageProps) {
   const positionOptions = [...optionsById.values()].sort((a, b) =>
     a.title.localeCompare(b.title),
   );
-  const fullName = `${candidate.firstName} ${candidate.lastName}`.trim();
+  const candidateName = fullName(candidate);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Modifica candidato"
-        description={fullName}
+        description={candidateName}
         breadcrumbs={sectionTrail(
           SECTIONS.candidates,
-          { label: fullName, href: `/dashboard/candidates/${candidate.id}` },
+          { label: candidateName, href: routes.candidate(candidate.id) },
           { label: "Modifica" },
         )}
       />

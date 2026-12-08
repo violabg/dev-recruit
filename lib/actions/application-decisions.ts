@@ -10,8 +10,7 @@ import { toActor } from "@/lib/services/actor";
 import { recordFinalDecision } from "@/lib/services/application-decisions";
 import type { ActionResult } from "@/lib/utils/action-result";
 import {
-  invalidateApplicationPhaseCache,
-  invalidateCandidateCache,
+  invalidateApplicationProgress,
 } from "@/lib/utils/cache-utils";
 import { runAction } from "./run-action";
 
@@ -28,16 +27,7 @@ export async function recordApplicationDecisionAction(
 
     const result = await recordFinalDecision(toActor(user), payload);
 
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateApplicationProgress(result);
 
     return { stage: result.stage };
   });

@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { CandidateGrid } from "@/components/candidates/candidate-grid";
 import { CandidateTable } from "@/components/candidates/candidate-table";
 import { buttonVariants } from "@/components/ui/button";
@@ -111,7 +112,7 @@ export const CandidatesRuntimeSection = async ({
             </EmptyHeader>
             <EmptyContent>
               <Link
-                href="/dashboard/candidates/new"
+                href={routes.newCandidate()}
                 className={buttonVariants({
                   variant: "outline",
                   size: "sm",

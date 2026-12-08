@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { PageHeaderSkeleton } from "@/components/skeletons";
 import { cn } from "cn";
@@ -12,7 +13,7 @@ import { PositionFormSkeleton } from "@/components/positions/position-form-skele
 import { TextSkeleton } from "@/components/skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPositionById } from "@/lib/data/positions";
-import { positionTrail } from "@/lib/utils/breadcrumbs";
+import { positionTrail } from "@/components/breadcrumbs";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -53,7 +54,7 @@ async function EditPositionContent({
       <div className="flex flex-col justify-center items-center h-100">
         <p className="font-medium text-lg">Posizione non trovata</p>
         <Link
-          href="/dashboard/positions"
+          href={routes.positions()}
           className={cn("mt-4", buttonVariants({ variant: "outline", size: "sm" }))}
         >
           Vai alle posizioni

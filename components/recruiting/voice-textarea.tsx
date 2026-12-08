@@ -1,10 +1,10 @@
 "use client";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { transcribeAudioAction } from "@/lib/actions/transcription";
-import { errorMessage } from "@/lib/utils/action-result";
 import { Loader2, Speech, Square, Trash2 } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { LiveWaveform } from "../ui/live-waveform";
 
 interface VoiceTextareaProps {
@@ -27,7 +27,7 @@ export function VoiceTextarea({
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(
     null,
   );
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const [error, setError] = useState<string | null>(null);
 
   // Refs for audio analysis
@@ -73,31 +73,25 @@ export function VoiceTextarea({
         }
         analyserRef.current = null;
 
-        // Use transition to indicate pending state for transcription
-        startTransition(async () => {
-          // Stop all tracks to release the microphone
-          stream.getTracks().forEach((track) => track.stop());
-          streamRef.current = null;
+        // Stop all tracks to release the microphone
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
 
-          const audioBlob = new Blob(chunks, { type: "audio/webm" });
+        const audioBlob = new Blob(chunks, { type: "audio/webm" });
 
-          // Use FormData to send audio without JSON serialization
-          const formData = new FormData();
-          formData.append("audio", audioBlob, "audio.webm");
-          formData.append("token", exerciseAttemptToken);
+        // Use FormData to send audio without JSON serialization
+        const formData = new FormData();
+        formData.append("audio", audioBlob, "audio.webm");
+        formData.append("token", exerciseAttemptToken);
 
-          setError(null);
-          const result = await transcribeAudioAction(formData);
-          if (result.success && result.text) {
+        setError(null);
+        run(() => transcribeAudioAction(formData), {
+          onError: setError,
+          onSuccess: ({ text }) => {
+            if (!text) return;
             // Append new transcription to existing answer instead of replacing
-            onChange(
-              value && value.trim()
-                ? `${value.trim()} ${result.text}`
-                : result.text || null,
-            );
-          } else if (!result.success) {
-            setError(errorMessage(result.error));
-          }
+            onChange(value && value.trim() ? `${value.trim()} ${text}` : text);
+          },
         });
       };
       recorder.start();

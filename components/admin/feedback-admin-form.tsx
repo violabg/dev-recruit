@@ -1,6 +1,7 @@
 "use client";
 
-import { EXERCISE_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
+import { useAction } from "@/hooks/use-action";
+import { EXERCISE_OUTCOME_LABEL } from "@/lib/presentation/session";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SelectField, SwitchField, TextareaField } from "@/components/ui/rhf-inputs";
@@ -9,12 +10,9 @@ import {
   adminFeedbackFormSchema,
   type AdminFeedbackFormData,
 } from "@/lib/schemas/admin";
-import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import type { z } from "zod";
 
 /** Admin edit of a session feedback; reopening returns it to draft. */
@@ -28,7 +26,7 @@ export function FeedbackAdminForm({
     status: string;
   };
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof adminFeedbackFormSchema>,
     unknown,
@@ -43,13 +41,8 @@ export function FeedbackAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      const result = await adminUpdateFeedbackAction(feedback.id, values);
-      if (!result.success) {
-        toast.error(errorMessage(result.error));
-        return;
-      }
-      toast.success("Riscontri aggiornati");
+    run(() => adminUpdateFeedbackAction(feedback.id, values), {
+      success: "Riscontri aggiornati",
     });
   });
 

@@ -1,8 +1,8 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BrainCircuit, Loader2 } from "lucide-react";
-import { useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,6 @@ import {
   type ExerciseGenerationFormData,
 } from "@/lib/schemas";
 import { DEFAULT_GENERATION_MODEL } from "@/lib/services/ai/models";
-import { unwrap, errorMessage } from "@/lib/utils/action-result";
-import { toast } from "sonner";
 
 /** A generated exercise that has NOT been saved: the editor decides what to keep. */
 export type GeneratedExercise = {
@@ -52,7 +50,7 @@ export function ExerciseGenerationForm({
   onCancel,
   onGenerated,
 }: ExerciseGenerationFormProps) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const form = useForm<ExerciseGenerationFormData>({
     resolver: zodResolver(exerciseGenerationFormSchema),
@@ -65,10 +63,9 @@ export function ExerciseGenerationForm({
   const { control, handleSubmit } = form;
 
   function onSubmit(values: ExerciseGenerationFormData) {
-    startTransition(async () => {
-      try {
-        const exerciseData = unwrap(
-          await generateNewExerciseAction({
+    run(
+      async () => {
+        const result = await generateNewExerciseAction({
           positionId: position.id,
           exerciseTitle: values.exerciseTitle,
           questionCount: values.questionCount,
@@ -79,27 +76,23 @@ export function ExerciseGenerationForm({
           includeBehavioralScenarios: values.includeBehavioralScenarios,
           instructions: values.instructions || undefined,
           specificModel: values.specificModel,
-          }),
-        );
-
-        if (!exerciseData.questions.length) {
+        });
+        if (result.success && !result.questions.length) {
           throw new Error("L'AI non ha generato alcuna domanda");
         }
-
-        onGenerated({
-          title: values.exerciseTitle,
-          timeLimit: values.enableTimeLimit ? values.timeLimit : null,
-          questions: exerciseData.questions,
-        });
-      } catch (error: unknown) {
-        toast.error("Errore", {
-          description: errorMessage(
-            error,
-            "Si è verificato un errore durante la generazione dell'esercizio",
-          ),
-        });
-      }
-    });
+        return result;
+      },
+      {
+        errorTitle: "Errore",
+        error: "Si è verificato un errore durante la generazione dell'esercizio",
+        onSuccess: ({ questions }) =>
+          onGenerated({
+            title: values.exerciseTitle,
+            timeLimit: values.enableTimeLimit ? values.timeLimit : null,
+            questions,
+          }),
+      },
+    );
   }
 
   return (

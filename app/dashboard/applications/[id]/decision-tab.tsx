@@ -1,5 +1,6 @@
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
-import { DECISION_OUTCOME_LABEL } from "@/components/applications/decision/decision-presentation";
+import { routes } from "@/lib/routes";
+import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { buttonVariants } from "@/components/ui/button";
 import { getApplicationDetail } from "@/lib/data/applications";
 import Link from "next/link";
@@ -62,7 +63,7 @@ export async function DecisionStopBody({ params }: Props) {
         </div>
       ) : canDecide ? (
         <Link
-          href={`/dashboard/applications/${id}/decision` as never}
+          href={routes.applicationDecision(id)}
           className={buttonVariants()}
         >
           Decisione finale

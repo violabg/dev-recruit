@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TextareaField } from "@/components/ui/rhf-inputs";
@@ -7,16 +8,14 @@ import {
   generateSessionQuestionsAction,
   saveSessionQuestionsAction,
 } from "@/lib/actions/sessions";
-import { PREPARATION_ITEM_ORIGIN_LABEL } from "@/components/sessions/session-presentation";
+import { PREPARATION_ITEM_ORIGIN_LABEL } from "@/lib/presentation/session";
 import {
   saveSessionQuestionsSchema,
   type SaveSessionQuestionsInput,
 } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
@@ -39,7 +38,7 @@ export function SessionQuestionsEditor({
   editable: boolean;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof saveSessionQuestionsSchema>,
     unknown,
@@ -62,11 +61,8 @@ export function SessionQuestionsEditor({
   });
 
   const generate = () => {
-    startTransition(async () => {
-      try {
-        const result = unwrap(
-          await generateSessionQuestionsAction({ sessionId }),
-        );
+    run(() => generateSessionQuestionsAction({ sessionId }), {
+      onSuccess: (result) => {
         form.setValue(
           "questions",
           result.questions.map((question) => ({
@@ -77,21 +73,14 @@ export function SessionQuestionsEditor({
           { shouldDirty: true },
         );
         toast.success("Proposta generata: correggila e salva");
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+      },
     });
   };
 
   const save = form.handleSubmit((values) => {
-    startTransition(async () => {
-      try {
-        unwrap(await saveSessionQuestionsAction(values));
-        toast.success("Domande personalizzate salvate");
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+    run(() => saveSessionQuestionsAction(values), {
+      success: "Domande personalizzate salvate",
+      onSuccess: () => router.refresh(),
     });
   });
 

@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { ExerciseAdminForm } from "@/components/admin/exercise-admin-form";
@@ -6,7 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { adminDeleteExerciseAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getExerciseById } from "@/lib/data/exercises";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,7 +40,7 @@ async function ExerciseContent({ params }: ExercisePageProps) {
         actionBtns={
           <>
             <Link
-              href={`/dashboard/exercises/${exercise.id}/edit` as never}
+              href={routes.exerciseEdit(exercise.id)}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               Modifica le domande
@@ -67,7 +68,7 @@ async function ExerciseContent({ params }: ExercisePageProps) {
             {exercise.questions.map((question, index) => (
               <li key={question.dbId ?? index}>
                 <Link
-                  href={`/admin/questions/${question.dbId}` as never}
+                  href={routes.admin.question(question.dbId ?? "")}
                   className="text-sm hover:underline"
                 >
                   {question.question}

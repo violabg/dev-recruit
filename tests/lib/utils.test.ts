@@ -1,7 +1,7 @@
 /**
  * Unit tests for lib/utils.ts
  *
- * Tests utility functions like getInitials, formatDate, etc.
+ * Tests utility functions like getInitials.
  */
 
 import {
@@ -12,7 +12,7 @@ import {
   getOptimalModel,
   LLM_MODELS,
 } from "@/lib/services/ai/models";
-import { formatDate, getInitials } from "@/lib/utils";
+import { getInitials } from "@/lib/utils";
 import { describe, expect, it } from "vitest";
 
 describe("getInitials", () => {
@@ -38,28 +38,6 @@ describe("getInitials", () => {
 
   it("should uppercase the initials", () => {
     expect(getInitials("mario rossi")).toBe("MR");
-  });
-});
-
-describe("formatDate", () => {
-  it("should format date in Italian format", () => {
-    const result = formatDate("2024-06-15");
-    expect(result).toBe("15/06/2024");
-  });
-
-  it("should format date with time when showTime is true", () => {
-    const result = formatDate("2024-06-15T14:30:00", true);
-    expect(result).toMatch(/15\/06\/2024/);
-    expect(result).toMatch(/14:30/);
-  });
-
-  it("should return N/A for null", () => {
-    expect(formatDate(null)).toBe("N/A");
-  });
-
-  it("should handle ISO date strings", () => {
-    const result = formatDate("2024-12-25T10:00:00.000Z");
-    expect(result).toMatch(/25\/12\/2024/);
   });
 });
 

@@ -1,8 +1,7 @@
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback } from "react";
+import { useUrlParams } from "@/hooks/use-url-params";
 
 type ViewTabsProps = {
   defaultValue: "table" | "grid";
@@ -19,24 +18,10 @@ export function ExerciseViewTabs({
   tableContent,
   gridContent,
 }: ViewTabsProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { setParams } = useUrlParams();
 
-  const handleViewChange = useCallback(
-    (value: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (value === "table") {
-        params.delete("view");
-      } else {
-        params.set("view", value);
-      }
-      const queryString = params.toString();
-      const url = queryString ? `${pathname}?${queryString}` : pathname;
-      router.replace(url as "/dashboard/exercises");
-    },
-    [router, pathname, searchParams]
-  );
+  const handleViewChange = (value: string) =>
+    setParams({ view: value }, { keepPage: true, defaults: { view: "table" } });
 
   return (
     <Tabs

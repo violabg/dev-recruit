@@ -1,9 +1,11 @@
 "use client";
 
+import { fullName } from "@/lib/presentation/person";
+import { useAction } from "@/hooks/use-action";
 import {
   APPLICATION_STAGE_PRESENTATION,
   getApplicationStagePresentation,
-} from "@/components/applications/application-stage";
+} from "@/lib/presentation/application-stage";
 import { Button } from "@/components/ui/button";
 import {
   Combobox,
@@ -41,7 +43,6 @@ import { addCandidatesToPositionAction } from "@/lib/actions/applications";
 import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import type { CandidatePickerOption } from "@/lib/data/candidates";
 import type { ApplicationStage } from "@/lib/prisma/client";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import {
   DEFAULT_CANDIDATE_PICKER_FILTERS,
   filterCandidatePickerOptions,
@@ -172,7 +173,7 @@ function AssociateCandidatesContent({
 }: AssociateCandidatesContentProps) {
   const options = use(candidatesPromise);
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const [filters, setFilters] = useState<CandidatePickerFilters>(
     DEFAULT_CANDIDATE_PICKER_FILTERS,
   );
@@ -212,38 +213,37 @@ function AssociateCandidatesContent({
     return getCandidatePickerEligibility(option, positionId).status === "eligible";
   };
 
-  const fullName = (id: string) => {
+  const candidateName = (id: string) => {
     const option = byId.get(id);
-    return option ? `${option.firstName} ${option.lastName}` : id;
+    return option ? fullName(option) : id;
   };
 
   const updateFilters = (patch: Partial<CandidatePickerFilters>) =>
     setFilters((current) => ({ ...current, ...patch }));
 
   const handleSubmit = () => {
-    startTransition(async () => {
-      try {
-        const result = unwrap(
-          await addCandidatesToPositionAction({
-            positionId,
-            candidateIds: selected,
-          }),
-        );
-        toast.success(
-          result.created > 0
-            ? `${result.created} ${
-                result.created === 1 ? "candidato associato" : "candidati associati"
-              }`
-            : "Nessun nuovo candidato: erano già associati",
-          { description: triageHandoffMessage(result.responsibles) },
-        );
-        setSelected([]);
-        onClose();
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
-    });
+    run(
+      () =>
+        addCandidatesToPositionAction({
+          positionId,
+          candidateIds: selected,
+        }),
+      {
+        onSuccess: (result) => {
+          toast.success(
+            result.created > 0
+              ? `${result.created} ${
+                  result.created === 1 ? "candidato associato" : "candidati associati"
+                }`
+              : "Nessun nuovo candidato: erano già associati",
+            { description: triageHandoffMessage(result.responsibles) },
+          );
+          setSelected([]);
+          onClose();
+          router.refresh();
+        },
+      },
+    );
   };
 
   return (
@@ -361,13 +361,13 @@ function AssociateCandidatesContent({
           onValueChange={(next) => setSelected(next.filter(isSelectable))}
           inputValue={filters.search}
           onInputValueChange={(value) => updateFilters({ search: value })}
-          itemToStringLabel={fullName}
+          itemToStringLabel={candidateName}
         >
           <ComboboxChips ref={anchor} className="w-full">
             <ComboboxValue>
               {selected.map((id) => (
-                <ComboboxChip key={id} aria-label={fullName(id)}>
-                  {fullName(id)}
+                <ComboboxChip key={id} aria-label={candidateName(id)}>
+                  {candidateName(id)}
                 </ComboboxChip>
               ))}
             </ComboboxValue>

@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,21 +12,18 @@ import {
 } from "@/components/ui/card";
 import { PasswordField } from "@/components/ui/rhf-inputs";
 import { updatePasswordAction } from "@/lib/actions/profile";
-import { unwrap, errorMessage } from "@/lib/utils/action-result";
 import { ChangePasswordFormData, changePasswordSchema } from "@/lib/schemas";
 import { cn } from "cn";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 type PasswordFormProps = {
   className?: string;
 } & React.ComponentPropsWithoutRef<"div">;
 
 export const PasswordForm = ({ className, ...props }: PasswordFormProps) => {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const router = useRouter();
 
   const form = useForm<ChangePasswordFormData>({
@@ -39,17 +38,13 @@ export const PasswordForm = ({ className, ...props }: PasswordFormProps) => {
   const { handleSubmit, reset } = form;
 
   const onSubmit = (values: ChangePasswordFormData) => {
-    startTransition(async () => {
-      try {
-        unwrap(await updatePasswordAction(values));
-        toast.success("Password aggiornata con successo");
+    run(() => updatePasswordAction(values), {
+      success: "Password aggiornata con successo",
+      error: "Errore nell'aggiornamento della password",
+      onSuccess: () => {
         reset();
-        router.push("/dashboard/profile");
-      } catch (error) {
-        toast.error(
-          errorMessage(error, "Errore nell'aggiornamento della password"),
-        );
-      }
+        router.push(routes.profile());
+      },
     });
   };
 

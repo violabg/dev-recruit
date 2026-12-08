@@ -6,6 +6,7 @@ vi.mock("@/lib/services/application-decisions", () => ({ recordFinalDecision }))
 const cache = vi.hoisted(() => ({
   invalidateApplicationPhaseCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
+  invalidateApplicationProgress: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -37,16 +38,13 @@ describe("recordApplicationDecisionAction", () => {
     });
 
     expect(result).toEqual({ success: true, stage: "hired" });
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-    });
-    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
-      candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationId: "app-1",
-    });
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
+      expect.objectContaining({
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+      }),
+    );
   });
 
   it("returns the already-decided refusal", async () => {
@@ -81,7 +79,7 @@ describe("recordApplicationDecisionAction", () => {
       success: false,
       error: "La candidatura non ha concluso tutte le fasi",
     });
-    expect(cache.invalidateCandidateCache).not.toHaveBeenCalled();
+    expect(cache.invalidateApplicationProgress).not.toHaveBeenCalled();
   });
 
   it("requires a reason for a refused decision", async () => {

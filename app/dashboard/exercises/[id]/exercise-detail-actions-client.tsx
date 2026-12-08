@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/lib/routes";
 import { buttonVariants } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import { deleteExerciseAction } from "@/lib/actions/exercises";
@@ -15,7 +16,7 @@ export function ExerciseDetailActionsClient({
   return (
     <>
       <Link
-        href={`/dashboard/exercises/${exerciseId}/edit`}
+        href={routes.exerciseEdit(exerciseId)}
         className={buttonVariants({ variant: "outline", size: "sm" })}
       >
         <Edit className="mr-1 size-4" />

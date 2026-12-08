@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime, formatOptional } from "@/lib/utils/dates";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { UserAccessCard } from "@/components/users/user-access-card";
@@ -10,7 +11,7 @@ import {
   getUsersActivity,
 } from "@/lib/data/users";
 import { isPocMode } from "@/lib/poc";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -43,13 +44,8 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
   const lastLoginAt = activity[id]?.lastLoginAt ?? null;
   const isSelf = actor.id === id;
 
-  const createdAt = new Date(user.createdAt).toLocaleDateString("it-IT");
-  const lastLogin = lastLoginAt
-    ? new Date(lastLoginAt).toLocaleString("it-IT", {
-        dateStyle: "short",
-        timeStyle: "short",
-      })
-    : "—";
+  const createdAt = formatDate(user.createdAt);
+  const lastLogin = formatOptional(lastLoginAt, formatDateTime);
 
   return (
     <div className="flex flex-col gap-6 w-full">

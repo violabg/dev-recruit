@@ -1,23 +1,21 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { InputField, SelectField } from "@/components/ui/rhf-inputs";
 import {
   WORK_MODE_LABEL,
   compensationLabel,
-} from "@/components/sessions/session-presentation";
+} from "@/lib/presentation/session";
 import { updateApplicationPracticalInfoAction } from "@/lib/actions/applications";
 import type { EngagementType } from "@/lib/prisma/client";
 import {
   practicalInfoSchema,
   type PracticalInfo,
 } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import type { z } from "zod";
 
 const WORK_MODE_OPTIONS = (
@@ -40,7 +38,7 @@ export function PracticalInfoEditor({
   reported: PracticalInfo[];
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof practicalInfoSchema>,
     unknown,
@@ -51,20 +49,17 @@ export function PracticalInfoEditor({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      try {
-        unwrap(
-          await updateApplicationPracticalInfoAction({
-            applicationId,
-            practicalInfo: values,
-          }),
-        );
-        toast.success("Informazioni pratiche salvate");
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
-    });
+    run(
+      () =>
+        updateApplicationPracticalInfoAction({
+          applicationId,
+          practicalInfo: values,
+        }),
+      {
+        success: "Informazioni pratiche salvate",
+        onSuccess: () => router.refresh(),
+      },
+    );
   });
 
   return (

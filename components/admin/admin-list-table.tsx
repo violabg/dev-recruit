@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import {
   Table,
   TableBody,
@@ -9,7 +10,7 @@ import {
 import { TableRowLink } from "@/components/ui/table-row-link";
 import type { ReactNode } from "react";
 
-type AdminListColumn<T> = {
+export type AdminListColumn<T> = {
   header: string;
   cell: (row: T) => ReactNode;
   /** Right-aligned column, for numbers */
@@ -19,7 +20,7 @@ type AdminListColumn<T> = {
 type AdminListTableProps<T> = {
   columns: AdminListColumn<T>[];
   rows: T[];
-  hrefFor: (row: T) => string;
+  hrefFor: (row: T) => Route;
   emptyText: string;
   /** Accessible label of the row link, built from the real name */
   labelFor?: (row: T) => string;

@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { ApplyFlow } from "@/components/recruiting/apply-flow";
 import { PublicBody, PublicHeader } from "@/components/recruiting/public-header";
 import { getOpenPositionsForApply } from "@/lib/data/positions";
@@ -29,7 +30,7 @@ async function ApplyContent({ searchParams }: PageProps) {
   // A link to one position has its own page
   const { positionId } = await searchParams;
   if (positionId) {
-    redirect(`/recruiting/positions/${encodeURIComponent(positionId)}`);
+    redirect(routes.publicPosition(encodeURIComponent(positionId)));
   }
 
   const positions = await getOpenPositionsForApply();

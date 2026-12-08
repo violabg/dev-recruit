@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField, SwitchField } from "@/components/ui/rhf-inputs";
@@ -8,13 +10,10 @@ import {
   updateReasonAction,
 } from "@/lib/actions/admin/reasons";
 import { reasonFormSchema, type ReasonFormData } from "@/lib/schemas/reason";
-import { errorMessage, GENERIC_ERROR } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 /** Label, position in the list and active flag of a reason. */
 export function ReasonForm({
@@ -23,7 +22,7 @@ export function ReasonForm({
   reason?: ReasonFormData & { id: string };
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const form = useForm<ReasonFormData>({
     resolver: zodResolver(reasonFormSchema),
@@ -35,31 +34,17 @@ export function ReasonForm({
   });
 
   const onSubmit = (values: ReasonFormData) => {
-    startTransition(async () => {
-      try {
-        if (reason) {
-          const result = await updateReasonAction(reason.id, values);
+    if (reason) {
+      run(() => updateReasonAction(reason.id, values), {
+        success: "Motivo aggiornato",
+      });
+      return;
+    }
 
-          if (!result.success) {
-            toast.error(errorMessage(result.error));
-            return;
-          }
-
-          toast.success("Motivo aggiornato");
-          return;
-        }
-
-        const result = await createReasonAction(values);
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        toast.success("Motivo creato");
-        router.push(`/admin/reasons/${result.reasonId}` as never);
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
+    run(() => createReasonAction(values), {
+      success: "Motivo creato",
+      onSuccess: ({ reasonId }) =>
+        router.push(routes.admin.reason(reasonId)),
     });
   };
 

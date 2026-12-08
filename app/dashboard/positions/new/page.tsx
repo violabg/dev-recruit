@@ -7,7 +7,7 @@ import {
   } from "@/components/ui/card";
 import { getPathTemplates } from "@/lib/data/path-templates";
 import { getPositionOwnerOptions } from "@/lib/data/users";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 
 // Server component for new position page
 export default async function NewPositionPage() {

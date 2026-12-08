@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { EditExerciseForm } from "@/components/exercises/edit-exercise-form";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
@@ -85,7 +86,7 @@ export const NewExerciseCreationPage = ({
 
   const handleSaveSuccess = (result?: SaveExerciseResult) => {
     if (result?.id) {
-      router.push(`/dashboard/exercises/${result.id}`);
+      router.push(routes.exercise(result.id));
     }
   };
 
@@ -123,7 +124,7 @@ export const NewExerciseCreationPage = ({
             di costruire l&apos;esercizio.
           </p>
           <Link
-            href="/dashboard/positions"
+            href={routes.positions()}
             className={cn(
               "mt-4",
               buttonVariants({ variant: "outline", size: "sm" }),

@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { formatLongDate, formatLongDateTime } from "@/lib/utils/dates";
 import { CurrentUserAvatar } from "@/components/auth/current-user-avatar";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,8 +15,6 @@ import {
 import { Separator } from "@/components/ui/separator";
 import type { Profile } from "@/lib/data/profile";
 import { cn } from "cn";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import { Edit, Lock } from "lucide-react";
 import Link from "next/link";
 
@@ -35,13 +35,11 @@ export const AccountInfo = ({
   ...props
 }: AccountInfoProps) => {
   const createdAt = profile?.createdAt
-    ? format(new Date(profile.createdAt), "dd MMMM yyyy", { locale: it })
+    ? formatLongDate(profile.createdAt)
     : "Data non disponibile";
 
   const lastUpdated = profile?.updatedAt
-    ? format(new Date(profile.updatedAt), "dd MMMM yyyy 'alle' HH:mm", {
-        locale: it,
-      })
+    ? formatLongDateTime(profile.updatedAt)
     : "Mai aggiornato";
 
   return (
@@ -94,7 +92,7 @@ export const AccountInfo = ({
             <h4 className="font-medium text-sm">Gestione Profilo</h4>
             <div className="flex flex-col gap-2">
               <Link
-                href="/dashboard/profile/edit"
+                href={routes.profileEdit()}
                 className={buttonVariants({
                   variant: "outline",
                   size: "sm",

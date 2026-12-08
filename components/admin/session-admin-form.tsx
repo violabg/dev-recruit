@@ -1,22 +1,20 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField, SelectField } from "@/components/ui/rhf-inputs";
 import { adminUpdateSessionAction } from "@/lib/actions/admin/entities";
 import {
   SESSION_STATUS_PRESENTATION,
-} from "@/components/sessions/session-presentation";
+} from "@/lib/presentation/session";
 import {
   adminSessionFormSchema,
   type AdminSessionFormData,
 } from "@/lib/schemas/admin";
-import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import type { z } from "zod";
 import {
   toDateTimeLocalValue,
@@ -47,7 +45,7 @@ export function SessionAdminForm({
     status: AdminSessionFormData["status"];
   };
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<FormInput, unknown, AdminSessionFormData>({
     resolver: withLocalScheduledAt(zodResolver(adminSessionFormSchema)),
     values: {
@@ -59,17 +57,14 @@ export function SessionAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      const result = await adminUpdateSessionAction(session.id, {
-        ...values,
-        meetingUrl: values.meetingUrl || null,
-      });
-      if (!result.success) {
-        toast.error(errorMessage(result.error));
-        return;
-      }
-      toast.success("Sessione aggiornata");
-    });
+    run(
+      () =>
+        adminUpdateSessionAction(session.id, {
+          ...values,
+          meetingUrl: values.meetingUrl || null,
+        }),
+      { success: "Sessione aggiornata" },
+    );
   });
 
   return (

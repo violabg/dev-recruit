@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/lib/routes";
 import { type Preset } from "@/lib/data/presets";
 import { QuestionType } from "@/lib/schemas";
 import { DEFAULT_GENERATION_MODEL } from "@/lib/services/ai/models";
@@ -149,7 +150,7 @@ function PresetGenerationButtonsContent({
               )}
             </div>
             <Link
-              href="/dashboard/presets"
+              href={routes.presets()}
               className={buttonVariants({
                 variant: "link",
                 size: "sm",

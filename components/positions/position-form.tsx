@@ -1,4 +1,5 @@
 "use client";
+import { useAction } from "@/hooks/use-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -31,13 +32,13 @@ import {
   type Resolver,
 } from "react-hook-form";
 import { toast } from "sonner";
-import { ENGAGEMENT_TYPE_OPTIONS } from "./position-status";
+import { ENGAGEMENT_TYPE_OPTIONS } from "@/lib/presentation/position-status";
 import {
   PositionContractField,
   PositionDescriptionField,
   PositionTitleField,
-  type PositionFieldOptions,
 } from "./position-fields";
+import type { PositionFieldOptions } from "@/lib/data/reference-data";
 
 /** Pick-list values (skills, levels, contracts) are edited in the library */
 function ReferenceDataLink() {
@@ -102,7 +103,7 @@ export function PositionForm({
   contractTypes = [],
 }: PositionFormProps) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const [isGeneratingDescription, startDescriptionGeneration] = useTransition();
 
   const isEditing = !!position;
@@ -167,24 +168,20 @@ export function PositionForm({
   }, [engagementType, isEditing, pathTemplates, setValue]);
 
   function onSubmit(values: PositionFormValues) {
-    startTransition(async () => {
-      // On success the action redirects and returns nothing
-      const result = isEditing
-        ? await updatePositionAction(position.id, values)
-        : await createPositionAction({
-            title: values.title,
-            description: values.description,
-            engagementType: values.engagementType ?? "internal",
-            pathTemplateId: values.pathTemplateId ?? "",
-            ownerId: values.ownerId,
-          });
-
-      if (result && !result.success) {
-        toast.error("Impossibile salvare la posizione", {
-          description: errorMessage(result.error),
-        });
-      }
-    });
+    // On success the action redirects and returns nothing
+    run(
+      () =>
+        isEditing
+          ? updatePositionAction(position.id, values)
+          : createPositionAction({
+              title: values.title,
+              description: values.description,
+              engagementType: values.engagementType ?? "internal",
+              pathTemplateId: values.pathTemplateId ?? "",
+              ownerId: values.ownerId,
+            }),
+      { errorTitle: "Impossibile salvare la posizione" },
+    );
   }
 
   const handleCancel = () => {

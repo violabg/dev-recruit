@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
@@ -5,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { adminDeleteQuestionAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getQuestionAdminDetail } from "@/lib/data/questions";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -115,7 +116,7 @@ async function QuestionContent({ params }: QuestionPageProps) {
             {question.exercises.map((exercise) => (
               <li key={exercise.id}>
                 <Link
-                  href={`/dashboard/exercises/${exercise.id}/edit` as never}
+                  href={routes.exerciseEdit(exercise.id)}
                   className={buttonVariants({
                     variant: "outline",
                     size: "sm",

@@ -49,7 +49,7 @@ function NavItem({ item, isActive }: { item: Section; isActive: boolean }) {
         tooltip={item.label}
         render={
           <Link
-            href={item.href as never}
+            href={item.href}
             prefetch={intent ? true : undefined}
             onMouseEnter={showIntent}
             onFocus={showIntent}

@@ -10,15 +10,16 @@
  * - the CV URL is never returned.
  */
 
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
-import { getApplicationStagePresentation } from "@/components/applications/application-stage";
-import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
-import { ENGAGEMENT_TYPE_LABEL } from "@/components/positions/position-status";
+import { fullName } from "@/lib/presentation/person";
+import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import { getApplicationStagePresentation } from "@/lib/presentation/application-stage";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
+import { ENGAGEMENT_TYPE_LABEL } from "@/lib/presentation/position-status";
 import {
   PREPARATION_ITEM_ORIGIN_LABEL,
   SESSION_STATUS_PRESENTATION,
   EXERCISE_OUTCOME_LABEL,
-} from "@/components/sessions/session-presentation";
+} from "@/lib/presentation/session";
 import type { ApplicationDetail } from "@/lib/data/applications";
 import type { PhasePreparationRow } from "@/lib/data/phase-preparations";
 import type {
@@ -31,8 +32,6 @@ import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import { links } from "./links";
 import { wrapUntrusted } from "./untrusted";
 
-const fullName = (person: { firstName: string; lastName: string }) =>
-  `${person.firstName} ${person.lastName}`.trim();
 
 // ====================
 // APPLICATION

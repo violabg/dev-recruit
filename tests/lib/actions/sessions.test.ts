@@ -59,6 +59,7 @@ const cache = vi.hoisted(() => ({
   invalidateApplicationPhaseCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
   invalidateExerciseAttemptCache: vi.fn(),
+  invalidateSessionChange: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -112,15 +113,7 @@ describe("scheduleSessionAction", () => {
     });
 
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateSessionCache).toHaveBeenCalledWith({
-      sessionId: "sess-1",
-      applicationPhaseId: "ap-1",
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-    });
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalled();
-    expect(cache.invalidateCandidateCache).toHaveBeenCalled();
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(ref);
     expect(redirect).toHaveBeenCalledWith("/dashboard/sessions/sess-1");
   });
 
@@ -136,7 +129,7 @@ describe("scheduleSessionAction", () => {
       success: false,
       error: "La fase ha già una sessione attiva",
     });
-    expect(cache.invalidateSessionCache).not.toHaveBeenCalled();
+    expect(cache.invalidateSessionChange).not.toHaveBeenCalled();
   });
 
   it("refuses invalid input", async () => {
@@ -162,9 +155,8 @@ describe("session lifecycle actions", () => {
     services.cancelSession.mockResolvedValue(ref);
     const result = await cancelSessionAction({ sessionId: "sess-1" });
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalledWith({
-      exerciseAttemptId: undefined,
-      sessionId: "sess-1",
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(ref, {
+      exerciseAttemptId: null,
     });
   });
 
@@ -188,10 +180,10 @@ describe("session lifecycle actions", () => {
       exerciseAttemptId: "ass-1",
     });
     await completeSessionAction({ sessionId: "sess-1" });
-    expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalledWith({
-      exerciseAttemptId: "ass-1",
-      sessionId: "sess-1",
-    });
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "sess-1" }),
+      { exerciseAttemptId: "ass-1" },
+    );
   });
 });
 
@@ -278,7 +270,7 @@ describe("saveSessionQuestionsAction", () => {
       questions: [{ text: "Domanda valida", origin: "manual" }],
     });
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateSessionCache).toHaveBeenCalled();
+    expect(cache.invalidateSessionChange).toHaveBeenCalled();
   });
 });
 

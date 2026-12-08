@@ -1,5 +1,8 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
+import { formatLongDate } from "@/lib/utils/dates";
 import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -15,8 +18,6 @@ import { EntityActionsMenu } from "@/components/ui/entity-actions-menu";
 import { deleteCandidateAction } from "@/lib/actions/candidates";
 import { CandidateWithRelations } from "@/lib/data/candidates";
 import { furthestApplication } from "@/lib/utils/application-stage";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import {
   Briefcase,
   Calendar,
@@ -30,10 +31,6 @@ interface CandidateGridProps {
   candidates: CandidateWithRelations[];
 }
 
-// Get full name from firstName and lastName
-function getFullName(firstName: string, lastName: string): string {
-  return `${firstName} ${lastName}`.trim();
-}
 
 // Get initials from firstName and lastName
 function getInitials(firstName: string, lastName: string): string {
@@ -62,7 +59,7 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
                 </Avatar>
                 <div>
                   <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-                    {getFullName(candidate.firstName, candidate.lastName)}
+                    {fullName(candidate)}
                     {candidate.doNotContact && (
                       <Badge className="bg-destructive/10 text-destructive">
                         Non ricontattare
@@ -77,7 +74,7 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
               </div>
               <EntityActionsMenu
                 entityId={candidate.id}
-                editHref={`/dashboard/candidates/${candidate.id}/edit`}
+                editHref={routes.candidateEdit(candidate.id)}
                 deleteAction={deleteCandidateAction.bind(null, candidate.id)}
                 deleteTitle="Elimina candidato"
                 deleteDescription="Sei sicuro di voler eliminare questo candidato? Questa azione non può essere annullata."
@@ -85,7 +82,7 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
               >
                 <DropdownMenuItem
                   render={
-                    <Link href={`/dashboard/candidates/${candidate.id}`} />
+                    <Link href={routes.candidate(candidate.id)} />
                   }
                 >
                   <User className="mr-1 size-4" />
@@ -124,9 +121,7 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
                 {candidate.createdAt && (
                   <span>
                     Aggiunto il{" "}
-                    {format(new Date(candidate.createdAt), "dd MMMM yyyy", {
-                      locale: it,
-                    })}
+                    {formatLongDate(candidate.createdAt)}
                   </span>
                 )}
               </div>
@@ -139,7 +134,7 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
               <span className="text-muted-foreground">—</span>
             )}
             <Link
-              href={`/dashboard/candidates/${candidate.id}`}
+              href={routes.candidate(candidate.id)}
               className={buttonVariants({
                 variant: "outline",
                 size: "sm",

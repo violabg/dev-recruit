@@ -7,7 +7,7 @@ import { requireAdminPage } from "@/lib/auth-server";
 import { getAdminDecisionDetail } from "@/lib/data/applications";
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getActiveReasons } from "@/lib/data/reasons";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";

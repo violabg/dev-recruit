@@ -41,7 +41,11 @@ export function unwrap<R extends { success: boolean }>(
 
 export const GENERIC_ERROR = "Si è verificato un errore. Riprova.";
 
-/** Message to show for anything caught on the client. */
+/**
+ * Message to show for a failure on the client: an `ActionFailure.error`
+ * string, or anything caught (an Error carries its own message).
+ */
 export function errorMessage(error: unknown, fallback = GENERIC_ERROR) {
+  if (typeof error === "string" && error) return error;
   return error instanceof Error && error.message ? error.message : fallback;
 }

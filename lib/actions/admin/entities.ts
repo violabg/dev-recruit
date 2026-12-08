@@ -1,5 +1,6 @@
 "use server";
 
+import { routes } from "@/lib/routes";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth-server";
 import prisma from "@/lib/prisma";
@@ -50,14 +51,14 @@ import { storageLogger } from "@/lib/services/logger";
 import { deleteResumeFromR2 } from "@/lib/services/r2-storage";
 import type { ActionResult } from "@/lib/utils/action-result";
 import {
-  invalidateApplicationPhaseCache,
   invalidateCandidateCache,
   invalidatePositionCache,
   invalidatePositionPhaseCache,
   invalidateQuestionCache,
   invalidateExerciseCache,
-  invalidateSessionCache,
-  invalidateSessionFeedbackCache,
+  invalidateSessionChange,
+  invalidateFeedbackChange,
+  invalidateApplicationProgress,
 } from "@/lib/utils/cache-utils";
 import { runAction, UserError } from "../run-action";
 
@@ -94,7 +95,7 @@ export async function adminDeletePositionAction(
     await adminDeletePosition(id);
     invalidatePositionCache(id, { deleted: true });
 
-    redirect("/admin/positions" as never);
+    redirect(routes.admin.positions());
   });
 }
 
@@ -138,7 +139,7 @@ export async function adminDeletePositionPhaseAction(
     await adminDeletePositionPhase(id);
     invalidatePositionPhaseCache(phase.positionId, id, { deleted: true });
 
-    redirect("/admin/positions" as never);
+    redirect(routes.admin.positions());
   });
 }
 
@@ -188,7 +189,7 @@ export async function adminDeleteCandidateAction(
 
     invalidateCandidateCache({ candidateId, positionIds, deleted: true });
 
-    redirect("/admin/candidates" as never);
+    redirect(routes.admin.candidates());
   });
 }
 
@@ -209,12 +210,7 @@ export async function adminUpdateApplicationAction(
       adminUpdateApplication(tx, applicationId, payload),
     );
 
-    invalidateCandidateCache({ candidateId, positionId, applicationId });
-    invalidateApplicationPhaseCache({
-      applicationId,
-      candidateId,
-      positionId,
-    });
+    invalidateApplicationProgress({ applicationId, candidateId, positionId });
   });
 }
 
@@ -229,19 +225,14 @@ export async function adminDeleteApplicationAction(
       adminDeleteApplication(tx, applicationId),
     );
 
-    invalidateCandidateCache({
+    invalidateApplicationProgress({
+      applicationId,
       candidateId,
       positionId,
-      applicationId,
       deleted: true,
     });
-    invalidateApplicationPhaseCache({
-      applicationId,
-      candidateId,
-      positionId,
-    });
 
-    redirect("/admin/applications" as never);
+    redirect(routes.admin.applications());
   });
 }
 
@@ -258,8 +249,7 @@ export async function adminUpdateDecisionAction(
       adminUpdateDecision(tx, id, payload),
     );
 
-    invalidateCandidateCache({ candidateId, positionId, applicationId: id });
-    invalidateApplicationPhaseCache({
+    invalidateApplicationProgress({
       applicationId: id,
       candidateId,
       positionId,
@@ -305,7 +295,7 @@ export async function adminDeleteExerciseAction(
       deleted: true,
     });
 
-    redirect("/admin/exercises" as never);
+    redirect(routes.admin.exercises());
   });
 }
 
@@ -325,7 +315,7 @@ export async function adminDeleteQuestionAction(
       invalidateExerciseCache({ exerciseId });
     }
 
-    redirect("/admin/questions" as never);
+    redirect(routes.admin.questions());
   });
 }
 
@@ -346,17 +336,7 @@ export async function adminUpdateApplicationPhaseAction(
       adminUpdateApplicationPhase(tx, applicationPhaseId, payload),
     );
 
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationPhaseId: result.applicationPhaseId,
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateApplicationProgress(result);
   });
 }
 
@@ -371,19 +351,9 @@ export async function adminDeleteApplicationPhaseAction(
       adminDeleteApplicationPhase(tx, applicationPhaseId),
     );
 
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationPhaseId: result.applicationPhaseId,
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateApplicationProgress(result);
 
-    redirect(`/admin/applications/${result.applicationId}` as never);
+    redirect(routes.admin.application(result.applicationId));
   });
 }
 
@@ -400,24 +370,7 @@ export async function adminUpdateSessionAction(
       adminUpdateSession(tx, sessionId, payload),
     );
 
-    invalidateSessionCache({
-      sessionId: result.sessionId,
-      applicationPhaseId: result.applicationPhaseId,
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-    });
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationPhaseId: result.applicationPhaseId,
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateSessionChange(result);
   });
 }
 
@@ -432,27 +385,9 @@ export async function adminDeleteSessionAction(
       adminDeleteSession(tx, sessionId),
     );
 
-    invalidateSessionCache({
-      sessionId: result.sessionId,
-      applicationPhaseId: result.applicationPhaseId,
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      deleted: true,
-    });
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationPhaseId: result.applicationPhaseId,
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateSessionChange(result, { deleted: true });
 
-    redirect("/admin/sessions" as never);
+    redirect(routes.admin.sessions());
   });
 }
 
@@ -469,22 +404,7 @@ export async function adminUpdateFeedbackAction(
       adminUpdateFeedback(tx, feedbackId, payload),
     );
 
-    invalidateSessionFeedbackCache({
-      sessionId: result.sessionId,
-      applicationPhaseId: result.applicationPhaseId,
-      applicationId: result.applicationId,
-    });
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationPhaseId: result.applicationPhaseId,
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateFeedbackChange(result);
   });
 }
 
@@ -499,23 +419,8 @@ export async function adminDeleteFeedbackAction(
       adminDeleteFeedback(tx, feedbackId),
     );
 
-    invalidateSessionFeedbackCache({
-      sessionId: result.sessionId,
-      applicationPhaseId: result.applicationPhaseId,
-      applicationId: result.applicationId,
-    });
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationPhaseId: result.applicationPhaseId,
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateFeedbackChange(result);
 
-    redirect("/admin/feedbacks" as never);
+    redirect(routes.admin.feedbacks());
   });
 }

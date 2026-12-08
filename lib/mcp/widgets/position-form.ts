@@ -4,7 +4,7 @@
  * the options is added to them, so the form shows it and the person decides.
  */
 
-import type { PositionFieldOptions } from "@/components/positions/position-fields";
+import type { PositionFieldOptions } from "@/lib/data/reference-data";
 import type { OpenPositionFormInput } from "@/lib/schemas";
 import { links } from "../links";
 import type { PositionFormWidget } from "./types";

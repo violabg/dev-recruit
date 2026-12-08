@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { PasswordForm } from "@/components/profile/password-form";
 
@@ -8,7 +9,7 @@ export default async function ChangePasswordPage() {
         title="Cambia password"
         description="Aggiorna la password del tuo account"
         breadcrumbs={[
-          { label: "Profilo", href: "/dashboard/profile" },
+          { label: "Profilo", href: routes.profile() },
           { label: "Cambia password" },
         ]}
       />

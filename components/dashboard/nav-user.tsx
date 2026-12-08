@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { BadgeCheck, ChevronsUpDown } from "lucide-react";
 
 import {
@@ -82,7 +83,7 @@ export function NavUser() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link href="/dashboard/profile" />}>
+              <DropdownMenuItem render={<Link href={routes.profile()} />}>
                 <BadgeCheck />
                 Profilo
               </DropdownMenuItem>

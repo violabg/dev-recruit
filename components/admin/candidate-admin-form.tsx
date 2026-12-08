@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField, SwitchField, TextareaField } from "@/components/ui/rhf-inputs";
@@ -8,12 +9,9 @@ import {
   adminCandidateFormSchema,
   type AdminCandidateFormData,
 } from "@/lib/schemas/admin";
-import { errorMessage, GENERIC_ERROR } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 /** Plain edit of a candidate's own fields. */
 export function CandidateAdminForm({
@@ -28,7 +26,7 @@ export function CandidateAdminForm({
     doNotContactNote: string | null;
   };
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const form = useForm<AdminCandidateFormData>({
     resolver: zodResolver(adminCandidateFormSchema),
@@ -42,24 +40,15 @@ export function CandidateAdminForm({
   });
 
   const onSubmit = (values: AdminCandidateFormData) => {
-    startTransition(async () => {
-      try {
-        const result = await adminUpdateCandidateAction(candidate.id, {
+    run(
+      () =>
+        adminUpdateCandidateAction(candidate.id, {
           ...values,
           doNotContactNote:
             values.doNotContactNote === "" ? null : values.doNotContactNote,
-        });
-
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        toast.success("Candidato aggiornato");
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
-    });
+        }),
+      { success: "Candidato aggiornato" },
+    );
   };
 
   return (

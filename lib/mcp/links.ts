@@ -1,31 +1,29 @@
 /** Deep links from MCP tool results back to the dashboard pages. */
 
+import { routes } from "@/lib/routes";
 import { APP_URL } from "./config";
 
 const url = (path: string) => `${APP_URL}${path}`;
 
 export const links = {
-  actionCenter: () => url("/dashboard"),
-  newPosition: () => url("/dashboard/positions/new"),
-  position: (positionId: string) => url(`/dashboard/positions/${positionId}`),
+  actionCenter: () => url(routes.home()),
+  newPosition: () => url(routes.newPosition()),
+  position: (positionId: string) => url(routes.position(positionId)),
   /** The Percorso tab: the phases of the position with their preparation */
   positionPath: (positionId: string) =>
-    url(`/dashboard/positions/${positionId}?tab=percorso`),
+    url(routes.position(positionId, "percorso")),
   phasePreparation: (positionId: string, positionPhaseId: string) =>
-    url(`/dashboard/positions/${positionId}/phases/${positionPhaseId}`),
-  exercise: (exerciseId: string) => url(`/dashboard/exercises/${exerciseId}`),
+    url(routes.positionPhase(positionId, positionPhaseId)),
+  exercise: (exerciseId: string) => url(routes.exercise(exerciseId)),
   application: (applicationId: string) =>
-    url(`/dashboard/applications/${applicationId}`),
+    url(routes.application(applicationId)),
   applicationDecision: (applicationId: string) =>
-    url(`/dashboard/applications/${applicationId}/decision`),
+    url(routes.applicationDecision(applicationId)),
   newSession: (applicationId: string, applicationPhaseId: string) =>
-    url(
-      `/dashboard/applications/${applicationId}/sessions/new?phase=${applicationPhaseId}`,
-    ),
-  session: (sessionId: string) => url(`/dashboard/sessions/${sessionId}`),
-  sessionLive: (sessionId: string) =>
-    url(`/dashboard/sessions/${sessionId}/live`),
+    url(routes.newSession(applicationId, applicationPhaseId)),
+  session: (sessionId: string) => url(routes.session(sessionId)),
+  sessionLive: (sessionId: string) => url(routes.sessionLive(sessionId)),
   sessionFeedback: (sessionId: string) =>
-    url(`/dashboard/sessions/${sessionId}/feedback`),
-  agenda: () => url("/dashboard/agenda"),
+    url(routes.sessionFeedback(sessionId)),
+  agenda: () => url(routes.agenda()),
 };

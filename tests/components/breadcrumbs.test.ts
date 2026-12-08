@@ -1,10 +1,11 @@
+import type { Route } from "next";
 import {
   applicationTrail,
   decisionTrail,
   positionTrail,
   sectionTrail,
   sessionTrail,
-} from "@/lib/utils/breadcrumbs";
+} from "@/components/breadcrumbs";
 import { describe, expect, it } from "vitest";
 
 const position = { id: "p1", title: "Senior Frontend Developer" };
@@ -112,7 +113,7 @@ describe("sectionTrail", () => {
     expect(
       sectionTrail({ label: "Esercizi", href: "/dashboard/exercises" }, {
         label: "Esercizio React",
-        href: "/dashboard/exercises/q1",
+        href: "/dashboard/exercises/q1" as Route,
       }),
     ).toEqual([
       { label: "Esercizi", href: "/dashboard/exercises" },

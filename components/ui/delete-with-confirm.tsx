@@ -1,4 +1,6 @@
 "use client";
+
+import { useAction } from "@/hooks/use-action";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,14 +13,13 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/lib/utils/action-result";
+import type { ActionResult } from "@/lib/utils/action-result";
 import { Loader2, Trash2 } from "lucide-react";
-import { ReactElement, useTransition } from "react";
-import { toast } from "sonner";
+import { ReactElement } from "react";
 
 type DeleteWithConfirmProps = {
   /** The async action to call when the user confirms the deletion */
-  deleteAction: () => Promise<void | { success: boolean; error?: string }>;
+  deleteAction: () => Promise<ActionResult | void>;
   /** Optional custom title for the dialog (default: "Sei sicuro?") */
   title?: string;
   /** Optional custom description for the dialog */
@@ -75,40 +76,13 @@ export function DeleteWithConfirm({
   open,
   onOpenChange,
 }: DeleteWithConfirmProps) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const handleDelete = () => {
-    startTransition(async () => {
-      try {
-        const result = await deleteAction();
-
-        // Handle both void and result object returns
-        if (result && typeof result === "object" && "success" in result) {
-          if (result.success) {
-            if (successMessage) {
-              toast.success(successMessage);
-            }
-            onSuccess?.();
-          } else {
-            toast.error(result.error || fallbackMessage);
-          }
-        } else {
-          // Assume success if no error was thrown and no result object
-          if (successMessage) {
-            toast.success(successMessage);
-          }
-          onSuccess?.();
-        }
-      } catch (error) {
-        // Ignore redirect errors (Next.js uses Error to redirect)
-        if (
-          error instanceof Error &&
-          error.message?.includes("NEXT_REDIRECT")
-        ) {
-          return;
-        }
-        toast.error(errorMessage(error, fallbackMessage));
-      }
+    run(deleteAction, {
+      success: successMessage,
+      error: fallbackMessage,
+      onSuccess,
     });
   };
 

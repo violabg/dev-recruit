@@ -15,6 +15,7 @@ import {
   type PhasePreparationFormData,
 } from "@/lib/schemas/phase-preparation";
 import type { Actor } from "./actor";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 const VERSION_CONFLICT_MESSAGE =
@@ -33,14 +34,13 @@ export async function savePhasePreparation(
   void actor;
   const payload = phasePreparationFormSchema.parse(input);
 
-  const phase = await prisma.positionPhase.findUnique({
-    where: { id: payload.positionPhaseId },
-    select: { positionId: true },
-  });
-
-  if (!phase) {
-    throw new UserError("Fase non trovata");
-  }
+  const phase = await findOrThrow(
+    prisma.positionPhase.findUnique({
+      where: { id: payload.positionPhaseId },
+      select: { positionId: true },
+    }),
+    "Fase non trovata",
+  );
 
   const stored = await prisma.phasePreparation.findUnique({
     where: { positionPhaseId: payload.positionPhaseId },

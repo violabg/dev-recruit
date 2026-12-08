@@ -5,7 +5,7 @@ import {
   MCP_SCOPE_LABEL,
   getMcpAuditStatusPresentation,
   mcpScopeLabels,
-} from "@/components/mcp/mcp-presentation";
+} from "@/lib/presentation/mcp";
 import { MCP_SCOPES } from "@/lib/mcp/config";
 
 describe("MCP presentation", () => {

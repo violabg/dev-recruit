@@ -19,7 +19,8 @@ Generic shadcn/Tailwind rules, primitives and icons come from the shadcn skill. 
 
 ## Presentation maps
 
-- Every state → label/colour family is defined once, in its area's presentation module; look there before adding one. NEVER write a local map. Getters fall back to the raw value, muted.
+- Every state → label/colour family is defined once, in its area's module under `lib/presentation/`, which services, the MCP layer and components all import; look there before adding one. NEVER write a local map. Getters fall back to the raw value, muted.
+- Names and dates are shown through the shared helpers (`fullName`, the date formats), never built inline.
 - The legal reminder is `LegalReminder` with its fixed text, never generated or stored text.
 
 ## Page rules
@@ -42,7 +43,10 @@ Generic shadcn/Tailwind rules, primitives and icons come from the shadcn skill. 
 
 ## Reusable components
 
-- `PageHeader`, `DeleteWithConfirm`, the shared skeletons for Suspense fallbacks, `AdminListTable` for admin lists, `Empty` for empty states, `rhf-inputs` for form fields, sonner `toast` for feedback. `MineToggle` filters presentation only.
+- `PageHeader`, `DeleteWithConfirm`, the shared skeletons for Suspense fallbacks, `Empty` for empty states, `rhf-inputs` for form fields, sonner `toast` (through `useAction`) for feedback. `MineToggle` filters presentation only.
+- An admin list is one `defineAdminList` definition read by the page (`AdminListHeader`, `AdminListTable`) and its fallback (`AdminListFallback`), so the skeleton mirrors the page. The session pages share `SessionPageHeader`.
+- List search, filters and reset are the URL filter components over `useUrlParams`; pagination is `UrlPagination`. Every link and redirect takes its URL from `routes`.
+- A skeleton that repeats fixed copy of its page renders the same shared component, never a copy of the text.
 
 ## Prohibitions
 

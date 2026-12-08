@@ -1,5 +1,6 @@
 "use server";
 
+import { routes } from "../routes";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth-server";
@@ -44,6 +45,6 @@ export async function selectPocUserAction(
       maxAge: 60 * 60 * 24 * 30,
     });
 
-    redirect((user.actor === "admin" ? "/admin" : "/dashboard") as never);
+    redirect(user.actor === "admin" ? routes.admin.home() : routes.home());
   });
 }

@@ -1,14 +1,13 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { updatePositionStatusAction } from "@/lib/actions/positions";
 import type { PositionStatus } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { Loader2, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { toast } from "sonner";
 
 /** The single move offered from each status, with its success message */
 const NEXT_STATUS: Record<
@@ -35,30 +34,27 @@ export function PositionStatusActions({
   hasPhases: boolean;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const next = NEXT_STATUS[status];
 
   const handleClick = () => {
-    startTransition(async () => {
-      try {
-        unwrap(
-          await updatePositionStatusAction({
-            positionId,
-            status: next.target,
-          }),
-        );
-        toast.success(next.success);
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
-    });
+    run(
+      () =>
+        updatePositionStatusAction({
+          positionId,
+          status: next.target,
+        }),
+      {
+        success: next.success,
+        onSuccess: () => router.refresh(),
+      },
+    );
   };
 
   if (next.target === "open" && !hasPhases) {
     return (
       <Link
-        href={`/dashboard/positions/${positionId}?tab=percorso` as never}
+        href={routes.position(positionId, "percorso")}
         title="Aggiungi almeno una fase al percorso per aprire la posizione"
         className={buttonVariants({ variant: "outline", size: "sm" })}
       >

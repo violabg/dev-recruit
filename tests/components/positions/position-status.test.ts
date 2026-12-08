@@ -3,7 +3,7 @@ import {
   ENGAGEMENT_TYPE_OPTIONS,
   getPositionStatusPresentation,
   POSITION_STATUS_PRESENTATION,
-} from "@/components/positions/position-status";
+} from "@/lib/presentation/position-status";
 import { describe, expect, it } from "vitest";
 
 describe("POSITION_STATUS_PRESENTATION", () => {

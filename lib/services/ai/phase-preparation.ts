@@ -11,20 +11,11 @@ import {
   phasePreparationProposalSchema,
   type PhasePreparationProposal,
 } from "@/lib/schemas/phase-preparation";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
+import { ENGAGEMENT_TYPE_LABEL } from "@/lib/presentation/position-status";
 import { generateStructured } from "./generate";
 import { prompt } from "./prompt-text";
 import { sanitizeInput } from "./sanitize";
-
-const ENGAGEMENT_TYPE_LABEL: Record<"internal" | "external", string> = {
-  internal: "Assunzione interna",
-  external: "Risorsa esterna",
-};
-
-const PHASE_TYPE_LABEL: Record<"screening" | "technical" | "final", string> = {
-  screening: "Conoscitivo",
-  technical: "Tecnico",
-  final: "Finale",
-};
 
 export async function generatePhasePreparation(input: {
   title: string;

@@ -1,4 +1,4 @@
-import { getPositionStatusPresentation } from "@/components/positions/position-status";
+import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
 import type { ExercisePickerOption } from "@/lib/data/exercises";
 import type { QuestionType } from "@/lib/prisma/client";
 

@@ -1,11 +1,11 @@
 import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
-import { DEFAULT_PAGE_SIZE } from "../constants";
 import prisma from "../prisma";
 import type { Prisma } from "../prisma/client";
 import type { FlexibleQuestion } from "../schemas";
 import type { QuestionType } from "../schemas/base";
 import { CacheTags, entityTag } from "../utils/cache-utils";
+import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 /**
  * Question entity from database with metadata
@@ -67,22 +67,15 @@ export type AdminQuestionListItem = {
  */
 export async function getQuestionsPage(
   params: { search?: string; page?: number; pageSize?: number } = {},
-): Promise<{
+): Promise<PageMeta & {
   questions: AdminQuestionListItem[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 }> {
   "use cache";
   cacheLife("hours");
   cacheTag(CacheTags.QUESTIONS, CacheTags.EXERCISES);
 
-  const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params;
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const { search, page, pageSize } = params;
+  const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
   const where: Prisma.QuestionWhereInput = searchTerm
@@ -93,8 +86,8 @@ export async function getQuestionsPage(
     prisma.question.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
       select: {
         id: true,
         type: true,
@@ -107,9 +100,6 @@ export async function getQuestionsPage(
     prisma.question.count({ where }),
   ]);
 
-  const totalPages =
-    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
-
   return {
     questions: rows.map((row) => ({
       id: row.id,
@@ -119,11 +109,7 @@ export async function getQuestionsPage(
       exerciseCount: row._count.exerciseQuestions,
       createdAt: row.createdAt,
     })),
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 

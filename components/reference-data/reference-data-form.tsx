@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { InputField } from "@/components/ui/rhf-inputs";
 import {
@@ -12,11 +13,8 @@ import {
   type ReferenceDataFormData,
   type ReferenceDataFormInput,
 } from "@/lib/schemas/reference-data";
-import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 interface ReferenceDataFormProps {
   category: ReferenceCategory;
@@ -31,7 +29,7 @@ export function ReferenceDataForm({
   defaultValues,
   onSuccess,
 }: ReferenceDataFormProps) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const itemId = defaultValues?.id;
 
   const form = useForm<ReferenceDataFormInput, unknown, ReferenceDataFormData>({
@@ -45,18 +43,11 @@ export function ReferenceDataForm({
   });
 
   const onSubmit = (data: ReferenceDataFormData) => {
-    startTransition(async () => {
-      const result = itemId
-        ? await updateReferenceDataAction({ ...data, id: itemId })
-        : await createReferenceDataAction(data);
-
-      if (!result.success) {
-        toast.error(errorMessage(result.error));
-        return;
-      }
-
-      toast.success(itemId ? "Elemento aggiornato" : "Elemento creato");
-      onSuccess?.();
+    run(() => (itemId
+        ? updateReferenceDataAction({ ...data, id: itemId })
+        : createReferenceDataAction(data)), {
+      success: itemId ? "Elemento aggiornato" : "Elemento creato",
+      onSuccess: () => onSuccess?.(),
     });
   };
 

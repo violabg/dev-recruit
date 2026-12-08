@@ -1,17 +1,46 @@
-import PageHeader from "@/components/page-header";
+import { routes } from "@/lib/routes";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { AdminListTable } from "@/components/admin/admin-list-table";
-import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
-import { SESSION_FEEDBACK_STATUS_PRESENTATION } from "@/components/sessions/session-presentation";
+import {
+  AdminListFallback,
+  AdminListHeader,
+  defineAdminList,
+} from "@/components/admin/admin-list-page";
+import { SESSION_FEEDBACK_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getAdminFeedbacks } from "@/lib/data/sessions";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { parsePageParam } from "@/lib/data/pagination";
 
 type FeedbacksSearchParams = Promise<{ page?: string }>;
+
+const LIST = defineAdminList<Awaited<ReturnType<typeof getAdminFeedbacks>>["feedbacks"][number]>({
+  title: "Riscontri",
+  description: "Correggi le note di un riscontro o riaprilo.",
+  section: SECTIONS.adminFeedbacks,
+  columns: [
+    {
+      header: "Intervistatore",
+      cell: (feedback) => feedback.interviewerName,
+    },
+    {
+      header: "Candidato",
+      cell: (feedback) => feedback.candidateName,
+    },
+    {
+      header: "Posizione",
+      cell: (feedback) => feedback.positionTitle,
+    },
+    {
+      header: "Stato",
+      cell: (feedback) =>
+        SESSION_FEEDBACK_STATUS_PRESENTATION[feedback.status].label,
+    },
+  ],
+});
 
 /**
  * Administrators only: every feedback, drafts included. The list is not
@@ -26,52 +55,24 @@ async function FeedbacksContent({
   await connection();
   await requireAdminPage();
 
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = parsePageParam(params.page);
   const data = await getAdminFeedbacks({ page, pageSize: DEFAULT_PAGE_SIZE });
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      <PageHeader
-        title="Riscontri"
-        description="Correggi le note di un riscontro o riaprilo."
-        breadcrumbs={sectionTrail(SECTIONS.adminFeedbacks)}
-      />
+      <AdminListHeader list={LIST} />
       <div className="flex flex-col gap-6">
         <AdminListTable
           rows={data.feedbacks}
-          hrefFor={(feedback) => `/admin/feedbacks/${feedback.id}`}
+          hrefFor={(feedback) => routes.admin.feedback(feedback.id)}
           labelFor={(feedback) =>
             `${feedback.interviewerName} — ${feedback.candidateName}`
           }
           emptyText="Nessun riscontro"
-          columns={[
-            {
-              header: "Intervistatore",
-              cell: (feedback) => feedback.interviewerName,
-            },
-            {
-              header: "Candidato",
-              cell: (feedback) => feedback.candidateName,
-            },
-            {
-              header: "Posizione",
-              cell: (feedback) => feedback.positionTitle,
-            },
-            {
-              header: "Stato",
-              cell: (feedback) =>
-                SESSION_FEEDBACK_STATUS_PRESENTATION[feedback.status].label,
-            },
-          ]}
+          columns={LIST.columns}
         />
         <UrlPagination
-          pagination={{
-            currentPage: data.currentPage,
-            totalPages: data.totalPages,
-            totalCount: data.totalCount,
-            hasNextPage: data.hasNextPage,
-            hasPrevPage: data.hasPrevPage,
-          }}
+          pagination={data}
           itemLabel="riscontro"
           itemLabelPlural="riscontri"
         />
@@ -86,15 +87,7 @@ export default function AdminFeedbacksPage({
   searchParams: FeedbacksSearchParams;
 }) {
   return (
-    <Suspense
-      fallback={
-        <AdminListSkeleton
-          title="Riscontri"
-          description="Correggi le note di un riscontro o riaprilo."
-          columns={["Intervistatore", "Candidato", "Posizione", "Stato"]}
-        />
-      }
-    >
+    <Suspense fallback={<AdminListFallback list={LIST} />}>
       <FeedbacksContent searchParams={searchParams} />
     </Suspense>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,13 +17,10 @@ import {
 } from "@/lib/actions/phase-preparations";
 import type { PhasePreparationRow } from "@/lib/data/phase-preparations";
 import { phasePreparationFormSchema } from "@/lib/schemas/phase-preparation";
-import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
-import { useTransition } from "react";
 import { useFieldArray, useForm, type FieldPath } from "react-hook-form";
 import type { z } from "zod";
-import { toast } from "sonner";
 
 type PhasePreparationFormData = z.infer<typeof phasePreparationFormSchema>;
 
@@ -45,8 +43,8 @@ export function PhasePreparationForm({
   interviewerIds,
   users,
 }: PhasePreparationFormProps) {
-  const [isSaving, startSaving] = useTransition();
-  const [isGenerating, startGenerating] = useTransition();
+  const { run: save, isPending: isSaving } = useAction();
+  const { run: generate, isPending: isGenerating } = useAction();
 
   const form = useForm<PhasePreparationFormData>({
     resolver: zodResolver(phasePreparationFormSchema),
@@ -75,41 +73,28 @@ export function PhasePreparationForm({
     append({ kind, text: "", origin: "manual" });
 
   const onSubmit = (values: PhasePreparationFormData) => {
-    startSaving(async () => {
-      const result = await savePhasePreparationAction(values);
-
-      if (!result.success) {
-        toast.error("Impossibile salvare la preparazione", {
-          description: errorMessage(result.error),
-        });
-        return;
-      }
-
-      setValue("version", result.version);
-      reset({ ...getValues(), version: result.version });
-      toast.success("Preparazione salvata");
+    save(() => savePhasePreparationAction(values), {
+      errorTitle: "Impossibile salvare la preparazione",
+      success: "Preparazione salvata",
+      onSuccess: ({ version }) => {
+        setValue("version", version);
+        reset({ ...getValues(), version });
+      },
     });
   };
 
   const handleGenerate = () => {
-    startGenerating(async () => {
-      const result = await generatePhasePreparationAction(positionPhaseId);
-
-      if (!result.success) {
-        toast.error("Impossibile generare la preparazione", {
-          description: errorMessage(result.error),
-        });
-        return;
-      }
-
-      append(
-        result.items.map((item) => ({
-          kind: item.kind,
-          text: item.text,
-          origin: "position" as const,
-        })),
-      );
-      toast.success("Proposta aggiunta: controlla e salva");
+    generate(() => generatePhasePreparationAction(positionPhaseId), {
+      errorTitle: "Impossibile generare la preparazione",
+      success: "Proposta aggiunta: controlla e salva",
+      onSuccess: ({ items }) =>
+        append(
+          items.map((item) => ({
+            kind: item.kind,
+            text: item.text,
+            origin: "position" as const,
+          })),
+        ),
     });
   };
 

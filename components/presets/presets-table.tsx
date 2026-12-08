@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/lib/routes";
 import { Badge } from "@/components/ui/badge";
 import {
   Empty,
@@ -63,7 +64,7 @@ export function PresetsTable({ presets }: PresetsTableProps) {
                 return (
                   <TableRow key={preset.id} className="group">
                     <TableCell className="relative">
-                      <TableRowLink href={`/dashboard/presets/${preset.id}`} />
+                      <TableRowLink href={routes.preset(preset.id)} />
                       <div className="flex items-center gap-3">
                         <Icon
                           className="size-5 text-primary"
@@ -108,7 +109,7 @@ export function PresetsTable({ presets }: PresetsTableProps) {
                     <TableCell className="z-10 relative text-right">
                       <EntityActionsMenu
                         entityId={preset.id!}
-                        editHref={`/dashboard/presets/${preset.id}/edit`}
+                        editHref={routes.presetEdit(preset.id)}
                         deleteAction={deletePresetAction.bind(null, preset.id!)}
                         deleteSuccessMessage="Preset eliminato con successo"
                         deleteErrorMessage="Errore nell'eliminazione del preset"

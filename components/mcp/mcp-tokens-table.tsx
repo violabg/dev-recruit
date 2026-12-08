@@ -1,6 +1,7 @@
 "use client";
 
-import { mcpScopeLabels } from "@/components/mcp/mcp-presentation";
+import { formatDateTime } from "@/lib/utils/dates";
+import { mcpScopeLabels } from "@/lib/presentation/mcp";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import {
   Table,
@@ -12,9 +13,6 @@ import {
 } from "@/components/ui/table";
 import { revokeMcpTokenAction } from "@/lib/actions/mcp";
 import type { ActiveMcpToken } from "@/lib/data/mcp-admin";
-
-const formatDateTime = (date: Date) =>
-  new Date(date).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
 
 /** Active MCP grants with their revoke button. */
 export function McpTokensTable({ tokens }: { tokens: ActiveMcpToken[] }) {

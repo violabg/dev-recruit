@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { cn } from "cn";
 import PageHeader from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -5,8 +6,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { SECTIONS } from "@/components/dashboard/sections";
 
 import { getExerciseById } from "@/lib/data/exercises";
-import { formatDate } from "@/lib/utils";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { formatDate } from "@/lib/utils/dates";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { Clock } from "lucide-react";
 import Link from "next/link";
 import { ExerciseDetailActionsClient } from "./exercise-detail-actions-client";
@@ -24,7 +25,7 @@ export async function ExerciseHeader({ params }: Props) {
       <div className="flex flex-col justify-center items-center h-100">
         <p className="font-medium text-lg">Esercizio non trovato</p>
         <Link
-          href="/dashboard/exercises"
+          href={routes.exercises()}
           className={cn("mt-4", buttonVariants({ variant: "outline", size: "sm" }))}
         >
           Vai agli esercizi
@@ -40,7 +41,7 @@ export async function ExerciseHeader({ params }: Props) {
       <div className="flex flex-col justify-center items-center h-100">
         <p className="font-medium text-lg">Posizione non trovata</p>
         <Link
-          href="/dashboard/exercises"
+          href={routes.exercises()}
           className={cn("mt-4", buttonVariants({ variant: "outline", size: "sm" }))}
         >
           Vai agli esercizi

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -14,22 +15,10 @@ import {
   revokeUserSessionAction,
   revokeUserSessionsAction,
 } from "@/lib/actions/users";
+import { formatDateTime } from "@/lib/utils/dates";
 import type { UserSessionRow } from "@/lib/data/users";
-import {
-  errorMessage,
-  GENERIC_ERROR,
-  type ActionResult,
-} from "@/lib/utils/action-result";
+import type { ActionResult } from "@/lib/utils/action-result";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { toast } from "sonner";
-
-function formatDateTime(date: Date | string): string {
-  return new Date(date).toLocaleString("it-IT", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
 
 /** Active sessions of one user: close one, or close them all. */
 export function UserSessionsCard({
@@ -40,23 +29,12 @@ export function UserSessionsCard({
   sessions: UserSessionRow[];
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run: runAction, isPending } = useAction();
 
   const run = (call: () => Promise<ActionResult>, successMessage: string) => {
-    startTransition(async () => {
-      try {
-        const result = await call();
-
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        toast.success(successMessage);
-        router.refresh();
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
+    runAction(call, {
+      success: successMessage,
+      onSuccess: () => router.refresh(),
     });
   };
 

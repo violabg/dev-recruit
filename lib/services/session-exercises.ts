@@ -11,7 +11,12 @@ import type { Prisma } from "@/lib/prisma/client";
 import type { SessionIdInput } from "@/lib/schemas";
 import { generateExerciseAttemptToken } from "@/lib/utils/token";
 import type { Actor } from "./actor";
-import type { ApplicationRef, DbClient } from "./applications";
+import {
+  toApplicationRef,
+  type ApplicationRef,
+  type DbClient,
+} from "./applications";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 /**
@@ -32,44 +37,38 @@ export async function openSessionExercise(
 > {
   void actor;
 
-  const session = await prisma.phaseSession.findUnique({
-    where: { id: input.sessionId },
-    select: {
-      id: true,
-      status: true,
-      applicationPhase: {
-        select: {
-          positionPhaseId: true,
-          application: {
-            select: { id: true, candidateId: true, positionId: true },
+  const session = await findOrThrow(
+    prisma.phaseSession.findUnique({
+      where: { id: input.sessionId },
+      select: {
+        id: true,
+        status: true,
+        applicationPhase: {
+          select: {
+            positionPhaseId: true,
+            application: {
+              select: { id: true, candidateId: true, positionId: true },
+            },
           },
         },
       },
-    },
-  });
-
-  if (!session) {
-    throw new UserError("Sessione non trovata");
-  }
+    }),
+    "Sessione non trovata",
+  );
 
   if (session.status !== "in_progress") {
     throw new UserError("L'esercizio si apre solo durante la sessione");
   }
 
-  const exercise = await prisma.exercise.findUnique({
-    where: { positionPhaseId: session.applicationPhase.positionPhaseId },
-    select: { id: true },
-  });
+  const exercise = await findOrThrow(
+    prisma.exercise.findUnique({
+      where: { positionPhaseId: session.applicationPhase.positionPhaseId },
+      select: { id: true },
+    }),
+    "La fase non ha un esercizio",
+  );
 
-  if (!exercise) {
-    throw new UserError("La fase non ha un esercizio");
-  }
-
-  const ref: ApplicationRef = {
-    applicationId: session.applicationPhase.application.id,
-    candidateId: session.applicationPhase.application.candidateId,
-    positionId: session.applicationPhase.application.positionId,
-  };
+  const ref = toApplicationRef(session.applicationPhase.application);
 
   const existing = await prisma.exerciseAttempt.findUnique({
     where: { phaseSessionId: session.id },
@@ -122,22 +121,21 @@ export async function assertTokenLive(
   answers: Prisma.JsonValue;
   timeLimit: number | null;
 }> {
-  const exerciseAttempt = await client.exerciseAttempt.findUnique({
-    where: { token },
-    select: {
-      id: true,
-      exerciseId: true,
-      status: true,
-      startedAt: true,
-      answers: true,
-      phaseSession: { select: { status: true } },
-      exercise: { select: { timeLimit: true } },
-    },
-  });
-
-  if (!exerciseAttempt) {
-    throw new UserError("Esercizio non trovato");
-  }
+  const exerciseAttempt = await findOrThrow(
+    client.exerciseAttempt.findUnique({
+      where: { token },
+      select: {
+        id: true,
+        exerciseId: true,
+        status: true,
+        startedAt: true,
+        answers: true,
+        phaseSession: { select: { status: true } },
+        exercise: { select: { timeLimit: true } },
+      },
+    }),
+    "Esercizio non trovato",
+  );
 
   if (
     exerciseAttempt.status === "cancelled" ||

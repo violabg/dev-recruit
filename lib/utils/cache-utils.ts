@@ -1,13 +1,11 @@
 /**
  * Centralized Cache Invalidation Utilities
  *
- * Provides consistent patterns for invalidating cache tags and paths
- * across the application. Use these helpers instead of calling updateTag()
- * and revalidatePath() directly in server actions.
- *
- * IMPORTANT: Use the correct function based on context:
- * - Server Actions: Use the standard functions (invalidateExerciseCache, etc.)
- * - Route Handlers: Use the *InRouteHandler variants (invalidateEvaluationCacheInRouteHandler, etc.)
+ * Each entity has one plan builder (`xxxPlan`) that lists the tags and the
+ * paths a change expires, written once. `invalidateXxxCache` applies it from a
+ * Server Action (updateTag, read-your-own-writes); `invalidateXxxCacheInRouteHandler`
+ * applies the same plan from a Route Handler (revalidateTag with expire: 0),
+ * because updateTag throws outside a server action.
  *
  * TAGGING RULE (prevents stale data):
  * Every cached read must `cacheTag()` the collection tag of EVERY entity it
@@ -18,6 +16,7 @@
  */
 
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
+import { routes } from "@/lib/routes";
 
 // ============================================================================
 // Cache Tag Constants
@@ -127,402 +126,312 @@ const CASCADE_ON_DELETE = {
   ],
 } as const;
 
-function expireTags(tags: readonly string[]) {
-  for (const tag of tags) updateTag(tag);
+// ============================================================================
+// Plans and their application
+// ============================================================================
+
+/** What one change expires: cache tags and page paths, in order */
+export type InvalidationPlan = { tags: string[]; paths: string[] };
+
+/** Where the plan is applied: a Server Action or a Route Handler */
+type Mode = "action" | "route";
+
+function plan(tags: (string | false | undefined)[], paths: (string | false | undefined)[]): InvalidationPlan {
+  return {
+    tags: tags.filter((tag): tag is string => Boolean(tag)),
+    paths: paths.filter((path): path is string => Boolean(path)),
+  };
+}
+
+/** Merge plans; each tag and path is expired once, first occurrence first */
+export function mergePlans(...plans: InvalidationPlan[]): InvalidationPlan {
+  return {
+    tags: [...new Set(plans.flatMap((p) => p.tags))],
+    paths: [...new Set(plans.flatMap((p) => p.paths))],
+  };
+}
+
+function apply({ tags, paths }: InvalidationPlan, mode: Mode = "action") {
+  for (const tag of new Set(tags)) {
+    if (mode === "action") updateTag(tag);
+    else revalidateTag(tag, { expire: 0 });
+  }
+  for (const path of new Set(paths)) revalidatePath(path);
 }
 
 // ============================================================================
-// Exercise Cache Invalidation
+// Exercises and questions
 // ============================================================================
 
-/**
- * Invalidate exercise cache after create/update/delete operations
- */
-export function invalidateExerciseCache(options?: {
+type ExerciseChange = {
   exerciseId?: string;
   positionId?: string;
   /** Exercise was deleted: also expire cascaded exercise attempts/evaluations */
   deleted?: boolean;
-}) {
-  updateTag(CacheTags.EXERCISES);
-  updateTag(CacheTags.QUESTIONS);
+};
 
-  if (options?.deleted) {
-    expireTags(CASCADE_ON_DELETE.exercise);
-  }
-
-  if (options?.exerciseId) {
-    updateTag(entityTag.exercise(options.exerciseId));
-    revalidatePath(`/dashboard/exercises/${options.exerciseId}`);
-    revalidatePath(`/dashboard/exercises/${options.exerciseId}/edit`);
-  }
-
-  if (options?.positionId) {
-    updateTag(entityTag.position(options.positionId));
-  }
-
-  // Always revalidate exercise listing
-  revalidatePath("/dashboard/exercises");
+export function exercisePlan(options: ExerciseChange = {}): InvalidationPlan {
+  const { exerciseId, positionId, deleted } = options;
+  return plan(
+    [
+      CacheTags.EXERCISES,
+      CacheTags.QUESTIONS,
+      ...(deleted ? CASCADE_ON_DELETE.exercise : []),
+      exerciseId && entityTag.exercise(exerciseId),
+      positionId && entityTag.position(positionId),
+    ],
+    [
+      exerciseId && routes.exercise(exerciseId),
+      exerciseId && routes.exerciseEdit(exerciseId),
+      routes.exercises(),
+    ],
+  );
 }
 
-/**
- * Same tags and paths as invalidateExerciseCache, from Route Handlers (MCP tools
- * included): revalidateTag with { expire: 0 } instead of updateTag.
- */
-export function invalidateExerciseCacheInRouteHandler(options: {
-  exerciseId?: string;
-  positionId?: string;
-}) {
-  revalidateTag(CacheTags.EXERCISES, { expire: 0 });
-  revalidateTag(CacheTags.QUESTIONS, { expire: 0 });
+/** After an exercise is created, updated or deleted */
+export const invalidateExerciseCache = (options?: ExerciseChange) =>
+  apply(exercisePlan(options));
+export const invalidateExerciseCacheInRouteHandler = (options: ExerciseChange) =>
+  apply(exercisePlan(options), "route");
 
-  if (options.exerciseId) {
-    revalidateTag(entityTag.exercise(options.exerciseId), { expire: 0 });
-    revalidatePath(`/dashboard/exercises/${options.exerciseId}`);
-    revalidatePath(`/dashboard/exercises/${options.exerciseId}/edit`);
-  }
+type QuestionChange = { questionId?: string; exerciseId?: string };
 
-  if (options.positionId) {
-    revalidateTag(entityTag.position(options.positionId), { expire: 0 });
-  }
-
-  revalidatePath("/dashboard/exercises");
+export function questionPlan(options: QuestionChange = {}): InvalidationPlan {
+  const { questionId, exerciseId } = options;
+  return plan(
+    [
+      CacheTags.QUESTIONS,
+      questionId && entityTag.question(questionId),
+      exerciseId && CacheTags.EXERCISES,
+      exerciseId && entityTag.exercise(exerciseId),
+    ],
+    [],
+  );
 }
 
-// ============================================================================
-// Question Cache Invalidation
-// ============================================================================
-
-/**
- * Invalidate question cache after create/update/delete operations
- */
-export function invalidateQuestionCache(options?: {
-  questionId?: string;
-  exerciseId?: string;
-}) {
-  updateTag(CacheTags.QUESTIONS);
-
-  if (options?.questionId) {
-    updateTag(entityTag.question(options.questionId));
-  }
-
-  if (options?.exerciseId) {
-    updateTag(CacheTags.EXERCISES);
-    updateTag(entityTag.exercise(options.exerciseId));
-  }
-}
-
-/** Same tags as invalidateQuestionCache, from Route Handlers (MCP tools included). */
-export function invalidateQuestionCacheInRouteHandler(options: {
-  questionId?: string;
-  exerciseId?: string;
-}) {
-  revalidateTag(CacheTags.QUESTIONS, { expire: 0 });
-
-  if (options.questionId) {
-    revalidateTag(entityTag.question(options.questionId), { expire: 0 });
-  }
-
-  if (options.exerciseId) {
-    revalidateTag(CacheTags.EXERCISES, { expire: 0 });
-    revalidateTag(entityTag.exercise(options.exerciseId), { expire: 0 });
-  }
-}
+/** After a question is created, updated or deleted */
+export const invalidateQuestionCache = (options?: QuestionChange) =>
+  apply(questionPlan(options));
+export const invalidateQuestionCacheInRouteHandler = (options: QuestionChange) =>
+  apply(questionPlan(options), "route");
 
 // ============================================================================
-// Position Cache Invalidation
+// Positions, their phases and preparations
 // ============================================================================
 
-/**
- * Invalidate position cache after create/update/delete operations
- */
-export function invalidatePositionCache(
+export function positionPlan(
   positionId?: string,
   options?: {
     /** Position was deleted: also expire cascaded exercises/exercise attempts/etc. */
     deleted?: boolean;
   },
-) {
-  updateTag(CacheTags.POSITIONS);
-
-  if (options?.deleted) {
-    expireTags(CASCADE_ON_DELETE.position);
-  }
-
-  if (positionId) {
-    updateTag(entityTag.position(positionId));
-    revalidatePath(`/dashboard/positions/${positionId}`);
-    revalidatePath(`/dashboard/positions/${positionId}/edit`);
-  }
-
-  revalidatePath("/dashboard/positions");
+): InvalidationPlan {
+  return plan(
+    [
+      CacheTags.POSITIONS,
+      ...(options?.deleted ? CASCADE_ON_DELETE.position : []),
+      positionId && entityTag.position(positionId),
+    ],
+    [
+      positionId && routes.position(positionId),
+      positionId && routes.positionEdit(positionId),
+      routes.positions(),
+    ],
+  );
 }
 
-/**
- * Same tags and paths as invalidatePositionCache (no deletion: MCP never
- * deletes), from Route Handlers (MCP tools included).
- */
-export function invalidatePositionCacheInRouteHandler(positionId?: string) {
-  revalidateTag(CacheTags.POSITIONS, { expire: 0 });
-
-  if (positionId) {
-    revalidateTag(entityTag.position(positionId), { expire: 0 });
-    revalidatePath(`/dashboard/positions/${positionId}`);
-    revalidatePath(`/dashboard/positions/${positionId}/edit`);
-  }
-
-  revalidatePath("/dashboard/positions");
-}
-
-// ============================================================================
-// Position Phase Cache Invalidation
-// ============================================================================
+/** After a position is created, updated or deleted */
+export const invalidatePositionCache = (
+  positionId?: string,
+  options?: { deleted?: boolean },
+) => apply(positionPlan(positionId, options));
+export const invalidatePositionCacheInRouteHandler = (positionId?: string) =>
+  apply(positionPlan(positionId), "route");
 
 /**
- * Invalidate the phases of a position after a phase is added, edited,
- * reordered or deleted. The preparation entries of the phase are always
- * expired: any phase change can make them stale. Deleting a phase also
- * expires its exercises and questions. Use this in Server Actions only.
+ * The phases of a position after a phase is added, edited, reordered or
+ * deleted. The preparation entries of the phase are always expired: any phase
+ * change can make them stale. Deleting a phase also expires its exercises and
+ * questions.
  */
-export function invalidatePositionPhaseCache(
+export function positionPhasePlan(
   positionId: string,
   phaseId?: string,
   options?: {
     /** Phase was deleted: also expire its exercises and questions */
     deleted?: boolean;
   },
-) {
-  updateTag(CacheTags.POSITION_PHASES);
-  updateTag(CacheTags.PHASE_PREPARATIONS);
-  updateTag(CacheTags.POSITIONS);
-  updateTag(entityTag.position(positionId));
-
-  if (phaseId) {
-    updateTag(entityTag.positionPhase(phaseId));
-  }
-
-  if (options?.deleted) {
-    expireTags(CASCADE_ON_DELETE.positionPhase);
-  }
-
-  revalidatePath(`/dashboard/positions/${positionId}`);
-  revalidatePath("/dashboard");
+): InvalidationPlan {
+  return plan(
+    [
+      CacheTags.POSITION_PHASES,
+      CacheTags.PHASE_PREPARATIONS,
+      CacheTags.POSITIONS,
+      entityTag.position(positionId),
+      phaseId && entityTag.positionPhase(phaseId),
+      ...(options?.deleted ? CASCADE_ON_DELETE.positionPhase : []),
+    ],
+    [routes.position(positionId), routes.home()],
+  );
 }
 
-/**
- * Invalidate the preparation of a phase after a preparation save or an exercise
- * save of the phase. Use this in Server Actions only.
- */
-export function invalidatePhasePreparationCache(
+export const invalidatePositionPhaseCache = (
+  positionId: string,
+  phaseId?: string,
+  options?: { deleted?: boolean },
+) => apply(positionPhasePlan(positionId, phaseId, options));
+
+/** The preparation of a phase after a preparation save or an exercise save of the phase */
+export function phasePreparationPlan(
   positionId: string,
   phaseId: string,
-) {
-  updateTag(CacheTags.PHASE_PREPARATIONS);
-  updateTag(CacheTags.EXERCISES);
-  updateTag(CacheTags.USERS);
-  // The phase list of the position shows whether the phase is prepared
-  updateTag(CacheTags.POSITION_PHASES);
-  updateTag(entityTag.positionPhase(phaseId));
-  updateTag(entityTag.position(positionId));
-
-  revalidatePath(`/dashboard/positions/${positionId}/phases/${phaseId}`);
-  revalidatePath(`/dashboard/positions/${positionId}`);
-  revalidatePath("/dashboard");
+): InvalidationPlan {
+  return plan(
+    [
+      CacheTags.PHASE_PREPARATIONS,
+      CacheTags.EXERCISES,
+      CacheTags.USERS,
+      // The phase list of the position shows whether the phase is prepared
+      CacheTags.POSITION_PHASES,
+      entityTag.positionPhase(phaseId),
+      entityTag.position(positionId),
+    ],
+    [
+      routes.positionPhase(positionId, phaseId),
+      routes.position(positionId),
+      routes.home(),
+    ],
+  );
 }
 
-/**
- * Same tags and paths as invalidatePhasePreparationCache, from Route
- * Handlers (MCP tools included).
- */
-export function invalidatePhasePreparationCacheInRouteHandler(
+export const invalidatePhasePreparationCache = (
   positionId: string,
   phaseId: string,
-) {
-  revalidateTag(CacheTags.PHASE_PREPARATIONS, { expire: 0 });
-  revalidateTag(CacheTags.EXERCISES, { expire: 0 });
-  revalidateTag(CacheTags.USERS, { expire: 0 });
-  revalidateTag(CacheTags.POSITION_PHASES, { expire: 0 });
-  revalidateTag(entityTag.positionPhase(phaseId), { expire: 0 });
-  revalidateTag(entityTag.position(positionId), { expire: 0 });
-
-  revalidatePath(`/dashboard/positions/${positionId}/phases/${phaseId}`);
-  revalidatePath(`/dashboard/positions/${positionId}`);
-  revalidatePath("/dashboard");
-}
+) => apply(phasePreparationPlan(positionId, phaseId));
+export const invalidatePhasePreparationCacheInRouteHandler = (
+  positionId: string,
+  phaseId: string,
+) => apply(phasePreparationPlan(positionId, phaseId), "route");
 
 // ============================================================================
-// Application Phase Cache Invalidation
+// Applications, their phases, sessions and feedbacks
 // ============================================================================
 
-/**
- * Invalidate the progress of an application through the phases of its
- * position after a triage, an advance/stop or a phase entry. Use this in
- * Server Actions only.
- */
-export function invalidateApplicationPhaseCache(options: {
+/** The ids every write on an application returns */
+export type ApplicationRef = {
   applicationId: string;
   candidateId: string;
   positionId: string;
+};
+
+type ApplicationPhaseChange = ApplicationRef & {
   applicationPhaseId?: string;
   phaseIds?: string[];
-}) {
-  updateTag(CacheTags.APPLICATION_PHASES);
-  updateTag(CacheTags.CANDIDATES);
-  updateTag(CacheTags.POSITIONS);
-  updateTag(CacheTags.POSITION_PHASES);
-  updateTag(entityTag.candidate(options.candidateId));
-  updateTag(entityTag.position(options.positionId));
-
-  if (options.applicationPhaseId) {
-    updateTag(entityTag.applicationPhase(options.applicationPhaseId));
-  }
-
-  for (const phaseId of options.phaseIds ?? []) {
-    updateTag(entityTag.applicationPhase(phaseId));
-  }
-
-  revalidatePath(`/dashboard/applications/${options.applicationId}`);
-  revalidatePath(`/dashboard/positions/${options.positionId}`);
-  revalidatePath("/dashboard");
-}
+};
 
 /**
- * Same tags and paths as invalidateApplicationPhaseCache, from Route
- * Handlers (MCP tools included).
+ * The progress of an application through the phases of its position after a
+ * triage, an advance/stop or a phase entry.
  */
-export function invalidateApplicationPhaseCacheInRouteHandler(options: {
-  applicationId: string;
-  candidateId: string;
-  positionId: string;
-  applicationPhaseId?: string;
-  phaseIds?: string[];
-}) {
-  revalidateTag(CacheTags.APPLICATION_PHASES, { expire: 0 });
-  revalidateTag(CacheTags.CANDIDATES, { expire: 0 });
-  revalidateTag(CacheTags.POSITIONS, { expire: 0 });
-  revalidateTag(CacheTags.POSITION_PHASES, { expire: 0 });
-  revalidateTag(entityTag.candidate(options.candidateId), { expire: 0 });
-  revalidateTag(entityTag.position(options.positionId), { expire: 0 });
-
-  if (options.applicationPhaseId) {
-    revalidateTag(entityTag.applicationPhase(options.applicationPhaseId), {
-      expire: 0,
-    });
-  }
-
-  for (const phaseId of options.phaseIds ?? []) {
-    revalidateTag(entityTag.applicationPhase(phaseId), { expire: 0 });
-  }
-
-  revalidatePath(`/dashboard/applications/${options.applicationId}`);
-  revalidatePath(`/dashboard/positions/${options.positionId}`);
-  revalidatePath("/dashboard");
+export function applicationPhasePlan(
+  options: ApplicationPhaseChange,
+): InvalidationPlan {
+  return plan(
+    [
+      CacheTags.APPLICATION_PHASES,
+      CacheTags.CANDIDATES,
+      CacheTags.POSITIONS,
+      CacheTags.POSITION_PHASES,
+      entityTag.candidate(options.candidateId),
+      entityTag.position(options.positionId),
+      options.applicationPhaseId &&
+        entityTag.applicationPhase(options.applicationPhaseId),
+      ...(options.phaseIds ?? []).map(entityTag.applicationPhase),
+    ],
+    [
+      routes.application(options.applicationId),
+      routes.position(options.positionId),
+      routes.home(),
+    ],
+  );
 }
 
-// ============================================================================
-// Session Cache Invalidation
-// ============================================================================
+export const invalidateApplicationPhaseCache = (
+  options: ApplicationPhaseChange,
+) => apply(applicationPhasePlan(options));
+export const invalidateApplicationPhaseCacheInRouteHandler = (
+  options: ApplicationPhaseChange,
+) => apply(applicationPhasePlan(options), "route");
 
-/**
- * Invalidate the sessions of an application phase after scheduling,
- * rescheduling, starting, ending, cancelling or a no-show. A deleted session
- * also expires the exercise attempts and feedbacks removed by cascade. Use this in
- * Server Actions only.
- */
-export function invalidateSessionCache(options: {
+type SessionChange = ApplicationRef & {
   sessionId?: string;
   applicationPhaseId: string;
-  applicationId: string;
-  candidateId: string;
-  positionId: string;
+  /** Session was deleted: also expire its exercise attempts and feedbacks */
   deleted?: boolean;
-}) {
-  updateTag(CacheTags.PHASE_SESSIONS);
-  updateTag(CacheTags.SESSION_FEEDBACKS);
-
-  if (options.deleted) {
-    expireTags(CASCADE_ON_DELETE.phaseSession);
-  }
-
-  if (options.sessionId) {
-    updateTag(entityTag.phaseSession(options.sessionId));
-    revalidatePath(`/dashboard/sessions/${options.sessionId}`);
-    revalidatePath(`/dashboard/sessions/${options.sessionId}/live`);
-    revalidatePath(`/dashboard/sessions/${options.sessionId}/feedback`);
-  }
-
-  revalidatePath("/dashboard/agenda");
-  revalidatePath(`/dashboard/applications/${options.applicationId}`);
-  revalidatePath("/dashboard");
-  revalidatePath("/admin/sessions");
-}
+};
 
 /**
- * Same tags and paths as invalidateSessionCache (no deletion: MCP never
- * deletes a session), from Route Handlers (MCP tools included).
+ * The sessions of an application phase after scheduling, rescheduling,
+ * starting, ending, cancelling or a no-show.
  */
-export function invalidateSessionCacheInRouteHandler(options: {
-  sessionId?: string;
-  applicationPhaseId: string;
-  applicationId: string;
-  candidateId: string;
-  positionId: string;
-}) {
-  revalidateTag(CacheTags.PHASE_SESSIONS, { expire: 0 });
-  revalidateTag(CacheTags.SESSION_FEEDBACKS, { expire: 0 });
-
-  if (options.sessionId) {
-    revalidateTag(entityTag.phaseSession(options.sessionId), { expire: 0 });
-    revalidatePath(`/dashboard/sessions/${options.sessionId}`);
-    revalidatePath(`/dashboard/sessions/${options.sessionId}/live`);
-    revalidatePath(`/dashboard/sessions/${options.sessionId}/feedback`);
-  }
-
-  revalidatePath("/dashboard/agenda");
-  revalidatePath(`/dashboard/applications/${options.applicationId}`);
-  revalidatePath("/dashboard");
-  revalidatePath("/admin/sessions");
+export function sessionPlan(options: SessionChange): InvalidationPlan {
+  const { sessionId } = options;
+  return plan(
+    [
+      CacheTags.PHASE_SESSIONS,
+      CacheTags.SESSION_FEEDBACKS,
+      ...(options.deleted ? CASCADE_ON_DELETE.phaseSession : []),
+      sessionId && entityTag.phaseSession(sessionId),
+    ],
+    [
+      sessionId && routes.session(sessionId),
+      sessionId && routes.sessionLive(sessionId),
+      sessionId && routes.sessionFeedback(sessionId),
+      routes.agenda(),
+      routes.application(options.applicationId),
+      routes.home(),
+      routes.admin.sessions(),
+    ],
+  );
 }
 
-/**
- * Invalidate the feedbacks of a session after a draft save or a submission.
- * Use this in Server Actions only.
- */
-export function invalidateSessionFeedbackCache(options: {
+export const invalidateSessionCache = (options: SessionChange) =>
+  apply(sessionPlan(options));
+export const invalidateSessionCacheInRouteHandler = (
+  options: Omit<SessionChange, "deleted">,
+) => apply(sessionPlan(options), "route");
+
+type SessionFeedbackChange = {
   sessionId: string;
   applicationPhaseId: string;
   applicationId: string;
-}) {
-  updateTag(CacheTags.SESSION_FEEDBACKS);
+};
 
-  revalidatePath(`/dashboard/sessions/${options.sessionId}/feedback`);
-  revalidatePath(`/dashboard/sessions/${options.sessionId}`);
-  revalidatePath(`/dashboard/sessions/${options.sessionId}/live`);
-  revalidatePath(`/dashboard/applications/${options.applicationId}`);
-  revalidatePath("/admin/feedbacks");
+/** The feedbacks of a session after a draft save or a submission */
+export function sessionFeedbackPlan(
+  options: SessionFeedbackChange,
+): InvalidationPlan {
+  return plan(
+    [CacheTags.SESSION_FEEDBACKS],
+    [
+      routes.sessionFeedback(options.sessionId),
+      routes.session(options.sessionId),
+      routes.sessionLive(options.sessionId),
+      routes.application(options.applicationId),
+      routes.admin.feedbacks(),
+    ],
+  );
 }
 
+export const invalidateSessionFeedbackCache = (
+  options: SessionFeedbackChange,
+) => apply(sessionFeedbackPlan(options));
+
 // ============================================================================
-// Candidate Cache Invalidation
+// Candidates (applications have no tag of their own)
 // ============================================================================
 
-/**
- * Revalidate the pages that show applications: each given application and
- * the home.
- */
-function revalidateApplicationPaths(applicationIds: readonly string[]) {
-  for (const applicationId of applicationIds) {
-    revalidatePath(`/dashboard/applications/${applicationId}`);
-  }
-  revalidatePath("/dashboard");
-}
-
-/**
- * Invalidate candidate cache after create/update/delete operations.
- * Applications have no tag of their own: an application write calls this
- * helper with the candidate, the position(s) and the application id(s).
- */
-export function invalidateCandidateCache(options?: {
+type CandidateChange = {
   candidateId?: string;
   positionId?: string;
   positionIds?: string[];
@@ -530,274 +439,248 @@ export function invalidateCandidateCache(options?: {
   applicationIds?: string[];
   /** Candidate was deleted: also expire cascaded exercise attempts, evaluations and sessions */
   deleted?: boolean;
-}) {
-  updateTag(CacheTags.CANDIDATES);
-
-  if (options?.deleted) {
-    expireTags(CASCADE_ON_DELETE.candidate);
-  }
-
-  if (options?.candidateId) {
-    updateTag(entityTag.candidate(options.candidateId));
-    revalidatePath(`/dashboard/candidates/${options.candidateId}`);
-  }
-
-  if (options?.positionId) {
-    updateTag(entityTag.position(options.positionId));
-    revalidatePath(`/dashboard/positions/${options.positionId}`);
-  }
-
-  if (options?.positionIds) {
-    for (const positionId of options.positionIds) {
-      updateTag(entityTag.position(positionId));
-      revalidatePath(`/dashboard/positions/${positionId}`);
-    }
-  }
-
-  revalidatePath("/dashboard/candidates");
-  revalidateApplicationPaths([
-    ...(options?.applicationId ? [options.applicationId] : []),
-    ...(options?.applicationIds ?? []),
-  ]);
-}
+};
 
 /**
- * Invalidate candidate cache from Route Handlers (uses revalidateTag instead
- * of updateTag). Used by the MCP tools.
+ * A candidate after create/update/delete. An application write uses it with
+ * the candidate, the position(s) and the application id(s).
  */
-export function invalidateCandidateCacheInRouteHandler(options?: {
-  candidateId?: string;
-  positionId?: string;
-  applicationId?: string;
-}) {
-  revalidateTag(CacheTags.CANDIDATES, { expire: 0 });
-
-  if (options?.candidateId) {
-    revalidateTag(entityTag.candidate(options.candidateId), { expire: 0 });
-    revalidatePath(`/dashboard/candidates/${options.candidateId}`);
-  }
-
-  if (options?.positionId) {
-    revalidateTag(entityTag.position(options.positionId), { expire: 0 });
-    revalidatePath(`/dashboard/positions/${options.positionId}`);
-  }
-
-  revalidatePath("/dashboard/candidates");
-  revalidateApplicationPaths(
-    options?.applicationId ? [options.applicationId] : [],
+export function candidatePlan(options: CandidateChange = {}): InvalidationPlan {
+  const positionIds = [
+    ...(options.positionId ? [options.positionId] : []),
+    ...(options.positionIds ?? []),
+  ];
+  const applicationIds = [
+    ...(options.applicationId ? [options.applicationId] : []),
+    ...(options.applicationIds ?? []),
+  ];
+  return plan(
+    [
+      CacheTags.CANDIDATES,
+      ...(options.deleted ? CASCADE_ON_DELETE.candidate : []),
+      options.candidateId && entityTag.candidate(options.candidateId),
+      ...positionIds.map(entityTag.position),
+    ],
+    [
+      options.candidateId && routes.candidate(options.candidateId),
+      ...positionIds.map((id) => routes.position(id)),
+      routes.candidates(),
+      ...applicationIds.map(routes.application),
+      routes.home(),
+    ],
   );
 }
 
+export const invalidateCandidateCache = (options?: CandidateChange) =>
+  apply(candidatePlan(options));
+export const invalidateCandidateCacheInRouteHandler = (
+  options?: Pick<CandidateChange, "candidateId" | "positionId" | "applicationId">,
+) => apply(candidatePlan(options), "route");
+
 // ============================================================================
-// Exercise Attempt Cache Invalidation
+// Composite changes of the selection flow
 // ============================================================================
 
+type ApplicationProgressChange = ApplicationRef & {
+  applicationPhaseId?: string;
+  phaseIds?: string[];
+  /** The application was deleted: also expire its cascaded rows */
+  deleted?: boolean;
+};
+
 /**
- * Invalidate exercise attempt cache after create/update/delete operations
- * Use this in Server Actions only.
+ * A change to the progress of an application: its phases, plus the candidate
+ * and the position that show it.
  */
-export function invalidateExerciseAttemptCache(options?: {
+export function applicationProgressPlan(
+  change: ApplicationProgressChange,
+): InvalidationPlan {
+  return mergePlans(
+    applicationPhasePlan(change),
+    candidatePlan({
+      candidateId: change.candidateId,
+      positionId: change.positionId,
+      applicationId: change.applicationId,
+      deleted: change.deleted,
+    }),
+  );
+}
+
+export const invalidateApplicationProgress = (
+  change: ApplicationProgressChange,
+) => apply(applicationProgressPlan(change));
+
+/**
+ * A change to a session (schedule, start, end, cancel, delete...): the
+ * session, the application progress and, when given, its exercise attempt.
+ */
+export function invalidateSessionChange(
+  ref: ApplicationRef & { sessionId?: string; applicationPhaseId: string },
+  options?: {
+    deleted?: boolean;
+    /** Set (even to null) when the exercise attempt of the session changed */
+    exerciseAttemptId?: string | null;
+  },
+) {
+  apply(
+    mergePlans(
+      sessionPlan({ ...ref, deleted: options?.deleted }),
+      applicationProgressPlan(ref),
+      ...(options?.exerciseAttemptId !== undefined
+        ? [
+            exerciseAttemptPlan({
+              exerciseAttemptId: options.exerciseAttemptId ?? undefined,
+              sessionId: ref.sessionId,
+            }),
+          ]
+        : []),
+    ),
+  );
+}
+
+/** A change to a session feedback: the feedbacks and the application progress */
+export function invalidateFeedbackChange(
+  ref: ApplicationRef & { sessionId: string; applicationPhaseId: string },
+) {
+  apply(mergePlans(sessionFeedbackPlan(ref), applicationProgressPlan(ref)));
+}
+
+// ============================================================================
+// Exercise attempts and evaluations
+// ============================================================================
+
+type ExerciseAttemptChange = {
   exerciseAttemptId?: string;
   exerciseId?: string;
   sessionId?: string;
   /** Exercise attempt(s) deleted: also expire cascaded evaluations */
   deleted?: boolean;
-}) {
-  updateTag(CacheTags.EXERCISE_ATTEMPTS);
+};
 
-  if (options?.deleted) {
-    expireTags(CASCADE_ON_DELETE.exerciseAttempt);
-  }
-
-  if (options?.exerciseAttemptId) {
-    updateTag(entityTag.exerciseAttempt(options.exerciseAttemptId));
-  }
-
-  if (options?.exerciseId) {
-    revalidatePath(`/dashboard/exercises/${options.exerciseId}`);
-  }
-
-  if (options?.sessionId) {
-    revalidatePath(`/dashboard/sessions/${options.sessionId}/live`);
-  }
-
-  revalidatePath("/dashboard");
+export function exerciseAttemptPlan(
+  options: ExerciseAttemptChange = {},
+): InvalidationPlan {
+  return plan(
+    [
+      CacheTags.EXERCISE_ATTEMPTS,
+      ...(options.deleted ? CASCADE_ON_DELETE.exerciseAttempt : []),
+      options.exerciseAttemptId &&
+        entityTag.exerciseAttempt(options.exerciseAttemptId),
+    ],
+    [
+      options.exerciseId && routes.exercise(options.exerciseId),
+      options.sessionId && routes.sessionLive(options.sessionId),
+      routes.home(),
+    ],
+  );
 }
 
-// ============================================================================
-// Evaluation Cache Invalidation
-// ============================================================================
+export const invalidateExerciseAttemptCache = (
+  options?: ExerciseAttemptChange,
+) => apply(exerciseAttemptPlan(options));
 
-/**
- * Invalidate evaluation cache after create/update/delete operations
- * Use this in Server Actions only. For Route Handlers, use invalidateEvaluationCacheInRouteHandler.
- */
-export function invalidateEvaluationCache(options?: {
+type EvaluationChange = {
   evaluationId?: string;
   exerciseAttemptId?: string;
   candidateId?: string;
-}) {
-  updateTag(CacheTags.EVALUATIONS);
+};
 
-  if (options?.evaluationId) {
-    updateTag(entityTag.evaluation(options.evaluationId));
-  }
-
-  if (options?.exerciseAttemptId) {
-    updateTag(entityTag.evaluationExerciseAttempt(options.exerciseAttemptId));
-  }
-
-  if (options?.candidateId) {
-    updateTag(entityTag.evaluationCandidate(options.candidateId));
-    revalidatePath(`/dashboard/candidates/${options.candidateId}`);
-  }
+export function evaluationPlan(options: EvaluationChange = {}): InvalidationPlan {
+  return plan(
+    [
+      CacheTags.EVALUATIONS,
+      options.evaluationId && entityTag.evaluation(options.evaluationId),
+      options.exerciseAttemptId &&
+        entityTag.evaluationExerciseAttempt(options.exerciseAttemptId),
+      options.candidateId && entityTag.evaluationCandidate(options.candidateId),
+    ],
+    [options.candidateId && routes.candidate(options.candidateId)],
+  );
 }
 
-/**
- * Invalidate evaluation cache from Route Handlers (uses revalidateTag instead of updateTag)
- * Use this in Route Handlers (app/api/*). For Server Actions, use invalidateEvaluationCache.
- *
- * Uses { expire: 0 } for immediate expiration since we want the new data to show right away.
- */
-export function invalidateEvaluationCacheInRouteHandler(options?: {
-  evaluationId?: string;
-  exerciseAttemptId?: string;
-  candidateId?: string;
-}) {
-  revalidateTag(CacheTags.EVALUATIONS, { expire: 0 });
-
-  if (options?.evaluationId) {
-    revalidateTag(entityTag.evaluation(options.evaluationId), { expire: 0 });
-  }
-
-  if (options?.exerciseAttemptId) {
-    revalidateTag(entityTag.evaluationExerciseAttempt(options.exerciseAttemptId), {
-      expire: 0,
-    });
-  }
-
-  if (options?.candidateId) {
-    revalidateTag(entityTag.evaluationCandidate(options.candidateId), {
-      expire: 0,
-    });
-    revalidatePath(`/dashboard/candidates/${options.candidateId}`);
-  }
-}
+export const invalidateEvaluationCache = (options?: EvaluationChange) =>
+  apply(evaluationPlan(options));
+export const invalidateEvaluationCacheInRouteHandler = (
+  options?: EvaluationChange,
+) => apply(evaluationPlan(options), "route");
 
 // ============================================================================
-// MCP Admin Page
+// Settings, presets, reference data, users, reasons, path templates
 // ============================================================================
 
 /** The MCP admin page reads uncached data: refresh its path after a change. */
-export function invalidateMcpAdminPage() {
-  revalidatePath("/dashboard/settings/mcp");
-}
+export const invalidateMcpAdminPage = () =>
+  apply(plan([], [routes.settingsMcp()]));
 
-// ============================================================================
-// Preset Cache Invalidation
-// ============================================================================
+export const invalidatePresetCache = (presetId?: string) =>
+  apply(
+    plan(
+      [CacheTags.PRESETS, presetId && entityTag.preset(presetId)],
+      [
+        presetId && routes.preset(presetId),
+        presetId && routes.presetEdit(presetId),
+        routes.presets(),
+      ],
+    ),
+  );
 
-/**
- * Invalidate preset cache after create/update/delete operations
- */
-export function invalidatePresetCache(presetId?: string) {
-  updateTag(CacheTags.PRESETS);
+export const invalidateReferenceDataCache = (category?: string) =>
+  apply(
+    plan(
+      [CacheTags.REFERENCE_DATA, category && entityTag.referenceCategory(category)],
+      [],
+    ),
+  );
 
-  if (presetId) {
-    updateTag(entityTag.preset(presetId));
-    revalidatePath(`/dashboard/presets/${presetId}`);
-    revalidatePath(`/dashboard/presets/${presetId}/edit`);
-  }
-
-  revalidatePath("/dashboard/presets");
-}
-
-// ============================================================================
-// Reference Data Cache Invalidation
-// ============================================================================
-
-/**
- * Invalidate reference data cache after create/update/delete operations
- */
-export function invalidateReferenceDataCache(category?: string) {
-  updateTag(CacheTags.REFERENCE_DATA);
-  if (category) updateTag(entityTag.referenceCategory(category));
-}
-
-// ============================================================================
-// Profile Cache Invalidation
-// ============================================================================
+/** The profile pages of the current user */
+export const invalidateProfileCache = () =>
+  apply(plan([], [routes.profile(), routes.profileEdit(), routes.home()]));
 
 /**
- * Invalidate user profile cache
+ * Every change to a user: creation, name, email, actor, email verification,
+ * password, ban, unban, sessions. Users have no entity tag: the collection
+ * tag covers the list, the detail and the participant options.
  */
-export function invalidateProfileCache() {
-  revalidatePath("/dashboard/profile");
-  revalidatePath("/dashboard/profile/edit");
-  revalidatePath("/dashboard");
-}
+export const invalidateUserCache = (userId?: string) =>
+  apply(
+    plan(
+      [CacheTags.USERS],
+      [routes.admin.users(), userId && routes.admin.user(userId), routes.admin.home()],
+    ),
+  );
 
-// ============================================================================
-// User Cache Invalidation
-// ============================================================================
-
-/**
- * Invalidate the users cache. Every change to a user: creation, name, email,
- * actor, email verification, password, ban, unban, sessions.
- * Users have no entity tag: the collection tag covers the list, the detail
- * and the participant options.
- */
-export function invalidateUserCache(userId?: string) {
-  updateTag(CacheTags.USERS);
-  revalidatePath("/admin/users");
-  if (userId) revalidatePath(`/admin/users/${userId}`);
-  revalidatePath("/admin");
-}
-
-// ============================================================================
-// Reason Cache Invalidation
-// ============================================================================
-
-/**
- * Invalidate reason cache after create/update/delete operations
- */
-export function invalidateReasonCache(
+export const invalidateReasonCache = (
   reasonId?: string,
-  options?: { deleted?: boolean }
-) {
-  updateTag(CacheTags.REASONS);
-  if (reasonId) updateTag(entityTag.reason(reasonId));
+  options?: { deleted?: boolean },
+) =>
+  apply(
+    plan(
+      [
+        CacheTags.REASONS,
+        reasonId && entityTag.reason(reasonId),
+        options?.deleted && CacheTags.CANDIDATES,
+        options?.deleted && CacheTags.APPLICATION_PHASES,
+      ],
+      [
+        routes.admin.reasons(),
+        reasonId && !options?.deleted && routes.admin.reason(reasonId),
+        routes.admin.home(),
+        routes.home(),
+      ],
+    ),
+  );
 
-  if (options?.deleted) {
-    updateTag(CacheTags.CANDIDATES);
-    updateTag(CacheTags.APPLICATION_PHASES);
-  }
-
-  revalidatePath("/admin/reasons");
-  if (reasonId && !options?.deleted) {
-    revalidatePath(`/admin/reasons/${reasonId}`);
-  }
-  revalidatePath("/admin");
-  revalidatePath("/dashboard");
-}
-
-// ============================================================================
-// Path Template Cache Invalidation
-// ============================================================================
-
-/**
- * Invalidate path template cache after create/update/delete operations
- */
-export function invalidatePathTemplateCache(
+export const invalidatePathTemplateCache = (
   templateId?: string,
-  options?: { deleted?: boolean }
-) {
-  updateTag(CacheTags.PATH_TEMPLATES);
-  if (templateId) updateTag(entityTag.pathTemplate(templateId));
-
-  revalidatePath("/admin/path-templates");
-  if (templateId && !options?.deleted) {
-    revalidatePath(`/admin/path-templates/${templateId}`);
-  }
-  revalidatePath("/admin");
-}
+  options?: { deleted?: boolean },
+) =>
+  apply(
+    plan(
+      [CacheTags.PATH_TEMPLATES, templateId && entityTag.pathTemplate(templateId)],
+      [
+        routes.admin.pathTemplates(),
+        templateId && !options?.deleted && routes.admin.pathTemplate(templateId),
+        routes.admin.home(),
+      ],
+    ),
+  );

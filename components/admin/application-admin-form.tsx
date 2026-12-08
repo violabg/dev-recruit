@@ -1,6 +1,7 @@
 "use client";
 
-import { APPLICATION_STAGE_PRESENTATION } from "@/components/applications/application-stage";
+import { useAction } from "@/hooks/use-action";
+import { APPLICATION_STAGE_PRESENTATION } from "@/lib/presentation/application-stage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField, SelectField, TextareaField } from "@/components/ui/rhf-inputs";
@@ -15,16 +16,13 @@ import {
   adminApplicationFormSchema,
   type AdminApplicationFormData,
 } from "@/lib/schemas/admin";
-import { errorMessage } from "@/lib/utils/action-result";
 import {
   adminApplicationPhaseFormSchema,
   type AdminApplicationPhaseFormData,
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import type { z } from "zod";
 
 const STAGE_OPTIONS = Object.keys(APPLICATION_STAGE_PRESENTATION).map(
@@ -53,7 +51,7 @@ export function ApplicationAdminForm({
   reasons: { id: string; label: string }[];
   engagementType: EngagementType;
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof adminApplicationFormSchema>,
     unknown,
@@ -69,13 +67,8 @@ export function ApplicationAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      const result = await adminUpdateApplicationAction(application.id, values);
-      if (!result.success) {
-        toast.error(errorMessage(result.error));
-        return;
-      }
-      toast.success("Candidatura aggiornata");
+    run(() => adminUpdateApplicationAction(application.id, values), {
+      success: "Candidatura aggiornata",
     });
   });
 
@@ -223,7 +216,7 @@ export function ApplicationPhaseAdminForm({
   };
   reasons: { id: string; label: string }[];
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof adminApplicationPhaseFormSchema>,
     unknown,
@@ -239,13 +232,8 @@ export function ApplicationPhaseAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      const result = await adminUpdateApplicationPhaseAction(phase.id, values);
-      if (!result.success) {
-        toast.error(errorMessage(result.error));
-        return;
-      }
-      toast.success("Fase aggiornata");
+    run(() => adminUpdateApplicationPhaseAction(phase.id, values), {
+      success: "Fase aggiornata",
     });
   });
 

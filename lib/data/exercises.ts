@@ -1,4 +1,3 @@
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import prisma from "@/lib/prisma";
 import {
   Prisma,
@@ -9,6 +8,7 @@ import { FlexibleQuestion, SavedQuestion } from "@/lib/schemas";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { mapExerciseQuestionsToFlexible } from "@/lib/utils/question-utils";
 import { cacheLife, cacheTag } from "next/cache";
+import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 // Type for exercise with linked questions from ExerciseQuestion join table - exported for use in exercise attempts
 export type ExerciseWithLinkedQuestions = Prisma.ExerciseGetPayload<{
@@ -83,13 +83,8 @@ export type Exercise = ExerciseResponse;
 /**
  * Paginated exercises result type
  */
-export type PaginatedExercises = {
+export type PaginatedExercises = PageMeta & {
   exercises: ExerciseResponse[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
   fetchError: string | null;
   uniqueLevels: string[];
 };
@@ -161,8 +156,8 @@ export async function getExercises({
   sort,
   filter,
   positionId,
-  page = 1,
-  pageSize = DEFAULT_PAGE_SIZE,
+  page,
+  pageSize,
 }: {
   search: string;
   sort: string;
@@ -181,9 +176,7 @@ export async function getExercises({
   let uniqueLevels: string[] = [];
   let totalCount = 0;
 
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const paging = toPaging(page, pageSize);
 
   try {
     const where: Prisma.ExerciseWhereInput = {};
@@ -219,8 +212,8 @@ export async function getExercises({
         where,
         orderBy,
         include: EXERCISE_INCLUDE_WITH_LINKED_QUESTIONS,
-        skip: (normalizedPage - 1) * normalizedPageSize,
-        take: normalizedPageSize,
+        skip: paging.skip,
+        take: paging.take,
       }),
       prisma.exercise.count({ where }),
     ]);
@@ -247,17 +240,11 @@ export async function getExercises({
     uniqueLevels = [];
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / normalizedPageSize));
-
   return {
     exercises,
     fetchError,
     uniqueLevels,
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 

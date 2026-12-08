@@ -5,7 +5,7 @@ import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import { adminDeleteSessionAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getAdminSessionDetail } from "@/lib/data/sessions";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";

@@ -35,7 +35,7 @@ import { useState, useSyncExternalStore } from "react";
 const noopSubscribe = () => () => {};
 import { toast } from "sonner";
 import { ReferenceDataForm } from "./reference-data-form";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
+import { useAction } from "@/hooks/use-action";
 
 interface Item {
   id: string;
@@ -57,6 +57,7 @@ export function ReferenceDataTable({
   const [editItem, setEditItem] = useState<Item | null>(null);
   // Local ordered state for drag & drop
   const [items, setItems] = useState<Item[]>(data);
+  const { run } = useAction();
   const [prevData, setPrevData] = useState<Item[]>(data);
   if (data !== prevData) {
     setPrevData(data);
@@ -143,7 +144,7 @@ export function ReferenceDataTable({
     );
   }
 
-  async function onDragEnd(event: DragEndEvent) {
+  function onDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
@@ -154,20 +155,22 @@ export function ReferenceDataTable({
     const next = arrayMove(items, oldIndex, newIndex);
     setItems(next);
 
-    // Persist order to server (send ordered IDs)
-    try {
-      unwrap(
-        await reorderReferenceDataAction({
+    // Persist order to server (send ordered IDs); revert on error
+    run(
+      () =>
+        reorderReferenceDataAction({
           category: category as ReferenceCategory,
           itemIds: next.map((i: Item) => i.id),
         }),
-      );
-      toast.success("Ordine aggiornato");
-    } catch (e) {
-      // Revert on error
-      setItems(items);
-      toast.error(errorMessage(e, "Errore durante il riordinamento"));
-    }
+      {
+        success: "Ordine aggiornato",
+        error: "Errore durante il riordinamento",
+        onError: (message) => {
+          setItems(items);
+          toast.error(message);
+        },
+      },
+    );
   }
 
   return (

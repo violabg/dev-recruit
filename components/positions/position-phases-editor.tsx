@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
@@ -17,20 +19,17 @@ import {
   positionPhaseFormSchema,
   type PositionPhaseFormData,
 } from "@/lib/schemas/position-phase";
-import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { PhaseEditDialog } from "./phase-edit-dialog";
 import {
   PHASE_TYPE_LABEL,
   PHASE_TYPE_OPTIONS,
   UNPREPARED_PHASE_LABEL,
-} from "./phase-presentation";
+} from "@/lib/presentation/phase";
 type PositionPhasesEditorProps = {
   positionId: string;
   phases: PositionPhaseRow[];
@@ -66,7 +65,7 @@ export function PositionPhasesEditor({
 }: PositionPhasesEditorProps) {
   const router = useRouter();
   const firstUnpreparedId = phases.find((phase) => !phase.isPrepared)?.id;
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const form = useForm<PositionPhaseFormData>({
     resolver: zodResolver(positionPhaseFormSchema),
@@ -80,30 +79,22 @@ export function PositionPhasesEditor({
     const ordered = [...phases];
     [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
 
-    startTransition(async () => {
-      const result = await reorderPositionPhasesAction(
-        positionId,
-        ordered.map((phase) => phase.id),
-      );
-
-      if (result && !result.success) {
-        toast.error(errorMessage(result.error));
-      } else {
-        router.refresh();
-      }
-    });
+    run(
+      () =>
+        reorderPositionPhasesAction(
+          positionId,
+          ordered.map((phase) => phase.id),
+        ),
+      { onSuccess: () => router.refresh() },
+    );
   };
 
   const onSubmit = (values: PositionPhaseFormData) => {
-    startTransition(async () => {
-      const result = await addPositionPhaseAction(positionId, values);
-
-      if (result && !result.success) {
-        toast.error(errorMessage(result.error));
-      } else {
+    run(() => addPositionPhaseAction(positionId, values), {
+      onSuccess: () => {
         form.reset({ name: "", type: "screening" });
         router.refresh();
-      }
+      },
     });
   };
 
@@ -112,7 +103,7 @@ export function PositionPhasesEditor({
       {phases.length > 0 ? (
         <ol className="bg-card border rounded-xl divide-y">
           {phases.map((phase, index) => {
-            const href = `/dashboard/positions/${positionId}/phases/${phase.id}`;
+            const href = routes.positionPhase(positionId, phase.id);
             const primary = phase.id === firstUnpreparedId;
 
             return (
@@ -126,7 +117,7 @@ export function PositionPhasesEditor({
                 <div className="flex flex-col gap-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Link
-                      href={href as never}
+                      href={href}
                       className="font-display font-semibold text-heading hover:underline"
                     >
                       {phase.name}
@@ -148,7 +139,7 @@ export function PositionPhasesEditor({
                 </div>
                 <div className="flex flex-wrap items-center gap-1 sm:justify-end col-start-2 sm:col-start-3">
                   <Link
-                    href={href as never}
+                    href={href}
                     className={buttonVariants({
                       variant: primary ? "default" : "outline",
                       size: "sm",

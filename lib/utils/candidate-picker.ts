@@ -1,3 +1,4 @@
+import { fullName } from "@/lib/presentation/person";
 import type { CandidatePickerOption } from "@/lib/data/candidates";
 import type { ApplicationStage } from "@/lib/prisma/client";
 
@@ -50,7 +51,7 @@ export function filterCandidatePickerOptions(
   const filtered = options.filter((option) => {
     if (q !== "") {
       const matches =
-        `${option.firstName} ${option.lastName}`.toLowerCase().includes(q) ||
+        fullName(option).toLowerCase().includes(q) ||
         `${option.lastName} ${option.firstName}`.toLowerCase().includes(q) ||
         option.email.toLowerCase().includes(q);
       if (!matches) return false;

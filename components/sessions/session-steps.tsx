@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { StationTrack, type Station, type StationState } from "@/components/flow";
 import type { SessionStatus } from "@/lib/prisma/client";
 
@@ -22,7 +23,7 @@ export function SessionSteps({
   status: SessionStatus;
 }) {
   const [before, during, feedback] = STEP_STATES[status];
-  const base = `/dashboard/sessions/${sessionId}`;
+  const base = routes.session(sessionId);
   const started = status === "in_progress" || status === "completed";
 
   const stations: Station[] = [
@@ -31,13 +32,13 @@ export function SessionSteps({
       key: "during",
       label: "Durante la call",
       state: during,
-      href: started ? `${base}/live` : undefined,
+      href: started ? routes.sessionLive(sessionId) : undefined,
     },
     {
       key: "feedback",
       label: "Riscontri",
       state: feedback,
-      href: started ? `${base}/feedback` : undefined,
+      href: started ? routes.sessionFeedback(sessionId) : undefined,
     },
   ];
 

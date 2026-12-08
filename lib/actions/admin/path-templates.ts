@@ -8,7 +8,11 @@ import {
   pathTemplateFormSchema,
   type PathTemplateFormData,
 } from "@/lib/schemas/path-template";
-import { savePathTemplate } from "@/lib/services/path-templates";
+import { routes } from "@/lib/routes";
+import {
+  deletePathTemplate,
+  savePathTemplate,
+} from "@/lib/services/path-templates";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { invalidatePathTemplateCache } from "@/lib/utils/cache-utils";
 import { runAction, UserError } from "../run-action";
@@ -57,19 +61,10 @@ export async function deletePathTemplateAction(
     await requireAdmin();
     const templateId = baseSchemas.id.parse(id);
 
-    const existing = await prisma.pathTemplate.findUnique({
-      where: { id: templateId },
-      select: { id: true },
-    });
-    if (!existing) {
-      throw new UserError("Modello non trovato");
-    }
-
-    // The phases go with it: the relation cascades
-    await prisma.pathTemplate.delete({ where: { id: templateId } });
+    await deletePathTemplate(templateId);
 
     invalidatePathTemplateCache(templateId, { deleted: true });
 
-    redirect("/admin/path-templates" as never);
+    redirect(routes.admin.pathTemplates());
   });
 }

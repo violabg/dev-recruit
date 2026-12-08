@@ -9,12 +9,13 @@
  * sent to candidates and no email is sent.
  */
 
+import { fullName } from "@/lib/presentation/person";
 import { getPhasePreparation } from "@/lib/data/phase-preparations";
 import { getPositionById } from "@/lib/data/positions";
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getSchedulingData, getSessionPreparation } from "@/lib/data/sessions";
 import { getSelectableUsers } from "@/lib/data/users";
-import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import {
   createPositionDraftInputSchema,
   openPositionFormInputSchema,
@@ -491,7 +492,7 @@ export const proposeSessionQuestionsTool = defineTool({
   readOnly: true,
   async handler(_actor, input) {
     const session = await loadScheduledSession(input.sessionId);
-    const candidateName = `${session.candidate.firstName} ${session.candidate.lastName}`.trim();
+    const candidateName = fullName(session.candidate);
     const url = links.session(session.id);
 
     return {
@@ -526,7 +527,7 @@ export const saveSessionQuestionsTool = defineTool({
   readOnly: false,
   async handler(actor, input) {
     const session = await loadScheduledSession(input.sessionId);
-    const candidateName = `${session.candidate.firstName} ${session.candidate.lastName}`.trim();
+    const candidateName = fullName(session.candidate);
     const result = await saveSessionQuestions(actor, input);
     const url = links.session(result.sessionId);
 

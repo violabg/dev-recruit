@@ -1,21 +1,24 @@
+import type { Route } from "next";
+import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { buttonVariants } from "@/components/ui/button";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { UsersTable } from "@/components/users/users-table";
-import { ACTOR_TYPE_OPTIONS } from "@/components/users/user-presentation";
-import { AdminSearch } from "@/components/admin/admin-search";
+import { ACTOR_TYPE_OPTIONS } from "@/lib/presentation/user";
+import { UrlSearchBar } from "@/components/url-filters";
 import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getUsersActivity, getUsersPage } from "@/lib/data/users";
 import { isPocMode } from "@/lib/poc";
 import type { ActorType } from "@/lib/prisma/client";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { UsersListSkeleton } from "./fallbacks";
+import { parsePageParam } from "@/lib/data/pagination";
 
 type UsersSearchParams = Promise<{
   search?: string;
@@ -36,13 +39,13 @@ function isActor(value: string | undefined): value is ActorType {
 function listHref(
   params: { search?: string; actor?: ActorType | "all" },
   next: { actor?: ActorType | "all" },
-): string {
+): Route {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
   const actor = next.actor ?? params.actor ?? "all";
   if (actor !== "all") query.set("actor", actor);
   const queryString = query.toString();
-  return queryString ? `/admin/users?${queryString}` : "/admin/users";
+  return `${routes.admin.users()}${queryString ? `?${queryString}` : ""}` as Route;
 }
 
 /**
@@ -61,7 +64,7 @@ async function UsersContent({
 
   const search = params.search?.trim();
   const actor: ActorType | "all" = isActor(params.actor) ? params.actor : "all";
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = parsePageParam(params.page);
   const poc = isPocMode();
 
   const data = await getUsersPage({
@@ -81,7 +84,7 @@ async function UsersContent({
         actionBtns={
           !poc ? (
             <Link
-              href={"/admin/users/new" as never}
+              href={routes.admin.newUser()}
               className={buttonVariants({ variant: "default", size: "sm" })}
             >
               <Plus className="mr-1 size-4" />
@@ -91,12 +94,12 @@ async function UsersContent({
         }
       />
       <div className="flex flex-col gap-3">
-        <AdminSearch placeholder="Cerca per nome o email" />
+        <UrlSearchBar placeholder="Cerca per nome o email" />
         <nav aria-label="Filtra per attore" className="flex flex-wrap gap-2">
           {ACTOR_FILTERS.map((option) => (
             <Link
               key={option.value}
-              href={listHref({ search, actor }, { actor: option.value }) as never}
+              href={listHref({ search, actor }, { actor: option.value })}
               aria-current={actor === option.value ? "page" : undefined}
               className={buttonVariants({
                 variant: actor === option.value ? "secondary" : "outline",
@@ -115,13 +118,7 @@ async function UsersContent({
           <UsersTable users={data.users} activity={activity} />
         )}
         <UrlPagination
-          pagination={{
-            currentPage: data.currentPage,
-            totalPages: data.totalPages,
-            totalCount: data.totalCount,
-            hasNextPage: data.hasNextPage,
-            hasPrevPage: data.hasPrevPage,
-          }}
+          pagination={data}
           itemLabel="utente"
           itemLabelPlural="utenti"
         />

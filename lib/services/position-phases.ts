@@ -15,6 +15,7 @@ import {
 } from "@/lib/schemas/position-phase";
 import type { Actor } from "./actor";
 import { assertPhaseNotReached as assertNoApplicationPhase } from "./application-phases";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 /**
@@ -62,14 +63,13 @@ export async function updatePositionPhase(
   void actor;
   const payload = positionPhaseFormSchema.parse(input);
 
-  const phase = await prisma.positionPhase.findUnique({
-    where: { id: phaseId },
-    select: { positionId: true },
-  });
-
-  if (!phase) {
-    throw new UserError("Fase non trovata");
-  }
+  const phase = await findOrThrow(
+    prisma.positionPhase.findUnique({
+      where: { id: phaseId },
+      select: { positionId: true },
+    }),
+    "Fase non trovata",
+  );
 
   await prisma.positionPhase.update({
     where: { id: phaseId },
@@ -90,14 +90,13 @@ export async function removePositionPhase(
   void actor;
   await assertPhaseNotReached(phaseId);
 
-  const phase = await prisma.positionPhase.findUnique({
-    where: { id: phaseId },
-    select: { positionId: true },
-  });
-
-  if (!phase) {
-    throw new UserError("Fase non trovata");
-  }
+  const phase = await findOrThrow(
+    prisma.positionPhase.findUnique({
+      where: { id: phaseId },
+      select: { positionId: true },
+    }),
+    "Fase non trovata",
+  );
 
   await prisma.positionPhase.delete({ where: { id: phaseId } });
 

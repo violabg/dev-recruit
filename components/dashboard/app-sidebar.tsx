@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { BrainCircuit } from "lucide-react";
 
 import { NavMain, NavMainFallback } from "@/components/dashboard/nav-main";
@@ -32,7 +33,7 @@ export function AppSidebar({
   ...props
 }: { actor: ActorType } & React.ComponentProps<typeof Sidebar>) {
   const groups = navGroupsFor(actor);
-  const home = actor === "admin" ? "/admin" : "/dashboard";
+  const home = actor === "admin" ? routes.admin.home() : routes.home();
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -42,7 +43,7 @@ export function AppSidebar({
             <SidebarMenuButton
               size="lg"
               tooltip="DevRecruit AI"
-              render={<Link href={home as never} />}
+              render={<Link href={home} />}
               className="hover:bg-sidebar-accent/70"
             >
               <div className="flex justify-center items-center bg-primary rounded-lg size-8 aspect-square text-primary-foreground">

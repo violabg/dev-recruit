@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { EditExerciseForm } from "@/components/exercises/edit-exercise-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
@@ -84,13 +85,13 @@ export function PhaseExerciseSection({
         {exercise ? (
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/dashboard/exercises/${exercise.id}`}
+              href={routes.exercise(exercise.id)}
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
               Vedi l&apos;esercizio
             </Link>
             <Link
-              href={`/dashboard/exercises/${exercise.id}/edit`}
+              href={routes.exerciseEdit(exercise.id)}
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
               Modifica l&apos;esercizio

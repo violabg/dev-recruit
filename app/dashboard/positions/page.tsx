@@ -1,7 +1,10 @@
+import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
-import { PositionOwnerFilter } from "@/components/positions/position-owner-filter";
-import { PositionStatusFilter } from "@/components/positions/position-status-filter";
-import { SearchPositions } from "@/components/positions/search-positions";
+import {
+  PositionOwnerFilter,
+  PositionStatusFilter,
+} from "@/components/positions/position-filters";
+import { UrlSearchBar } from "@/components/url-filters";
 import { buttonVariants } from "@/components/ui/button";
 
 import {
@@ -30,6 +33,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PositionsSkeleton, SearchPositionsSkeleton } from "./fallbacks";
 import { PositionsTableClient } from "./positions-table-client";
+import { parsePageParam } from "@/lib/data/pagination";
 
 type PositionsSearchParams = Promise<{
   q?: string;
@@ -59,7 +63,7 @@ export default async function PositionsPage({
         description="Gestisci le posizioni"
         actionBtns={
           <Link
-            href="/dashboard/positions/new"
+            href={routes.newPosition()}
             className={buttonVariants({ variant: "default", size: "sm" })}
           >
             <Plus className="mr-1 size-4" />
@@ -69,7 +73,7 @@ export default async function PositionsPage({
       />
       <div className="flex items-center gap-4">
         <Suspense fallback={<SearchPositionsSkeleton />}>
-          <SearchPositions />
+          <UrlSearchBar param="q" placeholder="Cerca posizioni..." />
           <PositionStatusFilter />
           <PositionOwnerFilter />
         </Suspense>
@@ -89,7 +93,7 @@ const PositionsTable = async ({
   const params = await searchParams;
   const query = params.q?.trim();
   const status = normalizeStatus(params.status);
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = parsePageParam(params.page);
   const viewerId = await getViewerId();
   const mine = params.owner === "mine" && viewerId !== "";
 
@@ -168,7 +172,7 @@ const PositionsTable = async ({
           {!query && (
             <EmptyContent>
               <Link
-                href="/dashboard/positions/new"
+                href={routes.newPosition()}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <Plus className="mr-1 size-4" />

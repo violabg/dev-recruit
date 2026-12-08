@@ -6,6 +6,7 @@
  *   prepareResumeEvaluation -> (stream the model) -> saveResumeEvaluation
  */
 
+import { fullName } from "@/lib/presentation/person";
 import prisma from "../prisma";
 import { resumeEvaluationResultSchema } from "../schemas";
 import {
@@ -164,7 +165,7 @@ export async function prepareResumeEvaluation(
     title: position.title,
     systemPrompt: RESUME_EVALUATION_SYSTEM_PROMPT,
     prompt: buildResumeEvaluationPrompt({
-      candidateName: `${candidate.firstName} ${candidate.lastName}`,
+      candidateName: fullName(candidate),
       resumeText,
       position,
     }),

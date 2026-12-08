@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { SearchAndFilterCandidates } from "@/components/candidates/search-and-filter-candidates";
 import PageHeader from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -33,7 +34,7 @@ export default async function CandidatesPage({
         description="Gestisci i candidati per le tue posizioni aperte"
         actionBtns={
           <Link
-            href="/dashboard/candidates/new"
+            href={routes.newCandidate()}
             className={buttonVariants({ variant: "default", size: "sm" })}
           >
             <Plus className="mr-1 size-4" />

@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField, SelectField, TextareaField } from "@/components/ui/rhf-inputs";
@@ -7,18 +9,15 @@ import {
   createPathTemplateAction,
   updatePathTemplateAction,
 } from "@/lib/actions/admin/path-templates";
-import { PHASE_TYPE_OPTIONS } from "@/components/positions/phase-presentation";
+import { PHASE_TYPE_OPTIONS } from "@/lib/presentation/phase";
 import {
   pathTemplateFormSchema,
   type PathTemplateFormData,
 } from "@/lib/schemas/path-template";
-import { errorMessage, GENERIC_ERROR } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 /**
  * Name, description and the ordered phases of a path template. The template
@@ -35,7 +34,7 @@ export function PathTemplateForm({
   };
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const isEdit = Boolean(template);
 
   const form = useForm<PathTemplateFormData>({
@@ -59,31 +58,17 @@ export function PathTemplateForm({
   });
 
   const onSubmit = (values: PathTemplateFormData) => {
-    startTransition(async () => {
-      try {
-        if (template) {
-          const result = await updatePathTemplateAction(template.id, values);
+    if (template) {
+      run(() => updatePathTemplateAction(template.id, values), {
+        success: "Modello aggiornato",
+      });
+      return;
+    }
 
-          if (!result.success) {
-            toast.error(errorMessage(result.error));
-            return;
-          }
-
-          toast.success("Modello aggiornato");
-          return;
-        }
-
-        const result = await createPathTemplateAction(values);
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        toast.success("Modello creato");
-        router.push(`/admin/path-templates/${result.templateId}` as never);
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
+    run(() => createPathTemplateAction(values), {
+      success: "Modello creato",
+      onSuccess: ({ templateId }) =>
+        router.push(routes.admin.pathTemplate(templateId)),
     });
   };
 

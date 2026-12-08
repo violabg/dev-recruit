@@ -1,3 +1,6 @@
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
+import { formatDayMonth } from "@/lib/utils/dates";
 import { AddToPositionDialog } from "@/components/applications/add-to-position-dialog";
 import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
 import PageHeader from "@/components/page-header";
@@ -8,10 +11,8 @@ import {
   getCandidateApplicationPositionIds,
 } from "@/lib/data/applications";
 import { getOpenPositionsForSelect } from "@/lib/data/positions";
-import { applicationTrail } from "@/lib/utils/breadcrumbs";
+import { applicationTrail } from "@/components/breadcrumbs";
 import { cn } from "cn";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ResponsibleLabel, turnLabel } from "@/components/people/person-label";
@@ -32,7 +33,7 @@ export async function ApplicationHeader({ params }: Props) {
       <div className="flex flex-col justify-center items-center h-100">
         <p className="font-medium text-lg">Candidatura non trovata</p>
         <Link
-          href="/dashboard/positions"
+          href={routes.positions()}
           className={cn("mt-4", buttonVariants({ variant: "outline", size: "sm" }))}
         >
           Vai alle posizioni
@@ -41,7 +42,7 @@ export async function ApplicationHeader({ params }: Props) {
     );
   }
 
-  const candidateName = `${detail.candidate.firstName} ${detail.candidate.lastName}`.trim();
+  const candidateName = fullName(detail.candidate);
   // The viewer is a request value: "tu" when the viewer is the responsible
   await connection();
   const [openPositions, appliedPositionIds, viewerId] = await Promise.all([
@@ -67,7 +68,7 @@ export async function ApplicationHeader({ params }: Props) {
       info={
         <>
           <Link
-            href={`/dashboard/positions/${detail.position.id}`}
+            href={routes.position(detail.position.id)}
             className="text-primary-ink hover:underline"
           >
             {detail.position.title}
@@ -76,7 +77,7 @@ export async function ApplicationHeader({ params }: Props) {
             ·
           </span>
           <span className="text-muted-foreground">
-            candidato dal {format(detail.createdAt, "d MMMM", { locale: it })}
+            candidato dal {formatDayMonth(detail.createdAt)}
           </span>
           <span aria-hidden className="text-muted-foreground">
             ·
@@ -116,7 +117,7 @@ export async function ApplicationHeader({ params }: Props) {
       actionBtns={
         <>
           <Link
-            href={`/dashboard/candidates/${detail.candidate.id}`}
+            href={routes.candidate(detail.candidate.id)}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
               "inline-flex",

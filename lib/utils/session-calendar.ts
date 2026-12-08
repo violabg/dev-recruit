@@ -1,13 +1,13 @@
 import { addDays } from "date-fns";
 import type { SessionStatus } from "@/lib/schemas";
+import { APP_TIME_ZONE } from "./dates";
 
 /**
  * Calendar helpers of sessions: day boundaries, Italian date text and the
  * .ics file. Pure and client-safe: no server import, no email anywhere.
  */
 
-/** Days and displayed times are always those of Rome */
-export const APP_TIME_ZONE = "Europe/Rome";
+export { APP_TIME_ZONE };
 
 export type SessionInviteData = {
   sessionId: string;

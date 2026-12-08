@@ -4,9 +4,9 @@
  * with the confirmation a person gives in the widget.
  */
 
-import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
-import { getPositionStatusPresentation } from "@/components/positions/position-status";
-import { PREPARATION_ITEM_ORIGIN_LABEL } from "@/components/sessions/session-presentation";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
+import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
+import { PREPARATION_ITEM_ORIGIN_LABEL } from "@/lib/presentation/session";
 import type { PhaseType } from "@/lib/prisma/client";
 import type {
   PhasePreparationFormData,

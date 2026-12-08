@@ -1,4 +1,7 @@
 "use client";
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
+import { formatShortDate } from "@/lib/utils/dates";
 import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -14,8 +17,6 @@ import { TableRowLink } from "@/components/ui/table-row-link";
 import { deleteCandidateAction } from "@/lib/actions/candidates";
 import { CandidateWithRelations } from "@/lib/data/candidates";
 import { furthestApplication } from "@/lib/utils/application-stage";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import { ArrowUpDown } from "lucide-react";
 import { EntityActionsMenu } from "../ui/entity-actions-menu";
 
@@ -24,10 +25,6 @@ interface CandidateTableProps {
   candidates: CandidateWithRelations[];
 }
 
-// Get full name from firstName and lastName
-function getFullName(firstName: string, lastName: string): string {
-  return `${firstName} ${lastName}`.trim();
-}
 
 // Candidate table component
 export function CandidateTable({ candidates }: CandidateTableProps) {
@@ -57,9 +54,9 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
             return (
             <TableRow key={candidate.id} className="group">
               <TableCell className="relative font-medium">
-                <TableRowLink href={`/dashboard/candidates/${candidate.id}`} />
+                <TableRowLink href={routes.candidate(candidate.id)} />
                 <div className="flex flex-wrap items-center gap-2">
-                  {getFullName(candidate.firstName, candidate.lastName)}
+                  {fullName(candidate)}
                   {candidate.doNotContact && (
                     <Badge className="bg-destructive/10 text-destructive">
                       Non ricontattare
@@ -97,14 +94,12 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
               </TableCell>
               <TableCell>
                 {candidate.createdAt &&
-                  format(new Date(candidate.createdAt), "dd MMM yyyy", {
-                    locale: it,
-                  })}
+                  formatShortDate(candidate.createdAt)}
               </TableCell>
               <TableCell className="z-10 relative text-right">
                 <EntityActionsMenu
                   entityId={candidate.id}
-                  editHref={`/dashboard/candidates/${candidate.id}/edit`}
+                  editHref={routes.candidateEdit(candidate.id)}
                   deleteAction={deleteCandidateAction.bind(null, candidate.id)}
                   deleteTitle="Elimina candidato"
                   deleteDescription="Sei sicuro di voler eliminare questo candidato? Questa azione non può essere annullata."

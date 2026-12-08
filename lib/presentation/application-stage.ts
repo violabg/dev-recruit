@@ -63,5 +63,3 @@ export const BOARD_CLOSED_LABEL = "Chiuse";
 /** Marker of a card that waits for the current actor */
 export const WAITING_FOR_YOU_LABEL = "Tocca a te";
 
-/** Alias of the waiting marker used by the board */
-export const TOCCA_A_TE_LABEL = WAITING_FOR_YOU_LABEL;

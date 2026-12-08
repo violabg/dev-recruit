@@ -1,7 +1,7 @@
 import {
   DECISION_OUTCOME_LABEL,
   DECISION_OUTCOME_OPTIONS,
-} from "@/components/applications/decision/decision-presentation";
+} from "@/lib/presentation/decision";
 
 describe("decision presentation", () => {
   it("labels the three outcomes in Italian", () => {

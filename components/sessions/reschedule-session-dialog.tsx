@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,13 +15,10 @@ import {
   rescheduleSessionSchema,
   type RescheduleSessionInput,
 } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import {
   SessionWhenFields,
   toDateTimeLocalValue,
@@ -47,7 +45,7 @@ export function RescheduleSessionDialog({
   users: UserOption[];
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<RescheduleSessionInput>({
     resolver: withLocalScheduledAt(zodResolver(rescheduleSessionSchema)),
     values: {
@@ -60,15 +58,12 @@ export function RescheduleSessionDialog({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      try {
-        unwrap(await rescheduleSessionAction(values));
-        toast.success("Sessione aggiornata");
+    run(() => rescheduleSessionAction(values), {
+      success: "Sessione aggiornata",
+      onSuccess: () => {
         onOpenChange(false);
         router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+      },
     });
   });
 

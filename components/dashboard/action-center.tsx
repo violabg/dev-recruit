@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import {
   QueueList,
   QueueRow,
@@ -8,50 +9,14 @@ import {
 } from "@/components/flow";
 import type { ActionCenterData } from "@/lib/data/applications";
 import type { ActorType } from "@/lib/prisma/client";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils/dates";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
+import {
+  QUEUE_TITLES,
+  queuesForActor,
+  type QueueKey,
+} from "@/lib/presentation/action-queues";
 import type { ReactNode } from "react";
-
-/**
- * The home queues per actor. The owner sees the work of the positions they
- * are responsible for; the interviewer sees their panels. Titles are shared by
- * the summary, the stops and the skeleton.
- */
-export const QUEUE_TITLES = {
-  triage: "CV da valutare",
-  readyForDecision: "Pronte per avanti/stop",
-  withoutSession: "Senza sessione",
-  phasesToPrepare: "Fasi da preparare",
-  finalDecisions: "Decisioni finali",
-  upcomingSessions: "Sessioni in arrivo",
-  feedbackToWrite: "Riscontri da scrivere",
-} as const;
-
-export type QueueKey = keyof typeof QUEUE_TITLES;
-
-const OWNER_QUEUES: readonly QueueKey[] = [
-  "triage",
-  "readyForDecision",
-  "withoutSession",
-  "phasesToPrepare",
-  "finalDecisions",
-];
-
-const INTERVIEWER_QUEUES: readonly QueueKey[] = [
-  "phasesToPrepare",
-  "upcomingSessions",
-  "feedbackToWrite",
-];
-
-const SUMMARY_LABELS: Record<QueueKey, string> = {
-  triage: "CV da valutare",
-  readyForDecision: "Pronte per avanti/stop",
-  withoutSession: "Senza sessione",
-  phasesToPrepare: "Fasi da preparare",
-  finalDecisions: "Decisioni finali",
-  upcomingSessions: "Sessioni in arrivo",
-  feedbackToWrite: "Riscontri da scrivere",
-};
 
 const QUEUE_ANCHOR: Record<QueueKey, string> = {
   triage: "coda-triage",
@@ -62,13 +27,6 @@ const QUEUE_ANCHOR: Record<QueueKey, string> = {
   upcomingSessions: "coda-sessioni",
   feedbackToWrite: "coda-riscontri",
 };
-
-export const QUEUE_KEYS = Object.keys(QUEUE_TITLES) as QueueKey[];
-
-/** The queues of an actor, in board order (shared with the MCP widget) */
-export function queuesForActor(actor: ActorType): readonly QueueKey[] {
-  return actor === "interviewer" ? INTERVIEWER_QUEUES : OWNER_QUEUES;
-}
 
 function queueCounts(data: ActionCenterData): Record<QueueKey, number> {
   return {
@@ -93,7 +51,7 @@ export function ActionSummary({
   const counts = queueCounts(data);
   const items: QueueSummaryItem[] = queuesForActor(actor).map((key) => ({
     key,
-    label: SUMMARY_LABELS[key],
+    label: QUEUE_TITLES[key],
     count: counts[key],
     href: `#${QUEUE_ANCHOR[key]}`,
     tone: "flow",
@@ -101,7 +59,6 @@ export function ActionSummary({
   return <QueueSummary items={items} />;
 }
 
-export { SUMMARY_LABELS as QUEUE_SUMMARY_LABELS };
 
 /**
  * Home "Le mie azioni": what waits for an action, one stop per queue. The
@@ -145,10 +102,10 @@ export function ActionCenter({
           data.triage.map((item, index) => (
             <QueueRow
               key={item.applicationId}
-              href={`/dashboard/applications/${item.applicationId}`}
+              href={routes.application(item.applicationId)}
               title={item.candidateName}
               context={item.positionTitle}
-              detail={`dal ${formatDate(new Date(item.createdAt).toISOString())}`}
+              detail={`dal ${formatDate(item.createdAt)}`}
               verb="Triage"
               primary={first("triage", index)}
             />
@@ -162,7 +119,7 @@ export function ActionCenter({
           data.readyForDecision.map((item, index) => (
             <QueueRow
               key={item.applicationPhaseId}
-              href={`/dashboard/applications/${item.applicationId}`}
+              href={routes.application(item.applicationId)}
               title={item.candidateName}
               context={item.positionTitle}
               detail={item.phaseName}
@@ -179,7 +136,7 @@ export function ActionCenter({
           data.withoutSession.map((item, index) => (
             <QueueRow
               key={item.applicationPhaseId}
-              href={`/dashboard/applications/${item.applicationId}/sessions/new?phase=${item.applicationPhaseId}`}
+              href={routes.newSession(item.applicationId, item.applicationPhaseId)}
               title={item.candidateName}
               context={item.positionTitle}
               detail={item.phaseName}
@@ -196,7 +153,7 @@ export function ActionCenter({
           data.phasesToPrepare.map((item, index) => (
             <QueueRow
               key={item.positionPhaseId}
-              href={`/dashboard/positions/${item.positionId}/phases/${item.positionPhaseId}`}
+              href={routes.positionPhase(item.positionId, item.positionPhaseId)}
               title={item.positionTitle}
               detail={item.phaseName}
               verb="Prepara"
@@ -212,7 +169,7 @@ export function ActionCenter({
           data.finalDecisions.map((item, index) => (
             <QueueRow
               key={item.applicationId}
-              href={`/dashboard/applications/${item.applicationId}/decision`}
+              href={routes.applicationDecision(item.applicationId)}
               title={item.candidateName}
               context={item.positionTitle}
               verb="Decidi"
@@ -228,7 +185,7 @@ export function ActionCenter({
           data.upcomingSessions.map((item, index) => (
             <QueueRow
               key={item.sessionId}
-              href={`/dashboard/sessions/${item.sessionId}`}
+              href={routes.session(item.sessionId)}
               title={item.candidateName}
               context={item.positionTitle}
               detail={`${item.phaseName}, ${formatSessionDateTime(item.scheduledAt)}`}
@@ -245,7 +202,7 @@ export function ActionCenter({
           data.feedbackToWrite.map((item, index) => (
             <QueueRow
               key={`${item.sessionId}-${item.interviewerId}`}
-              href={`/dashboard/sessions/${item.sessionId}/feedback`}
+              href={routes.sessionFeedback(item.sessionId)}
               title={item.candidateName}
               context={item.positionTitle}
               detail={`${item.phaseName}, ${formatSessionDateTime(item.scheduledAt)}`}

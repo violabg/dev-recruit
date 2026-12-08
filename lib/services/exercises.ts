@@ -10,7 +10,9 @@
 import prisma from "@/lib/prisma";
 import { saveExerciseSchema, type SaveExerciseInput } from "@/lib/schemas";
 import { assertActorEnabled, type Actor } from "./actor";
+import { ExerciseErrorCode, ExerciseSystemError } from "./error-handler";
 import { syncExerciseQuestions } from "./exercise-questions";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 /**
@@ -33,14 +35,13 @@ export async function saveExercise(
   const { exerciseId, positionPhaseId, title, timeLimit } = parsed.data;
 
   if (exerciseId) {
-    const exercise = await prisma.exercise.findUnique({
-      where: { id: exerciseId },
-      select: { positionId: true },
-    });
-
-    if (!exercise) {
-      throw new UserError("Esercizio non trovato o accesso negato.");
-    }
+    const exercise = await findOrThrow(
+      prisma.exercise.findUnique({
+        where: { id: exerciseId },
+        select: { positionId: true },
+      }),
+      "Esercizio non trovato o accesso negato.",
+    );
 
     await prisma.$transaction(async (tx) => {
       await tx.exercise.update({
@@ -57,14 +58,13 @@ export async function saveExercise(
     throw new UserError("La fase è obbligatoria per creare un esercizio");
   }
 
-  const phase = await prisma.positionPhase.findUnique({
-    where: { id: positionPhaseId },
-    select: { id: true, positionId: true },
-  });
-
-  if (!phase) {
-    throw new UserError("Fase non trovata");
-  }
+  const phase = await findOrThrow(
+    prisma.positionPhase.findUnique({
+      where: { id: positionPhaseId },
+      select: { id: true, positionId: true },
+    }),
+    "Fase non trovata",
+  );
 
   const existing = await prisma.exercise.findUnique({
     where: { positionPhaseId: phase.id },
@@ -109,14 +109,13 @@ export async function detachExerciseFromPhase(
 ): Promise<{ positionId: string; positionPhaseId: string }> {
   await assertActorEnabled(prisma, actor);
 
-  const exercise = await prisma.exercise.findUnique({
-    where: { id: exerciseId },
-    select: { positionId: true, positionPhaseId: true },
-  });
-
-  if (!exercise) {
-    throw new UserError("Esercizio non trovato o accesso negato.");
-  }
+  const exercise = await findOrThrow(
+    prisma.exercise.findUnique({
+      where: { id: exerciseId },
+      select: { positionId: true, positionPhaseId: true },
+    }),
+    "Esercizio non trovato o accesso negato.",
+  );
 
   if (!exercise.positionPhaseId) {
     throw new UserError("L'esercizio non è collegato a una fase.");
@@ -131,4 +130,24 @@ export async function detachExerciseFromPhase(
     positionId: exercise.positionId,
     positionPhaseId: exercise.positionPhaseId,
   };
+}
+
+/**
+ * Deletes an exercise; its questions are unlinked by cascade. Returns the
+ * position, for the caller's cache invalidation.
+ */
+export async function deleteExercise(id: string) {
+  const exercise = await prisma.exercise.findUnique({
+    where: { id },
+    select: { positionId: true },
+  });
+  if (!exercise) {
+    throw new ExerciseSystemError(
+      "Exercise not found",
+      ExerciseErrorCode.EXERCISE_NOT_FOUND,
+      { exerciseId: id },
+    );
+  }
+  await prisma.exercise.delete({ where: { id } });
+  return { exerciseId: id, positionId: exercise.positionId ?? undefined };
 }

@@ -1,17 +1,44 @@
-import PageHeader from "@/components/page-header";
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
 import { SECTIONS } from "@/components/dashboard/sections";
-import { AdminSearch } from "@/components/admin/admin-search";
 import { AdminListTable } from "@/components/admin/admin-list-table";
-import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
+import {
+  AdminListFallback,
+  AdminListHeader,
+  defineAdminList,
+} from "@/components/admin/admin-list-page";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getFilteredCandidates } from "@/lib/data/candidates";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { parsePageParam } from "@/lib/data/pagination";
 
 type CandidatesSearchParams = Promise<{ search?: string; page?: string }>;
+
+const LIST = defineAdminList<Awaited<ReturnType<typeof getFilteredCandidates>>["candidates"][number]>({
+  title: "Candidati",
+  description: "Correggi i dati di un candidato o eliminalo.",
+  section: SECTIONS.adminCandidates,
+  search: "Cerca per nome o email",
+  columns: [
+    {
+      header: "Nome",
+      cell: (candidate) =>
+        fullName(candidate),
+    },
+    {
+      header: "Email",
+      cell: (candidate) => candidate.email,
+    },
+    {
+      header: "Candidature",
+      cell: (candidate) => candidate.applications.length,
+      alignRight: true,
+    },
+  ],
+});
 
 /** Administrators only: every candidate with the number of applications. */
 async function CandidatesContent({
@@ -24,7 +51,7 @@ async function CandidatesContent({
   await requireAdminPage();
 
   const search = params.search?.trim();
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = parsePageParam(params.page);
 
   const data = await getFilteredCandidates({
     search,
@@ -34,45 +61,19 @@ async function CandidatesContent({
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      <PageHeader
-        title="Candidati"
-        description="Correggi i dati di un candidato o eliminalo."
-        breadcrumbs={sectionTrail(SECTIONS.adminCandidates)}
-      />
-      <AdminSearch placeholder="Cerca per nome o email" />
+      <AdminListHeader list={LIST} />
       <div className="flex flex-col gap-6">
         <AdminListTable
           rows={data.candidates}
-          hrefFor={(candidate) => `/admin/candidates/${candidate.id}`}
+          hrefFor={(candidate) => routes.admin.candidate(candidate.id)}
           labelFor={(candidate) =>
-            `${candidate.firstName} ${candidate.lastName}`.trim()
+            fullName(candidate)
           }
           emptyText="Nessun candidato trovato"
-          columns={[
-            {
-              header: "Nome",
-              cell: (candidate) =>
-                `${candidate.firstName} ${candidate.lastName}`.trim(),
-            },
-            {
-              header: "Email",
-              cell: (candidate) => candidate.email,
-            },
-            {
-              header: "Candidature",
-              cell: (candidate) => candidate.applications.length,
-              alignRight: true,
-            },
-          ]}
+          columns={LIST.columns}
         />
         <UrlPagination
-          pagination={{
-            currentPage: data.currentPage,
-            totalPages: data.totalPages,
-            totalCount: data.totalCount,
-            hasNextPage: data.hasNextPage,
-            hasPrevPage: data.hasPrevPage,
-          }}
+          pagination={data}
           itemLabel="candidato"
           itemLabelPlural="candidati"
         />
@@ -87,15 +88,7 @@ export default function AdminCandidatesPage({
   searchParams: CandidatesSearchParams;
 }) {
   return (
-    <Suspense
-      fallback={
-        <AdminListSkeleton
-          title="Candidati"
-          description="Correggi i dati di un candidato o eliminalo."
-          columns={["Nome", "Email", "Candidature"]}
-        />
-      }
-    >
+    <Suspense fallback={<AdminListFallback list={LIST} />}>
       <CandidatesContent searchParams={searchParams} />
     </Suspense>
   );

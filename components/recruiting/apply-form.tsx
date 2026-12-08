@@ -1,17 +1,16 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { FileUpload } from "@/components/ui/file-upload";
 import { InputField } from "@/components/ui/rhf-inputs";
 import { applyAsCandidateAction } from "@/lib/actions/candidates";
 import { candidateFormSchema } from "@/lib/schemas/candidate";
 import { validateResumeFile } from "@/lib/services/r2-storage";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 const applySchema = candidateFormSchema.omit({ positionIds: true });
 
@@ -27,7 +26,7 @@ type ApplyFormProps = {
  * from the page; the server accepts only open ones.
  */
 export function ApplyForm({ positionIds, header }: ApplyFormProps) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [isSent, setIsSent] = useState(false);
 
@@ -55,13 +54,9 @@ export function ApplyForm({ positionIds, header }: ApplyFormProps) {
       formData.append("resumeFile", resumeFile);
     }
 
-    startTransition(async () => {
-      try {
-        unwrap(await applyAsCandidateAction(formData));
-        setIsSent(true);
-      } catch (error: unknown) {
-        toast.error(errorMessage(error, "Invio della candidatura non riuscito"));
-      }
+    run(() => applyAsCandidateAction(formData), {
+      error: "Invio della candidatura non riuscito",
+      onSuccess: () => setIsSent(true),
     });
   });
 

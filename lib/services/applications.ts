@@ -20,7 +20,10 @@ import {
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import type { Actor } from "./actor";
 import { enterPhase } from "./application-phases";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
+
+export const APPLICATION_NOT_FOUND_MESSAGE = "Candidatura non trovata";
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -39,18 +42,53 @@ export async function assertPositionOwner(
   positionId: string,
   userId: string,
 ): Promise<void> {
-  const position = await client.position.findUnique({
-    where: { id: positionId },
-    select: { ownerId: true },
-  });
-
-  if (!position) {
-    throw new UserError("Posizione non trovata");
-  }
+  const position = await findOrThrow(
+    client.position.findUnique({
+      where: { id: positionId },
+      select: { ownerId: true },
+    }),
+    "Posizione non trovata",
+  );
 
   if (position.ownerId !== userId) {
     throw new UserError("Solo il responsabile della posizione può decidere");
   }
+}
+
+/** The ids every write returns, for the caller's cache invalidation */
+export const toApplicationRef = (row: {
+  id: string;
+  candidateId: string;
+  positionId: string;
+}): ApplicationRef => ({
+  applicationId: row.id,
+  candidateId: row.candidateId,
+  positionId: row.positionId,
+});
+
+/** An application with its stage, or "Candidatura non trovata" */
+export function findApplicationOrThrow(client: DbClient, applicationId: string) {
+  return findOrThrow(
+    client.application.findUnique({
+      where: { id: applicationId },
+      select: { id: true, candidateId: true, positionId: true, stage: true },
+    }),
+    APPLICATION_NOT_FOUND_MESSAGE,
+  );
+}
+
+/**
+ * An application the actor may decide on: it exists and the actor is the
+ * responsible of its position.
+ */
+export async function loadOwnedApplication(
+  client: DbClient,
+  applicationId: string,
+  actor: Actor,
+) {
+  const application = await findApplicationOrThrow(client, applicationId);
+  await assertPositionOwner(client, application.positionId, actor.userId);
+  return application;
 }
 
 /** Writes the stage and its change time only when the stage actually changes */
@@ -59,25 +97,8 @@ export async function setApplicationStage(
   applicationId: string,
   stage: ApplicationStage,
 ): Promise<ApplicationRef & { stage: ApplicationStage; changed: boolean }> {
-  const application = await client.application.findUnique({
-    where: { id: applicationId },
-    select: {
-      id: true,
-      candidateId: true,
-      positionId: true,
-      stage: true,
-    },
-  });
-
-  if (!application) {
-    throw new UserError("Candidatura non trovata");
-  }
-
-  const base = {
-    applicationId: application.id,
-    candidateId: application.candidateId,
-    positionId: application.positionId,
-  };
+  const application = await findApplicationOrThrow(client, applicationId);
+  const base = toApplicationRef(application);
 
   if (application.stage === stage) {
     return { ...base, stage, changed: false };
@@ -105,42 +126,26 @@ export async function triageApplication(
   }
 > {
   return prisma.$transaction(async (tx) => {
-    const application = await tx.application.findUnique({
-      where: { id: input.applicationId },
-      select: {
-        id: true,
-        candidateId: true,
-        positionId: true,
-        stage: true,
-      },
-    });
-
-    if (!application) {
-      throw new UserError("Candidatura non trovata");
-    }
-
-    const ref: ApplicationRef = {
-      applicationId: application.id,
-      candidateId: application.candidateId,
-      positionId: application.positionId,
-    };
-
-    await assertPositionOwner(tx, application.positionId, actor.userId);
+    const application = await loadOwnedApplication(
+      tx,
+      input.applicationId,
+      actor,
+    );
+    const ref = toApplicationRef(application);
 
     if (application.stage !== "triage") {
       throw new UserError("La candidatura non è in triage");
     }
 
     if (input.outcome === "in_selection") {
-      const firstPhase = await tx.positionPhase.findFirst({
-        where: { positionId: application.positionId },
-        orderBy: { order: "asc" },
-        select: { id: true },
-      });
-
-      if (!firstPhase) {
-        throw new UserError("La posizione non ha fasi: aggiungine una");
-      }
+      const firstPhase = await findOrThrow(
+        tx.positionPhase.findFirst({
+          where: { positionId: application.positionId },
+          orderBy: { order: "asc" },
+          select: { id: true },
+        }),
+        "La posizione non ha fasi: aggiungine una",
+      );
 
       const { applicationPhaseId } = await enterPhase(
         tx,
@@ -198,19 +203,7 @@ export async function addApplicationToPosition(
 ): Promise<ApplicationRef> {
   void actor;
 
-  const source = await prisma.application.findUnique({
-    where: { id: input.applicationId },
-    select: {
-      id: true,
-      candidateId: true,
-      positionId: true,
-      stage: true,
-    },
-  });
-
-  if (!source) {
-    throw new UserError("Candidatura non trovata");
-  }
+  const source = await findApplicationOrThrow(prisma, input.applicationId);
 
   if (source.stage !== "rejected") {
     const stopped = await prisma.applicationPhase.count({
@@ -279,14 +272,13 @@ export async function addCandidatesToPosition(
 ): Promise<AddCandidatesToPositionResult> {
   const ids = [...new Set(input.candidateIds)];
 
-  const position = await tx.position.findUnique({
-    where: { id: input.positionId },
-    select: { id: true },
-  });
-
-  if (!position) {
-    throw new UserError("Posizione non trovata");
-  }
+  const position = await findOrThrow(
+    tx.position.findUnique({
+      where: { id: input.positionId },
+      select: { id: true },
+    }),
+    "Posizione non trovata",
+  );
 
   const candidates = await tx.candidate.findMany({
     where: { id: { in: ids } },
@@ -342,25 +334,14 @@ export async function updateApplicationPracticalInfo(
   void actor;
   const practicalInfo = practicalInfoSchema.parse(input.practicalInfo);
 
-  const application = await prisma.application.findUnique({
-    where: { id: input.applicationId },
-    select: { id: true, candidateId: true, positionId: true },
-  });
-
-  if (!application) {
-    throw new UserError("Candidatura non trovata");
-  }
+  const application = await findApplicationOrThrow(prisma, input.applicationId);
 
   await prisma.application.update({
     where: { id: application.id },
     data: { practicalInfo },
   });
 
-  return {
-    applicationId: application.id,
-    candidateId: application.candidateId,
-    positionId: application.positionId,
-  };
+  return toApplicationRef(application);
 }
 
 export function isApplicationClosed(stage: ApplicationStage): boolean {

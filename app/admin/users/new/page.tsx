@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CreateUserForm } from "@/components/users/create-user-form";
 import { requireAdminPage } from "@/lib/auth-server";
 import { isPocMode } from "@/lib/poc";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";

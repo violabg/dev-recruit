@@ -1,3 +1,5 @@
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import {
@@ -10,7 +12,7 @@ import { adminDeleteApplicationAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getApplicationDetail } from "@/lib/data/applications";
 import { getActiveReasons } from "@/lib/data/reasons";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,7 +38,7 @@ async function ApplicationContent({ params }: ApplicationPageProps) {
   }
 
   const candidateName =
-    `${application.candidate.firstName} ${application.candidate.lastName}`.trim();
+    fullName(application.candidate);
 
   return (
     <div className="flex flex-col gap-6 w-full">
@@ -49,7 +51,7 @@ async function ApplicationContent({ params }: ApplicationPageProps) {
           <>
             {application.decision && (
               <Link
-                href={`/admin/decisions/${application.id}` as never}
+                href={routes.admin.decision(application.id)}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 Apri la decisione

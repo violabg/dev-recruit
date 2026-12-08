@@ -7,7 +7,7 @@ import { getAllPresets } from "@/lib/data/presets";
 import { getFavoriteQuestions } from "@/lib/data/questions";
 import type { Position } from "@/lib/prisma/client";
 import { Skeleton } from "@/components/ui/skeleton";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { Suspense } from "react";
 import { NewExerciseCreationPage, PositionOption } from "./new-exercise-page";
 

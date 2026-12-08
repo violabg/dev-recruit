@@ -164,7 +164,7 @@ describe("getMcpAudit", () => {
     expect(db.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: { in: ["u1"] } } }),
     );
-    expect(result.total).toBe(2);
+    expect(result.totalCount).toBe(2);
     expect(result.rows[0]).toMatchObject({ user: { id: "u1", name: "Laura Neri" }, tool: "action_center" });
     expect(result.rows[1].user).toBeNull();
   });

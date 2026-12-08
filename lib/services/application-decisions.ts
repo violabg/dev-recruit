@@ -13,8 +13,10 @@ import type {
 } from "@/lib/schemas";
 import type { Actor } from "./actor";
 import {
+  APPLICATION_NOT_FOUND_MESSAGE,
   assertPositionOwner,
   setApplicationStage,
+  toApplicationRef,
   type ApplicationRef,
 } from "./applications";
 import { UserError } from "./user-error";
@@ -36,14 +38,10 @@ export async function recordFinalDecision(
     });
 
     if (!application) {
-      throw new UserError("Candidatura non trovata");
+      throw new UserError(APPLICATION_NOT_FOUND_MESSAGE);
     }
 
-    const ref: ApplicationRef = {
-      applicationId: application.id,
-      candidateId: application.candidateId,
-      positionId: application.positionId,
-    };
+    const ref = toApplicationRef(application);
 
     await assertPositionOwner(tx, ref.positionId, actor.userId);
 

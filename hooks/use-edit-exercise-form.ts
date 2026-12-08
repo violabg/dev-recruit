@@ -8,11 +8,11 @@ import {
   QuestionType,
   type ExerciseEditorData,
 } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
+import { useAction } from "@/hooks/use-action";
 import { generateId } from "@/lib/utils/exercise-form-utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -55,7 +55,7 @@ export const useEditExerciseForm = ({
     questions: {},
   });
 
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const pathname = usePathname();
 
@@ -128,52 +128,37 @@ export const useEditExerciseForm = ({
     prepend(createEmptyQuestion(type));
   };
 
-  const save = async (data: EditExerciseFormData) =>
-    unwrap(
-      await upsertExerciseAction({
-        title: data.title,
-        timeLimit: data.timeLimit,
-        questions: data.questions,
-        ...(isCreateMode
-          ? {
-              positionId: data.positionId ?? position.id,
-              ...(positionPhaseId ? { positionPhaseId } : {}),
-            }
-          : { exerciseId: exercise.id }),
-      }),
-    );
+  const save = (data: EditExerciseFormData) =>
+    upsertExerciseAction({
+      title: data.title,
+      timeLimit: data.timeLimit,
+      questions: data.questions,
+      ...(isCreateMode
+        ? {
+            positionId: data.positionId ?? position.id,
+            ...(positionPhaseId ? { positionPhaseId } : {}),
+          }
+        : { exerciseId: exercise.id }),
+    });
 
   const handleSave = (data: EditExerciseFormData) => {
     setSaveStatus("saving");
 
-    startTransition(async () => {
-      try {
-        const result = await save(data);
-
+    run(() => save(data), {
+      success: "Esercizio salvato con successo",
+      error: "Errore durante il salvataggio dell'esercizio",
+      onSuccess: (result) => {
         setSaveStatus("success");
-        toast.success("Esercizio salvato con successo");
-
         // Reset form dirty state after successful save
         form.reset(data);
-
-        // Reset status after 2 seconds
         setTimeout(() => setSaveStatus("idle"), 2000);
-        if (onSaveSuccess && result) {
-          onSaveSuccess(result);
-        }
-      } catch (error) {
+        onSaveSuccess?.(result);
+      },
+      onError: (message) => {
         setSaveStatus("error");
-
-        toast.error("Errore salvataggio", {
-          description: errorMessage(
-            error,
-            "Errore durante il salvataggio dell'esercizio",
-          ),
-        });
-
-        // Reset status after 3 seconds
+        toast.error("Errore salvataggio", { description: message });
         setTimeout(() => setSaveStatus("idle"), 3000);
-      }
+      },
     });
   };
 
@@ -227,48 +212,26 @@ export const useEditExerciseForm = ({
       questions: { ...prev.questions, [questionId]: "saving" },
     }));
 
-    startTransition(async () => {
-      try {
-        await save(data);
+    const setQuestionStatus = (status: "idle" | "success" | "error") =>
+      setSectionSaveStatus((prev) => ({
+        ...prev,
+        questions: { ...prev.questions, [questionId]: status },
+      }));
 
-        setSectionSaveStatus((prev) => ({
-          ...prev,
-          questions: { ...prev.questions, [questionId]: "success" },
-        }));
-        toast.success("Domanda salvata con successo");
-
+    run(() => save(data), {
+      success: "Domanda salvata con successo",
+      onSuccess: () => {
+        setQuestionStatus("success");
         // Reset form dirty state after successful save
         form.reset(data);
-
-        // Reset status after 2 seconds
-        setTimeout(() => {
-          setSectionSaveStatus((prev) => ({
-            ...prev,
-            questions: { ...prev.questions, [questionId]: "idle" },
-          }));
-        }, 2000);
-      } catch (error) {
-        setSectionSaveStatus((prev) => ({
-          ...prev,
-          questions: { ...prev.questions, [questionId]: "error" },
-        }));
-
-        toast.error("Errore salvataggio domanda", {
-          description: errorMessage(
-            error,
-            "Errore durante il salvataggio della domanda",
-          ),
-        });
-
-        setTimeout(
-          () =>
-            setSectionSaveStatus((prev) => ({
-              ...prev,
-              questions: { ...prev.questions, [questionId]: "idle" },
-            })),
-          3000,
-        );
-      }
+        setTimeout(() => setQuestionStatus("idle"), 2000);
+      },
+      onError: (message) => {
+        setQuestionStatus("error");
+        toast.error("Errore salvataggio domanda", { description: message });
+        setTimeout(() => setQuestionStatus("idle"), 3000);
+      },
+      error: "Errore durante il salvataggio della domanda",
     });
   };
 

@@ -1,9 +1,10 @@
+import { routes } from "@/lib/routes";
 import { PhasePreparationForm } from "@/components/positions/phase-preparation-form";
 import {
   PhaseExerciseSection,
   type PhaseExerciseSectionProps,
 } from "@/components/positions/phase-exercise-section";
-import { PHASE_TYPE_LABEL } from "@/components/positions/phase-presentation";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import PageHeader from "@/components/page-header";
 import { ProgrammingLanguageSelectItems } from "@/components/exercises/programming-language-select-items";
 import { SelectOptionsSkeleton } from "@/components/skeletons";
@@ -14,7 +15,7 @@ import { getFavoriteQuestions } from "@/lib/data/questions";
 import { getExerciseById, getExercisePickerOptions } from "@/lib/data/exercises";
 import { getSelectableUsers } from "@/lib/data/users";
 import type { ExerciseCopyOption } from "@/components/positions/add-existing-exercises-dialog";
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/components/applications/application-phase-presentation";
+import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApplicationsByPosition } from "@/lib/data/applications";
@@ -96,7 +97,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
   const previous = index > 0 ? phases[index - 1] : undefined;
   const next = index >= 0 ? phases[index + 1] : undefined;
   const phaseHref = (targetId: string) =>
-    `/dashboard/positions/${position.id}/phases/${targetId}`;
+    routes.positionPhase(position.id, targetId);
   const inPhase = applications.filter(
     (card) =>
       boardColumnOf({ stage: card.stage, currentPhase: card.currentPhase }) ===
@@ -109,11 +110,11 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
         title={preparation.phaseName}
         description={`${PHASE_TYPE_LABEL[preparation.phaseType]} · fase ${index + 1} di ${phases.length} di ${position.title}`}
         breadcrumbs={[
-          { label: "Posizioni", href: "/dashboard/positions" },
-          { label: position.title, href: `/dashboard/positions/${position.id}` },
+          { label: "Posizioni", href: routes.positions() },
+          { label: position.title, href: routes.position(position.id) },
           {
             label: "Percorso",
-            href: `/dashboard/positions/${position.id}?tab=percorso`,
+            href: routes.position(position.id, "percorso"),
           },
           { label: preparation.phaseName },
         ]}
@@ -121,7 +122,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
           <>
             {previous && (
               <Link
-                href={phaseHref(previous.id) as never}
+                href={phaseHref(previous.id)}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <ChevronLeft className="size-4" />
@@ -130,7 +131,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
             )}
             {next && (
               <Link
-                href={phaseHref(next.id) as never}
+                href={phaseHref(next.id)}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 {next.name}
@@ -175,7 +176,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
                     <li key={card.applicationId} className="flex flex-col">
                       <Link
                         href={
-                          `/dashboard/applications/${card.applicationId}` as never
+                          routes.application(card.applicationId)
                         }
                         className="font-medium text-primary-ink hover:underline"
                       >

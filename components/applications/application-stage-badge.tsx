@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "cn";
-import { getApplicationStagePresentation } from "./application-stage";
+import { getApplicationStagePresentation } from "@/lib/presentation/application-stage";
 
 /** Badge of an application stage: label and tint from the shared map */
 export function ApplicationStageBadge({

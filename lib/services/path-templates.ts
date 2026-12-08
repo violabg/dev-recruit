@@ -6,8 +6,10 @@
  * phases. Domain only: no Next.js import.
  */
 
+import prisma from "@/lib/prisma";
 import type { Prisma } from "@/lib/prisma/client";
 import type { PathTemplateFormData } from "@/lib/schemas/path-template";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 /**
@@ -31,14 +33,13 @@ export async function savePathTemplate(
   let templateId: string;
 
   if (id) {
-    const existing = await tx.pathTemplate.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-
-    if (!existing) {
-      throw new UserError("Modello non trovato");
-    }
+    const existing = await findOrThrow(
+      tx.pathTemplate.findUnique({
+        where: { id },
+        select: { id: true },
+      }),
+      "Modello non trovato",
+    );
 
     const updated = await tx.pathTemplate.update({
       where: { id },
@@ -63,4 +64,13 @@ export async function savePathTemplate(
   });
 
   return { templateId };
+}
+
+/** Deletes a template with its phases (the relation cascades). */
+export async function deletePathTemplate(id: string) {
+  await findOrThrow(
+    prisma.pathTemplate.findUnique({ where: { id }, select: { id: true } }),
+    "Modello non trovato",
+  );
+  await prisma.pathTemplate.delete({ where: { id } });
 }

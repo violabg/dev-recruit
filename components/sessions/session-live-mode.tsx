@@ -1,8 +1,10 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { DictationButton } from "@/components/sessions/dictation-button";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
-import { EXERCISE_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
+import { EXERCISE_OUTCOME_LABEL } from "@/lib/presentation/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -12,12 +14,11 @@ import {
 import { openSessionExerciseAction, startSessionAction } from "@/lib/actions/sessions";
 import { saveSessionFeedbackDraftAction } from "@/lib/actions/session-feedback";
 import type { SessionLiveView } from "@/lib/data/sessions";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
 import { Copy, Loader2, Play } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 type DraftItem = {
@@ -36,7 +37,7 @@ export function SessionLiveMode({
   isInterviewer: boolean;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const [items, setItems] = useState<DraftItem[]>(
     session.myFeedback?.items.map((item) => ({
       id: item.id,
@@ -77,47 +78,33 @@ export function SessionLiveMode({
   };
 
   const start = () => {
-    startTransition(async () => {
-      try {
-        unwrap(await startSessionAction({ sessionId: session.id }));
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+    run(() => startSessionAction({ sessionId: session.id }), {
+      onSuccess: () => router.refresh(),
     });
   };
 
   const openExercise = () => {
-    startTransition(async () => {
-      try {
-        const result = unwrap(await openSessionExerciseAction({ sessionId: session.id }));
-        setExerciseUrl(result.url);
-        toast.success("Link dell'esercizio pronto");
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+    run(() => openSessionExerciseAction({ sessionId: session.id }), {
+      success: "Link dell'esercizio pronto",
+      onSuccess: ({ url }) => setExerciseUrl(url),
     });
   };
 
   const evaluate = (questionId: string) => {
-    if (!session.exerciseAttempt) return;
-    startTransition(async () => {
-      try {
-        const result = unwrap(
-          await evaluateExerciseAttemptAnswerAction(session.exerciseAttempt!.id, questionId),
-        );
+    const attempt = session.exerciseAttempt;
+    if (!attempt) return;
+    run(() => evaluateExerciseAttemptAnswerAction(attempt.id, questionId), {
+      onSuccess: ({ evaluation }) =>
         setScores((current) => ({
           ...current,
-          [questionId]: result.evaluation.score,
-        }));
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
+          [questionId]: evaluation.score,
+        })),
     });
   };
 
   const completeEvaluation = () => {
-    if (!session.exerciseAttempt) return;
+    const attempt = session.exerciseAttempt;
+    if (!attempt) return;
     const questionEvaluations = Object.fromEntries(
       Object.entries(scores).map(([questionId, score]) => [
         questionId,
@@ -125,19 +112,14 @@ export function SessionLiveMode({
       ]),
     );
 
-    startTransition(async () => {
-      try {
-        unwrap(
-          await completeExerciseAttemptEvaluationAction({
-            exerciseAttemptId: session.exerciseAttempt!.id,
-            questionEvaluations,
-          }),
-        );
-        router.refresh();
-      } catch (error) {
-        toast.error(errorMessage(error));
-      }
-    });
+    run(
+      () =>
+        completeExerciseAttemptEvaluationAction({
+          exerciseAttemptId: attempt.id,
+          questionEvaluations,
+        }),
+      { onSuccess: () => router.refresh() },
+    );
   };
 
   if (isInterviewer && !session.myFeedback) {
@@ -392,7 +374,7 @@ export function SessionLiveMode({
       )}
 
       <Link
-        href={`/dashboard/sessions/${session.id}/feedback` as never}
+        href={routes.sessionFeedback(session.id)}
         className={buttonVariants({ variant: "outline" })}
       >
         Vai ai riscontri

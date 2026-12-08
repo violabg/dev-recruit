@@ -1,4 +1,4 @@
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import { fullName } from "@/lib/presentation/person";
 import prisma from "@/lib/prisma";
 import type { EngagementType, PhaseType } from "@/lib/prisma/client";
 import { Prisma } from "@/lib/prisma/client";
@@ -15,6 +15,7 @@ import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { mapExerciseQuestionsToFlexible } from "@/lib/utils/question-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import type { UserOption } from "./users";
+import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 /**
  * Session reads. The preparation is cached; the live and feedback reads are
@@ -22,8 +23,6 @@ import type { UserOption } from "./users";
  * Never another interviewer's draft before their submission.
  */
 
-const fullName = (candidate: { firstName: string; lastName: string }) =>
-  `${candidate.firstName} ${candidate.lastName}`.trim();
 
 const parsePracticalInfo = (
   raw: Prisma.JsonValue | null,
@@ -650,18 +649,11 @@ export async function getAdminSessions(params?: {
   search?: string;
   page?: number;
   pageSize?: number;
-}): Promise<{
+}): Promise<PageMeta & {
   sessions: AdminSessionListItem[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 }> {
-  const { search, page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const { search, page, pageSize } = params ?? {};
+  const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
   const where: Prisma.PhaseSessionWhereInput = {};
@@ -696,23 +688,16 @@ export async function getAdminSessions(params?: {
     prisma.phaseSession.findMany({
       where,
       orderBy: { scheduledAt: "desc" },
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
       select: adminSessionSelect,
     }),
     prisma.phaseSession.count({ where }),
   ]);
 
-  const totalPages =
-    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
-
   return {
     sessions: rows.map(toAdminSessionItem),
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 
@@ -800,39 +785,25 @@ function toAdminFeedbackItem(row: AdminFeedbackRow): AdminFeedbackListItem {
 export async function getAdminFeedbacks(params?: {
   page?: number;
   pageSize?: number;
-}): Promise<{
+}): Promise<PageMeta & {
   feedbacks: AdminFeedbackListItem[];
-  totalCount: number;
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
 }> {
-  const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = params ?? {};
-  const normalizedPage = typeof page === "number" && page > 0 ? page : 1;
-  const normalizedPageSize =
-    typeof pageSize === "number" && pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE;
+  const { page, pageSize } = params ?? {};
+  const paging = toPaging(page, pageSize);
 
   const [rows, totalCount] = await Promise.all([
     prisma.sessionFeedback.findMany({
       orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
-      skip: (normalizedPage - 1) * normalizedPageSize,
-      take: normalizedPageSize,
+      skip: paging.skip,
+      take: paging.take,
       select: adminFeedbackSelect,
     }),
     prisma.sessionFeedback.count(),
   ]);
 
-  const totalPages =
-    totalCount > 0 ? Math.ceil(totalCount / normalizedPageSize) : 1;
-
   return {
     feedbacks: rows.map(toAdminFeedbackItem),
-    totalCount,
-    currentPage: normalizedPage,
-    totalPages,
-    hasNextPage: normalizedPage < totalPages,
-    hasPrevPage: normalizedPage > 1,
+    ...pageMeta(totalCount, paging),
   };
 }
 

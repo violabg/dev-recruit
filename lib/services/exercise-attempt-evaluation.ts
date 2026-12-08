@@ -24,6 +24,7 @@ import {
   OVERALL_EVALUATION_SYSTEM_PROMPT,
 } from "./ai/evaluation-prompts";
 import { generateStructured } from "./ai/generate";
+import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 /** Maximum score of a single question */
@@ -75,27 +76,26 @@ export function computeExerciseScore(
 }
 
 async function loadExerciseAttempt(exerciseAttemptId: string) {
-  const exerciseAttempt = await prisma.exerciseAttempt.findUnique({
-    where: { id: exerciseAttemptId },
-    select: {
-      id: true,
-      answers: true,
-      evaluation: { select: { id: true } },
-      exercise: {
-        select: {
-          title: true,
-          exerciseQuestions: {
-            orderBy: { order: "asc" },
-            select: { order: true, question: true },
+  const exerciseAttempt = await findOrThrow(
+    prisma.exerciseAttempt.findUnique({
+      where: { id: exerciseAttemptId },
+      select: {
+        id: true,
+        answers: true,
+        evaluation: { select: { id: true } },
+        exercise: {
+          select: {
+            title: true,
+            exerciseQuestions: {
+              orderBy: { order: "asc" },
+              select: { order: true, question: true },
+            },
           },
         },
       },
-    },
-  });
-
-  if (!exerciseAttempt) {
-    throw new UserError("Esercizio non trovato");
-  }
+    }),
+    "Esercizio non trovato",
+  );
 
   const questions: SavedQuestion[] = mapExerciseQuestionsToFlexible(
     exerciseAttempt.exercise.exerciseQuestions,

@@ -2,7 +2,7 @@ import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { ReasonForm } from "@/components/admin/reason-form";
 import { requireAdminPage } from "@/lib/auth-server";
-import { sectionTrail } from "@/lib/utils/breadcrumbs";
+import { sectionTrail } from "@/components/breadcrumbs";
 import { connection } from "next/server";
 import { Suspense } from "react";
 

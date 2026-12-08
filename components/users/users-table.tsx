@@ -1,3 +1,5 @@
+import { routes } from "@/lib/routes";
+import { formatDate, formatDateTime, formatOptional } from "@/lib/utils/dates";
 import {
   Table,
   TableBody,
@@ -13,7 +15,7 @@ import {
   ACTOR_TYPE_LABEL,
   getEmailVerifiedPresentation,
   getUserStatusPresentation,
-} from "./user-presentation";
+} from "@/lib/presentation/user";
 
 type UsersTableProps = {
   users: UserListItem[];
@@ -21,15 +23,6 @@ type UsersTableProps = {
 };
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
-
-function formatLastLogin(date: Date | null | undefined): string {
-  return date
-    ? new Date(date).toLocaleString("it-IT", {
-        dateStyle: "short",
-        timeStyle: "short",
-      })
-    : "—";
-}
 
 export function UsersTable({ users, activity }: UsersTableProps) {
   return (
@@ -57,7 +50,7 @@ export function UsersTable({ users, activity }: UsersTableProps) {
               <TableRow key={user.id} className="group">
                 <TableCell className="relative font-medium">
                   <TableRowLink
-                    href={`/admin/users/${user.id}`}
+                    href={routes.admin.user(user.id)}
                     aria-label={`Apri ${user.name}`}
                   />
                   {user.name}
@@ -77,10 +70,10 @@ export function UsersTable({ users, activity }: UsersTableProps) {
                   </span>
                 </TableCell>
                 <TableCell>
-                  {new Date(user.createdAt).toLocaleDateString("it-IT")}
+                  {formatDate(user.createdAt)}
                 </TableCell>
                 <TableCell>
-                  {formatLastLogin(userActivity?.lastLoginAt)}
+                  {formatOptional(userActivity?.lastLoginAt, formatDateTime)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {userActivity?.activeSessions ?? 0}

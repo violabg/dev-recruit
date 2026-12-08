@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { PageHeaderSkeleton } from "@/components/skeletons";
 import PageHeader from "@/components/page-header";
 import { ProfileForm } from "@/components/profile/profile-form";
@@ -66,7 +67,7 @@ async function EditProfileContent() {
         title="Modifica profilo"
         description="Aggiorna le informazioni del tuo profilo"
         breadcrumbs={[
-          { label: "Profilo", href: "/dashboard/profile" },
+          { label: "Profilo", href: routes.profile() },
           { label: "Modifica" },
         ]}
       />

@@ -1,4 +1,6 @@
 "use client";
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
   InputField,
@@ -12,13 +14,11 @@ import {
 import { createPresetAction, updatePresetAction } from "@/lib/actions/presets";
 import { type Preset } from "@/lib/data/presets";
 import { createPresetSchema, type CreatePresetInput } from "@/lib/schemas";
-import { errorMessage } from "@/lib/utils/action-result";
 import { PRESET_ICON_OPTIONS } from "@/lib/utils/preset-icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useTransition } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
 import { type z } from "zod";
 
 const QUESTION_TYPES = [
@@ -80,7 +80,7 @@ type PresetFormProps = {
 type PresetFormValues = z.input<typeof createPresetSchema>;
 
 export function PresetForm({ preset }: PresetFormProps) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -121,41 +121,35 @@ export function PresetForm({ preset }: PresetFormProps) {
   const questionType = useWatch({ control: form.control, name: "questionType" });
 
   const onSubmit = (data: PresetFormValues) => {
-    startTransition(async () => {
-      try {
-        const normalizedData: CreatePresetInput = {
-          ...data,
-          description: data.description?.trim() || undefined,
-          instructions: data.instructions?.trim() || undefined,
-          focusAreas:
-            data.focusAreas && data.focusAreas.length
-              ? data.focusAreas
-              : undefined,
-          distractorComplexity: data.distractorComplexity || undefined,
-          expectedResponseLength: data.expectedResponseLength || undefined,
-          evaluationCriteria:
-            data.evaluationCriteria && data.evaluationCriteria.length
-              ? data.evaluationCriteria
-              : undefined,
-          language: data.language?.trim() || undefined,
-          bugType: data.bugType || undefined,
-          codeComplexity: data.codeComplexity || undefined,
-        } as CreatePresetInput;
+    const normalizedData: CreatePresetInput = {
+      ...data,
+      description: data.description?.trim() || undefined,
+      instructions: data.instructions?.trim() || undefined,
+      focusAreas:
+        data.focusAreas && data.focusAreas.length
+          ? data.focusAreas
+          : undefined,
+      distractorComplexity: data.distractorComplexity || undefined,
+      expectedResponseLength: data.expectedResponseLength || undefined,
+      evaluationCriteria:
+        data.evaluationCriteria && data.evaluationCriteria.length
+          ? data.evaluationCriteria
+          : undefined,
+      language: data.language?.trim() || undefined,
+      bugType: data.bugType || undefined,
+      codeComplexity: data.codeComplexity || undefined,
+    } as CreatePresetInput;
 
-        const result = preset
-          ? await updatePresetAction(preset.id!, normalizedData)
-          : await createPresetAction(normalizedData);
-
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        router.push(`/dashboard/presets/${result.presetId}`);
-      } catch {
-        toast.error("Si è verificato un errore. Riprova.");
-      }
-    });
+    run(
+      () =>
+        preset
+          ? updatePresetAction(preset.id!, normalizedData)
+          : createPresetAction(normalizedData),
+      {
+        onSuccess: ({ presetId }) =>
+          router.push(routes.preset(presetId)),
+      },
+    );
   };
 
   const handleCancel = () => {

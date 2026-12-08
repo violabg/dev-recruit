@@ -1,10 +1,11 @@
+import { routes } from "@/lib/routes";
+import { fullName } from "@/lib/presentation/person";
 import { peopleNames, personName } from "@/components/people/person-label";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import { SessionActions } from "@/components/sessions/session-actions";
 import { SessionQuestionsEditor } from "@/components/sessions/session-questions-editor";
-import PageHeader from "@/components/page-header";
 import { EditSessionButton } from "@/components/sessions/edit-session-button";
-import { SessionSteps } from "@/components/sessions/session-steps";
+import { SessionPageHeader } from "@/components/sessions/session-page-header";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -17,7 +18,6 @@ import { getCurrentUser } from "@/lib/auth-server";
 import { getSessionPreparation } from "@/lib/data/sessions";
 import { getUserOptions } from "@/lib/data/users";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
-import { sessionTrail } from "@/lib/utils/breadcrumbs";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
@@ -49,27 +49,19 @@ async function SessionContent({ params }: Props) {
 
   if (!session) notFound();
 
-  const candidateName = `${session.candidate.firstName} ${session.candidate.lastName}`.trim();
+  const candidateName = fullName(session.candidate);
   const editable = session.status === "scheduled";
-  const preparationHref = `/dashboard/positions/${session.position.id}/phases/${session.phase.id}`;
+  const preparationHref = routes.positionPhase(session.position.id, session.phase.id);
 
   return (
     <div className="flex flex-col">
-      <PageHeader
-        title={`Sessione · ${candidateName}`}
-        description={`${session.position.title} · ${session.phase.name}`}
-        breadcrumbs={sessionTrail({
-          sessionId,
-          positionId: session.position.id,
-          positionTitle: session.position.title,
-          phaseName: session.phase.name,
-        })}
-        actionBtns={
+      <SessionPageHeader
+        step="Sessione"
+        session={session}
+        actions={
           <SessionActions session={session} currentUserId={user?.id ?? ""} />
         }
-      >
-        <SessionSteps sessionId={session.id} status={session.status} />
-      </PageHeader>
+      />
 
       <div className="flex flex-col gap-4">
         <LegalReminder />
@@ -169,7 +161,7 @@ async function SessionContent({ params }: Props) {
             </div>
             {user?.actor === "owner" && (
               <Link
-                href={preparationHref as never}
+                href={preparationHref}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <Pencil className="size-4" />

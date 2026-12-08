@@ -1,4 +1,5 @@
-import { getMcpAuditStatusPresentation } from "@/components/mcp/mcp-presentation";
+import { formatTimestamp } from "@/lib/utils/dates";
+import { getMcpAuditStatusPresentation } from "@/lib/presentation/mcp";
 import {
   Table,
   TableBody,
@@ -8,25 +9,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { UrlPagination } from "@/components/ui/url-pagination";
+import type { PageMeta } from "@/lib/data/pagination";
 import type { McpAuditRow } from "@/lib/data/mcp-admin";
 import { cn } from "cn";
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
-const formatDateTime = (date: Date) =>
-  new Date(date).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "medium" });
-
 /** The MCP audit log, newest first, paginated through the URL. */
 export function McpAuditTable({
   data,
-  page,
-  pageSize,
 }: {
-  data: { rows: McpAuditRow[]; total: number };
-  page: number;
-  pageSize: number;
+  data: PageMeta & { rows: McpAuditRow[] };
 }) {
-  const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
 
   return (
     <div className="flex flex-col gap-4">
@@ -51,7 +45,7 @@ export function McpAuditTable({
                 return (
                   <TableRow key={row.id}>
                     <TableCell className="whitespace-nowrap">
-                      {formatDateTime(row.createdAt)}
+                      {formatTimestamp(row.createdAt)}
                     </TableCell>
                     <TableCell>{row.user?.name ?? "—"}</TableCell>
                     <TableCell className="font-mono text-xs">{row.clientId ?? "—"}</TableCell>
@@ -70,13 +64,7 @@ export function McpAuditTable({
         </div>
       )}
       <UrlPagination
-        pagination={{
-          currentPage: page,
-          totalPages,
-          totalCount: data.total,
-          hasNextPage: page < totalPages,
-          hasPrevPage: page > 1,
-        }}
+        pagination={data}
         itemLabel="chiamata"
         itemLabelPlural="chiamate"
       />

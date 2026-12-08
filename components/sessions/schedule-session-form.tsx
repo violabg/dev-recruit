@@ -1,5 +1,7 @@
 "use client";
 
+import { routes } from "@/lib/routes";
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { scheduleSessionAction } from "@/lib/actions/sessions";
 import type { SchedulingData } from "@/lib/data/sessions";
@@ -7,18 +9,15 @@ import {
   scheduleSessionSchema,
   type ScheduleSessionInput,
 } from "@/lib/schemas";
-import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CalendarPlus, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { SessionWhenFields, withLocalScheduledAt } from "./session-when-fields";
 
 /** Schedules a session of the application phase. No email is sent. */
 export function ScheduleSessionForm({ data }: { data: SchedulingData }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<ScheduleSessionInput>({
     resolver: withLocalScheduledAt(zodResolver(scheduleSessionSchema)),
     values: {
@@ -31,12 +30,7 @@ export function ScheduleSessionForm({ data }: { data: SchedulingData }) {
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    startTransition(async () => {
-      const result = await scheduleSessionAction(values);
-      if (result && !result.success) {
-        toast.error(errorMessage(new Error(result.error)));
-      }
-    });
+    run(() => scheduleSessionAction(values));
   });
 
   return (
@@ -45,7 +39,7 @@ export function ScheduleSessionForm({ data }: { data: SchedulingData }) {
         <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
           La fase non è ancora preparata.{" "}
           <Link
-            href={`/dashboard/positions/${data.positionId}/phases/${data.positionPhaseId}` as never}
+            href={routes.positionPhase(data.positionId, data.positionPhaseId)}
             className="font-medium underline"
           >
             Prepara la fase

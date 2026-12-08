@@ -42,6 +42,9 @@ const cache = vi.hoisted(() => ({
   invalidateQuestionCache: vi.fn(),
   invalidateSessionCache: vi.fn(),
   invalidateSessionFeedbackCache: vi.fn(),
+  invalidateApplicationProgress: vi.fn(),
+  invalidateSessionChange: vi.fn(),
+  invalidateFeedbackChange: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -216,7 +219,7 @@ describe("applications and decisions", () => {
       practicalInfo: null,
     });
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith({
       applicationId: "app-1",
       candidateId: "cand-1",
       positionId: "pos-1",
@@ -226,7 +229,7 @@ describe("applications and decisions", () => {
   it("deletes an application and redirects", async () => {
     services.adminDeleteApplication.mockResolvedValue(ref);
     await adminDeleteApplicationAction("app-1");
-    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith(
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
       expect.objectContaining({ applicationId: "app-1", deleted: true }),
     );
     expect(redirect).toHaveBeenCalledWith("/admin/applications");
@@ -317,12 +320,14 @@ describe("application phases, sessions and feedbacks", () => {
       note: null,
     });
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationPhaseId: "ap-1",
-    });
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
+      expect.objectContaining({
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+        applicationPhaseId: "ap-1",
+      }),
+    );
   });
 
   it("deletes an application phase and returns to the application", async () => {
@@ -342,20 +347,23 @@ describe("application phases, sessions and feedbacks", () => {
     expect(await adminUpdateSessionAction("sess-1", values)).toEqual({
       success: true,
     });
-    expect(cache.invalidateSessionCache).toHaveBeenCalledWith({
-      sessionId: "sess-1",
-      applicationPhaseId: "ap-1",
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-    });
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: "sess-1",
+        applicationPhaseId: "ap-1",
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        positionId: "pos-1",
+      }),
+    );
   });
 
   it("deletes a session and redirects", async () => {
     services.adminDeleteSession.mockResolvedValue(ref);
     await adminDeleteSessionAction("sess-1");
-    expect(cache.invalidateSessionCache).toHaveBeenCalledWith(
-      expect.objectContaining({ deleted: true }),
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "sess-1" }),
+      { deleted: true },
     );
     expect(redirect).toHaveBeenCalledWith("/admin/sessions");
   });
@@ -368,17 +376,19 @@ describe("application phases, sessions and feedbacks", () => {
       reopen: true,
     });
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateSessionFeedbackCache).toHaveBeenCalledWith({
-      sessionId: "sess-1",
-      applicationPhaseId: "ap-1",
-      applicationId: "app-1",
-    });
+    expect(cache.invalidateFeedbackChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: "sess-1",
+        applicationPhaseId: "ap-1",
+        applicationId: "app-1",
+      }),
+    );
   });
 
   it("deletes a feedback and redirects", async () => {
     services.adminDeleteFeedback.mockResolvedValue(ref);
     await adminDeleteFeedbackAction("fb-1");
-    expect(cache.invalidateSessionFeedbackCache).toHaveBeenCalled();
+    expect(cache.invalidateFeedbackChange).toHaveBeenCalled();
     expect(redirect).toHaveBeenCalledWith("/admin/feedbacks");
   });
 });

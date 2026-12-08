@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { LoginFormData, loginSchema } from "@/lib/schemas";
@@ -57,7 +58,7 @@ export function LoginForm({
           return;
         }
 
-        router.push("/dashboard");
+        router.push(routes.home());
       } catch (error: unknown) {
         setError("email", {
           message: errorMessage(

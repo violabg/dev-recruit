@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SearchX } from "lucide-react";
@@ -17,7 +18,7 @@ export default function DashboardNotFound() {
             L&apos;elemento che cerchi non esiste o è stato eliminato.
           </p>
           <Link
-            href="/dashboard"
+            href={routes.home()}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Vai a Le mie azioni

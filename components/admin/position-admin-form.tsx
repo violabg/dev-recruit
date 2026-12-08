@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -12,18 +13,15 @@ import { adminUpdatePositionAction } from "@/lib/actions/admin/entities";
 import {
   ENGAGEMENT_TYPE_OPTIONS,
   POSITION_STATUS_PRESENTATION,
-} from "@/components/positions/position-status";
+} from "@/lib/presentation/position-status";
 import {
   adminPositionFormSchema,
   type AdminPositionFormData,
 } from "@/lib/schemas/admin";
-import { errorMessage, GENERIC_ERROR } from "@/lib/utils/action-result";
 import type { PositionStatus } from "@/lib/prisma/client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 const STATUS_OPTIONS = (
   Object.keys(POSITION_STATUS_PRESENTATION) as PositionStatus[]
@@ -52,7 +50,7 @@ export function PositionAdminForm({
   };
   users: { id: string; name: string }[];
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const form = useForm<AdminPositionFormData>({
     resolver: zodResolver(adminPositionFormSchema),
@@ -70,19 +68,8 @@ export function PositionAdminForm({
   });
 
   const onSubmit = (values: AdminPositionFormData) => {
-    startTransition(async () => {
-      try {
-        const result = await adminUpdatePositionAction(position.id, values);
-
-        if (!result.success) {
-          toast.error(errorMessage(result.error));
-          return;
-        }
-
-        toast.success("Posizione aggiornata");
-      } catch {
-        toast.error(GENERIC_ERROR);
-      }
+    run(() => adminUpdatePositionAction(position.id, values), {
+      success: "Posizione aggiornata",
     });
   };
 

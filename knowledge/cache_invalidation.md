@@ -37,8 +37,9 @@ export async function getThingDetail(id: string) {
 
 ## Invalidation
 
-- Every write calls the matching `invalidate*Cache` helper with every id it touched, never `updateTag`, `revalidateTag` or `revalidatePath` directly: the helpers also refresh the dashboard paths. A write with no fitting helper extends the helpers.
-- Server actions use the standard helper (`updateTag`, read-your-own-writes). Route handlers use the `…InRouteHandler` variant (`revalidateTag(tag, { expire: 0 })`), because `updateTag` throws outside a server action. A helper gets its variant, same tags and paths, before a route handler needs it.
+- Every write calls the matching `invalidate*Cache` helper with every id it touched, never `updateTag`, `revalidateTag` or `revalidatePath` directly: the helpers also refresh the dashboard paths, built from `routes`. A write with no fitting helper extends the helpers.
+- Each entity has one invalidation plan (its tags and paths); a helper and its `…InRouteHandler` variant apply the same plan, so they never drift. A change that always touches several entities (application progress, a session change, a feedback change) has a composite helper that merges their plans: use it instead of listing the single helpers in each action.
+- Server actions use the standard helper (`updateTag`, read-your-own-writes). Route handlers use the `…InRouteHandler` variant (`revalidateTag(tag, { expire: 0 })`), because `updateTag` throws outside a server action.
 - MCP tools never call a helper: a tool returns `InvalidationRequest` entries that the MCP wrapper applies with the route-handler variants after the tool succeeds. A new MCP write adds a request kind.
 - Services and the data layer never invalidate; the caller does. The admin-corrections service is the exception, and admin corrections expire what the flow action they override expires.
 - A page with uncached, untagged data is refreshed by path only.

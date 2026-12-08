@@ -5,6 +5,8 @@
  * Types only: the browser bundle imports this file too.
  */
 
+import type { QueueKey } from "@/lib/presentation/action-queues";
+
 /** Colour family of a badge or station, mapped to the stage tokens */
 export type WidgetTone =
   | "pending"
@@ -40,14 +42,7 @@ export interface WidgetStation {
 }
 
 /** The queues of Le mie azioni, in the order the board shows them */
-export type ActionCenterQueueKey =
-  | "triage"
-  | "readyForDecision"
-  | "withoutSession"
-  | "phasesToPrepare"
-  | "finalDecisions"
-  | "upcomingSessions"
-  | "feedbackToWrite";
+export type ActionCenterQueueKey = QueueKey;
 
 /** "Le mie azioni" of the token user, with the queues of their actor */
 export interface ActionCenterWidget {

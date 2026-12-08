@@ -1,7 +1,8 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import { DictationButton } from "@/components/sessions/dictation-button";
-import { compensationLabel, EXERCISE_OUTCOME_LABEL } from "@/components/sessions/session-presentation";
+import { compensationLabel, EXERCISE_OUTCOME_LABEL } from "@/lib/presentation/session";
 import { Button } from "@/components/ui/button";
 import {
   CheckboxField,
@@ -18,12 +19,9 @@ import {
   sessionFeedbackFormSchema,
   type SaveSessionFeedbackInput,
 } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
-import { toast } from "sonner";
-import { useTransition } from "react";
 import type { z } from "zod";
 
 type FeedbackItem = {
@@ -64,7 +62,7 @@ export function SessionFeedbackForm({
   } | null;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof sessionFeedbackFormSchema>,
     unknown,
@@ -90,21 +88,17 @@ export function SessionFeedbackForm({
 
   const save = (submit: boolean) =>
     form.handleSubmit((values) => {
-      startTransition(async () => {
-        try {
-          const input = { sessionId, ...values } as SaveSessionFeedbackInput;
-          if (submit) {
-            unwrap(await submitSessionFeedbackAction(input));
-            toast.success("Riscontri inviati");
-          } else {
-            unwrap(await saveSessionFeedbackDraftAction(input));
-            toast.success("Bozza salvata");
-          }
-          router.refresh();
-        } catch (error) {
-          toast.error(errorMessage(error));
-        }
-      });
+      const input = { sessionId, ...values } as SaveSessionFeedbackInput;
+      run(
+        () =>
+          submit
+            ? submitSessionFeedbackAction(input)
+            : saveSessionFeedbackDraftAction(input),
+        {
+          success: submit ? "Riscontri inviati" : "Bozza salvata",
+          onSuccess: () => router.refresh(),
+        },
+      );
     })();
 
   const setNumber = (

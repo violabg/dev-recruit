@@ -125,7 +125,13 @@ describe("unwrap", () => {
 describe("errorMessage", () => {
   it("uses the error's message, or the fallback", () => {
     expect(errorMessage(new Error("Dettaglio"))).toBe("Dettaglio");
-    expect(errorMessage("boom", "Riprova")).toBe("Riprova");
     expect(errorMessage(null)).toBe(GENERIC_ERROR);
+    expect(errorMessage("", "Riprova")).toBe("Riprova");
+  });
+
+  it("uses the message of an ActionFailure", () => {
+    expect(errorMessage("Candidatura non trovata", "Riprova")).toBe(
+      "Candidatura non trovata",
+    );
   });
 });

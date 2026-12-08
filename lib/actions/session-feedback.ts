@@ -15,9 +15,8 @@ import { transcribeAudio } from "../services/ai/transcription";
 import type { ActionResult } from "../utils/action-result";
 import { MAX_AUDIO_BYTES } from "../utils/audio";
 import {
-  invalidateApplicationPhaseCache,
-  invalidateCandidateCache,
   invalidateSessionFeedbackCache,
+  invalidateFeedbackChange,
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
@@ -53,22 +52,7 @@ export async function submitSessionFeedbackAction(
 
     const result = await submitFeedback(toActor(user), payload);
 
-    invalidateSessionFeedbackCache({
-      sessionId: result.sessionId,
-      applicationPhaseId: result.applicationPhaseId,
-      applicationId: result.applicationId,
-    });
-    invalidateApplicationPhaseCache({
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationPhaseId: result.applicationPhaseId,
-    });
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateFeedbackChange(result);
 
     return {
       feedbackId: result.feedbackId,

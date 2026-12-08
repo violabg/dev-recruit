@@ -11,16 +11,11 @@ import {
   aiSessionQuestionsSchema,
   type AiSessionQuestions,
 } from "@/lib/schemas/session";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import { MAX_RESUME_CHARS } from "./evaluation-prompts";
 import { generateStructured } from "./generate";
 import { prompt } from "./prompt-text";
 import { redactBirthDate, sanitizeInput } from "./sanitize";
-
-const PHASE_TYPE_LABEL: Record<PhaseType, string> = {
-  screening: "Conoscitivo",
-  technical: "Tecnico",
-  final: "Finale",
-};
 
 export type GenerateSessionQuestionsParams = {
   resumeText: string;

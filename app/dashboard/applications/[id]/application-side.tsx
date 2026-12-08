@@ -1,3 +1,4 @@
+import { routes } from "@/lib/routes";
 import { PracticalInfoEditor } from "@/components/applications/practical-info-editor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApplicationDetail } from "@/lib/data/applications";
@@ -96,7 +97,7 @@ export async function ApplicationSide({ params }: Props) {
         </CardHeader>
         <CardContent>
           <Link
-            href={`/dashboard/positions/${position.id}` as never}
+            href={routes.position(position.id)}
             className="text-primary text-sm hover:underline"
           >
             {position.title}

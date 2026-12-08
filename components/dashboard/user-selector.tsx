@@ -1,5 +1,6 @@
 "use client";
 
+import { useAction } from "@/hooks/use-action";
 import {
   Select,
   SelectContent,
@@ -7,12 +8,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ACTOR_TYPE_LABEL } from "@/components/users/user-presentation";
+import { ACTOR_TYPE_LABEL } from "@/lib/presentation/user";
 import { selectPocUserAction } from "@/lib/actions/poc";
 import type { SelectableUser } from "@/lib/data/users";
-import { errorMessage } from "@/lib/utils/action-result";
-import { useTransition } from "react";
-import { toast } from "sonner";
 
 /**
  * Header selector of the POC: who the app acts as. A redirecting action, so a
@@ -25,7 +23,7 @@ export function UserSelector({
   current: SelectableUser;
   users: SelectableUser[];
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending } = useAction();
 
   const items = users.map((user) => ({
     value: user.id,
@@ -35,12 +33,7 @@ export function UserSelector({
   const handleChange = (id: string | null) => {
     if (!id || id === current.id) return;
 
-    startTransition(async () => {
-      const result = await selectPocUserAction(id);
-      if (result && !result.success) {
-        toast.error(errorMessage(result.error));
-      }
-    });
+    run(() => selectPocUserAction(id));
   };
 
   return (
