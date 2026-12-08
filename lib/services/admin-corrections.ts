@@ -23,6 +23,7 @@ import {
   invalidatePositionPhaseCache,
 } from "@/lib/utils/cache-utils";
 import { refreshPhaseStatus } from "./application-phases";
+import { assertPositionOwnerEligible } from "./position-owner";
 import { UserError } from "./user-error";
 
 type AdminClient = PrismaClient | Prisma.TransactionClient;
@@ -55,6 +56,8 @@ export async function adminUpdatePosition(
   if (!existing) {
     throw new UserError(NOT_FOUND_MESSAGE);
   }
+
+  await assertPositionOwnerEligible(prisma, input.ownerId);
 
   await prisma.position.update({
     where: { id: positionId },

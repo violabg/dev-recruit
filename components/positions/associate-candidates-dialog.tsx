@@ -38,6 +38,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { addCandidatesToPositionAction } from "@/lib/actions/applications";
+import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import type { CandidatePickerOption } from "@/lib/data/candidates";
 import type { ApplicationStage } from "@/lib/prisma/client";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
@@ -234,6 +235,7 @@ function AssociateCandidatesContent({
                 result.created === 1 ? "candidato associato" : "candidati associati"
               }`
             : "Nessun nuovo candidato: erano già associati",
+          { description: triageHandoffMessage(result.responsibles) },
         );
         setSelected([]);
         onClose();

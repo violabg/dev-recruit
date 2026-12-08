@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
+  user: { findUnique: vi.fn() },
   position: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
   positionPhase: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
   candidate: {
@@ -73,8 +74,32 @@ beforeEach(() => {
 });
 
 describe("positions", () => {
+  it("refuses an interviewer as responsible and writes nothing", async () => {
+    prismaMock.position.findUnique.mockResolvedValue({ id: "pos-1" });
+    prismaMock.user.findUnique.mockResolvedValue({
+      actor: "interviewer",
+      banned: false,
+    });
+
+    await expect(
+      adminUpdatePosition("pos-1", {
+        title: "Backend",
+        ownerId: "user-interviewer",
+        status: "open",
+        engagementType: "internal",
+      } as never),
+    ).rejects.toThrow(
+      "Il responsabile della posizione deve essere un Responsabile o un Amministratore",
+    );
+    expect(prismaMock.position.update).not.toHaveBeenCalled();
+  });
+
   it("updates every editable field", async () => {
     prismaMock.position.findUnique.mockResolvedValue({ id: "pos-1" });
+    prismaMock.user.findUnique.mockResolvedValue({
+      actor: "admin",
+      banned: false,
+    });
     await adminUpdatePosition("pos-1", {
       title: "Backend",
       description: "  ",

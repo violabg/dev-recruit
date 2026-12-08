@@ -18,6 +18,7 @@ import {
   type PositionFormData,
 } from "@/lib/schemas";
 import { assertActorEnabled, type Actor } from "./actor";
+import { assertPositionOwnerEligible } from "./position-owner";
 import { UserError } from "./user-error";
 
 type NormalizedPosition = {
@@ -73,6 +74,8 @@ export async function createPosition(
       contractType: payload.contractType?.trim() || null,
     };
   }
+
+  await assertPositionOwnerEligible(prisma, normalized.ownerId);
 
   return prisma.$transaction(async (tx) => {
     const template = normalized.pathTemplateId
@@ -137,6 +140,8 @@ export async function updatePosition(
   if (!existing) {
     throw new UserError("Posizione non trovata");
   }
+
+  await assertPositionOwnerEligible(prisma, payload.ownerId);
 
   if (
     payload.engagementType &&

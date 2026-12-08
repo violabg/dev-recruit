@@ -12,7 +12,7 @@ const prismaMock = vi.hoisted(() => ({
     create: vi.fn(),
     count: vi.fn(),
   },
-  position: { findUnique: vi.fn() },
+  position: { findUnique: vi.fn(), findMany: vi.fn() },
   positionPhase: { findFirst: vi.fn() },
   reason: { findUnique: vi.fn() },
   candidate: { findMany: vi.fn() },
@@ -25,6 +25,7 @@ import {
   addApplicationToPosition,
   addCandidatesToPosition,
   assertPositionOwner,
+  otherResponsibleNames,
   setApplicationStage,
   triageApplication,
   updateApplicationPracticalInfo,
@@ -458,5 +459,33 @@ describe("updateApplicationPracticalInfo", () => {
       candidateId: "cand-1",
       positionId: "pos-1",
     });
+  });
+});
+
+describe("otherResponsibleNames", () => {
+  it("returns each other responsible once, skipping the user's positions", async () => {
+    prismaMock.position.findMany.mockResolvedValue([
+      { owner: { name: "Anna Conti" } },
+      { owner: { name: "Anna Conti" } },
+    ]);
+
+    const names = await otherResponsibleNames(
+      asTx(prismaMock),
+      ["pos-1", "pos-2"],
+      "user-owner",
+    );
+
+    expect(names).toEqual(["Anna Conti"]);
+    expect(prismaMock.position.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["pos-1", "pos-2"] }, ownerId: { not: "user-owner" } },
+      select: { owner: { select: { name: true } } },
+    });
+  });
+
+  it("reads nothing without positions", async () => {
+    expect(
+      await otherResponsibleNames(asTx(prismaMock), [], "user-owner"),
+    ).toEqual([]);
+    expect(prismaMock.position.findMany).not.toHaveBeenCalled();
   });
 });

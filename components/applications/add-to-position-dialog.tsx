@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { addApplicationToPositionAction } from "@/lib/actions/applications";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
+import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -55,7 +56,9 @@ export function AddToPositionDialog({
         const result = unwrap(
           await addApplicationToPositionAction({ applicationId, positionId }),
         );
-        toast.success("Candidatura creata in triage");
+        toast.success("Candidatura creata in triage", {
+          description: triageHandoffMessage(result.responsibles),
+        });
         setOpen(false);
         router.push(`/dashboard/applications/${result.applicationId}` as never);
       } catch (error) {

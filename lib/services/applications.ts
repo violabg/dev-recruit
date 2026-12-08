@@ -366,3 +366,23 @@ export async function updateApplicationPracticalInfo(
 export function isApplicationClosed(stage: ApplicationStage): boolean {
   return CLOSED_STAGES.includes(stage);
 }
+
+/**
+ * Names of the responsibles, other than the user, of the given positions: the
+ * people a new triage application goes to ("Le mie azioni" shows triage only
+ * to the responsible).
+ */
+export async function otherResponsibleNames(
+  client: DbClient,
+  positionIds: string[],
+  userId: string,
+): Promise<string[]> {
+  if (positionIds.length === 0) return [];
+
+  const positions = await client.position.findMany({
+    where: { id: { in: positionIds }, ownerId: { not: userId } },
+    select: { owner: { select: { name: true } } },
+  });
+
+  return [...new Set(positions.map((position) => position.owner.name))];
+}

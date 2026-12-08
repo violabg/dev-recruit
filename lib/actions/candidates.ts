@@ -10,6 +10,7 @@ import {
   candidateFormSchema,
   candidateUpdateSchema,
 } from "../schemas";
+import { otherResponsibleNames } from "../services/applications";
 import { storageLogger } from "../services/logger";
 import {
   deleteResumeFromR2,
@@ -171,7 +172,10 @@ export async function createCandidateAction(formData: FormData) {
       positionIds,
     });
 
-    return { candidateId: candidate.id };
+    return {
+      candidateId: candidate.id,
+      responsibles: await otherResponsibleNames(prisma, positionIds, user.id),
+    };
   });
 }
 

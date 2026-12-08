@@ -6,14 +6,14 @@ import {
   CardContent,
   } from "@/components/ui/card";
 import { getPathTemplates } from "@/lib/data/path-templates";
-import { getUserOptions } from "@/lib/data/users";
+import { getPositionOwnerOptions } from "@/lib/data/users";
 import { sectionTrail } from "@/lib/utils/breadcrumbs";
 
 // Server component for new position page
 export default async function NewPositionPage() {
   const [pathTemplates, users] = await Promise.all([
     getPathTemplates(),
-    getUserOptions(),
+    getPositionOwnerOptions(),
   ]);
 
   return (

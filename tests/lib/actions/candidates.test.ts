@@ -26,6 +26,9 @@ vi.mock("@/lib/services/r2-storage", () => storage);
 const logger = vi.hoisted(() => ({ storageLogger: { error: vi.fn() } }));
 vi.mock("@/lib/services/logger", () => logger);
 
+const applications = vi.hoisted(() => ({ otherResponsibleNames: vi.fn() }));
+vi.mock("@/lib/services/applications", () => applications);
+
 const cache = vi.hoisted(() => ({ invalidateCandidateCache: vi.fn() }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -59,6 +62,7 @@ const validForm = (overrides: Record<string, string> = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireUser).mockResolvedValue({ id: "user-1" } as never);
+  applications.otherResponsibleNames.mockResolvedValue(["Anna Conti"]);
   storage.validateResumeFile.mockReturnValue({ valid: true });
   storage.uploadResumeToR2.mockResolvedValue("cand-1/cv.pdf");
   storage.deleteResumeFromR2.mockResolvedValue(undefined);
@@ -89,7 +93,16 @@ describe("createCandidateAction", () => {
 
     const result = await createCandidateAction(validForm());
 
-    expect(result).toEqual({ success: true, candidateId: "cand-1" });
+    expect(result).toEqual({
+      success: true,
+      candidateId: "cand-1",
+      responsibles: ["Anna Conti"],
+    });
+    expect(applications.otherResponsibleNames).toHaveBeenCalledWith(
+      prismaMock,
+      ["pos-1"],
+      "user-1",
+    );
     expect(prismaMock.candidate.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         firstName: "Elena",

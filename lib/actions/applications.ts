@@ -17,6 +17,7 @@ import { toActor } from "../services/actor";
 import {
   addApplicationToPosition,
   addCandidatesToPosition,
+  otherResponsibleNames,
   triageApplication,
   updateApplicationPracticalInfo,
 } from "../services/applications";
@@ -59,7 +60,7 @@ export async function triageApplicationAction(
 /** "Aggiungi a un'altra posizione" from a stopped or scartato application. */
 export async function addApplicationToPositionAction(
   input: AddApplicationToPositionInput,
-): Promise<ActionResult<{ applicationId: string }>> {
+): Promise<ActionResult<{ applicationId: string; responsibles: string[] }>> {
   return runAction("addApplicationToPositionAction", async () => {
     const user = await requireUser();
     const payload = addApplicationToPositionSchema.parse(input);
@@ -80,16 +81,25 @@ export async function addApplicationToPositionAction(
       applicationIds: [payload.applicationId, result.applicationId],
     });
 
-    return { applicationId: result.applicationId };
+    return {
+      applicationId: result.applicationId,
+      responsibles: await otherResponsibleNames(
+        prisma,
+        [result.positionId],
+        user.id,
+      ),
+    };
   });
 }
 
 /** Associate existing candidates with a position: each starts in triage. */
 export async function addCandidatesToPositionAction(
   input: AddCandidatesToPositionInput,
-): Promise<ActionResult<{ created: number; skipped: number }>> {
+): Promise<
+  ActionResult<{ created: number; skipped: number; responsibles: string[] }>
+> {
   return runAction("addCandidatesToPositionAction", async () => {
-    await requireUser();
+    const user = await requireUser();
     const { positionId, candidateIds } =
       addCandidatesToPositionSchema.parse(input);
 
@@ -108,6 +118,10 @@ export async function addCandidatesToPositionAction(
     return {
       created: result.created.length,
       skipped: result.skipped.length,
+      responsibles:
+        result.created.length > 0
+          ? await otherResponsibleNames(prisma, [positionId], user.id)
+          : [],
     };
   });
 }

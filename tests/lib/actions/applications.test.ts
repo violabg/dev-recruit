@@ -11,6 +11,7 @@ const services = vi.hoisted(() => ({
   addApplicationToPosition: vi.fn(),
   addCandidatesToPosition: vi.fn(),
   updateApplicationPracticalInfo: vi.fn(),
+  otherResponsibleNames: vi.fn(),
 }));
 vi.mock("@/lib/services/applications", () => services);
 
@@ -38,6 +39,7 @@ const ref = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireUser).mockResolvedValue({ id: "user-owner" } as never);
+  services.otherResponsibleNames.mockResolvedValue([]);
 });
 
 describe("triageApplicationAction", () => {
@@ -120,12 +122,40 @@ describe("addApplicationToPositionAction", () => {
       positionId: "pos-2",
     });
 
-    expect(result).toEqual({ success: true, applicationId: "app-2" });
+    expect(result).toEqual({
+      success: true,
+      applicationId: "app-2",
+      responsibles: [],
+    });
     expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
       positionIds: ["pos-1", "pos-2"],
       applicationIds: ["app-1", "app-2"],
     });
+  });
+
+  it("names the responsible of a position the user does not own", async () => {
+    services.addApplicationToPosition.mockResolvedValue({
+      applicationId: "app-2",
+      candidateId: "cand-1",
+      positionId: "pos-2",
+    });
+    prismaMock.application.findUnique.mockResolvedValue({ positionId: "pos-1" });
+    services.otherResponsibleNames.mockResolvedValue(["Anna Conti"]);
+
+    const result = await addApplicationToPositionAction({
+      applicationId: "app-1",
+      positionId: "pos-2",
+    });
+
+    expect(services.otherResponsibleNames).toHaveBeenCalledWith(
+      prismaMock,
+      ["pos-2"],
+      "user-owner",
+    );
+    expect(result).toEqual(
+      expect.objectContaining({ responsibles: ["Anna Conti"] }),
+    );
   });
 
   it("falls back to the target position when the source is gone", async () => {
@@ -182,7 +212,17 @@ describe("addCandidatesToPositionAction", () => {
       candidateIds: ["c1", "c2", "c3"],
     });
 
-    expect(result).toEqual({ success: true, created: 2, skipped: 1 });
+    expect(result).toEqual({
+      success: true,
+      created: 2,
+      skipped: 1,
+      responsibles: [],
+    });
+    expect(services.otherResponsibleNames).toHaveBeenCalledWith(
+      prismaMock,
+      ["pos-1"],
+      "user-owner",
+    );
     expect(cache.invalidateCandidateCache).toHaveBeenCalledTimes(2);
   });
 

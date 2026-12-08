@@ -5,7 +5,7 @@ import {
   getPathTemplates,
   type PathTemplateRow,
 } from "@/lib/data/path-templates";
-import { getUserOptions, type UserOption } from "@/lib/data/users";
+import { getPositionOwnerOptions, type UserOption } from "@/lib/data/users";
 import { getCurrentUser } from "@/lib/auth-server";
 import { Position } from "@/lib/prisma/client";
 import { connection } from "next/server";
@@ -38,7 +38,7 @@ export async function PositionFormWithData({
     await Promise.all([
       getPositionFieldOptions(),
       pathTemplates ? Promise.resolve(pathTemplates) : getPathTemplates(),
-      users ? Promise.resolve(users) : getUserOptions(),
+      users ? Promise.resolve(users) : getPositionOwnerOptions(),
       getCurrentUser(),
       position && hasApplications === undefined
         ? getApplicationsByPosition(position.id)

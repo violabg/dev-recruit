@@ -13,6 +13,7 @@ import {
   updateCandidateAction,
 } from "@/lib/actions/candidates";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
+import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import { Candidate } from "@/lib/prisma/client";
 import {
   candidateFormSchema,
@@ -222,7 +223,13 @@ export const CandidateForm = (props: CandidateFormProps) => {
 
     startTransition(async () => {
       try {
-        const { candidateId } = unwrap(await createCandidateAction(formData));
+        const { candidateId, responsibles } = unwrap(
+          await createCandidateAction(formData),
+        );
+        const handoff = triageHandoffMessage(responsibles);
+        if (handoff) {
+          toast.success("Candidato creato", { description: handoff });
+        }
         router.push(`/dashboard/candidates/${candidateId}`);
       } catch (submitError: unknown) {
         toast.error(

@@ -8,7 +8,7 @@ import { requireAdminPage } from "@/lib/auth-server";
 import { getPositionPhases } from "@/lib/data/position-phases";
 import { getPathTemplates } from "@/lib/data/path-templates";
 import { getPositionById } from "@/lib/data/positions";
-import { getUserOptions } from "@/lib/data/users";
+import { getPositionOwnerOptions } from "@/lib/data/users";
 import { sectionTrail } from "@/lib/utils/breadcrumbs";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
@@ -29,7 +29,7 @@ async function PositionAdminContent({ params }: PositionPageProps) {
   const [position, phases, users, templates] = await Promise.all([
     getPositionById(id),
     getPositionPhases(id),
-    getUserOptions(),
+    getPositionOwnerOptions(),
     getPathTemplates(),
   ]);
 

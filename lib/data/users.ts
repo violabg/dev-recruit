@@ -2,6 +2,7 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import prisma from "@/lib/prisma";
 import type { ActorType } from "@/lib/prisma/client";
 import { Prisma } from "@/lib/prisma/client";
+import { POSITION_OWNER_ACTORS } from "@/lib/services/position-owner";
 import { CacheTags } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
@@ -21,6 +22,22 @@ export async function getUserOptions(): Promise<UserOption[]> {
 
   return prisma.user.findMany({
     where: { banned: false },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, email: true },
+  });
+}
+
+/**
+ * Non-banned Responsabili and Amministratori ordered by name: the
+ * "Responsabile" options of a position. An Intervistatore is never offered.
+ */
+export async function getPositionOwnerOptions(): Promise<UserOption[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CacheTags.USERS);
+
+  return prisma.user.findMany({
+    where: { banned: false, actor: { in: [...POSITION_OWNER_ACTORS] } },
     orderBy: { name: "asc" },
     select: { id: true, name: true, email: true },
   });

@@ -127,7 +127,10 @@ export function PositionForm({
             description: "",
             engagementType: "internal",
             pathTemplateId: proposedTemplateId(pathTemplates, "internal"),
-            ownerId: currentUserId || users[0]?.id || "",
+            // The viewer only when eligible: interviewers are not in users
+            ownerId: users.some((user) => user.id === currentUserId)
+              ? currentUserId
+              : (users[0]?.id ?? ""),
             experienceLevel: "",
             skills: [],
             softSkills: [],

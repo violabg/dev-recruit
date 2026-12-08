@@ -45,7 +45,9 @@ export function PosizioneSection() {
                 <strong>Assunzione interna</strong> o{" "}
                 <strong>Risorsa esterna</strong> e cambia il percorso proposto e
                 l&apos;esito finale. Il <strong>responsabile</strong> è chi crea
-                la posizione, modificabile. Gli elenchi del form si gestiscono dal
+                la posizione, modificabile; si sceglie tra Responsabili e
+                Amministratori, mai tra gli intervistatori, perché è lui a fare
+                il triage e a decidere. Gli elenchi del form si gestiscono dal
                 link <strong>Gestisci dati di riferimento</strong>.
               </>
             ),

@@ -24,7 +24,7 @@ const flow = `flowchart LR
     N --> AP
     P --> AP
     A2 --> AP
-    AP --> LIST["<b>Visibile ovunque</b><br/>board della posizione e Le mie azioni"]:::outcome`;
+    AP --> LIST["<b>Visibile</b><br/>board della posizione e Le mie azioni del responsabile"]:::outcome`;
 
 export function ArrivoSection() {
   return (
@@ -85,6 +85,13 @@ export function ArrivoSection() {
         CV e modulo e sceglie <strong>In selezione</strong> o{" "}
         <strong>Scarta</strong> (con un motivo). Da lì in poi segue le fasi del
         percorso della posizione (vedi il percorso C).
+      </GuideText>
+
+      <GuideText>
+        Il triage compare in <strong>Le mie azioni</strong> (CV da valutare)
+        solo del responsabile della posizione. Chi aggiunge un candidato a una
+        posizione di un altro responsabile vede nel messaggio di conferma a chi
+        spetta il triage: nelle sue azioni la candidatura non compare.
       </GuideText>
 
       <GuideFigure

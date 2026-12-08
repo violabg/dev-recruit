@@ -68,6 +68,7 @@ beforeEach(() => {
   vi.mocked(prisma.user.findUnique).mockResolvedValue({
     emailVerified: true,
     banned: false,
+    actor: "owner",
   } as never);
   vi.mocked(prisma.position.create).mockResolvedValue({ id: "pos-123" } as never);
   vi.mocked(prisma.position.findUnique).mockResolvedValue({
@@ -202,6 +203,52 @@ describe("createPosition: draft arm", () => {
       "Sessione scaduta. Accedi di nuovo per continuare.",
     );
     expect(prisma.position.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("position responsible", () => {
+  const interviewer = {
+    emailVerified: true,
+    banned: false,
+    actor: "interviewer",
+  } as never;
+
+  it("refuses an interviewer as responsible of a new position", async () => {
+    vi.mocked(prisma.user.findUnique)
+      .mockResolvedValueOnce({ emailVerified: true, banned: false } as never)
+      .mockResolvedValueOnce(interviewer);
+
+    await expect(
+      createPosition(actor, { ...createValues, ownerId: "user-interviewer" }),
+    ).rejects.toThrow(
+      "Il responsabile della posizione deve essere un Responsabile o un Amministratore",
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses an interviewer as new responsible on edit", async () => {
+    vi.mocked(prisma.user.findUnique)
+      .mockResolvedValueOnce({ emailVerified: true, banned: false } as never)
+      .mockResolvedValueOnce(interviewer);
+
+    await expect(
+      updatePosition(actor, "pos-123", editValues),
+    ).rejects.toThrow(
+      "Il responsabile della posizione deve essere un Responsabile o un Amministratore",
+    );
+    expect(prisma.position.update).not.toHaveBeenCalled();
+  });
+
+  it("accepts an Amministratore as responsible", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      emailVerified: true,
+      banned: false,
+      actor: "admin",
+    } as never);
+
+    await expect(
+      createPosition(actor, { ...createValues, ownerId: "user-admin" }),
+    ).resolves.toEqual({ positionId: "pos-123" });
   });
 });
 
