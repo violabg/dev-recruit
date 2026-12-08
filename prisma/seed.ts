@@ -704,9 +704,9 @@ type DemoCandidate = {
 const DEMO_CANDIDATES: readonly DemoCandidate[] = [
   { email: "demo.marta@example.com", firstName: "Marta", lastName: "Neri" },
   {
-    email: "demo.paolo@example.com",
-    firstName: "Paolo",
-    lastName: "Greco",
+    email: "demo.riccardo@example.com",
+    firstName: "Riccardo",
+    lastName: "Mancini",
     doNotContact: true,
     doNotContactNote: "Ha chiesto di non essere ricontattato per ora.",
   },
@@ -1032,7 +1032,7 @@ async function seedApplications() {
   });
 
   await upsertDemoApplication({
-    email: "demo.paolo@example.com",
+    email: "demo.riccardo@example.com",
     positionId: DEMO_POSITION_INTERNAL,
     stage: "triage",
     stageChangedAt: demoDate(-3),
