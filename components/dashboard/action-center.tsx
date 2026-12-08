@@ -16,6 +16,7 @@ import {
   queuesForActor,
   type QueueKey,
 } from "@/lib/presentation/action-queues";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 const QUEUE_ANCHOR: Record<QueueKey, string> = {
@@ -68,9 +69,11 @@ export function ActionSummary({
 export function ActionCenter({
   data,
   actor,
+  laterSessionsCount = 0,
 }: {
   data: ActionCenterData;
   actor: ActorType;
+  laterSessionsCount?: number;
 }) {
   const counts = queueCounts(data);
   const keys = queuesForActor(actor, data);
@@ -78,13 +81,19 @@ export function ActionCenter({
   // The page's single primary: the first row of the first non-empty queue
   const firstKey = keys.find((key) => counts[key] > 0);
 
-  const stop = (key: QueueKey, clearText: string, children: ReactNode) => (
+  const stop = (
+    key: QueueKey,
+    clearText: string,
+    children: ReactNode,
+    hint?: ReactNode,
+  ) => (
     <StationStop
       id={QUEUE_ANCHOR[key]}
       title={QUEUE_TITLES[key]}
       count={counts[key]}
       tone={tone(key)}
       clearText={clearText}
+      hint={hint}
     >
       <QueueList>{children}</QueueList>
     </StationStop>
@@ -181,7 +190,7 @@ export function ActionCenter({
       {keys.includes("upcomingSessions") &&
         stop(
           "upcomingSessions",
-          "Nessuna sessione in arrivo",
+          "Nessuna sessione oggi o domani",
           data.upcomingSessions.map((item, index) => (
             <QueueRow
               key={item.sessionId}
@@ -193,6 +202,24 @@ export function ActionCenter({
               primary={first("upcomingSessions", index)}
             />
           )),
+          <>
+            Qui vedi solo le sessioni di oggi e domani. Clicca su{" "}
+            <Link
+              href={routes.agenda()}
+              className="font-medium text-primary-ink hover:underline"
+            >
+              Agenda
+            </Link>{" "}
+            per vedere tutte le altre
+            {laterSessionsCount > 0
+              ? ` (${
+                  laterSessionsCount === 1
+                    ? "1 sessione pianificata nei prossimi giorni"
+                    : `${laterSessionsCount} sessioni pianificate nei prossimi giorni`
+                })`
+              : ""}
+            .
+          </>,
         )}
 
       {keys.includes("feedbackToWrite") &&

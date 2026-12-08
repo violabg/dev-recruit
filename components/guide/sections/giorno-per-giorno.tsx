@@ -69,12 +69,13 @@ export function GiornoPerGiornoSection() {
         porta alla coda). Il primo pulsante è l&apos;unico blu della pagina. Una
         coda vuota è una riga verde. Il <strong>responsabile</strong> trova: CV
         da valutare, Pronte per avanti/stop, Senza sessione, Fasi da preparare,
-        Decisioni finali, più <strong>Sessioni in arrivo</strong> e{" "}
+        Decisioni finali, più <strong>Sessioni in arrivo</strong> (oggi e
+        domani; le altre sono in Agenda) e{" "}
         <strong>Riscontri da scrivere</strong> quando partecipa a una sessione
         come intervistatore. L&apos;<strong>intervistatore</strong> trova: Fasi
         da preparare (quelle di cui è intervistatore predefinito e quelle delle
-        sue sessioni pianificate o in corso), Sessioni in arrivo, Riscontri da
-        scrivere.
+        sue sessioni pianificate o in corso), Sessioni in arrivo (oggi e
+        domani; le altre sono in Agenda), Riscontri da scrivere.
       </GuideText>
     </GuideSection>
   );

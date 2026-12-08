@@ -1094,6 +1094,8 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
 export interface ActionCenterForUser {
   data: ActionCenterData;
   actor: ActorType;
+  /** Scheduled/in-progress sessions for this user outside today and tomorrow */
+  laterSessionsCount?: number;
 }
 
 /**
@@ -1158,9 +1160,13 @@ export async function getActionCenterForUser(
   const isMine = (row: { ownerId: string }) => row.ownerId === user.id;
   const isInterviewer = user.actor === "interviewer";
 
-  const upcomingSessions = data.upcomingSessions
-    .filter((row) => isTodayOrTomorrow(row.scheduledAt, options.now))
-    .filter((row) => row.interviewerIds.includes(user.id));
+  const mySessions = data.upcomingSessions.filter((row) =>
+    row.interviewerIds.includes(user.id),
+  );
+  const upcomingSessions = mySessions.filter((row) =>
+    isTodayOrTomorrow(row.scheduledAt, options.now),
+  );
+  const laterSessionsCount = mySessions.length - upcomingSessions.length;
   const feedbackToWrite = data.feedbackToWrite.filter(
     (row) => row.interviewerId === user.id,
   );
@@ -1170,6 +1176,7 @@ export async function getActionCenterForUser(
 
     return {
       actor: user.actor,
+      laterSessionsCount,
       data: {
         triage: [],
         readyForDecision: [],
@@ -1184,6 +1191,7 @@ export async function getActionCenterForUser(
 
   return {
     actor: user.actor,
+    laterSessionsCount,
     data: {
       triage: data.triage.filter(isMine),
       readyForDecision: data.readyForDecision.filter(isMine),

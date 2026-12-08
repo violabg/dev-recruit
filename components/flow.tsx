@@ -171,6 +171,7 @@ export function StationStop({
   count,
   tone,
   clearText,
+  hint,
   children,
 }: {
   id?: string;
@@ -179,6 +180,8 @@ export function StationStop({
   tone: StopTone;
   /** Shown instead of the count when the stop is clear */
   clearText?: string;
+  /** Optional clarifying line under the heading */
+  hint?: ReactNode;
   children?: ReactNode;
 }) {
   const headingId = id ? `${id}-title` : undefined;
@@ -203,7 +206,10 @@ export function StationStop({
           "flex flex-wrap items-baseline gap-x-2.5 font-display leading-7",
           tone === "clear"
             ? "font-semibold text-muted-foreground text-base"
-            : "mb-2 font-bold text-heading text-lg tracking-[-0.01em]",
+            : cn(
+                "font-bold text-heading text-lg tracking-[-0.01em]",
+                !hint && "mb-2",
+              ),
         )}
       >
         {title}
@@ -223,6 +229,16 @@ export function StationStop({
           </span>
         )}
       </h2>
+      {hint && (
+        <p
+          className={cn(
+            "text-muted-foreground text-sm",
+            tone !== "clear" && "mb-2",
+          )}
+        >
+          {hint}
+        </p>
+      )}
       {tone !== "clear" && children}
     </li>
   );

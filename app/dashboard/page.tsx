@@ -5,7 +5,7 @@ import PageHeader from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getActionCenterForUser } from "@/lib/data/applications";
-import { Plus } from "lucide-react";
+import { CalendarDays, Plus } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -33,7 +33,7 @@ async function DashboardQueues() {
   if (!user) return null;
   if (user.actor === "admin") redirect(routes.admin.home());
 
-  const { data, actor } = await getActionCenterForUser(
+  const { data, actor, laterSessionsCount } = await getActionCenterForUser(
     { id: user.id, actor: user.actor },
     { now: new Date() },
   );
@@ -42,7 +42,7 @@ async function DashboardQueues() {
     <div className="flex flex-col">
       <PageHeader
         title="Le mie azioni"
-        description="Il lavoro che aspetta te, nell'ordine della selezione."
+        description="Il lavoro che aspetta te, nell'ordine della selezione. Qui vedi solo le sessioni di oggi e domani: clicca su Agenda per vedere tutte le altre sessioni pianificate."
         actionBtns={
           actor !== "interviewer" ? (
             <Link
@@ -52,13 +52,25 @@ async function DashboardQueues() {
               <Plus className="mr-1 size-4" />
               Nuova posizione
             </Link>
-          ) : null
+          ) : (
+            <Link
+              href={routes.agenda()}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <CalendarDays className="mr-1 size-4" />
+              Agenda
+            </Link>
+          )
         }
       >
         <ActionSummary data={data} actor={actor} />
       </PageHeader>
 
-      <ActionCenter data={data} actor={actor} />
+      <ActionCenter
+        data={data}
+        actor={actor}
+        laterSessionsCount={laterSessionsCount}
+      />
     </div>
   );
 }
