@@ -17,7 +17,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ResponsibleLabel, turnLabel } from "@/components/people/person-label";
 import { applicationTurn } from "@/lib/utils/application-turn";
-import { getViewerId } from "@/lib/auth-server";
+import { getCurrentUser } from "@/lib/auth-server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -45,10 +45,34 @@ export async function ApplicationHeader({ params }: Props) {
   const candidateName = fullName(detail.candidate);
   // The viewer is a request value: "tu" when the viewer is the responsible
   await connection();
-  const [openPositions, appliedPositionIds, viewerId] = await Promise.all([
+  const user = await getCurrentUser();
+  const viewerId = user?.id ?? "";
+
+  // Independence view rule: an interviewer never sees stage, turn or candidate profile/decisions
+  if (user?.actor === "interviewer") {
+    return (
+      <PageHeader
+        title={candidateName}
+        breadcrumbs={applicationTrail({
+          id,
+          candidateName,
+          position: detail.position,
+        })}
+        info={
+          <Link
+            href={routes.position(detail.position.id, "percorso")}
+            className="text-primary-ink hover:underline"
+          >
+            {detail.position.title}
+          </Link>
+        }
+      />
+    );
+  }
+
+  const [openPositions, appliedPositionIds] = await Promise.all([
     getOpenPositionsForSelect(),
     getCandidateApplicationPositionIds(detail.candidate.id),
-    getViewerId(),
   ]);
 
   const turn = applicationTurn(detail);

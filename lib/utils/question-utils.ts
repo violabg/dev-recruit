@@ -91,3 +91,40 @@ export function prepareQuestionForUpdate(question: FlexibleQuestion) {
     // isFavorite is not updated here - it's managed separately
   };
 }
+
+export type ResolvedMultipleChoiceAnswer = {
+  index: number;
+  optionText: string;
+  isCorrect: boolean | null;
+};
+
+/**
+ * Resolves a candidate's stored multiple-choice answer (option index as string
+ * or number) to the selected option text and whether it matches correctAnswer.
+ * Returns null when the answer is absent or not a valid option index.
+ */
+export function resolveMultipleChoiceAnswer(
+  question: { options?: string[]; correctAnswer?: number | null },
+  rawAnswer: unknown,
+): ResolvedMultipleChoiceAnswer | null {
+  const options = question.options;
+  if (!options || options.length === 0) return null;
+
+  let index: number;
+  if (typeof rawAnswer === "number" && Number.isInteger(rawAnswer)) {
+    index = rawAnswer;
+  } else if (typeof rawAnswer === "string" && /^\d+$/.test(rawAnswer.trim())) {
+    index = Number.parseInt(rawAnswer.trim(), 10);
+  } else {
+    return null;
+  }
+
+  if (index < 0 || index >= options.length) return null;
+
+  const isCorrect =
+    typeof question.correctAnswer === "number"
+      ? index === question.correctAnswer
+      : null;
+
+  return { index, optionText: options[index], isCorrect };
+}

@@ -3,24 +3,23 @@ import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/applic
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { buttonVariants } from "@/components/ui/button";
 import { getApplicationDetail } from "@/lib/data/applications";
+import { canRecordFinalDecision } from "@/lib/utils/application-story";
 import Link from "next/link";
 
 type Props = {
   params: Promise<{ id: string }>;
+  /** The responsible, or null when the viewer is the responsible */
+  ownerName: string | null;
 };
 
 /** Decisione stop body: the outcomes of the phases and the final decision. */
-export async function DecisionStopBody({ params }: Props) {
+export async function DecisionStopBody({ params, ownerName }: Props) {
   const { id } = await params;
   const detail = await getApplicationDetail(id);
 
   if (!detail) return null;
 
-  const lastPhase = detail.phases[detail.phases.length - 1];
-  const canDecide =
-    detail.decision === null &&
-    detail.futurePhases.length === 0 &&
-    lastPhase?.status === "advanced";
+  const canDecide = canRecordFinalDecision(detail);
 
   return (
     <div className="flex flex-col gap-3">
@@ -61,6 +60,11 @@ export async function DecisionStopBody({ params }: Props) {
             </span>
           )}
         </div>
+      ) : canDecide && ownerName ? (
+        <p className="text-muted-foreground text-sm">
+          La decisione finale la registra {ownerName}, responsabile della
+          posizione.
+        </p>
       ) : canDecide ? (
         <Link
           href={routes.applicationDecision(id)}

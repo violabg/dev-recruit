@@ -27,10 +27,14 @@ export function PosizioneSection() {
         c&apos;è il <strong>percorso</strong> della posizione, con un segno per
         ogni fase e il numero di candidature che ci sono; sotto, tre tab:{" "}
         <strong>Candidati</strong>, <strong>Percorso</strong> e{" "}
-        <strong>Dettagli</strong>. Una posizione nuova si apre sul tab Percorso.
+        <strong>Dettagli</strong>. Una posizione nuova si apre sul tab Percorso;
+        l&apos;intervistatore vede solo <strong>Percorso</strong> e{" "}
+        <strong>Dettagli</strong>, senza la board dei candidati né i conteggi,
+        per restare indipendente dagli esiti delle altre fasi.
         L&apos;intestazione mostra anche il <strong>Responsabile</strong>
-        (&quot;tu&quot; se sei tu); l&apos;elenco delle posizioni ha la colonna
-        Responsabile e il filtro <strong>Le mie</strong>.
+        (&quot;tu&quot; se sei tu); nell&apos;elenco delle posizioni il
+        responsabile ha la colonna Responsabile e il filtro{" "}
+        <strong>Le mie</strong>.
       </GuideText>
 
       <GuideDiagram chart={flow} title="Come si prepara una posizione" />

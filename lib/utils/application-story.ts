@@ -1,5 +1,5 @@
 import { formatDayMonth } from "@/lib/utils/dates";
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import { phaseProgressLabel } from "@/lib/presentation/application-phase";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import type { ApplicationDetail } from "@/lib/data/applications";
@@ -46,15 +46,33 @@ function triageStop(detail: ApplicationDetail): StoryStop {
   };
 }
 
+/**
+ * Whether an application is ready for the final decision: no decision yet,
+ * still in phases, no unreached phases left, and the last phase is advanced.
+ * Shared by getFinalDecisionPage, DecisionStopBody and buildApplicationStory.
+ */
+export function canRecordFinalDecision(
+  detail: Pick<ApplicationDetail, "decision" | "stage" | "futurePhases" | "phases">,
+): boolean {
+  const lastPhase = detail.phases[detail.phases.length - 1];
+  return (
+    detail.decision === null &&
+    detail.stage === "in_phases" &&
+    detail.futurePhases.length === 0 &&
+    lastPhase?.status === "advanced"
+  );
+}
+
 function phaseStop(
   phase: ApplicationDetail["phases"][number],
   now: Date,
 ): StoryStop {
   const done = phase.status === "advanced" || phase.status === "stopped";
-  const label = APPLICATION_PHASE_STATUS_PRESENTATION[phase.status].label;
   const nextSession = phase.sessions.find(
     (session) => session.status === "scheduled" || session.status === "in_progress",
   );
+  const awaitingFeedback = phase.status === "session_planned" && !nextSession;
+  const label = phaseProgressLabel(phase.status, awaitingFeedback);
 
   let summary = label;
   if (phase.status === "stopped" && phase.reason) {
@@ -96,7 +114,7 @@ function futurePhaseStop(
 
 function decisionStop(
   detail: ApplicationDetail,
-  lastAdvanced: boolean,
+  canDecide: boolean,
 ): StoryStop {
   if (detail.decision) {
     return {
@@ -112,7 +130,7 @@ function decisionStop(
     };
   }
 
-  if (lastAdvanced && detail.stage === "in_phases") {
+  if (canDecide) {
     return {
       key: "decision",
       kind: "decision",
@@ -140,15 +158,11 @@ export function buildApplicationStory(
   detail: ApplicationDetail,
   now: Date,
 ): StoryStop[] {
-  const lastPhase = detail.phases[detail.phases.length - 1];
-  const lastAdvanced =
-    detail.futurePhases.length === 0 && lastPhase?.status === "advanced";
-
   return [
     triageStop(detail),
     ...detail.phases.map((phase) => phaseStop(phase, now)),
     ...detail.futurePhases.map(futurePhaseStop),
-    decisionStop(detail, lastAdvanced),
+    decisionStop(detail, canRecordFinalDecision(detail)),
   ];
 }
 

@@ -40,3 +40,21 @@ export const PHASE_OUTCOME_LABEL: Record<PhaseOutcome, string> = {
   advance: "Avanti",
   stop: "Stop",
 };
+
+/** Label when a session ended but at least one interviewer has not sent feedback yet. */
+export const AWAITING_FEEDBACK_LABEL = "In attesa dei riscontri";
+
+/**
+ * Display label of an application phase status. Distinguishes a completed
+ * session still waiting for missing feedbacks from a scheduled/in-progress one
+ * without adding another database enum value.
+ */
+export function phaseProgressLabel(
+  status: ApplicationPhaseStatus,
+  awaitingFeedback = false,
+): string {
+  if (status === "session_planned" && awaitingFeedback) {
+    return AWAITING_FEEDBACK_LABEL;
+  }
+  return APPLICATION_PHASE_STATUS_PRESENTATION[status].label;
+}

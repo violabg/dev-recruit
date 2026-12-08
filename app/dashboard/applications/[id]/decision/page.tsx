@@ -4,12 +4,17 @@ import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/applic
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { FinalDecisionForm } from "@/components/applications/final-decision-form";
 import PageHeader from "@/components/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCurrentUser } from "@/lib/auth-server";
 import { getFinalDecisionPage } from "@/lib/data/applications";
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getActiveReasons } from "@/lib/data/reasons";
+import { routes } from "@/lib/routes";
 import { applicationTrail } from "@/components/breadcrumbs";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { DecisionPageSkeleton } from "./fallbacks";
 
@@ -34,15 +39,50 @@ export default function DecisionPage({ params }: { params: DecisionParams }) {
 
 async function DecisionContent({ params }: { params: DecisionParams }) {
   const { id } = await params;
-  const [detail, reasons, fieldOptions] = await Promise.all([
+  await connection();
+  const [detail, reasons, fieldOptions, user] = await Promise.all([
     getFinalDecisionPage(id),
     getActiveReasons(),
     getPositionFieldOptions(),
+    getCurrentUser(),
   ]);
 
   if (!detail) notFound();
 
   const candidateName = fullName(detail.candidate);
+
+  // Independence view rule: an interviewer never sees phase outcomes or the final decision
+  if (user?.actor === "interviewer") {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          title="Decisione"
+          description={`${candidateName} · ${detail.position.title}`}
+          breadcrumbs={[
+            { label: "Posizioni", href: routes.positions() },
+            {
+              label: detail.position.title,
+              href: routes.position(detail.position.id, "percorso"),
+            },
+            { label: "Decisione" },
+          ]}
+        />
+        <p className="text-muted-foreground text-sm">
+          La decisione finale è visibile solo al responsabile della posizione.
+        </p>
+        <div>
+          <Link
+            href={routes.home()}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Le mie azioni
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const isOwner = user?.id === detail.position.ownerId;
 
   return (
     <div className="flex flex-col gap-6">
@@ -113,6 +153,11 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
             )}
           </CardContent>
         </Card>
+      ) : detail.canDecide && !isOwner ? (
+        <p className="text-muted-foreground text-sm">
+          La decisione finale la registra {detail.position.ownerName},
+          responsabile della posizione.
+        </p>
       ) : detail.canDecide ? (
         <Card>
           <CardHeader>

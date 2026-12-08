@@ -2,6 +2,7 @@
 
 import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
+import { CompleteSessionButton } from "@/components/sessions/complete-session-button";
 import { DictationButton } from "@/components/sessions/dictation-button";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import {
@@ -22,6 +23,7 @@ import {
 import { openSessionExerciseAction, startSessionAction } from "@/lib/actions/sessions";
 import { saveSessionFeedbackDraftAction } from "@/lib/actions/session-feedback";
 import type { SessionLiveView } from "@/lib/data/sessions";
+import { resolveMultipleChoiceAnswer } from "@/lib/utils/question-utils";
 import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
 import { Copy, Loader2, Play } from "lucide-react";
 import Link from "next/link";
@@ -297,20 +299,22 @@ export function SessionLiveMode({
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-display font-semibold text-heading">Note libere</h2>
-        <textarea
-          className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
-          value={notes}
-          disabled={!editable}
-          onChange={(event) => persist(items, event.target.value)}
-        />
-        {editable && (
-          <DictationButton
-            onText={(text) => persist(items, `${notes}${notes ? " " : ""}${text}`)}
+      {(isInterviewer || notes.trim().length > 0) && (
+        <section className="flex flex-col gap-2">
+          <h2 className="font-display font-semibold text-heading">Note libere</h2>
+          <textarea
+            className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
+            value={notes}
+            disabled={!editable}
+            onChange={(event) => persist(items, event.target.value)}
           />
-        )}
-      </section>
+          {editable && (
+            <DictationButton
+              onText={(text) => persist(items, `${notes}${notes ? " " : ""}${text}`)}
+            />
+          )}
+        </section>
+      )}
 
       {session.myFeedback?.status === "submitted" && (
         <p className="text-sm text-success">Riscontri inviati.</p>
@@ -338,21 +342,24 @@ export function SessionLiveMode({
                 question.dbId
               ];
               const isMultiple = question.type === "multiple_choice";
-              const correct =
-                isMultiple && typeof answer === "number"
-                  ? answer === question.correctAnswer
-                  : null;
+              const resolved = isMultiple
+                ? resolveMultipleChoiceAnswer(question, answer)
+                : null;
+              const correct = resolved?.isCorrect ?? null;
+              const answerText =
+                answer == null
+                  ? "—"
+                  : resolved
+                    ? resolved.optionText
+                    : typeof answer === "object" && answer && "code" in answer
+                      ? String((answer as { code: unknown }).code)
+                      : String(answer);
 
               return (
                 <li key={question.dbId} className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
                   <span className="font-medium">{question.question}</span>
                   <span className="text-muted-foreground">
-                    Risposta:{" "}
-                    {answer == null
-                      ? "—"
-                      : typeof answer === "object" && answer && "code" in answer
-                        ? String((answer as { code: unknown }).code)
-                        : String(answer)}
+                    Risposta: {answerText}
                   </span>
                   {correct !== null && (
                     <span className={correct ? "text-success" : "text-destructive"}>
@@ -428,12 +435,28 @@ export function SessionLiveMode({
         </p>
       )}
 
-      <Link
-        href={routes.sessionFeedback(session.id)}
-        className={buttonVariants({ variant: "outline" })}
-      >
-        Vai ai riscontri
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        {session.status === "in_progress" && (
+          <CompleteSessionButton
+            sessionId={session.id}
+            variant={isInterviewer ? "default" : "outline"}
+            onSuccess={() => router.push(routes.sessionFeedback(session.id))}
+          />
+        )}
+        <Link
+          href={routes.sessionFeedback(session.id)}
+          className={buttonVariants({
+            variant:
+              session.status === "completed" &&
+              isInterviewer &&
+              session.myFeedback?.status !== "submitted"
+                ? "default"
+                : "outline",
+          })}
+        >
+          Vai ai riscontri
+        </Link>
+      </div>
     </div>
   );
 }

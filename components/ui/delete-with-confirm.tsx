@@ -123,7 +123,7 @@ export function DeleteWithConfirm({
               </>
             ) : (
               <>
-                <Trash2 className="mr-1 size-4" />
+                {destructive && <Trash2 className="mr-1 size-4" />}
                 {label}
               </>
             )}

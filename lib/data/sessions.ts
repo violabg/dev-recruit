@@ -125,6 +125,7 @@ export async function getSchedulingData(
 
 export type SessionPreparationView = {
   id: string;
+  applicationId: string;
   status: SessionStatus;
   scheduledAt: Date;
   durationMinutes: number;
@@ -184,6 +185,7 @@ async function readSessionPreparation(
       },
       applicationPhase: {
         select: {
+          applicationId: true,
           positionPhase: {
             select: {
               id: true,
@@ -241,6 +243,7 @@ async function readSessionPreparation(
 
   return {
     id: session.id,
+    applicationId: session.applicationPhase.applicationId,
     status: session.status,
     scheduledAt: session.scheduledAt,
     durationMinutes: session.durationMinutes,
@@ -307,6 +310,7 @@ export type SessionLiveView = SessionPreparationView & {
   myFeedback: {
     id: string;
     status: SessionFeedbackStatus;
+    submittedAt: Date | null;
     notes: string | null;
     exerciseOutcome: ExerciseOutcome | null;
     practicalInfo: PracticalInfo | null;
@@ -334,10 +338,12 @@ export type SessionLiveView = SessionPreparationView & {
     } | null;
   } | null;
   otherFeedbacks: {
+    interviewerId: string;
     interviewerName: string;
     submittedAt: Date;
     notes: string | null;
     exerciseOutcome: ExerciseOutcome | null;
+    practicalInfo: PracticalInfo | null;
     items: { text: string; checked: boolean; note: string | null }[];
   }[];
 };
@@ -358,6 +364,7 @@ export async function getSessionLive(
       select: {
         id: true,
         status: true,
+        submittedAt: true,
         notes: true,
         exerciseOutcome: true,
         practicalInfo: true,
@@ -405,6 +412,7 @@ export async function getSessionLive(
     ? {
         id: myFeedbackRow.id,
         status: myFeedbackRow.status,
+        submittedAt: myFeedbackRow.submittedAt ?? null,
         notes: myFeedbackRow.notes,
         exerciseOutcome: myFeedbackRow.exerciseOutcome,
         practicalInfo: parsePracticalInfo(myFeedbackRow.practicalInfo),
@@ -426,8 +434,10 @@ export async function getSessionLive(
           },
           orderBy: { submittedAt: "asc" },
           select: {
+            interviewerId: true,
             notes: true,
             exerciseOutcome: true,
+            practicalInfo: true,
             submittedAt: true,
             interviewer: { select: { name: true } },
             items: {
@@ -468,10 +478,12 @@ export async function getSessionLive(
         ? []
         : [
             {
+              interviewerId: feedback.interviewerId,
               interviewerName: feedback.interviewer.name,
               submittedAt: feedback.submittedAt,
               notes: feedback.notes,
               exerciseOutcome: feedback.exerciseOutcome,
+              practicalInfo: parsePracticalInfo(feedback.practicalInfo ?? null),
               items: feedback.items,
             },
           ],
@@ -485,6 +497,67 @@ export async function getSessionFeedbackPage(
   userId: string,
 ): Promise<SessionLiveView | null> {
   return getSessionLive(sessionId, userId);
+}
+
+/** Whether the given interviewer already submitted their feedback for a session. Uncached. */
+export async function hasSubmittedFeedback(
+  sessionId: string,
+  userId: string,
+): Promise<boolean> {
+  if (!userId) return false;
+  const row = await prisma.sessionFeedback.findUnique({
+    where: {
+      sessionId_interviewerId: { sessionId, interviewerId: userId },
+    },
+    select: { status: true },
+  });
+  return row?.status === "submitted";
+}
+
+export type InterviewerPhaseSession = {
+  id: string;
+  status: SessionStatus;
+  scheduledAt: Date;
+  candidateName: string;
+};
+
+/**
+ * Sessions of a phase that a given interviewer takes part in. Uncached
+ * (depends on the user) and never returns application stage or phase outcome.
+ */
+export async function getInterviewerSessionsInPhase(
+  positionPhaseId: string,
+  userId: string,
+): Promise<InterviewerPhaseSession[]> {
+  if (!userId) return [];
+  const rows = await prisma.phaseSession.findMany({
+    where: {
+      applicationPhase: { positionPhaseId },
+      interviewers: { some: { userId } },
+    },
+    orderBy: { scheduledAt: "desc" },
+    select: {
+      id: true,
+      status: true,
+      scheduledAt: true,
+      applicationPhase: {
+        select: {
+          application: {
+            select: {
+              candidate: { select: { firstName: true, lastName: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    status: row.status,
+    scheduledAt: row.scheduledAt,
+    candidateName: fullName(row.applicationPhase.application.candidate),
+  }));
 }
 
 export type AgendaSession = {
@@ -737,6 +810,7 @@ const adminFeedbackSelect = {
       id: true,
       applicationPhase: {
         select: {
+          applicationId: true,
           positionPhase: { select: { name: true } },
           application: {
             select: {

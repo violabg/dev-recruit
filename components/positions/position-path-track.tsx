@@ -29,29 +29,37 @@ export function PositionPathTrack({
   positionId,
   phases,
   counts,
+  showCounts = true,
 }: {
   positionId: string;
   phases: PositionPhaseRow[];
   /** Candidates per board column key (`triage`, `phase:<id>`, `closed`) */
   counts: Record<string, number>;
+  /** False for interviewers (independence view rule: no Triage/Chiuse or counts) */
+  showCounts?: boolean;
 }) {
   const board = routes.position(positionId, "candidati");
-  const stations: PathStation[] = [
-    { key: "triage", label: "Triage", count: counts.triage ?? 0, href: board },
-    ...phases.map((phase) => ({
-      key: `phase:${phase.id}`,
-      label: phase.name,
-      count: counts[`phase:${phase.id}`] ?? 0,
-      href: routes.positionPhase(positionId, phase.id),
-      prepared: phase.isPrepared,
-    })),
-    {
-      key: "closed",
-      label: BOARD_CLOSED_LABEL,
-      count: counts.closed ?? 0,
-      href: board,
-    },
-  ];
+  const phaseStations: PathStation[] = phases.map((phase) => ({
+    key: `phase:${phase.id}`,
+    label: phase.name,
+    count: counts[`phase:${phase.id}`] ?? 0,
+    href: routes.positionPhase(positionId, phase.id),
+    prepared: phase.isPrepared,
+  }));
+  const stations: PathStation[] = showCounts
+    ? [
+        { key: "triage", label: "Triage", count: counts.triage ?? 0, href: board },
+        ...phaseStations,
+        {
+          key: "closed",
+          label: BOARD_CLOSED_LABEL,
+          count: counts.closed ?? 0,
+          href: board,
+        },
+      ]
+    : phaseStations;
+
+  if (stations.length === 0) return null;
 
   return (
     <ol
@@ -95,7 +103,7 @@ export function PositionPathTrack({
                 {station.label}
               </span>
               <span className="flex flex-col text-muted-foreground text-xs leading-tight">
-                <span>{candidates(station.count)}</span>
+                {showCounts && <span>{candidates(station.count)}</span>}
                 {isPhase && (
                   <span className={cn(unprepared && "font-medium text-warning")}>
                     {unprepared ? UNPREPARED_PHASE_LABEL : "pronta"}

@@ -12,9 +12,11 @@ export type PositionTab = "candidati" | "percorso" | "dettagli";
  */
 export function PositionTabs({
   tab,
+  showCandidates = true,
   children,
 }: {
   tab: PositionTab;
+  showCandidates?: boolean;
   children: ReactNode;
 }) {
   const { setParams } = useUrlParams();
@@ -35,7 +37,9 @@ export function PositionTabs({
       }}
     >
       <TabsList variant="line">
-        <TabsTrigger value="candidati">Candidati</TabsTrigger>
+        {showCandidates && (
+          <TabsTrigger value="candidati">Candidati</TabsTrigger>
+        )}
         <TabsTrigger value="percorso">Percorso</TabsTrigger>
         <TabsTrigger value="dettagli">Dettagli</TabsTrigger>
       </TabsList>

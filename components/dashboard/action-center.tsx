@@ -49,7 +49,7 @@ export function ActionSummary({
   actor: ActorType;
 }) {
   const counts = queueCounts(data);
-  const items: QueueSummaryItem[] = queuesForActor(actor).map((key) => ({
+  const items: QueueSummaryItem[] = queuesForActor(actor, data).map((key) => ({
     key,
     label: QUEUE_TITLES[key],
     count: counts[key],
@@ -73,7 +73,7 @@ export function ActionCenter({
   actor: ActorType;
 }) {
   const counts = queueCounts(data);
-  const keys = queuesForActor(actor);
+  const keys = queuesForActor(actor, data);
   const tone = (key: QueueKey) => (counts[key] === 0 ? "clear" : "active");
   // The page's single primary: the first row of the first non-empty queue
   const firstKey = keys.find((key) => counts[key] > 0);

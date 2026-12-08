@@ -25,11 +25,12 @@ import {
 import { personName } from "@/components/people/person-label";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
-import { getViewerId } from "@/lib/auth-server";
+import { getCurrentUser } from "@/lib/auth-server";
 import { getPositions } from "@/lib/data/positions";
 import { POSITION_STATUS_VALUES, type PositionStatus } from "@/lib/schemas";
 import { Briefcase, Plus } from "lucide-react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { PositionsSkeleton, SearchPositionsSkeleton } from "./fallbacks";
 import { PositionsTableClient } from "./positions-table-client";
@@ -62,20 +63,16 @@ export default async function PositionsPage({
         title="Posizioni"
         description="Gestisci le posizioni"
         actionBtns={
-          <Link
-            href={routes.newPosition()}
-            className={buttonVariants({ variant: "default", size: "sm" })}
-          >
-            <Plus className="mr-1 size-4" />
-            Nuova Posizione
-          </Link>
+          <Suspense fallback={null}>
+            <NewPositionButton />
+          </Suspense>
         }
       />
       <div className="flex items-center gap-4">
         <Suspense fallback={<SearchPositionsSkeleton />}>
           <UrlSearchBar param="q" placeholder="Cerca posizioni..." />
           <PositionStatusFilter />
-          <PositionOwnerFilter />
+          <OwnerFilterSlot />
         </Suspense>
       </div>
       <Suspense fallback={<PositionsSkeleton />}>
@@ -83,6 +80,30 @@ export default async function PositionsPage({
       </Suspense>
     </div>
   );
+}
+
+async function NewPositionButton() {
+  await connection();
+  const user = await getCurrentUser();
+  if (user?.actor === "interviewer") return null;
+
+  return (
+    <Link
+      href={routes.newPosition()}
+      className={buttonVariants({ variant: "default", size: "sm" })}
+    >
+      <Plus className="mr-1 size-4" />
+      Nuova Posizione
+    </Link>
+  );
+}
+
+async function OwnerFilterSlot() {
+  await connection();
+  const user = await getCurrentUser();
+  if (user?.actor === "interviewer") return null;
+
+  return <PositionOwnerFilter />;
 }
 
 const PositionsTable = async ({
@@ -94,8 +115,10 @@ const PositionsTable = async ({
   const query = params.q?.trim();
   const status = normalizeStatus(params.status);
   const page = parsePageParam(params.page);
-  const viewerId = await getViewerId();
-  const mine = params.owner === "mine" && viewerId !== "";
+  const user = await getCurrentUser();
+  const viewerId = user?.id ?? "";
+  const isInterviewer = user?.actor === "interviewer";
+  const mine = !isInterviewer && params.owner === "mine" && viewerId !== "";
 
   const {
     positions,
@@ -126,11 +149,14 @@ const PositionsTable = async ({
                   <TableHead>Livello</TableHead>
                   <TableHead>Competenze</TableHead>
                   <TableHead>Data Creazione</TableHead>
-                  <TableHead className="text-right">Azioni</TableHead>
+                  {!isInterviewer && (
+                    <TableHead className="text-right">Azioni</TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 <PositionsTableClient
+                  showActions={!isInterviewer}
                   positions={positions.map((p) => ({
                     ...p,
                     ownerName: personName(p.owner, viewerId),
@@ -161,15 +187,19 @@ const PositionsTable = async ({
             <EmptyTitle>
               {query || mine
                 ? "Nessuna posizione trovata"
-                : "Nessuna posizione creata"}
+                : isInterviewer
+                  ? "Nessuna posizione disponibile"
+                  : "Nessuna posizione creata"}
             </EmptyTitle>
             <EmptyDescription>
               {query || mine
                 ? "Prova a modificare i criteri di ricerca."
-                : "Non hai ancora creato posizioni. Crea la tua prima posizione per iniziare."}
+                : isInterviewer
+                  ? "Al momento non ci sono posizioni in questo stato."
+                  : "Non hai ancora creato posizioni. Crea la tua prima posizione per iniziare."}
             </EmptyDescription>
           </EmptyHeader>
-          {!query && (
+          {!query && !isInterviewer && (
             <EmptyContent>
               <Link
                 href={routes.newPosition()}

@@ -21,12 +21,12 @@ export function MappaSection() {
             [
               <strong key="1">Le mie azioni</strong>,
               "La homepage operativa: cosa aspetta te",
-              "Il responsabile trova CV da valutare, fasi pronte per avanti o stop, candidati senza sessione, fasi da preparare, decisioni finali. L'intervistatore trova fasi da preparare (quelle di cui è intervistatore predefinito e quelle delle sue sessioni pianificate o in corso), sessioni in arrivo, riscontri da scrivere",
+              "Il responsabile trova CV da valutare, fasi pronte per avanti o stop, candidati senza sessione, fasi da preparare, decisioni finali (e sessioni in arrivo o riscontri da scrivere quando partecipa a una sessione). L'intervistatore trova fasi da preparare (quelle di cui è intervistatore predefinito e quelle delle sue sessioni pianificate o in corso), sessioni in arrivo, riscontri da scrivere",
             ],
             [
               <strong key="2">Posizioni</strong>,
               "Preparare l'offerta e seguirla",
-              "Il percorso delle fasi in alto, poi i tab Candidati · Percorso · Dettagli",
+              "Il percorso delle fasi in alto, poi i tab Candidati · Percorso · Dettagli (l'intervistatore apre direttamente Percorso e Dettagli)",
             ],
             [
               <strong key="3">Candidati</strong>,

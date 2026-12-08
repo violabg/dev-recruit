@@ -1,6 +1,8 @@
 import {
   APPLICATION_PHASE_STATUS_PRESENTATION,
+  AWAITING_FEEDBACK_LABEL,
   PHASE_OUTCOME_LABEL,
+  phaseProgressLabel,
 } from "@/lib/presentation/application-phase";
 
 describe("APPLICATION_PHASE_STATUS_PRESENTATION", () => {
@@ -29,5 +31,17 @@ describe("APPLICATION_PHASE_STATUS_PRESENTATION", () => {
 describe("PHASE_OUTCOME_LABEL", () => {
   it("labels the two outcomes", () => {
     expect(PHASE_OUTCOME_LABEL).toEqual({ advance: "Avanti", stop: "Stop" });
+  });
+});
+
+describe("phaseProgressLabel", () => {
+  it("distinguishes a completed session awaiting feedback from a planned session", () => {
+    expect(phaseProgressLabel("session_planned", true)).toBe(
+      AWAITING_FEEDBACK_LABEL,
+    );
+    expect(phaseProgressLabel("session_planned", false)).toBe(
+      "Sessione pianificata",
+    );
+    expect(phaseProgressLabel("awaiting_decision", true)).toBe("In attesa");
   });
 });

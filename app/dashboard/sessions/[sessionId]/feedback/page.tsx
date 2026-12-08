@@ -1,11 +1,17 @@
 import { formatLongDateTime } from "@/lib/utils/dates";
+import { peopleNames, personName } from "@/components/people/person-label";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import { SessionFeedbackForm } from "@/components/sessions/session-feedback-form";
 import { SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
 import { SessionPageHeader } from "@/components/sessions/session-page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getSessionFeedbackPage } from "@/lib/data/sessions";
+import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
+import { routes } from "@/lib/routes";
+import { missingFeedback } from "@/lib/utils/next-turn";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -32,6 +38,26 @@ async function SessionFeedbackContent({ params }: Props) {
   if (!session) notFound();
 
   const my = session.myFeedback;
+  const viewerId = user?.id ?? "";
+  const isInterviewerActor = user?.actor === "interviewer";
+  const myName =
+    session.interviewers.find((person) => person.userId === viewerId)?.name ??
+    "Tu";
+
+  const missingColleagues =
+    my?.status === "submitted"
+      ? missingFeedback({
+          status: session.status,
+          interviewers: session.interviewers.map((person) => ({
+            id: person.userId,
+            name: person.name,
+          })),
+          submittedIds: [
+            viewerId,
+            ...session.otherFeedbacks.map((feedback) => feedback.interviewerId),
+          ],
+        })
+      : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,32 +65,80 @@ async function SessionFeedbackContent({ params }: Props) {
 
       <LegalReminder />
 
-      {!my ? (
-        <p className="text-sm text-muted-foreground">
-          La sessione non è ancora iniziata.
-        </p>
+      {!session.isInterviewer ? (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-muted-foreground">
+            Non partecipi a questa sessione.
+          </p>
+          {!isInterviewerActor && (
+            <Link
+              href={routes.application(session.applicationId)}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Vai alla candidatura
+            </Link>
+          )}
+        </div>
+      ) : !my ? (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-muted-foreground">
+            {session.status === "scheduled"
+              ? "La sessione non è ancora iniziata."
+              : `Sessione ${SESSION_STATUS_PRESENTATION[session.status].label.toLowerCase()}: nessun riscontro da scrivere.`}
+          </p>
+          {session.status === "scheduled" && (
+            <Link
+              href={routes.session(session.id)}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Vai a Prima della call
+            </Link>
+          )}
+        </div>
       ) : my.status === "submitted" ? (
         <>
           <Card>
             <CardHeader>
               <CardTitle>Il tuo riscontro</CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col gap-2 text-sm">
-              {my.exerciseOutcome && <span>Esito dell&apos;esercizio: {my.exerciseOutcome}</span>}
-              <ul className="flex flex-col gap-1">
-                {my.items
-                  .filter((item) => item.checked || item.note)
-                  .map((item) => (
-                    <li key={item.id}>
-                      {item.checked ? "✓ " : "• "}
-                      {item.text}
-                      {item.note ? ` — ${item.note}` : ""}
-                    </li>
-                  ))}
-              </ul>
-              {my.notes && <p className="whitespace-pre-wrap">{my.notes}</p>}
+            <CardContent>
+              <SubmittedFeedbacks
+                engagementType={session.position.engagementType}
+                feedbacks={[
+                  {
+                    id: my.id,
+                    interviewerName: myName,
+                    submittedAt: my.submittedAt ?? session.scheduledAt,
+                    notes: my.notes,
+                    exerciseOutcome: my.exerciseOutcome,
+                    practicalInfo: my.practicalInfo,
+                    items: my.items.map((item) => ({
+                      text: item.text,
+                      kind: item.kind,
+                      checked: item.checked,
+                      note: item.note,
+                    })),
+                  },
+                ]}
+              />
             </CardContent>
           </Card>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
+            <span className="text-muted-foreground">
+              {missingColleagues.length > 0
+                ? `In attesa dei riscontri di ${peopleNames(missingColleagues, viewerId)}.`
+                : `Tutti i riscontri sono inviati: ora tocca a ${personName(session.position.owner, viewerId)} decidere Avanti o Stop.`}
+            </span>
+            {!isInterviewerActor && (
+              <Link
+                href={routes.application(session.applicationId)}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Vai alla candidatura
+              </Link>
+            )}
+          </div>
 
           {session.otherFeedbacks.length > 0 && (
             <Card>
@@ -73,13 +147,14 @@ async function SessionFeedbackContent({ params }: Props) {
               </CardHeader>
               <CardContent>
                 <SubmittedFeedbacks
+                  engagementType={session.position.engagementType}
                   feedbacks={session.otherFeedbacks.map((feedback, index) => ({
                     id: `other-${index}`,
                     interviewerName: feedback.interviewerName,
                     submittedAt: feedback.submittedAt,
                     notes: feedback.notes,
                     exerciseOutcome: feedback.exerciseOutcome,
-                    practicalInfo: null,
+                    practicalInfo: feedback.practicalInfo,
                     items: feedback.items.map((item) => ({
                       ...item,
                       kind: "checklist",
@@ -90,21 +165,19 @@ async function SessionFeedbackContent({ params }: Props) {
             </Card>
           )}
         </>
-      ) : session.isInterviewer ? (
+      ) : (
         <SessionFeedbackForm
           sessionId={session.id}
           sessionStatus={session.status}
           hasExercise={session.exercise !== null}
           engagementType={session.position.engagementType}
+          phaseName={session.phase.name}
+          candidateFirstName={session.candidate.firstName}
           items={my.items}
           notes={my.notes}
           exerciseOutcome={my.exerciseOutcome}
           practicalInfo={my.practicalInfo}
         />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Non partecipi a questa sessione.
-        </p>
       )}
 
       <p className="text-muted-foreground text-xs">

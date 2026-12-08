@@ -4,11 +4,11 @@ import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
 import type { ActionResult } from "@/lib/utils/action-result";
 
+import { CompleteSessionButton } from "@/components/sessions/complete-session-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import {
   cancelSessionAction,
-  completeSessionAction,
   markSessionNoShowAction,
   startSessionAction,
 } from "@/lib/actions/sessions";
@@ -27,12 +27,21 @@ import { toast } from "sonner";
 export function SessionActions({
   session,
   currentUserId,
+  myFeedbackSubmitted = false,
+  showApplicationLink = false,
 }: {
   session: SessionPreparationView;
   currentUserId: string;
+  myFeedbackSubmitted?: boolean;
+  showApplicationLink?: boolean;
 }) {
   const router = useRouter();
   const { run: runAction, isPending } = useAction();
+  const isInterviewer = session.interviewers.some(
+    (interviewer) => interviewer.userId === currentUserId,
+  );
+  const isActive =
+    session.status === "scheduled" || session.status === "in_progress";
 
   const inviteData = {
     sessionId: session.id,
@@ -79,6 +88,7 @@ export function SessionActions({
         <>
           <Button
             type="button"
+            variant={isInterviewer ? "default" : "outline"}
             disabled={isPending}
             onClick={() =>
               run(
@@ -121,45 +131,63 @@ export function SessionActions({
         <>
           <Link
             href={routes.sessionLive(session.id)}
-            className={buttonVariants()}
+            className={buttonVariants({
+              variant: isInterviewer ? "default" : "outline",
+            })}
           >
             <Radio className="size-4" />
             Apri la sessione live
           </Link>
-          <DeleteWithConfirm
-            deleteAction={async () =>
-              completeSessionAction({ sessionId: session.id })
-            }
-            title="Terminare la sessione?"
-            description="I riscontri diventano inviabili e l'esercizio viene chiuso."
-            label="Termina la sessione"
-            variant="outline"
-            successMessage="Sessione conclusa"
+          <CompleteSessionButton
+            sessionId={session.id}
+            onSuccess={() => router.refresh()}
           />
         </>
       )}
 
-      {session.status === "completed" &&
-        session.interviewers.some(
-          (interviewer) => interviewer.userId === currentUserId,
-        ) && (
-          <Link
-            href={routes.sessionFeedback(session.id)}
-            className={buttonVariants()}
-          >
-            <ClipboardCheck className="size-4" />
-            Scrivi i riscontri
-          </Link>
-        )}
+      {session.status === "completed" && isInterviewer && (
+        <Link
+          href={routes.sessionFeedback(session.id)}
+          className={buttonVariants({
+            variant: myFeedbackSubmitted ? "outline" : "default",
+          })}
+        >
+          <ClipboardCheck className="size-4" />
+          {myFeedbackSubmitted ? "Vedi i riscontri" : "Scrivi i riscontri"}
+        </Link>
+      )}
 
-      <Button type="button" variant="outline" size="sm" onClick={downloadIcs}>
-        <CalendarPlus className="size-4" />
-        .ics
-      </Button>
-      <Button type="button" variant="outline" size="sm" onClick={copySummary}>
-        <Copy className="size-4" />
-        Copia riepilogo
-      </Button>
+      {showApplicationLink && (
+        <Link
+          href={routes.application(session.applicationId)}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Vai alla candidatura
+        </Link>
+      )}
+
+      {isActive && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={downloadIcs}
+          >
+            <CalendarPlus className="size-4" />
+            .ics
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={copySummary}
+          >
+            <Copy className="size-4" />
+            Copia riepilogo
+          </Button>
+        </>
+      )}
 
 
     </div>

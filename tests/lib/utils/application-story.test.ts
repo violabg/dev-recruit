@@ -1,6 +1,7 @@
 import type { ApplicationDetail } from "@/lib/data/applications";
 import {
   buildApplicationStory,
+  canRecordFinalDecision,
   resolveOpenStops,
 } from "@/lib/utils/application-story";
 
@@ -200,6 +201,58 @@ describe("buildApplicationStory", () => {
       now,
     );
     expect(stops[1].summary).toBe("In attesa · tutti i riscontri inviati");
+  });
+
+  it("summarises a completed session still waiting for feedback", () => {
+    const stops = buildApplicationStory(
+      {
+        ...baseDetail,
+        phases: [
+          {
+            ...activePhase,
+            status: "session_planned",
+            sessions: [session("sess-1", "completed")],
+          },
+        ],
+      },
+      now,
+    );
+    expect(stops[1].summary).toBe("In attesa dei riscontri");
+  });
+});
+
+describe("canRecordFinalDecision", () => {
+  it("is true only when in_phases, no decision, no future phases and last phase advanced", () => {
+    const ready = {
+      ...baseDetail,
+      stage: "in_phases" as const,
+      decision: null,
+      futurePhases: [],
+      phases: [{ ...activePhase, status: "advanced" as const }],
+    };
+
+    expect(canRecordFinalDecision(ready)).toBe(true);
+    expect(canRecordFinalDecision({ ...ready, stage: "rejected" })).toBe(false);
+    expect(
+      canRecordFinalDecision({
+        ...ready,
+        futurePhases: [
+          {
+            positionPhaseId: "p-2",
+            name: "Finale",
+            type: "final",
+            order: 2,
+            isPrepared: true,
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      canRecordFinalDecision({
+        ...ready,
+        phases: [{ ...activePhase, status: "awaiting_decision" }],
+      }),
+    ).toBe(false);
   });
 });
 

@@ -1,6 +1,9 @@
 import type { Route } from "next";
 import { routes } from "@/lib/routes";
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import {
+  APPLICATION_PHASE_STATUS_PRESENTATION,
+  phaseProgressLabel,
+} from "@/lib/presentation/application-phase";
 import {
   BOARD_CLOSED_LABEL,
   WAITING_FOR_YOU_LABEL,
@@ -10,6 +13,7 @@ import { turnLabel } from "@/components/people/person-label";
 import { Badge } from "@/components/ui/badge";
 import type { ApplicationCard } from "@/lib/data/applications";
 import type { PositionPhaseRow } from "@/lib/data/position-phases";
+import type { PositionStatus } from "@/lib/schemas";
 import { boardColumnOf } from "@/lib/utils/application-stage";
 import Link from "next/link";
 
@@ -32,6 +36,7 @@ export function ApplicationBoard({
   phases,
   waitingIds,
   viewerId,
+  positionStatus = "open",
 }: {
   positionId: string;
   applications: ApplicationCard[];
@@ -39,6 +44,7 @@ export function ApplicationBoard({
   waitingIds: Set<string>;
   /** The viewer, named "te" in the next turn */
   viewerId: string;
+  positionStatus?: PositionStatus;
 }) {
   const columns: Column[] = [
     { key: "triage", title: "Triage" },
@@ -52,12 +58,14 @@ export function ApplicationBoard({
   ];
 
   if (applications.length === 0) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        Nessuna candidatura: aggiungi un candidato o condividi il modulo
-        pubblico.
-      </p>
-    );
+    const emptyText =
+      positionStatus === "draft"
+        ? "La posizione è in bozza: pubblicala per ricevere o aggiungere candidature."
+        : positionStatus === "closed"
+          ? "La posizione è chiusa e non ha candidature."
+          : "Nessuna candidatura: aggiungi un candidato o condividi il modulo pubblico.";
+
+    return <p className="text-muted-foreground text-sm">{emptyText}</p>;
   }
 
   return (
@@ -111,6 +119,15 @@ export function ApplicationBoard({
                       card.currentPhase.status
                     ]
                   : null;
+                const statusLabel = card.finalPending
+                  ? "Decisione finale"
+                  : card.currentPhase
+                    ? phaseProgressLabel(
+                        card.currentPhase.status,
+                        card.turn?.action === "riscontro",
+                      )
+                    : null;
+                const waiting = waitingIds.has(card.applicationId);
 
                 return (
                   <li key={card.applicationId}>
@@ -130,20 +147,22 @@ export function ApplicationBoard({
                         </span>
                       </span>
                       <span className="flex items-center gap-2">
-                        {status && (
+                        {statusLabel && (
                           <span className="text-muted-foreground text-xs">
-                            {status.label}
+                            {statusLabel}
                           </span>
                         )}
-                        {waitingIds.has(card.applicationId) && (
+                        {waiting && (
                           <Badge className="bg-primary/10 text-primary-ink">
                             {WAITING_FOR_YOU_LABEL}
                           </Badge>
                         )}
                       </span>
-                      {card.turn && !waitingIds.has(card.applicationId) && (
+                      {card.turn && (
                         <span className="text-muted-foreground text-xs truncate">
-                          {turnLabel(card.turn, viewerId)}
+                          {waiting
+                            ? card.turn.action
+                            : turnLabel(card.turn, viewerId)}
                         </span>
                       )}
                     </Link>

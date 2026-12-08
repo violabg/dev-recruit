@@ -24,10 +24,12 @@ import {
   getAdminSessionDetail,
   getAdminSessions,
   getAgendaSessions,
+  getInterviewerSessionsInPhase,
   getSchedulingData,
   getSessionFeedbackPage,
   getSessionLive,
   getSessionPreparation,
+  hasSubmittedFeedback,
 } from "@/lib/data/sessions";
 
 const when = new Date("2026-11-18T10:00:00.000Z");
@@ -50,6 +52,7 @@ const sessionRow = (overrides: Record<string, unknown> = {}) => ({
     },
   ],
   applicationPhase: {
+    applicationId: "app-1",
     positionPhase: {
       name: "Tecnico",
       type: "technical",
@@ -262,15 +265,19 @@ describe("getSessionLive", () => {
     prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
     prismaMock.sessionFeedback.findMany.mockResolvedValue([
       {
+        interviewerId: "user-2",
         notes: "Riscontro",
         exerciseOutcome: "positive",
+        practicalInfo: null,
         submittedAt: when,
         interviewer: { name: "Giulia Bianchi" },
         items: [{ text: "Voce", checked: true, note: null }],
       },
       {
+        interviewerId: "user-3",
         notes: "Senza ora",
         exerciseOutcome: null,
+        practicalInfo: null,
         submittedAt: null,
         interviewer: { name: "Altro" },
         items: [],
@@ -281,10 +288,12 @@ describe("getSessionLive", () => {
 
     expect(result?.otherFeedbacks).toEqual([
       {
+        interviewerId: "user-2",
         interviewerName: "Giulia Bianchi",
         submittedAt: when,
         notes: "Riscontro",
         exerciseOutcome: "positive",
+        practicalInfo: null,
         items: [{ text: "Voce", checked: true, note: null }],
       },
     ]);
@@ -299,6 +308,55 @@ describe("getSessionLive", () => {
 
     expect(result?.isInterviewer).toBe(false);
   });
+});
+
+describe("hasSubmittedFeedback", () => {
+  it("returns false without a user id", async () => {
+    expect(await hasSubmittedFeedback("sess-1", "")).toBe(false);
+    expect(prismaMock.sessionFeedback.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("returns true only when the feedback status is submitted", async () => {
+    prismaMock.sessionFeedback.findUnique.mockResolvedValueOnce({
+      status: "submitted",
+    });
+    expect(await hasSubmittedFeedback("sess-1", "user-1")).toBe(true);
+
+    prismaMock.sessionFeedback.findUnique.mockResolvedValueOnce({
+      status: "draft",
+    });
+    expect(await hasSubmittedFeedback("sess-1", "user-1")).toBe(false);
+  });
+});
+
+describe("getInterviewerSessionsInPhase", () => {
+  it("returns only the interviewer's sessions in that phase", async () => {
+    prismaMock.phaseSession.findMany.mockResolvedValue([
+      {
+        id: "sess-1",
+        status: "scheduled",
+        scheduledAt: when,
+        applicationPhase: {
+          application: {
+            candidate: { firstName: "Elena", lastName: "Ricci" },
+          },
+        },
+      },
+    ]);
+
+    const rows = await getInterviewerSessionsInPhase("phase-1", "user-1");
+    expect(rows).toEqual([
+      {
+        id: "sess-1",
+        status: "scheduled",
+        scheduledAt: when,
+        candidateName: "Elena Ricci",
+      },
+    ]);
+  });
+});
+
+describe("getSessionLive extra", () => {
 
   it("maps the exercise attempt of the session", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());

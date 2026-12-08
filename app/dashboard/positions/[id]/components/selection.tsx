@@ -92,6 +92,7 @@ export default async function Selection({ params }: Props) {
         phases={phases}
         waitingIds={waitingIds}
         viewerId={user?.id ?? ""}
+        positionStatus={position?.status}
       />
     </>
   );

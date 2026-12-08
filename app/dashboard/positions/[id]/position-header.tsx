@@ -20,7 +20,7 @@ import { Edit } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ResponsibleLabel } from "@/components/people/person-label";
-import { getViewerId } from "@/lib/auth-server";
+import { getCurrentUser } from "@/lib/auth-server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -50,18 +50,22 @@ export async function PositionHeader({ params }: Props) {
   const status = getPositionStatusPresentation(position.status);
   // The viewer is a request value: "tu" when the viewer is the responsible
   await connection();
-  const [phases, applications, viewerId] = await Promise.all([
+  const [phases, user] = await Promise.all([
     getPositionPhases(id),
-    getApplicationsByPosition(id),
-    getViewerId(),
+    getCurrentUser(),
   ]);
+  const viewerId = user?.id ?? "";
+  const isInterviewer = user?.actor === "interviewer";
   const counts: Record<string, number> = {};
-  for (const card of applications) {
-    const column = boardColumnOf({
-      stage: card.stage,
-      currentPhase: card.currentPhase,
-    });
-    counts[column] = (counts[column] ?? 0) + 1;
+  if (!isInterviewer) {
+    const applications = await getApplicationsByPosition(id);
+    for (const card of applications) {
+      const column = boardColumnOf({
+        stage: card.stage,
+        currentPhase: card.currentPhase,
+      });
+      counts[column] = (counts[column] ?? 0) + 1;
+    }
   }
 
   return (
@@ -99,38 +103,41 @@ export async function PositionHeader({ params }: Props) {
         </>
       }
       actionBtns={
-        <>
-          <PositionStatusActions
-            positionId={position.id}
-            status={position.status}
-            hasPhases={phases.length > 0}
-          />
-          {position.status === "open" && (
-            <CopyApplyLinkButton positionId={position.id} />
-          )}
-          <Link
-            href={routes.positionEdit(position.id)}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "inline-flex",
+        isInterviewer ? undefined : (
+          <>
+            <PositionStatusActions
+              positionId={position.id}
+              status={position.status}
+              hasPhases={phases.length > 0}
+            />
+            {position.status === "open" && (
+              <CopyApplyLinkButton positionId={position.id} />
             )}
-          >
-            <Edit className="mr-1 size-4" />
-            Modifica
-          </Link>
+            <Link
+              href={routes.positionEdit(position.id)}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "inline-flex",
+              )}
+            >
+              <Edit className="mr-1 size-4" />
+              Modifica
+            </Link>
 
-          <DeleteWithConfirm
-            deleteAction={deletePositionAction.bind(null, position.id)}
-            description="Questa azione non può essere annullata. Una posizione con candidature non si può eliminare: chiudila."
-            errorMessage="Errore durante l'eliminazione della posizione"
-          />
-        </>
+            <DeleteWithConfirm
+              deleteAction={deletePositionAction.bind(null, position.id)}
+              description="Questa azione non può essere annullata. Una posizione con candidature non si può eliminare: chiudila."
+              errorMessage="Errore durante l'eliminazione della posizione"
+            />
+          </>
+        )
       }
     >
       <PositionPathTrack
         positionId={position.id}
         phases={phases}
         counts={counts}
+        showCounts={!isInterviewer}
       />
     </PageHeader>
   );

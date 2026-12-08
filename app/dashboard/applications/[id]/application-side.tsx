@@ -1,10 +1,12 @@
 import { routes } from "@/lib/routes";
 import { PracticalInfoEditor } from "@/components/applications/practical-info-editor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCurrentUser } from "@/lib/auth-server";
 import { getApplicationDetail } from "@/lib/data/applications";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
 import type { PracticalInfo } from "@/lib/schemas";
 import Link from "next/link";
+import { connection } from "next/server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -15,19 +17,26 @@ const fileNameOf = (url: string) => url.split("/").pop() ?? "CV";
 /** Side column: contacts, practical information, the position. */
 export async function ApplicationSide({ params }: Props) {
   const { id } = await params;
-  const detail = await getApplicationDetail(id);
+  await connection();
+  const [detail, user] = await Promise.all([
+    getApplicationDetail(id),
+    getCurrentUser(),
+  ]);
 
   if (!detail) return null;
 
+  const isInterviewer = user?.actor === "interviewer";
   const { candidate, position } = detail;
 
-  const reported: PracticalInfo[] = detail.phases.flatMap((phase) =>
-    phase.sessions.flatMap((session) =>
-      session.feedbacks.flatMap((feedback) =>
-        feedback.practicalInfo ? [feedback.practicalInfo] : [],
-      ),
-    ),
-  );
+  const reported: PracticalInfo[] = isInterviewer
+    ? []
+    : detail.phases.flatMap((phase) =>
+        phase.sessions.flatMap((session) =>
+          session.feedbacks.flatMap((feedback) =>
+            feedback.practicalInfo ? [feedback.practicalInfo] : [],
+          ),
+        ),
+      );
 
   return (
     <aside aria-label="Candidato" className="flex flex-[1_1_18rem] flex-col gap-4">
@@ -62,7 +71,7 @@ export async function ApplicationSide({ params }: Props) {
               )}
             </dd>
           </dl>
-          {candidate.doNotContact && (
+          {!isInterviewer && candidate.doNotContact && (
             <div className="mt-3 flex flex-col gap-1 border-destructive/30 border-t pt-3 text-sm">
               <span className="font-medium text-destructive">
                 Non ricontattare
@@ -77,19 +86,21 @@ export async function ApplicationSide({ params }: Props) {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Informazioni pratiche</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <PracticalInfoEditor
-            applicationId={detail.id}
-            initial={detail.practicalInfo}
-            engagementType={position.engagementType}
-            reported={reported}
-          />
-        </CardContent>
-      </Card>
+      {!isInterviewer && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Informazioni pratiche</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PracticalInfoEditor
+              applicationId={detail.id}
+              initial={detail.practicalInfo}
+              engagementType={position.engagementType}
+              reported={reported}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -97,7 +108,11 @@ export async function ApplicationSide({ params }: Props) {
         </CardHeader>
         <CardContent>
           <Link
-            href={routes.position(position.id)}
+            href={
+              isInterviewer
+                ? routes.position(position.id, "percorso")
+                : routes.position(position.id)
+            }
             className="text-primary text-sm hover:underline"
           >
             {position.title}

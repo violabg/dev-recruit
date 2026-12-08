@@ -56,9 +56,9 @@ export function GiornoPerGiornoSection() {
             'Apri la sessione; "Solo i miei" per il responsabile',
           ],
           [
-            "Riusare o creare un esercizio",
+            "Consultare o modificare gli esercizi",
             <strong key="e">Libreria → Esercizi</strong>,
-            "Oppure dalla preparazione della fase",
+            "Gli esercizi si creano dalla preparazione della fase (Posizioni → Percorso)",
           ],
         ]}
       />
@@ -69,8 +69,10 @@ export function GiornoPerGiornoSection() {
         porta alla coda). Il primo pulsante è l&apos;unico blu della pagina. Una
         coda vuota è una riga verde. Il <strong>responsabile</strong> trova: CV
         da valutare, Pronte per avanti/stop, Senza sessione, Fasi da preparare,
-        Decisioni finali. L&apos;<strong>intervistatore</strong> trova: Fasi da
-        preparare (quelle di cui è intervistatore predefinito e quelle delle
+        Decisioni finali, più <strong>Sessioni in arrivo</strong> e{" "}
+        <strong>Riscontri da scrivere</strong> quando partecipa a una sessione
+        come intervistatore. L&apos;<strong>intervistatore</strong> trova: Fasi
+        da preparare (quelle di cui è intervistatore predefinito e quelle delle
         sue sessioni pianificate o in corso), Sessioni in arrivo, Riscontri da
         scrivere.
       </GuideText>

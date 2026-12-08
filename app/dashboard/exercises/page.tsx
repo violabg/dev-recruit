@@ -4,7 +4,6 @@ import { SearchAndFilterExercises } from "@/components/exercises/search-and-filt
 import { getPositionItemsForSelect } from "@/lib/data/positions";
 import { Suspense } from "react";
 import { FiltersSkeleton, ExerciseListSkeleton } from "./fallbacks";
-import { NewExerciseButton } from "./new-exercise-button";
 import {
   ExercisesRuntimeSection,
   type ExercisesSearchParams,
@@ -40,8 +39,7 @@ export default async function ExercisesPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Esercizi"
-        description="Gestisci gli esercizi per le tue posizioni aperte"
-        actionBtns={<NewExerciseButton />}
+        description="Gli esercizi delle fasi delle posizioni. Per crearne uno nuovo apri la preparazione della fase."
       />
       <div className="@container flex flex-col gap-6">
         <Suspense fallback={<FiltersSkeleton />}>

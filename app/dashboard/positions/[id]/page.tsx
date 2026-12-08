@@ -1,5 +1,7 @@
 import { TabsContent } from "@/components/ui/tabs";
+import { getCurrentUser } from "@/lib/auth-server";
 import { getAllPositions, getPositionById } from "@/lib/data/positions";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import Selection from "./components/selection";
 import {
@@ -53,24 +55,36 @@ async function PositionTabsSection({
   searchParams: PositionSearchParams;
 }) {
   const { id } = await params;
-  const { tab: rawTab } = await searchParams;
-
-  const position = await getPositionById(id);
+  await connection();
+  const [{ tab: rawTab }, position, user] = await Promise.all([
+    searchParams,
+    getPositionById(id),
+    getCurrentUser(),
+  ]);
 
   // The header already renders "Posizione non trovata": no tabs for a
   // position that does not exist
   if (!position) return null;
 
-  const tab: PositionTab =
-    rawTab === "dettagli" || rawTab === "percorso" ? rawTab : "candidati";
+  // Independence view rule: an interviewer never sees the candidate board
+  const isInterviewer = user?.actor === "interviewer";
+  const tab: PositionTab = isInterviewer
+    ? rawTab === "dettagli"
+      ? "dettagli"
+      : "percorso"
+    : rawTab === "dettagli" || rawTab === "percorso"
+      ? rawTab
+      : "candidati";
 
   return (
-    <PositionTabs tab={tab}>
-      <TabsContent value="candidati" className="flex flex-col gap-4 pt-4">
-        <Suspense fallback={<PositionSelectionSkeleton />}>
-          <Selection params={params} />
-        </Suspense>
-      </TabsContent>
+    <PositionTabs tab={tab} showCandidates={!isInterviewer}>
+      {!isInterviewer && (
+        <TabsContent value="candidati" className="flex flex-col gap-4 pt-4">
+          <Suspense fallback={<PositionSelectionSkeleton />}>
+            <Selection params={params} />
+          </Suspense>
+        </TabsContent>
+      )}
       <TabsContent value="percorso" className="flex flex-col gap-4 pt-4">
         <Suspense fallback={<PositionDetailsSkeleton />}>
           <PositionPathContent params={params} />

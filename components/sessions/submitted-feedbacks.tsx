@@ -1,6 +1,11 @@
 import { formatDayMonthTime } from "@/lib/utils/dates";
-import { EXERCISE_OUTCOME_LABEL, WORK_MODE_LABEL } from "@/lib/presentation/session";
+import {
+  compensationLabel,
+  EXERCISE_OUTCOME_LABEL,
+  WORK_MODE_LABEL,
+} from "@/lib/presentation/session";
 import type { StoryPhase } from "@/lib/data/applications";
+import type { EngagementType } from "@/lib/prisma/client";
 
 type SubmittedFeedback = Omit<
   StoryPhase["sessions"][number]["feedbacks"][number],
@@ -10,8 +15,10 @@ type SubmittedFeedback = Omit<
 /** Read-only list of the submitted feedbacks of one session. */
 export function SubmittedFeedbacks({
   feedbacks,
+  engagementType,
 }: {
   feedbacks: SubmittedFeedback[];
+  engagementType?: EngagementType;
 }) {
   if (feedbacks.length === 0) {
     return (
@@ -65,8 +72,10 @@ export function SubmittedFeedbacks({
               </span>
               {feedback.practicalInfo.expectedCompensation != null && (
                 <span>
-                  Retribuzione attesa:{" "}
-                  {feedback.practicalInfo.expectedCompensation} €
+                  {engagementType
+                    ? compensationLabel(engagementType)
+                    : "Retribuzione attesa"}
+                  : {feedback.practicalInfo.expectedCompensation} €
                 </span>
               )}
               {feedback.practicalInfo.noticePeriod && (

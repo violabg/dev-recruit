@@ -32,6 +32,21 @@ const INTERVIEWER_QUEUES: readonly QueueKey[] = [
 ];
 
 /** The queues of an actor, in board order (shared with the MCP widget) */
-export function queuesForActor(actor: ActorType): readonly QueueKey[] {
-  return actor === "interviewer" ? INTERVIEWER_QUEUES : OWNER_QUEUES;
+export function queuesForActor(
+  actor: ActorType,
+  data?: {
+    upcomingSessions: readonly unknown[];
+    feedbackToWrite: readonly unknown[];
+  },
+): readonly QueueKey[] {
+  if (actor === "interviewer") return INTERVIEWER_QUEUES;
+
+  const queues: QueueKey[] = [...OWNER_QUEUES];
+  if (data && data.upcomingSessions.length > 0) {
+    queues.push("upcomingSessions");
+  }
+  if (data && data.feedbackToWrite.length > 0) {
+    queues.push("feedbackToWrite");
+  }
+  return queues;
 }

@@ -21,9 +21,13 @@ type Position = {
 
 type PositionsTableClientProps = {
   positions: Position[];
+  showActions?: boolean;
 };
 
-export function PositionsTableClient({ positions }: PositionsTableClientProps) {
+export function PositionsTableClient({
+  positions,
+  showActions = true,
+}: PositionsTableClientProps) {
   return (
     <>
       {positions.map((position) => {
@@ -55,16 +59,18 @@ export function PositionsTableClient({ positions }: PositionsTableClientProps) {
             </div>
           </TableCell>
           <TableCell>{formatDate(position.createdAt)}</TableCell>
-          <TableCell className="z-10 relative text-right">
-            <EntityActionsMenu
-              entityId={position.id}
-              editHref={routes.positionEdit(position.id)}
-              deleteAction={deletePositionAction.bind(null, position.id)}
-              deleteTitle="Elimina posizione"
-              deleteDescription="Sei sicuro di voler eliminare questa posizione? Questa azione non può essere annullata."
-              deleteErrorMessage="Errore durante l'eliminazione della posizione"
-            />
-          </TableCell>
+          {showActions && (
+            <TableCell className="z-10 relative text-right">
+              <EntityActionsMenu
+                entityId={position.id}
+                editHref={routes.positionEdit(position.id)}
+                deleteAction={deletePositionAction.bind(null, position.id)}
+                deleteTitle="Elimina posizione"
+                deleteDescription="Sei sicuro di voler eliminare questa posizione? Questa azione non può essere annullata."
+                deleteErrorMessage="Errore durante l'eliminazione della posizione"
+              />
+            </TableCell>
+          )}
         </TableRow>
         );
       })}

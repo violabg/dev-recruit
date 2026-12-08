@@ -51,9 +51,11 @@ export function DecisioneSection() {
 
       <GuideText>
         <strong>Decisione finale:</strong> candidatura → fermata Decisione (
-        <strong>Registra la decisione</strong> nella prossima azione). Dopo
+        <strong>Decisione finale</strong> nella prossima azione). Dopo
         l&apos;ultima fase avanzata la pagina mostra <strong>Esito delle fasi</strong>{" "}
-        e il form:
+        e il form per il responsabile della posizione; chi non è il responsabile
+        vede <strong>La decisione finale la registra …, responsabile della posizione</strong>,
+        mentre l&apos;intervistatore non vede esiti né decisione:
       </GuideText>
 
       <GuideList>

@@ -280,6 +280,112 @@ describe("getActionCenterData", () => {
 
     expect(data.phasesToPrepare).toEqual([]);
   });
+
+  it("keeps an unprepared phase when a candidate is already inside it", async () => {
+    prismaMock.application.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          positionId: "pos-1",
+          stage: "in_phases",
+          phases: [
+            {
+              positionPhaseId: "phase-1",
+              status: "pending",
+              positionPhase: { order: 1 },
+            },
+          ],
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    prismaMock.applicationPhase.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    prismaMock.position.findMany.mockResolvedValue([
+      {
+        id: "pos-1",
+        title: "Backend",
+        ownerId: "user-owner",
+        phases: [
+          {
+            id: "phase-1",
+            name: "Conoscitivo",
+            order: 1,
+            preparation: null,
+          },
+        ],
+      },
+    ]);
+    prismaMock.phaseSession.findMany.mockResolvedValue([]).mockResolvedValue([]);
+
+    const data = await getActionCenterData();
+
+    expect(data.phasesToPrepare).toEqual([
+      {
+        positionId: "pos-1",
+        positionPhaseId: "phase-1",
+        ownerId: "user-owner",
+        positionTitle: "Backend",
+        phaseName: "Conoscitivo",
+      },
+    ]);
+  });
+
+  it("matches the next unprepared phase even with an order gap after deletion", async () => {
+    prismaMock.application.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          positionId: "pos-1",
+          stage: "in_phases",
+          phases: [
+            {
+              positionPhaseId: "phase-1",
+              status: "session_planned",
+              positionPhase: { order: 1 },
+            },
+          ],
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    prismaMock.applicationPhase.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    prismaMock.position.findMany.mockResolvedValue([
+      {
+        id: "pos-1",
+        title: "Backend",
+        ownerId: "user-owner",
+        phases: [
+          {
+            id: "phase-1",
+            name: "Conoscitivo",
+            order: 1,
+            preparation: { _count: { items: 1, interviewers: 1 } },
+          },
+          {
+            id: "phase-3",
+            name: "Finale",
+            order: 3,
+            preparation: null,
+          },
+        ],
+      },
+    ]);
+    prismaMock.phaseSession.findMany.mockResolvedValue([]).mockResolvedValue([]);
+
+    const data = await getActionCenterData();
+
+    expect(data.phasesToPrepare).toEqual([
+      {
+        positionId: "pos-1",
+        positionPhaseId: "phase-3",
+        ownerId: "user-owner",
+        positionTitle: "Backend",
+        phaseName: "Finale",
+      },
+    ]);
+  });
 });
 
 describe("getActionCenterForUser", () => {
@@ -486,7 +592,7 @@ describe("getActionCenterForUser", () => {
 });
 
 describe("waitingApplicationIds", () => {
-  it("collects the applications of the owner queues", () => {
+  it("collects the applications of the owner and interviewer queues", () => {
     const ids = waitingApplicationIds({
       actor: "owner",
       data: {
@@ -495,11 +601,11 @@ describe("waitingApplicationIds", () => {
         withoutSession: [{ applicationId: "c" } as never],
         phasesToPrepare: [],
         finalDecisions: [{ applicationId: "d" } as never],
-        upcomingSessions: [],
-        feedbackToWrite: [],
+        upcomingSessions: [{ applicationId: "e" } as never],
+        feedbackToWrite: [{ applicationId: "f" } as never],
       },
     });
-    expect([...ids].sort()).toEqual(["a", "b", "c", "d"]);
+    expect([...ids].sort()).toEqual(["a", "b", "c", "d", "e", "f"]);
   });
 });
 

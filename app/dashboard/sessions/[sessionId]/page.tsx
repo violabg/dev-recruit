@@ -21,7 +21,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
-import { getSessionPreparation } from "@/lib/data/sessions";
+import {
+  getSessionPreparation,
+  hasSubmittedFeedback,
+} from "@/lib/data/sessions";
 import { getUserOptions } from "@/lib/data/users";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
@@ -55,6 +58,14 @@ async function SessionContent({ params }: Props) {
 
   if (!session) notFound();
 
+  const viewerId = user?.id ?? "";
+  const isInterviewer = session.interviewers.some(
+    (interviewer) => interviewer.userId === viewerId,
+  );
+  const myFeedbackSubmitted =
+    session.status === "completed" && isInterviewer
+      ? await hasSubmittedFeedback(session.id, viewerId)
+      : false;
   const candidateName = fullName(session.candidate);
   const editable = session.status === "scheduled";
   const preparationHref = routes.positionPhase(session.position.id, session.phase.id);
@@ -69,7 +80,12 @@ async function SessionContent({ params }: Props) {
         step="Sessione"
         session={session}
         actions={
-          <SessionActions session={session} currentUserId={user?.id ?? ""} />
+          <SessionActions
+            session={session}
+            currentUserId={viewerId}
+            myFeedbackSubmitted={myFeedbackSubmitted}
+            showApplicationLink={user?.actor !== "interviewer"}
+          />
         }
       />
 
@@ -169,13 +185,15 @@ async function SessionContent({ params }: Props) {
                 Lo stesso per tutti i candidati di {session.phase.name}.
               </CardDescription>
             </div>
-            <Link
-              href={preparationHref}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <Pencil className="size-4" />
-              {PHASE_PREPARATION_LINK.edit}
-            </Link>
+            {!materialEmpty && (
+              <Link
+                href={preparationHref}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Pencil className="size-4" />
+                {PHASE_PREPARATION_LINK.edit}
+              </Link>
+            )}
           </CardHeader>
           <CardContent className="flex flex-col gap-5 text-sm">
             {materialEmpty ? (

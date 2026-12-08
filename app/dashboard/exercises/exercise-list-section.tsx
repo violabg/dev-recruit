@@ -1,5 +1,6 @@
 import { ExerciseGrid } from "@/components/exercises/exercise-grid";
 import { ExerciseTable } from "@/components/exercises/exercise-table";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Empty,
@@ -11,9 +12,10 @@ import {
 } from "@/components/ui/empty";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { getExercises } from "@/lib/data/exercises";
+import { routes } from "@/lib/routes";
 import { FileQuestion } from "lucide-react";
+import Link from "next/link";
 
-import { NewExerciseButton } from "./new-exercise-button";
 import { ExerciseViewTabs } from "./exercise-view-tabs";
 import type { NormalizedExercisesParams } from "./runtime-section";
 
@@ -107,12 +109,19 @@ function ExerciseEmptyState({ hasFilters }: { hasFilters: boolean }) {
         <EmptyDescription>
           {hasFilters
             ? "Nessun esercizio trovato con i criteri di ricerca specificati."
-            : "Non hai ancora creato esercizi. Crea il tuo primo esercizio per iniziare."}
+            : "Gli esercizi si creano dalla preparazione di una fase. Apri una posizione nel tab Percorso per aggiungerne uno."}
         </EmptyDescription>
       </EmptyHeader>
-      <EmptyContent>
-        <NewExerciseButton variant="outline" />
-      </EmptyContent>
+      {!hasFilters && (
+        <EmptyContent>
+          <Link
+            href={routes.positions()}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Vai alle posizioni
+          </Link>
+        </EmptyContent>
+      )}
     </Empty>
   );
 }

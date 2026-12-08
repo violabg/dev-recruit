@@ -6,6 +6,7 @@
  */
 
 import type { EvaluationResult, FlexibleQuestion } from "../../schemas";
+import { resolveMultipleChoiceAnswer } from "../../utils/question-utils";
 import { bullets, prompt } from "./prompt-text";
 import { redactBirthDate, sanitizeInput } from "./sanitize";
 
@@ -57,18 +58,9 @@ export function buildAnswerEvaluationPrompt(
   const answer = sanitizeInput(rawAnswer, MAX_ANSWER_CHARS);
   let body = "";
 
-  // Parse answer index for multiple choice - handle various formats
-  const answerIndex = Number.parseInt(answer, 10);
-  const isValidAnswerIndex =
-    !isNaN(answerIndex) &&
-    answerIndex >= 0 &&
-    answerIndex < (question.options?.length || 0);
-  const selectedOptionText = isValidAnswerIndex
-    ? question.options?.[answerIndex]
-    : null;
+  const resolved = resolveMultipleChoiceAnswer(question, answer);
+  const isCorrect = resolved?.isCorrect === true;
   const correctOptionText = question.options?.[question.correctAnswer ?? 0];
-  const isCorrect =
-    isValidAnswerIndex && answerIndex === question.correctAnswer;
 
   if (question.type === "multiple_choice") {
     body = prompt`
@@ -79,8 +71,8 @@ export function buildAnswerEvaluationPrompt(
           ${question.options?.map((opt, idx) => `${idx}. ${opt}`).join("\n")}
           
           Candidate's selected option: ${
-            isValidAnswerIndex
-              ? `${answerIndex} - "${selectedOptionText}"`
+            resolved
+              ? `${resolved.index} - "${resolved.optionText}"`
               : "No valid option selected"
           }
           Correct option: ${

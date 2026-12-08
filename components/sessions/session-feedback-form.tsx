@@ -1,8 +1,18 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { CompleteSessionButton } from "@/components/sessions/complete-session-button";
 import { DictationButton } from "@/components/sessions/dictation-button";
-import { compensationLabel, EXERCISE_OUTCOME_LABEL } from "@/lib/presentation/session";
+import {
+  compensationLabel,
+  EXERCISE_OUTCOME_LABEL,
+  groupSessionItems,
+  phaseQuestionsLabel,
+  SESSION_ITEM_GROUPS,
+  sessionQuestionsLabel,
+  type SessionItemKind,
+  type SessionItemSource,
+} from "@/lib/presentation/session";
 import { Button } from "@/components/ui/button";
 import {
   CheckboxField,
@@ -29,6 +39,8 @@ type FeedbackItem = {
   text: string;
   checked: boolean;
   note: string | null;
+  source: SessionItemSource;
+  kind: SessionItemKind;
 };
 
 const OUTCOME_OPTIONS = (
@@ -41,6 +53,8 @@ export function SessionFeedbackForm({
   sessionStatus,
   hasExercise,
   engagementType,
+  phaseName,
+  candidateFirstName,
   items,
   notes,
   exerciseOutcome,
@@ -50,6 +64,8 @@ export function SessionFeedbackForm({
   sessionStatus: string;
   hasExercise: boolean;
   engagementType: EngagementType;
+  phaseName: string;
+  candidateFirstName: string;
   items: FeedbackItem[];
   notes: string | null;
   exerciseOutcome: "positive" | "partial" | "negative" | "not_taken" | null;
@@ -112,35 +128,83 @@ export function SessionFeedbackForm({
     );
   };
 
+  const indexedFields = fields.map((field, index) => ({
+    field,
+    index,
+    text: items[index]?.text ?? "Voce",
+    source: items[index]?.source ?? ("phase" as const),
+    kind: items[index]?.kind ?? ("checklist" as const),
+  }));
+  const groups = groupSessionItems(indexedFields);
+
+  const renderRows = (rows: typeof indexedFields) => (
+    <ul className="flex flex-col gap-3">
+      {rows.map(({ field, index, text }) => (
+        <li
+          key={field.fieldKey}
+          className="flex flex-col gap-2 rounded-lg border p-3"
+        >
+          <CheckboxField
+            control={form.control}
+            name={`items.${index}.checked`}
+            label={text}
+          />
+          <TextareaField
+            control={form.control}
+            name={`items.${index}.note`}
+            label="Nota"
+            maxLength={4000}
+          />
+          <DictationButton
+            onText={(dictated) => {
+              const current = form.getValues(`items.${index}.note`) ?? "";
+              form.setValue(
+                `items.${index}.note`,
+                `${current}${current ? " " : ""}${dictated}`,
+                { shouldDirty: true },
+              );
+            }}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <form className="flex flex-col gap-4" noValidate>
-      <ul className="flex flex-col gap-3">
-        {fields.map((field, index) => (
-          <li key={field.fieldKey} className="flex flex-col gap-2 rounded-lg border p-3">
-            <CheckboxField
-              control={form.control}
-              name={`items.${index}.checked`}
-              label={items[index]?.text ?? "Voce"}
-            />
-            <TextareaField
-              control={form.control}
-              name={`items.${index}.note`}
-              label="Nota"
-              maxLength={4000}
-            />
-            <DictationButton
-              onText={(text) => {
-                const current = form.getValues(`items.${index}.note`) ?? "";
-                form.setValue(
-                  `items.${index}.note`,
-                  `${current}${current ? " " : ""}${text}`,
-                  { shouldDirty: true },
-                );
-              }}
-            />
-          </li>
-        ))}
-      </ul>
+      {groups.checklist.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="font-display font-semibold text-heading">
+            {SESSION_ITEM_GROUPS.checklist}
+          </h2>
+          {renderRows(groups.checklist)}
+        </section>
+      )}
+
+      {(groups.phaseQuestions.length > 0 ||
+        groups.sessionQuestions.length > 0) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display font-semibold text-heading">
+            {SESSION_ITEM_GROUPS.questions}
+          </h2>
+          {groups.phaseQuestions.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-semibold text-sm">
+                {phaseQuestionsLabel(phaseName)}
+              </h3>
+              {renderRows(groups.phaseQuestions)}
+            </div>
+          )}
+          {groups.sessionQuestions.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-semibold text-sm">
+                {sessionQuestionsLabel(candidateFirstName)}
+              </h3>
+              {renderRows(groups.sessionQuestions)}
+            </div>
+          )}
+        </section>
+      )}
 
       <TextareaField
         control={form.control}
@@ -213,6 +277,21 @@ export function SessionFeedbackForm({
         <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
           Modifiche non salvate
         </p>
+      )}
+
+      {sessionStatus === "in_progress" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+          <span>
+            La sessione è ancora in corso: puoi salvare la bozza, ma per inviare
+            i riscontri devi prima terminare la sessione.
+          </span>
+          <CompleteSessionButton
+            sessionId={sessionId}
+            variant="outline"
+            size="sm"
+            onSuccess={() => router.refresh()}
+          />
+        </div>
       )}
 
       <div className="flex flex-wrap gap-2">

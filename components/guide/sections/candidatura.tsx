@@ -82,14 +82,19 @@ export function CandidaturaSection() {
         <GuideDiagram chart={phaseStates} title="Lo stato di una fase" />
         <GuideText>
           Ogni fase del percorso ha un suo stato: <strong>Da pianificare</strong>,{" "}
-          <strong>Sessione pianificata</strong>, <strong>In attesa</strong>{" "}
-          (tutti i riscontri sono arrivati), <strong>Avanti</strong> o{" "}
-          <strong>Stop</strong>. Sulla board della posizione le candidature sono
-          in colonne: Triage, una per fase, Chiuse; le card che aspettano
-          un&apos;azione tua hanno il segno <strong>Tocca a te</strong>, le
-          altre dicono a chi tocca e cosa (per esempio{" "}
+          <strong>Sessione pianificata</strong> (<strong>In attesa dei riscontri</strong>{" "}
+          quando la sessione è conclusa e manca almeno un riscontro),{" "}
+          <strong>In attesa</strong> (tutti i riscontri sono arrivati),{" "}
+          <strong>Avanti</strong> o <strong>Stop</strong>. Sulla board della
+          posizione le candidature sono in colonne: Triage, una per fase,
+          Chiuse; le card che aspettano un&apos;azione tua hanno il badge{" "}
+          <strong>Tocca a te</strong> con l&apos;azione attesa, le altre dicono
+          a chi tocca e cosa (per esempio{" "}
           <strong>Tocca a Marco Rossi · riscontro</strong>). La stessa riga è
-          nell&apos;intestazione della candidatura.
+          nell&apos;intestazione della candidatura. L&apos;intervistatore che
+          apre una candidatura vede solo contatti, CV e le proprie sessioni,
+          senza triage, esiti delle fasi precedenti, informazioni pratiche o
+          decisione.
         </GuideText>
       </GuideSubsection>
 

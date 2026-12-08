@@ -5,7 +5,7 @@
  */
 
 import { fullName } from "@/lib/presentation/person";
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import { phaseProgressLabel } from "@/lib/presentation/application-phase";
 import { getApplicationStagePresentation } from "@/lib/presentation/application-stage";
 import {
   QUEUE_TITLES,
@@ -163,7 +163,7 @@ export function buildActionCenterWidget(
     kind: "action-center",
     title: "Le mie azioni",
     actorLabel: ACTOR_TYPE_LABEL[result.actor],
-    queues: queuesForActor(result.actor).map((key) => ({
+    queues: queuesForActor(result.actor, result.data).map((key) => ({
       key,
       title: QUEUE_TITLES[key],
       short: QUEUE_TITLES[key],
@@ -284,7 +284,11 @@ export function buildPositionWidget(
           application.stage === "in_phases" && phaseName,
           application.currentPhase &&
             application.stage === "in_phases" &&
-            APPLICATION_PHASE_STATUS_PRESENTATION[application.currentPhase.status].label,
+            !application.finalPending &&
+            phaseProgressLabel(
+              application.currentPhase.status,
+              application.turn?.action === "riscontro",
+            ),
           application.finalPending && "Decisione finale",
           waiting && "tocca a te",
         ),

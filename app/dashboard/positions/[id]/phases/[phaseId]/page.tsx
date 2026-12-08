@@ -15,15 +15,20 @@ import { getFavoriteQuestions } from "@/lib/data/questions";
 import { getExerciseById, getExercisePickerOptions } from "@/lib/data/exercises";
 import { getSelectableUsers } from "@/lib/data/users";
 import type { ExerciseCopyOption } from "@/components/positions/add-existing-exercises-dialog";
-import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
+import { phaseProgressLabel } from "@/lib/presentation/application-phase";
+import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCurrentUser } from "@/lib/auth-server";
 import { getApplicationsByPosition } from "@/lib/data/applications";
 import { getPositionPhases } from "@/lib/data/position-phases";
+import { getInterviewerSessionsInPhase } from "@/lib/data/sessions";
 import { boardColumnOf } from "@/lib/utils/application-stage";
+import { formatLongDateTime } from "@/lib/utils/dates";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { PhasePreparationSkeleton } from "./fallbacks";
 
@@ -43,22 +48,28 @@ export default function PhasePreparationPage({
 
 async function PhasePreparationContent({ params }: { params: PhasePageParams }) {
   const { id, phaseId } = await params;
+  await connection();
   const presetsPromise = getAllPresets().catch(() => []);
   const favoriteQuestionsPromise = getFavoriteQuestions().catch(() => []);
 
-  const [preparation, position, users, pickerOptions, phases, applications] =
+  const [preparation, position, users, pickerOptions, phases, user] =
     await Promise.all([
       getPhasePreparation(phaseId),
       getPositionById(id),
       getSelectableUsers(),
       getExercisePickerOptions(),
       getPositionPhases(id),
-      getApplicationsByPosition(id),
+      getCurrentUser(),
     ]);
 
   if (!preparation || preparation.positionId !== id || !position) {
     notFound();
   }
+
+  const isInterviewer = user?.actor === "interviewer";
+  const [applications, mySessions] = isInterviewer
+    ? [[], await getInterviewerSessionsInPhase(phaseId, user.id)]
+    : [await getApplicationsByPosition(id), []];
 
   // Anyone active can interview, the responsible included
   const interviewers = users.map((user) => ({ id: user.id, name: user.name }));
@@ -158,45 +169,76 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
         </div>
 
         <aside
-          aria-label="Candidati in questa fase"
+          aria-label={
+            isInterviewer ? "Le tue sessioni" : "Candidati in questa fase"
+          }
           className="flex flex-[1_1_16rem] flex-col gap-4"
         >
-          <Card>
-            <CardHeader>
-              <CardTitle>In questa fase</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {inPhase.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  Nessun candidato per ora.
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-2 text-sm">
-                  {inPhase.map((card) => (
-                    <li key={card.applicationId} className="flex flex-col">
-                      <Link
-                        href={
-                          routes.application(card.applicationId)
-                        }
-                        className="font-medium text-primary-ink hover:underline"
-                      >
-                        {card.candidateName}
-                      </Link>
-                      {card.currentPhase && (
+          {isInterviewer ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Le tue sessioni</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {mySessions.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Nessuna tua sessione in questa fase.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2 text-sm">
+                    {mySessions.map((session) => (
+                      <li key={session.id} className="flex flex-col">
+                        <Link
+                          href={routes.session(session.id)}
+                          className="font-medium text-primary-ink hover:underline"
+                        >
+                          {session.candidateName}
+                        </Link>
                         <span className="text-muted-foreground text-xs">
-                          {
-                            APPLICATION_PHASE_STATUS_PRESENTATION[
-                              card.currentPhase.status
-                            ].label
-                          }
+                          {SESSION_STATUS_PRESENTATION[session.status].label} ·{" "}
+                          {formatLongDateTime(session.scheduledAt)}
                         </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>In questa fase</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {inPhase.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Nessun candidato per ora.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2 text-sm">
+                    {inPhase.map((card) => (
+                      <li key={card.applicationId} className="flex flex-col">
+                        <Link
+                          href={routes.application(card.applicationId)}
+                          className="font-medium text-primary-ink hover:underline"
+                        >
+                          {card.candidateName}
+                        </Link>
+                        {card.currentPhase && (
+                          <span className="text-muted-foreground text-xs">
+                            {phaseProgressLabel(
+                              card.currentPhase.status,
+                              card.turn?.action === "riscontro",
+                            )}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          )}
           <p className="pl-3 border-primary border-l-2 text-muted-foreground text-sm">
             La preparazione è la stessa per tutti i candidati della fase: le
             domande su un solo candidato vanno nella sua sessione.

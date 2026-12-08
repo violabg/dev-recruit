@@ -25,6 +25,7 @@ import {
   type ExerciseOutcome,
 } from "@/lib/schemas";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
+import { canRecordFinalDecision } from "@/lib/utils/application-story";
 import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { isTodayOrTomorrow } from "@/lib/utils/session-calendar";
@@ -583,14 +584,7 @@ export async function getFinalDecisionPage(
   const detail = await getApplicationDetail(applicationId);
   if (!detail) return null;
 
-  const lastPhase = detail.phases[detail.phases.length - 1];
-  const canDecide =
-    detail.decision === null &&
-    detail.stage === "in_phases" &&
-    detail.futurePhases.length === 0 &&
-    lastPhase?.status === "advanced";
-
-  return { ...detail, canDecide };
+  return { ...detail, canDecide: canRecordFinalDecision(detail) };
 }
 
 // ====================
@@ -732,6 +726,7 @@ export type ActionCenterData = {
   }[];
   upcomingSessions: {
     sessionId: string;
+    applicationId: string;
     interviewerIds: string[];
     candidateName: string;
     positionTitle: string;
@@ -741,6 +736,7 @@ export type ActionCenterData = {
   }[];
   feedbackToWrite: {
     sessionId: string;
+    applicationId: string;
     interviewerId: string;
     candidateName: string;
     positionTitle: string;
@@ -868,6 +864,7 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
         stage: true,
         phases: {
           select: {
+            positionPhaseId: true,
             status: true,
             positionPhase: { select: { order: true } },
           },
@@ -905,6 +902,7 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
         interviewers: { select: { userId: true } },
         applicationPhase: {
           select: {
+            applicationId: true,
             positionPhase: { select: { name: true } },
             application: {
               select: {
@@ -931,6 +929,7 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
         feedbacks: { select: { interviewerId: true, status: true } },
         applicationPhase: {
           select: {
+            applicationId: true,
             positionPhase: { select: { name: true } },
             application: {
               select: {
@@ -948,18 +947,23 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
     string,
     {
       stage: ApplicationStage;
-      current: { status: ApplicationPhaseStatus; order: number } | null;
+      current: {
+        positionPhaseId: string;
+        status: ApplicationPhaseStatus;
+        order: number;
+      } | null;
     }[]
   >();
   for (const application of openApplications) {
     const ordered = application.phases
       .map((phase) => ({
+        positionPhaseId: phase.positionPhaseId,
         status: phase.status,
         order: phase.positionPhase.order,
       }))
       .sort((a, b) => a.order - b.order);
     const current =
-      [...ordered].reverse().find((phase) => phase.status !== "advanced") ??
+      ordered.find((phase) => phase.status !== "advanced") ??
       ordered[ordered.length - 1] ??
       null;
 
@@ -969,20 +973,40 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
   }
 
   const phasesToPrepare = positions.flatMap((position) => {
-    const firstOrder = position.phases[0]?.order ?? 0;
     const applications = applicationsByPosition.get(position.id) ?? [];
 
-    return position.phases.flatMap((phase) => {
+    return position.phases.flatMap((phase, index) => {
       if (isPhasePrepared(phase.preparation)) return [];
 
-      const aboutToEnter = applications.some((application) =>
-        phase.order === firstOrder
-          ? application.stage === "triage"
-          : application.current?.order === phase.order - 1 &&
-            application.current.status !== "stopped",
-      );
+      const previousPhase = index > 0 ? position.phases[index - 1] : null;
+      const needsPreparation = applications.some((application) => {
+        const current = application.current;
+        const insidePhase =
+          application.stage === "in_phases" &&
+          current !== null &&
+          (current.positionPhaseId
+            ? current.positionPhaseId === phase.id
+            : current.order === phase.order) &&
+          current.status !== "stopped" &&
+          current.status !== "advanced";
 
-      return aboutToEnter
+        if (insidePhase) return true;
+
+        if (!previousPhase) {
+          return application.stage === "triage";
+        }
+
+        return (
+          application.stage === "in_phases" &&
+          current !== null &&
+          (current.positionPhaseId
+            ? current.positionPhaseId === previousPhase.id
+            : current.order === previousPhase.order) &&
+          current.status !== "stopped"
+        );
+      });
+
+      return needsPreparation
         ? [
             {
               positionId: position.id,
@@ -1034,6 +1058,7 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
     finalDecisions,
     upcomingSessions: sessions.map((session) => ({
       sessionId: session.id,
+      applicationId: session.applicationPhase.applicationId,
       interviewerIds: session.interviewers.map(
         (interviewer) => interviewer.userId,
       ),
@@ -1053,6 +1078,7 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
         .filter((interviewer) => !submitted.has(interviewer.userId))
         .map((interviewer) => ({
           sessionId: session.id,
+          applicationId: session.applicationPhase.applicationId,
           interviewerId: interviewer.userId,
           candidateName: fullName(
             session.applicationPhase.application.candidate,
@@ -1177,6 +1203,8 @@ export function waitingApplicationIds(result: ActionCenterForUser): Set<string> 
     ...result.data.readyForDecision.map((row) => row.applicationId),
     ...result.data.withoutSession.map((row) => row.applicationId),
     ...result.data.finalDecisions.map((row) => row.applicationId),
+    ...result.data.upcomingSessions.map((row) => row.applicationId),
+    ...result.data.feedbackToWrite.map((row) => row.applicationId),
   ]);
 }
 

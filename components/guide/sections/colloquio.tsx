@@ -104,10 +104,13 @@ export function ColloquioSection() {
                 risposte a scelta multipla si correggono da sole; per le risposte
                 aperte e di codice si può chiedere una valutazione AI, che
                 l&apos;intervistatore corregge a mano.{" "}
-                <strong>Termina la sessione</strong> la conclude. Se il candidato
-                non si presenta o la sessione salta, <strong>Non presentato</strong>{" "}
-                e <strong>Annulla</strong> riportano la fase a Da pianificare: la
-                sessione resta nello storico e si può pianificarne un&apos;altra.
+                <strong>Termina la sessione</strong> si trova sia in Durante la
+                call (porta direttamente ai Riscontri) sia nella pagina della
+                sessione e nei Riscontri finché la sessione è in corso. Se il
+                candidato non si presenta o la sessione salta,{" "}
+                <strong>Non presentato</strong> e <strong>Annulla</strong>{" "}
+                riportano la fase a Da pianificare: la sessione resta nello
+                storico e si può pianificarne un&apos;altra.
               </>
             ),
           },
@@ -116,12 +119,17 @@ export function ColloquioSection() {
             body: (
               <>
                 Dopo la sessione ogni intervistatore usa{" "}
-                <strong>Scrivi i riscontri</strong>: spunte e note della
-                checklist, <strong>Note</strong>, <strong>Esito dell&apos;esercizio</strong>{" "}
-                (Positivo · Parziale · Negativo · Non svolto) e, se sono
-                emerse, le <strong>Informazioni pratiche</strong>. I riscontri non
-                contengono nessuna decisione. Dopo <strong>Invia</strong> si vede{" "}
-                <strong>Il tuo riscontro</strong> e i{" "}
+                <strong>Scrivi i riscontri</strong> (che diventa{" "}
+                <strong>Vedi i riscontri</strong> dopo l&apos;invio):{" "}
+                <strong>Checklist e note</strong>, <strong>Domande</strong>{" "}
+                (raggruppate per fase e per candidato), <strong>Note</strong>,{" "}
+                <strong>Esito dell&apos;esercizio</strong> (Positivo · Parziale
+                · Negativo · Non svolto) e, se sono emerse, le{" "}
+                <strong>Informazioni pratiche</strong>. I riscontri non
+                contengono nessuna decisione e diventano inviabili dopo{" "}
+                <strong>Termina la sessione</strong>. Dopo <strong>Invia</strong>{" "}
+                si vede <strong>Il tuo riscontro</strong>, chi manca ancora tra
+                gli intervistatori e i{" "}
                 <strong>Riscontri degli altri intervistatori</strong>; prima
                 dell&apos;invio quelli degli altri non sono visibili. Quando
                 tutti hanno inviato, la fase è <strong>In attesa</strong> e il
