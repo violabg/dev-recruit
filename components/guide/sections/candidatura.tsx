@@ -164,6 +164,10 @@ export function CandidaturaSection() {
           <strong>Non ricontattare</strong>, il triage lo segnala con un avviso.
           Chi non è il responsabile non vede i pulsanti ma la riga{" "}
           <strong>Il triage lo decide …, responsabile della posizione</strong>.
+          Se la posizione non ha fasi, In selezione non c&apos;è: un avviso
+          porta a <strong>Aggiungi le fasi nel Percorso</strong> (Scarta resta
+          disponibile) e la candidatura dice{" "}
+          <strong>Tocca a … · aggiungere le fasi</strong>.
         </GuideText>
       </GuideSubsection>
 

@@ -39,5 +39,6 @@ export function applicationTurn(detail: ApplicationDetail): NextTurn | null {
       detail.phases.length > 0 &&
       pending === undefined &&
       detail.decision === null,
+    hasPhases: detail.phases.length + detail.futurePhases.length > 0,
   });
 }

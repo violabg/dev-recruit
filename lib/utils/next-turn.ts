@@ -34,6 +34,8 @@ export type TurnInput = {
   } | null;
   /** Every phase advanced and no final decision yet */
   finalPending: boolean;
+  /** The position has a path: without phases nobody can enter selection */
+  hasPhases: boolean;
 };
 
 export type NextTurn = {
@@ -65,7 +67,10 @@ export function nextTurn(input: TurnInput): NextTurn | null {
   const owner = [input.owner];
 
   if (input.stage === "triage") {
-    return { people: owner, action: "triage" };
+    return {
+      people: owner,
+      action: input.hasPhases ? "triage" : "aggiungere le fasi",
+    };
   }
 
   if (input.stage !== "in_phases") return null;

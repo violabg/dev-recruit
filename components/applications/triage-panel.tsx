@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { triageApplicationAction } from "@/lib/actions/applications";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ export function TriagePanel({
   doNotContact,
   doNotContactNote,
   ownerName,
+  hasPhases,
 }: {
   applicationId: string;
   positionId: string;
@@ -47,6 +49,8 @@ export function TriagePanel({
   doNotContactNote: string | null;
   /** The responsible, or null when the viewer is the responsible */
   ownerName: string | null;
+  /** Without phases "In selezione" has nowhere to go: the panel links the path */
+  hasPhases: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -158,19 +162,34 @@ export function TriagePanel({
         />
       )}
 
+      {!hasPhases && (
+        <p className="bg-warning/10 px-3 py-2 rounded-md text-warning text-sm">
+          La posizione non ha ancora fasi: senza un percorso la candidatura
+          non può entrare in selezione.{" "}
+          <Link
+            href={`/dashboard/positions/${positionId}?tab=percorso` as never}
+            className="font-medium underline"
+          >
+            Aggiungi le fasi nel Percorso
+          </Link>
+        </p>
+      )}
+
       {ownerName ? (
         <p className="text-muted-foreground text-sm">
           Il triage lo decide {ownerName}, responsabile della posizione.
         </p>
       ) : (
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          disabled={isPending}
-          onClick={() => run({ applicationId, outcome: "in_selection" })}
-        >
-          In selezione
-        </Button>
+        {hasPhases && (
+          <Button
+            type="button"
+            disabled={isPending}
+            onClick={() => run({ applicationId, outcome: "in_selection" })}
+          >
+            In selezione
+          </Button>
+        )}
         <ReasonDialog
           title="Scarta la candidatura"
           confirmLabel="Scarta"

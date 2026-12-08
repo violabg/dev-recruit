@@ -213,7 +213,7 @@ export async function deletePosition(
   await prisma.position.delete({ where: { id: positionId } });
 }
 
-/** Opens a position that is still a draft. */
+/** Opens a position that is still a draft; it needs at least one phase. */
 export async function publishPositionDraft(
   actor: Actor,
   positionId: string,
@@ -232,12 +232,25 @@ export async function publishPositionDraft(
     throw new UserError("La posizione non è una bozza");
   }
 
+  await assertHasPhases(positionId);
+
   await prisma.position.update({
     where: { id: positionId },
     data: { status: "open" },
   });
 
   return { positionId };
+}
+
+export const NO_PHASES_MESSAGE =
+  "Aggiungi almeno una fase al percorso per aprire la posizione";
+
+/** An open position needs a path: "In selezione" enters its first phase. */
+async function assertHasPhases(positionId: string): Promise<void> {
+  const phases = await prisma.positionPhase.count({ where: { positionId } });
+  if (phases === 0) {
+    throw new UserError(NO_PHASES_MESSAGE);
+  }
 }
 
 const STATUS_LABELS: Record<PositionStatus, string> = {
@@ -262,7 +275,8 @@ const STATUS_TRANSITIONS: Record<PositionStatus, PositionStatus[]> = {
 
 /**
  * Opens, closes or reopens a position. A closed position never goes back to
- * draft; closing deletes nothing. The same status is refused.
+ * draft; closing deletes nothing. The same status is refused. Opening and
+ * reopening need at least one phase.
  */
 export async function updatePositionStatus(
   actor: Actor,
@@ -289,6 +303,10 @@ export async function updatePositionStatus(
     throw new UserError(
       `Una posizione ${STATUS_LABELS[current]} non può passare allo stato ${STATUS_NAMES[status]}`,
     );
+  }
+
+  if (status === "open") {
+    await assertHasPhases(positionId);
   }
 
   await prisma.position.update({

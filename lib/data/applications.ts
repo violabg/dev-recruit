@@ -117,7 +117,12 @@ export async function getApplicationsByPosition(
       candidate: {
         select: { firstName: true, lastName: true, doNotContact: true },
       },
-      position: { select: { owner: { select: { id: true, name: true } } } },
+      position: {
+        select: {
+          owner: { select: { id: true, name: true } },
+          _count: { select: { phases: true } },
+        },
+      },
       phases: {
         orderBy: { positionPhase: { order: "desc" } },
         select: {
@@ -163,6 +168,7 @@ export async function getApplicationsByPosition(
             }
           : null,
         finalPending,
+        hasPhases: application.position._count.phases > 0,
       }),
       doNotContact: application.candidate.doNotContact,
       createdAt: application.createdAt,

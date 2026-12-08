@@ -86,6 +86,15 @@ export async function PositionHeader({ params }: Props) {
           <span className="text-muted-foreground text-sm">
             Creata il {formatDate(position.createdAt.toISOString())}
           </span>
+          {phases.length === 0 && (
+            <Link
+              href={`/dashboard/positions/${position.id}?tab=percorso` as never}
+              className="font-medium text-warning text-sm hover:underline"
+            >
+              Percorso vuoto: le candidature restano in triage finché non
+              aggiungi le fasi
+            </Link>
+          )}
         </>
       }
       actionBtns={
@@ -93,6 +102,7 @@ export async function PositionHeader({ params }: Props) {
           <PositionStatusActions
             positionId={position.id}
             status={position.status}
+            hasPhases={phases.length > 0}
           />
           {position.status === "open" && (
             <CopyApplyLinkButton positionId={position.id} />

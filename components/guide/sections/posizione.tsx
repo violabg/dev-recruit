@@ -141,7 +141,10 @@ export function PosizioneSection() {
         <strong>Chiusa</strong>. Gli unici passaggi sono Bozza → Aperta (
         <strong>Pubblica</strong>), Aperta → Chiusa (<strong>Chiudi</strong>) e
         Chiusa → Aperta (<strong>Riapri</strong>): una posizione chiusa non
-        torna mai in bozza. Solo le posizioni aperte compaiono nel modulo
+        torna mai in bozza. Per aprire o riaprire serve almeno una fase nel
+        percorso: senza, al posto di Pubblica c&apos;è{" "}
+        <strong>Aggiungi le fasi per pubblicare</strong>, e l&apos;intestazione
+        segnala <strong>Percorso vuoto</strong>. Solo le posizioni aperte compaiono nel modulo
         pubblico e accettano candidature. Mentre è aperta,{" "}
         <strong>Copia link candidatura</strong> copia il link pubblico di quella
         sola posizione, da condividere in un annuncio. L&apos;eliminazione è

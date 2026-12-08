@@ -10,6 +10,7 @@ vi.mock("@/lib/prisma", () => ({
       delete: vi.fn(),
     },
     application: { count: vi.fn() },
+    positionPhase: { count: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -77,6 +78,7 @@ beforeEach(() => {
     status: "draft",
   } as never);
   vi.mocked(prisma.application.count).mockResolvedValue(0);
+  vi.mocked(prisma.positionPhase.count).mockResolvedValue(3);
   vi.mocked(getPathTemplateById).mockResolvedValue(template as never);
   vi.mocked(prisma.$transaction).mockImplementation((async (
     callback: (client: unknown) => unknown,
@@ -373,6 +375,15 @@ describe("publishPositionDraft", () => {
     });
   });
 
+  it("refuses a draft without phases and leaves it a draft", async () => {
+    vi.mocked(prisma.positionPhase.count).mockResolvedValueOnce(0);
+
+    await expect(publishPositionDraft(actor, "pos-123")).rejects.toThrow(
+      "Aggiungi almeno una fase al percorso per aprire la posizione",
+    );
+    expect(prisma.position.update).not.toHaveBeenCalled();
+  });
+
   it("refuses a missing position", async () => {
     vi.mocked(prisma.position.findUnique).mockResolvedValueOnce(null);
 
@@ -422,6 +433,23 @@ describe("updatePositionStatus", () => {
       data: { status: to },
     });
   });
+
+  it.each(["draft", "closed"] as const)(
+    "refuses to open a %s position without phases",
+    async (from) => {
+      vi.mocked(prisma.position.findUnique).mockResolvedValueOnce({
+        status: from,
+      } as never);
+      vi.mocked(prisma.positionPhase.count).mockResolvedValueOnce(0);
+
+      await expect(
+        updatePositionStatus(actor, "pos-123", "open"),
+      ).rejects.toThrow(
+        "Aggiungi almeno una fase al percorso per aprire la posizione",
+      );
+      expect(prisma.position.update).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ["draft", "closed", "Una posizione in bozza non può passare allo stato Chiusa"],

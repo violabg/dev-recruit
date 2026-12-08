@@ -13,19 +13,44 @@ const inPhase = (
   owner,
   currentPhase: { status, sessions },
   finalPending: false,
+  hasPhases: true,
 });
 
 describe("nextTurn", () => {
   it("gives the triage to the responsible", () => {
     expect(
-      nextTurn({ stage: "triage", owner, currentPhase: null, finalPending: false }),
+      nextTurn({
+        stage: "triage",
+        owner,
+        currentPhase: null,
+        finalPending: false,
+        hasPhases: true,
+      }),
     ).toEqual({ people: [owner], action: "triage" });
+  });
+
+  it("asks the responsible to add the phases of a position without a path", () => {
+    expect(
+      nextTurn({
+        stage: "triage",
+        owner,
+        currentPhase: null,
+        finalPending: false,
+        hasPhases: false,
+      }),
+    ).toEqual({ people: [owner], action: "aggiungere le fasi" });
   });
 
   it("has no turn on a closed application", () => {
     for (const stage of ["hired", "engaged", "rejected"] as const) {
       expect(
-        nextTurn({ stage, owner, currentPhase: null, finalPending: false }),
+        nextTurn({
+          stage,
+          owner,
+          currentPhase: null,
+          finalPending: false,
+          hasPhases: true,
+        }),
       ).toBeNull();
     }
   });

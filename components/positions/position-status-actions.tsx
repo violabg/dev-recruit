@@ -1,10 +1,11 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { updatePositionStatusAction } from "@/lib/actions/positions";
 import type { PositionStatus } from "@/lib/schemas";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { Loader2, Send } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -26,9 +27,12 @@ const NEXT_STATUS: Record<
 export function PositionStatusActions({
   positionId,
   status,
+  hasPhases,
 }: {
   positionId: string;
   status: PositionStatus;
+  /** Opening needs at least one phase: without, the button leads to the path */
+  hasPhases: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -50,6 +54,18 @@ export function PositionStatusActions({
       }
     });
   };
+
+  if (next.target === "open" && !hasPhases) {
+    return (
+      <Link
+        href={`/dashboard/positions/${positionId}?tab=percorso` as never}
+        title="Aggiungi almeno una fase al percorso per aprire la posizione"
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        Aggiungi le fasi per {status === "draft" ? "pubblicare" : "riaprire"}
+      </Link>
+    );
+  }
 
   return (
     <Button

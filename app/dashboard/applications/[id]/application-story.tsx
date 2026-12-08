@@ -78,6 +78,9 @@ export async function ApplicationStory({ params, searchParams }: Props) {
                 doNotContact={detail.candidate.doNotContact}
                 doNotContactNote={detail.candidate.doNotContactNote}
                 ownerName={ownerName}
+                hasPhases={
+                  detail.phases.length + detail.futurePhases.length > 0
+                }
               />
             )}
 
