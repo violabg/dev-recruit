@@ -563,8 +563,7 @@ export function invalidateCandidateCache(options?: {
 
 /**
  * Invalidate candidate cache from Route Handlers (uses revalidateTag instead
- * of updateTag). Used by the resume evaluation stream, which can advance the
- * stage of an application.
+ * of updateTag). Used by the MCP tools.
  */
 export function invalidateCandidateCacheInRouteHandler(options?: {
   candidateId?: string;

@@ -8,10 +8,6 @@ import {
   ResumeEvaluationError,
   saveResumeEvaluation,
 } from "@/lib/services/resume-evaluation";
-import {
-  invalidateCandidateCacheInRouteHandler,
-  invalidateEvaluationCacheInRouteHandler,
-} from "@/lib/utils/cache-utils";
 import { streamText } from "ai";
 
 /**
@@ -72,15 +68,9 @@ export async function POST(request: Request) {
               responseText: fullText,
               userId: user.id,
             });
-
-            // Invalidate cache to show the new evaluation
-            invalidateEvaluationCacheInRouteHandler({
-              candidateId: body.data.candidateId,
-            });
-            invalidateCandidateCacheInRouteHandler({
-              candidateId: body.data.candidateId,
-              positionId: body.data.positionId,
-            });
+            // No cache invalidation here: this runs after the Response was
+            // returned, so revalidations would be lost. The client calls
+            // syncResumeEvaluationAction once the stream ends.
           } catch (parseError) {
             aiLogger.error("Error parsing/saving evaluation", {
               error: parseError,

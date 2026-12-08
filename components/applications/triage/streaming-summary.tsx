@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { syncResumeEvaluationAction } from "@/lib/actions/evaluations";
 import type { OverallEvaluation } from "@/lib/schemas";
-import { errorMessage } from "@/lib/utils/action-result";
+import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -12,6 +13,11 @@ import { parsePartialEvaluation } from "./streaming-utils";
 /**
  * Generates the CV triage summary through the stream route. The summary is an
  * aid for the responsible: it never sets the triage outcome.
+ *
+ * The stream route cannot expire the page cache (its revalidations would run
+ * after the response is sent and be lost), so once the stream ends the panel
+ * calls syncResumeEvaluationAction, which reads back the stored summary and
+ * expires the caches from a Server Action.
  */
 export function StreamingSummary({
   candidateId,
@@ -26,6 +32,7 @@ export function StreamingSummary({
   const [streaming, setStreaming] = useState<Partial<OverallEvaluation> | null>(
     null,
   );
+  const [done, setDone] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const generate = () => {
@@ -35,6 +42,7 @@ export function StreamingSummary({
     }
 
     startTransition(async () => {
+      setDone(false);
       setStreaming({});
       try {
         const response = await fetch("/api/evaluations/stream", {
@@ -63,6 +71,18 @@ export function StreamingSummary({
           setStreaming(parsePartialEvaluation(text));
         }
 
+        const { evaluation } = unwrap(
+          await syncResumeEvaluationAction({ candidateId, positionId }),
+        );
+        if (evaluation) {
+          setStreaming({
+            evaluation: evaluation.evaluation ?? undefined,
+            strengths: evaluation.strengths,
+            weaknesses: evaluation.weaknesses,
+            fitScore: evaluation.fitScore ?? undefined,
+          });
+        }
+        setDone(true);
         toast.success("Sintesi del CV generata");
         router.refresh();
       } catch (error) {
@@ -91,10 +111,12 @@ export function StreamingSummary({
 
   return (
     <div className="flex flex-col gap-3 bg-card p-4 border rounded-xl">
-      <p className="flex items-center gap-2 font-medium text-sm">
-        <Loader2 className="size-4 animate-spin" />
-        Generazione in corso...
-      </p>
+      {!done && (
+        <p className="flex items-center gap-2 font-medium text-sm">
+          <Loader2 className="size-4 animate-spin" />
+          Generazione in corso...
+        </p>
+      )}
       {streaming.evaluation && (
         <p className="text-sm whitespace-pre-wrap">{streaming.evaluation}</p>
       )}
