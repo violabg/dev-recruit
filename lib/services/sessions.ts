@@ -30,8 +30,7 @@ import { createFeedbackDrafts } from "./session-feedback";
 import { cancelSessionExercise } from "./session-exercises";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
-
-const ACTIVE_SESSION_STATUSES = ["scheduled", "in_progress"] as const;
+import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 
 export type SessionWithContext = {
   id: string;

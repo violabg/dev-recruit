@@ -25,6 +25,7 @@ import {
   type ExerciseOutcome,
 } from "@/lib/schemas";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
+import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { isTodayOrTomorrow } from "@/lib/utils/session-calendar";
 import { cacheLife, cacheTag } from "next/cache";
@@ -1070,9 +1071,11 @@ export interface ActionCenterForUser {
 }
 
 /**
- * Phases a default interviewer has to prepare: the same `isPhasePrepared` rule
- * as the board. The exercise is optional and never makes a phase unprepared. Not
- * cached: it depends on the user.
+ * Phases an interviewer has to prepare: those they prepare as default
+ * interviewer, and those they meet in a planned or in-progress session of
+ * theirs. The same `isPhasePrepared` rule as the board (a missing preparation
+ * is not prepared). The exercise is optional and never makes a phase
+ * unprepared. Not cached: it depends on the user.
  */
 export async function getInterviewerPhasesToPrepare(
   userId: string,
@@ -1080,7 +1083,21 @@ export async function getInterviewerPhasesToPrepare(
   const phases = await prisma.positionPhase.findMany({
     where: {
       position: { status: { not: "closed" } },
-      preparation: { interviewers: { some: { userId } } },
+      OR: [
+        { preparation: { interviewers: { some: { userId } } } },
+        {
+          applicationPhases: {
+            some: {
+              sessions: {
+                some: {
+                  status: { in: [...ACTIVE_SESSION_STATUSES] },
+                  interviewers: { some: { userId } },
+                },
+              },
+            },
+          },
+        },
+      ],
     },
     select: {
       id: true,

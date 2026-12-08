@@ -13,6 +13,7 @@ import {
 } from "@/components/sessions/session-when-fields";
 import { Button } from "@/components/ui/button";
 import type { ScheduleFormWidget } from "@/lib/mcp/widgets/types";
+import { PHASE_PREPARATION_LINK } from "@/lib/presentation/phase";
 import {
   scheduleSessionSchema,
   type ScheduleSessionInput,
@@ -141,7 +142,7 @@ export function ScheduleFormWidgetView({
               className="font-medium underline"
               onClick={() => actions.open(model.preparationUrl!)}
             >
-              Prepara la fase
+              {PHASE_PREPARATION_LINK.prepare}
             </button>
           </p>
         )}

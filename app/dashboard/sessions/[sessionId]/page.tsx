@@ -1,5 +1,11 @@
 import { routes } from "@/lib/routes";
 import { fullName } from "@/lib/presentation/person";
+import { PHASE_PREPARATION_LINK } from "@/lib/presentation/phase";
+import {
+  SESSION_ITEM_GROUPS,
+  phaseQuestionsLabel,
+  sessionQuestionsLabel,
+} from "@/lib/presentation/session";
 import { peopleNames, personName } from "@/components/people/person-label";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import { SessionActions } from "@/components/sessions/session-actions";
@@ -52,6 +58,10 @@ async function SessionContent({ params }: Props) {
   const candidateName = fullName(session.candidate);
   const editable = session.status === "scheduled";
   const preparationHref = routes.positionPhase(session.position.id, session.phase.id);
+  const materialEmpty =
+    session.checklist.length === 0 &&
+    session.questions.length === 0 &&
+    !session.exercise;
 
   return (
     <div className="flex flex-col">
@@ -159,35 +169,87 @@ async function SessionContent({ params }: Props) {
                 Lo stesso per tutti i candidati di {session.phase.name}.
               </CardDescription>
             </div>
-            {user?.actor === "owner" && (
-              <Link
-                href={preparationHref}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <Pencil className="size-4" />
-                Modifica la preparazione
-              </Link>
-            )}
+            <Link
+              href={preparationHref}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Pencil className="size-4" />
+              {PHASE_PREPARATION_LINK.edit}
+            </Link>
           </CardHeader>
           <CardContent className="flex flex-col gap-5 text-sm">
+            {materialEmpty ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-muted-foreground text-sm">
+                  La fase non ha ancora materiale: la preparazione vale per
+                  tutti i candidati di {session.phase.name}.
+                </p>
+                <Link
+                  href={preparationHref}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  {PHASE_PREPARATION_LINK.prepare}
+                </Link>
+              </div>
+            ) : (
+              <>
+                <section className="flex flex-col gap-1.5">
+                  <h3 className="font-semibold">Checklist</h3>
+                  {session.checklist.length === 0 ? (
+                    <p className="text-muted-foreground">Nessuna voce.</p>
+                  ) : (
+                    <ol className="flex flex-col gap-1 pl-5 list-decimal">
+                      {session.checklist.map((item) => (
+                        <li key={item.id}>{item.text}</li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+                <section className="flex flex-col gap-1.5">
+                  <h3 className="font-semibold">Esercizio</h3>
+                  {session.exercise ? (
+                    <p>
+                      {session.exercise.title} · {session.exercise.questionCount}{" "}
+                      domande
+                      {session.exercise.timeLimit
+                        ? ` · ${session.exercise.timeLimit} minuti`
+                        : ""}
+                      . Si apre durante la call.
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      Nessun esercizio in questa fase.
+                    </p>
+                  )}
+                </section>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{SESSION_ITEM_GROUPS.questions}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
             <section className="flex flex-col gap-1.5">
-              <h3 className="font-semibold">Checklist</h3>
-              {session.checklist.length === 0 ? (
-                <p className="text-muted-foreground">Nessuna voce.</p>
-              ) : (
-                <ol className="flex flex-col gap-1 pl-5 list-decimal">
-                  {session.checklist.map((item) => (
-                    <li key={item.id}>{item.text}</li>
-                  ))}
-                </ol>
-              )}
-            </section>
-            <section className="flex flex-col gap-1.5">
-              <h3 className="font-semibold">Domande</h3>
+              <div className="flex flex-wrap justify-between items-center gap-3">
+                <h3 className="font-semibold">
+                  {phaseQuestionsLabel(session.phase.name)}
+                </h3>
+                <Link
+                  href={preparationHref}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Modifica nella fase
+                </Link>
+              </div>
               {session.questions.length === 0 ? (
-                <p className="text-muted-foreground">Nessuna domanda.</p>
+                <p className="text-muted-foreground text-sm">
+                  Nessuna domanda della fase.
+                </p>
               ) : (
-                <ol className="flex flex-col gap-1 pl-5 list-decimal">
+                <ol className="flex flex-col gap-1 pl-5 list-decimal text-sm">
                   {session.questions.map((item) => (
                     <li key={item.id}>{item.text}</li>
                   ))}
@@ -195,38 +257,19 @@ async function SessionContent({ params }: Props) {
               )}
             </section>
             <section className="flex flex-col gap-1.5">
-              <h3 className="font-semibold">Esercizio</h3>
-              {session.exercise ? (
-                <p>
-                  {session.exercise.title} · {session.exercise.questionCount} domande
-                  {session.exercise.timeLimit
-                    ? ` · ${session.exercise.timeLimit} minuti`
-                    : ""}
-                  . Si apre durante la call.
-                </p>
-              ) : (
-                <p className="text-muted-foreground">
-                  Nessun esercizio in questa fase.
-                </p>
-              )}
+              <h3 className="font-semibold">
+                {sessionQuestionsLabel(session.candidate.firstName)}
+              </h3>
+              <p className="text-muted-foreground text-sm">
+                Solo per questa sessione, anche proposte dal CV.
+                {!editable && " Si modificano finché la sessione non inizia."}
+              </p>
+              <SessionQuestionsEditor
+                sessionId={session.id}
+                items={session.personalizedQuestions}
+                editable={editable}
+              />
             </section>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Domande per {session.candidate.firstName}</CardTitle>
-            <CardDescription>
-              Solo per questa sessione, anche proposte dal CV.
-              {!editable && " Si modificano finché la sessione non inizia."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SessionQuestionsEditor
-              sessionId={session.id}
-              items={session.personalizedQuestions}
-              editable={editable}
-            />
           </CardContent>
         </Card>
       </div>

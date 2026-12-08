@@ -26,6 +26,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { PhaseEditDialog } from "./phase-edit-dialog";
 import {
+  PHASE_PREPARATION_LINK,
   PHASE_TYPE_LABEL,
   PHASE_TYPE_OPTIONS,
   UNPREPARED_PHASE_LABEL,
@@ -145,7 +146,7 @@ export function PositionPhasesEditor({
                       size: "sm",
                     })}
                   >
-                    {phase.isPrepared ? "Modifica preparazione" : "Prepara la fase"}
+                    {phase.isPrepared ? PHASE_PREPARATION_LINK.edit : PHASE_PREPARATION_LINK.prepare}
                   </Link>
                   <PhaseEditDialog phase={phase} save={updatePositionPhaseAction} />
                   <Button

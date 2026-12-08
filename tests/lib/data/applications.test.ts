@@ -435,7 +435,25 @@ describe("getActionCenterForUser", () => {
       expect.objectContaining({
         where: {
           position: { status: { not: "closed" } },
-          preparation: { interviewers: { some: { userId: "user-owner" } } },
+          OR: [
+            {
+              preparation: {
+                interviewers: { some: { userId: "user-owner" } },
+              },
+            },
+            {
+              applicationPhases: {
+                some: {
+                  sessions: {
+                    some: {
+                      status: { in: ["scheduled", "in_progress"] },
+                      interviewers: { some: { userId: "user-owner" } },
+                    },
+                  },
+                },
+              },
+            },
+          ],
         },
       }),
     );
@@ -517,6 +535,64 @@ describe("getInterviewerPhasesToPrepare", () => {
     expect(result.map((row) => row.positionPhaseId)).toEqual([
       "phase-empty",
       "phase-no-preparation",
+    ]);
+  });
+
+  it("selects phases the user prepares or meets in an active session of theirs", async () => {
+    prismaMock.positionPhase.findMany.mockResolvedValue([]);
+
+    await getInterviewerPhasesToPrepare("user-1");
+
+    expect(prismaMock.positionPhase.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          position: { status: { not: "closed" } },
+          OR: [
+            { preparation: { interviewers: { some: { userId: "user-1" } } } },
+            {
+              applicationPhases: {
+                some: {
+                  sessions: {
+                    some: {
+                      status: { in: ["scheduled", "in_progress"] },
+                      interviewers: { some: { userId: "user-1" } },
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      }),
+    );
+  });
+
+  it("keeps a phase without preparation reached through a session", async () => {
+    prismaMock.positionPhase.findMany.mockResolvedValue([
+      {
+        id: "phase-session-only",
+        name: "Conoscitivo",
+        position: { id: "pos-3", title: "Frontend", ownerId: "user-owner" },
+        preparation: null,
+      },
+      {
+        id: "phase-ready",
+        name: "Tecnico",
+        position: { id: "pos-3", title: "Frontend", ownerId: "user-owner" },
+        preparation: readiness(3, 2),
+      },
+    ]);
+
+    const result = await getInterviewerPhasesToPrepare("user-1");
+
+    expect(result).toEqual([
+      {
+        positionId: "pos-3",
+        positionPhaseId: "phase-session-only",
+        ownerId: "user-owner",
+        positionTitle: "Frontend",
+        phaseName: "Conoscitivo",
+      },
     ]);
   });
 });

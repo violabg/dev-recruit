@@ -6,6 +6,7 @@ import {
   sectionTrail,
   sessionTrail,
 } from "@/components/breadcrumbs";
+import { routes } from "@/lib/routes";
 import { describe, expect, it } from "vitest";
 
 const position = { id: "p1", title: "Senior Frontend Developer" };
@@ -75,18 +76,22 @@ describe("decisionTrail", () => {
 });
 
 describe("sessionTrail", () => {
-  it("goes from the position to the phase and the session, without the candidate", () => {
+  it("goes from the position to the linked phase preparation and the session, without the candidate", () => {
     expect(
       sessionTrail({
         sessionId: "sess-1",
         positionId: "p1",
         positionTitle: "Senior Frontend Developer",
+        positionPhaseId: "ph1",
         phaseName: "Tecnico",
       }),
     ).toEqual([
       { label: "Posizioni", href: "/dashboard/positions" },
       { label: "Senior Frontend Developer", href: "/dashboard/positions/p1" },
-      { label: "Tecnico" },
+      {
+        label: "Tecnico",
+        href: routes.positionPhase("p1", "ph1"),
+      },
       { label: "Sessione" },
     ]);
   });
@@ -96,9 +101,11 @@ describe("sessionTrail", () => {
       sessionId: "sess-1",
       positionId: "p1",
       positionTitle: "Senior Frontend Developer",
+      positionPhaseId: "ph1",
       phaseName: "Tecnico",
     });
     expect(trail.at(-1)).toEqual({ label: "Sessione" });
+    expect(trail.at(-1)).not.toHaveProperty("href");
   });
 });
 
@@ -134,6 +141,7 @@ describe("real labels", () => {
         sessionId: "sess-1",
         positionId: "p1",
         positionTitle: "Senior Frontend Developer",
+        positionPhaseId: "ph1",
         phaseName: "Tecnico",
       }),
       sectionTrail({ label: "Candidati", href: "/dashboard/candidates" }),

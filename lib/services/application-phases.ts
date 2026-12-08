@@ -29,8 +29,7 @@ import {
 import { cancelSessionExercise } from "./session-exercises";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
-
-const ACTIVE_SESSION_STATUSES = ["scheduled", "in_progress"] as const;
+import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 
 /** Creates the phase in pending, or returns the existing row of the pair */
 export async function enterPhase(

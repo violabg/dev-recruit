@@ -21,7 +21,7 @@ export function SessionPageHeader({
     status: SessionStatus;
     candidate: { firstName: string; lastName: string };
     position: { id: string; title: string };
-    phase: { name: string };
+    phase: { id: string; name: string };
   };
   actions?: ReactNode;
 }) {
@@ -33,6 +33,7 @@ export function SessionPageHeader({
         sessionId: session.id,
         positionId: session.position.id,
         positionTitle: session.position.title,
+        positionPhaseId: session.phase.id,
         phaseName: session.phase.name,
       })}
       actionBtns={actions}

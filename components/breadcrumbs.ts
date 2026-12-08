@@ -54,12 +54,14 @@ export function applicationTrail(
 
 /**
  * The position trail, then the phase and the current session page. A session
- * has no application crumb: the interviewer reaches it from the phase.
+ * has no application crumb: the interviewer reaches it from the phase. The
+ * phase crumb opens the preparation of the phase.
  */
 export function sessionTrail(session: {
   sessionId: string;
   positionId: string;
   positionTitle: string;
+  positionPhaseId: string;
   phaseName: string;
 }): Crumb[] {
   return lastStepIsCurrent([
@@ -68,7 +70,10 @@ export function sessionTrail(session: {
       label: session.positionTitle,
       href: routes.position(session.positionId),
     },
-    { label: session.phaseName },
+    {
+      label: session.phaseName,
+      href: routes.positionPhase(session.positionId, session.positionPhaseId),
+    },
     { label: "Sessione" },
   ]);
 }

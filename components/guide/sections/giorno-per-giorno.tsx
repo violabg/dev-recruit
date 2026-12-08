@@ -48,7 +48,7 @@ export function GiornoPerGiornoSection() {
           [
             "Preparare una fase",
             <strong key="c">Posizioni → Percorso</strong>,
-            "Prepara la fase: checklist, domande, intervistatori, esercizio",
+            "Prepara la fase: checklist, domande, intervistatori, esercizio. Si apre anche dalla pagina della sessione, con Modifica la preparazione o Prepara la fase",
           ],
           [
             "Gestire la giornata di sessioni",
@@ -70,7 +70,9 @@ export function GiornoPerGiornoSection() {
         coda vuota è una riga verde. Il <strong>responsabile</strong> trova: CV
         da valutare, Pronte per avanti/stop, Senza sessione, Fasi da preparare,
         Decisioni finali. L&apos;<strong>intervistatore</strong> trova: Fasi da
-        preparare, Sessioni in arrivo, Riscontri da scrivere.
+        preparare (quelle di cui è intervistatore predefinito e quelle delle
+        sue sessioni pianificate o in corso), Sessioni in arrivo, Riscontri da
+        scrivere.
       </GuideText>
     </GuideSection>
   );

@@ -5,6 +5,10 @@ import {
   SESSION_STATUS_PRESENTATION,
   EXERCISE_OUTCOME_LABEL,
   EXERCISE_OUTCOME_TINT,
+  groupSessionItems,
+  phaseQuestionsLabel,
+  SESSION_ITEM_GROUPS,
+  sessionQuestionsLabel,
   WORK_MODE_LABEL,
 } from "@/lib/presentation/session";
 
@@ -74,5 +78,52 @@ describe("compensationLabel", () => {
   it("is a RAL for internal positions and a daily rate for external ones", () => {
     expect(compensationLabel("internal")).toBe("RAL attesa");
     expect(compensationLabel("external")).toBe("Tariffa giornaliera");
+  });
+});
+
+describe("session item groups", () => {
+  it("titles the groups of a session in Italian", () => {
+    expect(SESSION_ITEM_GROUPS).toEqual({
+      checklist: "Checklist e note",
+      questions: "Domande",
+    });
+    expect(phaseQuestionsLabel("Conoscitivo")).toBe(
+      "Per tutti i candidati di Conoscitivo",
+    );
+    expect(sessionQuestionsLabel("Lorenzo")).toBe("Solo per Lorenzo");
+  });
+
+  it("splits the items by source and kind, keeping their order", () => {
+    const a = { id: "a", source: "phase", kind: "checklist" } as const;
+    const b = { id: "b", source: "phase", kind: "question" } as const;
+    const c = { id: "c", source: "session", kind: "question" } as const;
+    const d = { id: "d", source: "phase", kind: "checklist" } as const;
+    const e = { id: "e", source: "session", kind: "checklist" } as const;
+    const items = [a, b, c, d, e];
+
+    const groups = groupSessionItems(items);
+
+    expect(groups).toEqual({
+      checklist: [a, d],
+      phaseQuestions: [b],
+      sessionQuestions: [c, e],
+    });
+    const grouped = [
+      ...groups.checklist,
+      ...groups.phaseQuestions,
+      ...groups.sessionQuestions,
+    ];
+    expect(grouped).toHaveLength(items.length);
+    for (const item of items) {
+      expect(grouped.filter((row) => row === item)).toHaveLength(1);
+    }
+  });
+
+  it("returns three empty groups for no items", () => {
+    expect(groupSessionItems([])).toEqual({
+      checklist: [],
+      phaseQuestions: [],
+      sessionQuestions: [],
+    });
   });
 });

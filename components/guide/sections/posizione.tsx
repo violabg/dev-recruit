@@ -64,7 +64,7 @@ export function PosizioneSection() {
                 <strong>Tecnico</strong> o <strong>Finale</strong>. Il tab
                 Percorso mostra le fasi in ordine, ognuna con il suo stato di
                 preparazione e i pulsanti <strong>Prepara la fase</strong> o{" "}
-                <strong>Modifica preparazione</strong>; si possono aggiungere,
+                <strong>Modifica la preparazione</strong>; si possono aggiungere,
                 modificare, riordinare ed eliminare fasi.
                 <GuideList>
                   <li>

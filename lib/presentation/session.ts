@@ -80,6 +80,46 @@ export const WORK_MODE_LABEL: Record<WorkMode, string> = {
   remote: "Remoto",
 };
 
+/** Titles of the item groups of a session: the page and the live mode read them here. */
+export const SESSION_ITEM_GROUPS = {
+  checklist: "Checklist e note",
+  questions: "Domande",
+} as const;
+
+/** Group of the phase questions: the same for every candidate of the phase. */
+export function phaseQuestionsLabel(phaseName: string): string {
+  return `Per tutti i candidati di ${phaseName}`;
+}
+
+/** Group of the session's personalized questions. */
+export function sessionQuestionsLabel(firstName: string): string {
+  return `Solo per ${firstName}`;
+}
+
+export type SessionItemSource = "phase" | "session";
+export type SessionItemKind = "checklist" | "question";
+
+/**
+ * Splits session items (feedback snapshot rows) into the phase checklist,
+ * the phase questions and the session's own questions, keeping their order.
+ * Every item lands in exactly one group.
+ */
+export function groupSessionItems<
+  T extends { source: SessionItemSource; kind: SessionItemKind },
+>(
+  items: readonly T[],
+): { checklist: T[]; phaseQuestions: T[]; sessionQuestions: T[] } {
+  const checklist: T[] = [];
+  const phaseQuestions: T[] = [];
+  const sessionQuestions: T[] = [];
+  for (const item of items) {
+    if (item.source === "session") sessionQuestions.push(item);
+    else if (item.kind === "checklist") checklist.push(item);
+    else phaseQuestions.push(item);
+  }
+  return { checklist, phaseQuestions, sessionQuestions };
+}
+
 /**
  * Label of the expected compensation: a RAL for an internal position, a daily
  * rate for an external one.

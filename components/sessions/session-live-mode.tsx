@@ -4,7 +4,15 @@ import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
 import { DictationButton } from "@/components/sessions/dictation-button";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
-import { EXERCISE_OUTCOME_LABEL } from "@/lib/presentation/session";
+import {
+  EXERCISE_OUTCOME_LABEL,
+  SESSION_ITEM_GROUPS,
+  groupSessionItems,
+  phaseQuestionsLabel,
+  sessionQuestionsLabel,
+  type SessionItemKind,
+  type SessionItemSource,
+} from "@/lib/presentation/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -26,7 +34,51 @@ type DraftItem = {
   text: string;
   checked: boolean;
   note: string | null;
+  source: SessionItemSource;
+  kind: SessionItemKind;
 };
+
+type DraftItemChange = Partial<Pick<DraftItem, "checked" | "note">>;
+
+/** One item of the start snapshot: checkbox, note and dictation. */
+function ItemRow({
+  item,
+  editable,
+  onChange,
+}: {
+  item: DraftItem;
+  editable: boolean;
+  onChange: (change: DraftItemChange) => void;
+}) {
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border p-3">
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox
+          checked={item.checked}
+          disabled={!editable}
+          onCheckedChange={(checked) => onChange({ checked: checked === true })}
+        />
+        <span>{item.text}</span>
+      </label>
+      <textarea
+        className="min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm"
+        placeholder="Note"
+        value={item.note ?? ""}
+        disabled={!editable}
+        onChange={(event) => onChange({ note: event.target.value })}
+      />
+      {editable && (
+        <DictationButton
+          onText={(text) =>
+            onChange({
+              note: `${item.note ?? ""}${item.note ? " " : ""}${text}`,
+            })
+          }
+        />
+      )}
+    </li>
+  );
+}
 
 /** Live session: own draft, exercise link and the candidate's answers. */
 export function SessionLiveMode({
@@ -44,6 +96,8 @@ export function SessionLiveMode({
       text: item.text,
       checked: item.checked,
       note: item.note,
+      source: item.source,
+      kind: item.kind,
     })) ?? [],
   );
   const [notes, setNotes] = useState(session.myFeedback?.notes ?? "");
@@ -76,6 +130,27 @@ export function SessionLiveMode({
     setNotes(nextNotes);
     schedule({ items: nextItems, notes: nextNotes });
   };
+
+  const updateItem = (id: string, change: DraftItemChange) => {
+    persist(
+      items.map((row) => (row.id === id ? { ...row, ...change } : row)),
+      notes,
+    );
+  };
+
+  const groups = groupSessionItems(items);
+  const renderRows = (rows: DraftItem[]) => (
+    <ul className="flex flex-col gap-2">
+      {rows.map((item) => (
+        <ItemRow
+          key={item.id}
+          item={item}
+          editable={editable}
+          onChange={(change) => updateItem(item.id, change)}
+        />
+      ))}
+    </ul>
+  );
 
   const start = () => {
     run(() => startSessionAction({ sessionId: session.id }), {
@@ -188,59 +263,39 @@ export function SessionLiveMode({
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-display font-semibold text-heading">Checklist e note</h2>
-        <ul className="flex flex-col gap-2">
-          {items.map((item, index) => (
-            <li key={item.id} className="flex flex-col gap-2 rounded-lg border p-3">
-              <label className="flex items-start gap-2 text-sm">
-                <Checkbox
-                  checked={item.checked}
-                  disabled={!editable}
-                  onCheckedChange={(checked) => {
-                    const next = items.map((row, rowIndex) =>
-                      rowIndex === index
-                        ? { ...row, checked: checked === true }
-                        : row,
-                    );
-                    persist(next, notes);
-                  }}
-                />
-                <span>{item.text}</span>
-              </label>
-              <textarea
-                className="min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm"
-                placeholder="Note"
-                value={item.note ?? ""}
-                disabled={!editable}
-                onChange={(event) => {
-                  const next = items.map((row, rowIndex) =>
-                    rowIndex === index
-                      ? { ...row, note: event.target.value }
-                      : row,
-                  );
-                  persist(next, notes);
-                }}
-              />
-              {editable && (
-                <DictationButton
-                  onText={(text) => {
-                    const next = items.map((row, rowIndex) =>
-                      rowIndex === index
-                        ? {
-                            ...row,
-                            note: `${row.note ?? ""}${row.note ? " " : ""}${text}`,
-                          }
-                        : row,
-                    );
-                    persist(next, notes);
-                  }}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {groups.checklist.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="font-display font-semibold text-heading">
+            {SESSION_ITEM_GROUPS.checklist}
+          </h2>
+          {renderRows(groups.checklist)}
+        </section>
+      )}
+
+      {(groups.phaseQuestions.length > 0 ||
+        groups.sessionQuestions.length > 0) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display font-semibold text-heading">
+            {SESSION_ITEM_GROUPS.questions}
+          </h2>
+          {groups.phaseQuestions.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-semibold text-sm">
+                {phaseQuestionsLabel(session.phase.name)}
+              </h3>
+              {renderRows(groups.phaseQuestions)}
+            </div>
+          )}
+          {groups.sessionQuestions.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-semibold text-sm">
+                {sessionQuestionsLabel(session.candidate.firstName)}
+              </h3>
+              {renderRows(groups.sessionQuestions)}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <h2 className="font-display font-semibold text-heading">Note libere</h2>

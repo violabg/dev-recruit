@@ -65,11 +65,20 @@ export function ColloquioSection() {
             body: (
               <>
                 La pagina della sessione mostra <strong>Quando e con chi</strong>,
-                il <strong>Candidato</strong> (CV e modulo di candidatura), il{" "}
-                <strong>Materiale della fase</strong> (checklist, domande ed
-                esercizio) e le <strong>Domande per</strong> il candidato, che
-                partono solo dal suo CV e dalle sue lacune e si modificano finché
-                la sessione è pianificata. Non mostra i riscontri delle fasi
+                il <strong>Candidato</strong> (CV e modulo di candidatura) e il{" "}
+                <strong>Materiale della fase</strong> (checklist ed esercizio,
+                uguali per tutti i candidati della fase), con{" "}
+                <strong>Modifica la preparazione</strong> per chi prepara la
+                fase; se la fase non ha ancora materiale compare il link{" "}
+                <strong>Prepara la fase</strong>. Il blocco{" "}
+                <strong>Domande</strong> ha due gruppi:{" "}
+                <strong>Per tutti i candidati di &lt;fase&gt;</strong>, le domande
+                della fase, che si cambiano con{" "}
+                <strong>Modifica nella fase</strong>, e{" "}
+                <strong>Solo per &lt;candidato&gt;</strong>, che partono solo dal
+                suo CV e dalle sue lacune (<strong>Genera dal CV</strong>) e si
+                modificano finché la sessione è pianificata. Nelle breadcrumbs il
+                nome della fase apre la sua preparazione. Non mostra i riscontri delle fasi
                 precedenti, le decisioni, i motivi, la nota del triage né le
                 informazioni pratiche già registrate. C&apos;è il promemoria
                 legale fisso sulle domande vietate.
@@ -81,9 +90,12 @@ export function ColloquioSection() {
             body: (
               <>
                 <strong>Inizia la sessione</strong> apre la modalità live:{" "}
-                <strong>Checklist e note</strong> da spuntare, con una nota per
-                ogni voce, e <strong>Note libere</strong>, scritte o dettate a
-                voce. Salvano da sole. Se la fase ha un esercizio,{" "}
+                <strong>Checklist e note</strong> e <strong>Domande</strong>{" "}
+                (<strong>Per tutti i candidati di &lt;fase&gt;</strong> e{" "}
+                <strong>Solo per &lt;candidato&gt;</strong>), ogni voce con spunta
+                e nota, fissate all&apos;inizio della sessione, e{" "}
+                <strong>Note libere</strong>, scritte o dettate a voce. Salvano
+                da sole. Se la fase ha un esercizio,{" "}
                 <strong>Apri esercizio</strong> crea il link da incollare nella
                 chat della riunione con{" "}
                 <strong>Copia il link da incollare nella chat</strong>: il

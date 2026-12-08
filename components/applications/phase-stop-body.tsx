@@ -12,6 +12,7 @@ import {
   SESSION_STATUS_PRESENTATION,
   EXERCISE_OUTCOME_LABEL,
 } from "@/lib/presentation/session";
+import { PHASE_PREPARATION_LINK } from "@/lib/presentation/phase";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { advanceApplicationPhaseAction } from "@/lib/actions/application-phases";
@@ -91,7 +92,7 @@ export function PhaseStopBody({
             href={preparationHref}
             className="font-medium underline"
           >
-            Prepara la fase
+            {PHASE_PREPARATION_LINK.prepare}
           </Link>
         </p>
       )}

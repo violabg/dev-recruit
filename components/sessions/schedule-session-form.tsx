@@ -1,6 +1,7 @@
 "use client";
 
 import { routes } from "@/lib/routes";
+import { PHASE_PREPARATION_LINK } from "@/lib/presentation/phase";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { scheduleSessionAction } from "@/lib/actions/sessions";
@@ -42,7 +43,7 @@ export function ScheduleSessionForm({ data }: { data: SchedulingData }) {
             href={routes.positionPhase(data.positionId, data.positionPhaseId)}
             className="font-medium underline"
           >
-            Prepara la fase
+            {PHASE_PREPARATION_LINK.prepare}
           </Link>
         </p>
       )}

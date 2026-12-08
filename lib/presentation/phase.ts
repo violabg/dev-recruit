@@ -19,3 +19,9 @@ export const PHASE_TYPE_OPTIONS: { value: PhaseType; label: string }[] = [
 
 /** State of a phase without a checklist item or a default interviewer (warning tint) */
 export const UNPREPARED_PHASE_LABEL = "da preparare";
+
+/** Labels of the link that opens the preparation of a phase. */
+export const PHASE_PREPARATION_LINK = {
+  prepare: "Prepara la fase",
+  edit: "Modifica la preparazione",
+} as const;

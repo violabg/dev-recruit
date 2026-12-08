@@ -91,11 +91,11 @@ export function ConcettoSection() {
         rows={[
           [
             <strong key="r">Responsabile della posizione</strong>,
-            "Crea la posizione, prepara le fasi, fa il triage, pianifica le sessioni, legge i riscontri, decide avanti o stop e registra la decisione finale",
+            "Crea la posizione, fa il triage, pianifica le sessioni, legge i riscontri, decide avanti o stop e registra la decisione finale",
           ],
           [
             <strong key="i">Intervistatore</strong>,
-            "Conduce la sessione di una fase, da solo o con altri, e scrive i propri riscontri. Non decide",
+            "Prepara le fasi in cui intervista (checklist, domande, esercizio), conduce la sessione di una fase, da solo o con altri, e scrive i propri riscontri. Non decide",
           ],
           [
             <strong key="k">Candidato</strong>,
