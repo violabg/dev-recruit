@@ -4,6 +4,7 @@ import {
   WAITING_FOR_YOU_LABEL,
 } from "@/components/applications/application-stage";
 import { UNPREPARED_PHASE_LABEL } from "@/components/positions/phase-presentation";
+import { turnLabel } from "@/components/people/person-label";
 import { Badge } from "@/components/ui/badge";
 import type { ApplicationCard } from "@/lib/data/applications";
 import type { PositionPhaseRow } from "@/lib/data/position-phases";
@@ -28,11 +29,14 @@ export function ApplicationBoard({
   applications,
   phases,
   waitingIds,
+  viewerId,
 }: {
   positionId: string;
   applications: ApplicationCard[];
   phases: PositionPhaseRow[];
   waitingIds: Set<string>;
+  /** The viewer, named "te" in the next turn */
+  viewerId: string;
 }) {
   const columns: Column[] = [
     { key: "triage", title: "Triage" },
@@ -135,6 +139,11 @@ export function ApplicationBoard({
                           </Badge>
                         )}
                       </span>
+                      {card.turn && !waitingIds.has(card.applicationId) && (
+                        <span className="text-muted-foreground text-xs truncate">
+                          {turnLabel(card.turn, viewerId)}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

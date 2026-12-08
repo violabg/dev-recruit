@@ -97,7 +97,8 @@ export async function getSchedulingData(
   if (!phase) return null;
 
   const interviewerOptions = await prisma.user.findMany({
-    where: { banned: false, actor: "interviewer" },
+    // Anyone active can interview, the responsible included
+    where: { banned: false },
     orderBy: { name: "asc" },
     select: { id: true, name: true, email: true },
   });

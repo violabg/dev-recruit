@@ -130,7 +130,7 @@ describe("getSchedulingData", () => {
     });
   });
 
-  it("offers only users with actor interviewer, not banned, by name", async () => {
+  it("offers every user not banned, by name (the responsible can interview)", async () => {
     prismaMock.applicationPhase.findUnique.mockResolvedValue({
       id: "ap-1",
       applicationId: "app-1",
@@ -147,7 +147,7 @@ describe("getSchedulingData", () => {
     const result = await getSchedulingData("ap-1");
 
     expect(prismaMock.user.findMany).toHaveBeenCalledWith({
-      where: { banned: false, actor: "interviewer" },
+      where: { banned: false },
       orderBy: { name: "asc" },
       select: { id: true, name: true, email: true },
     });

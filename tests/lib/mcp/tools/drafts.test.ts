@@ -295,12 +295,22 @@ describe("propose_phase_preparation", () => {
     expect(result.text).toContain("Intervistatori predefiniti: Marco");
   });
 
-  it("refuses a default interviewer who is not an interviewer", async () => {
+  it("accepts the responsible as a default interviewer", async () => {
     await expect(
       proposePhasePreparationTool.handler(actor, {
         positionPhaseId: "ph-1",
         items: [{ kind: "checklist", text: "Conosce gli stream" }],
         interviewerIds: ["user-owner"],
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("refuses an unknown default interviewer", async () => {
+    await expect(
+      proposePhasePreparationTool.handler(actor, {
+        positionPhaseId: "ph-1",
+        items: [{ kind: "checklist", text: "Conosce gli stream" }],
+        interviewerIds: ["user-missing"],
       }),
     ).rejects.toThrow("Intervistatore non valido");
   });

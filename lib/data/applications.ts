@@ -26,6 +26,8 @@ import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { isTodayOrTomorrow } from "@/lib/utils/session-calendar";
 import { cacheLife, cacheTag } from "next/cache";
+import { nextTurn, type NextTurn, type TurnSession } from "@/lib/utils/next-turn";
+import { getUserOptions } from "./users";
 
 /**
  * Applications data layer. An application has no cache tag of its own: its
@@ -53,9 +55,41 @@ export type ApplicationCard = {
     status: ApplicationPhaseStatus;
   } | null;
   finalPending: boolean;
+  /** Who acts next, null when the application is closed */
+  turn: NextTurn | null;
   doNotContact: boolean;
   createdAt: Date;
 };
+
+/** Sessions of a phase as the next turn reads them, most recent first. */
+const turnSessionsSelect = {
+  orderBy: { scheduledAt: "desc" },
+  select: {
+    status: true,
+    interviewers: {
+      select: { userId: true, user: { select: { name: true } } },
+    },
+    feedbacks: {
+      where: { status: "submitted" },
+      select: { interviewerId: true },
+    },
+  },
+} satisfies Prisma.ApplicationPhase$sessionsArgs;
+
+function toTurnSession(session: {
+  status: SessionStatus;
+  interviewers: { userId: string; user: { name: string } }[];
+  feedbacks: { interviewerId: string }[];
+}): TurnSession {
+  return {
+    status: session.status,
+    interviewers: session.interviewers.map((interviewer) => ({
+      id: interviewer.userId,
+      name: interviewer.user.name,
+    })),
+    submittedIds: session.feedbacks.map((feedback) => feedback.interviewerId),
+  };
+}
 
 /** Every application of a position, for the board. */
 export async function getApplicationsByPosition(
@@ -68,6 +102,7 @@ export async function getApplicationsByPosition(
     CacheTags.POSITIONS,
     CacheTags.APPLICATION_PHASES,
     CacheTags.PHASE_SESSIONS,
+    CacheTags.SESSION_FEEDBACKS,
     entityTag.position(positionId),
   );
 
@@ -82,12 +117,14 @@ export async function getApplicationsByPosition(
       candidate: {
         select: { firstName: true, lastName: true, doNotContact: true },
       },
+      position: { select: { owner: { select: { id: true, name: true } } } },
       phases: {
         orderBy: { positionPhase: { order: "desc" } },
         select: {
           id: true,
           positionPhaseId: true,
           status: true,
+          sessions: turnSessionsSelect,
         },
       },
     },
@@ -98,6 +135,10 @@ export async function getApplicationsByPosition(
       (phase) => phase.status !== "advanced",
     );
     const current = pending ?? application.phases[0] ?? null;
+    const finalPending =
+      application.stage === "in_phases" &&
+      application.phases.length > 0 &&
+      pending === undefined;
 
     return {
       applicationId: application.id,
@@ -111,10 +152,18 @@ export async function getApplicationsByPosition(
             status: current.status,
           }
         : null,
-      finalPending:
-        application.stage === "in_phases" &&
-        application.phases.length > 0 &&
-        pending === undefined,
+      finalPending,
+      turn: nextTurn({
+        stage: application.stage,
+        owner: application.position.owner,
+        currentPhase: current
+          ? {
+              status: current.status,
+              sessions: current.sessions.map(toTurnSession),
+            }
+          : null,
+        finalPending,
+      }),
       doNotContact: application.candidate.doNotContact,
       createdAt: application.createdAt,
     };
@@ -143,6 +192,7 @@ export type StoryPhase = {
     exerciseOutcomeSummary: ExerciseOutcome[];
     feedbacks: {
       id: string;
+      interviewerId: string;
       interviewerName: string;
       submittedAt: Date;
       notes: string | null;
@@ -339,6 +389,7 @@ export async function getApplicationDetail(
                   notes: true,
                   exerciseOutcome: true,
                   practicalInfo: true,
+                  interviewerId: true,
                   interviewer: { select: { name: true } },
                   items: {
                     orderBy: { order: "asc" },
@@ -428,6 +479,7 @@ export async function getApplicationDetail(
           ? [
               {
                 id: feedback.id,
+                interviewerId: feedback.interviewerId,
                 interviewerName: feedback.interviewer.name,
                 submittedAt: feedback.submittedAt,
                 notes: feedback.notes,
@@ -1308,4 +1360,90 @@ export async function getAdminDecisionDetail(
     decisionDailyRate: row.decisionDailyRate,
     decisionDurationMonths: row.decisionDurationMonths,
   };
+}
+
+// ====================
+// ADMIN: PENDING WORK OF EVERYONE
+// ====================
+
+export type PendingWorkRow = {
+  key: string;
+  href: string;
+  candidateName: string;
+  positionTitle: string;
+  /** Who the work waits for */
+  who: string;
+  /** What they have to do */
+  action: string;
+  /** Since when, when known (triage: arrival; feedback: session date) */
+  since: Date | null;
+};
+
+/**
+ * Everything waiting for someone, across every position: the "Le mie azioni"
+ * queues of all responsibles and interviewers, with who has to act. The
+ * Amministratore's overview; not filtered by user.
+ */
+export async function getPendingWorkOverview(): Promise<PendingWorkRow[]> {
+  const [data, users] = await Promise.all([
+    getActionCenterData(),
+    getUserOptions(),
+  ]);
+  const nameOf = new Map(users.map((user) => [user.id, user.name]));
+  const name = (id: string) => nameOf.get(id) ?? "Utente non disponibile";
+
+  const rows: PendingWorkRow[] = [
+    ...data.triage.map((row) => ({
+      key: `triage-${row.applicationId}`,
+      href: `/dashboard/applications/${row.applicationId}`,
+      candidateName: row.candidateName,
+      positionTitle: row.positionTitle,
+      who: name(row.ownerId),
+      action: "Triage",
+      since: row.createdAt,
+    })),
+    ...data.withoutSession.map((row) => ({
+      key: `session-${row.applicationPhaseId}`,
+      href: `/dashboard/applications/${row.applicationId}`,
+      candidateName: row.candidateName,
+      positionTitle: row.positionTitle,
+      who: name(row.ownerId),
+      action: `Pianificare la sessione · ${row.phaseName}`,
+      since: null,
+    })),
+    ...data.feedbackToWrite.map((row) => ({
+      key: `feedback-${row.sessionId}-${row.interviewerId}`,
+      href: `/dashboard/sessions/${row.sessionId}`,
+      candidateName: row.candidateName,
+      positionTitle: row.positionTitle,
+      who: name(row.interviewerId),
+      action: `Riscontro · ${row.phaseName}`,
+      since: row.scheduledAt,
+    })),
+    ...data.readyForDecision.map((row) => ({
+      key: `decision-${row.applicationPhaseId}`,
+      href: `/dashboard/applications/${row.applicationId}`,
+      candidateName: row.candidateName,
+      positionTitle: row.positionTitle,
+      who: name(row.ownerId),
+      action: `Avanti o stop · ${row.phaseName}`,
+      since: null,
+    })),
+    ...data.finalDecisions.map((row) => ({
+      key: `final-${row.applicationId}`,
+      href: `/dashboard/applications/${row.applicationId}/decision`,
+      candidateName: row.candidateName,
+      positionTitle: row.positionTitle,
+      who: name(row.ownerId),
+      action: "Decisione finale",
+      since: null,
+    })),
+  ];
+
+  // Grouped by person; the oldest known wait first inside each person
+  return rows.sort(
+    (a, b) =>
+      a.who.localeCompare(b.who, "it") ||
+      (a.since?.getTime() ?? Infinity) - (b.since?.getTime() ?? Infinity),
+  );
 }

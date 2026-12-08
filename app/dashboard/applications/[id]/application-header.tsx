@@ -14,7 +14,8 @@ import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ResponsibleLabel } from "@/components/people/person-label";
+import { ResponsibleLabel, turnLabel } from "@/components/people/person-label";
+import { applicationTurn } from "@/lib/utils/application-turn";
 import { getViewerId } from "@/lib/auth-server";
 
 type Props = {
@@ -49,6 +50,7 @@ export async function ApplicationHeader({ params }: Props) {
     getViewerId(),
   ]);
 
+  const turn = applicationTurn(detail);
   const applied = new Set(appliedPositionIds);
   const availablePositions = openPositions.filter(
     (position) => !applied.has(position.id),
@@ -87,6 +89,23 @@ export async function ApplicationHeader({ params }: Props) {
             owner={{ id: detail.position.ownerId, name: detail.position.ownerName }}
             viewerId={viewerId}
           />
+          {turn && (
+            <>
+              <span aria-hidden className="text-muted-foreground">
+                ·
+              </span>
+              <span
+                className={cn(
+                  "font-medium",
+                  turn.people.some((person) => person.id === viewerId)
+                    ? "text-primary-ink"
+                    : "text-foreground",
+                )}
+              >
+                {turnLabel(turn, viewerId)}
+              </span>
+            </>
+          )}
           {detail.candidate.doNotContact && (
             <Badge className="bg-destructive/10 text-destructive">
               Non ricontattare

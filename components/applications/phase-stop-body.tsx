@@ -2,6 +2,8 @@
 
 import { StopApplicationButton } from "@/components/applications/reason-dialog";
 import { peopleNames } from "@/components/people/person-label";
+import { storyTurnSession } from "@/lib/utils/application-turn";
+import { missingFeedback } from "@/lib/utils/next-turn";
 import { SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
 import {
   SESSION_STATUS_PRESENTATION,
@@ -147,6 +149,26 @@ export function PhaseStopBody({
                   )}
                 </p>
               )}
+              {session.status === "completed" &&
+                session.interviewers.length > 0 &&
+                (() => {
+                  const missing = missingFeedback(storyTurnSession(session));
+                  const sent = session.interviewers.length - missing.length;
+                  return (
+                    <p
+                      className={
+                        missing.length > 0
+                          ? "text-warning text-sm"
+                          : "text-muted-foreground text-sm"
+                      }
+                    >
+                      Riscontri: {sent} di {session.interviewers.length}{" "}
+                      inviati
+                      {missing.length > 0 &&
+                        ` · mancano: ${peopleNames(missing, viewerId)}`}
+                    </p>
+                  );
+                })()}
               {session.exerciseOutcomeSummary.length > 0 && (
                 <p className="text-sm">
                   Esito dell&apos;esercizio:{" "}

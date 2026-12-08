@@ -3,7 +3,10 @@ import type { StoryPhase } from "@/lib/data/applications";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 
-type SubmittedFeedback = StoryPhase["sessions"][number]["feedbacks"][number];
+type SubmittedFeedback = Omit<
+  StoryPhase["sessions"][number]["feedbacks"][number],
+  "interviewerId"
+>;
 
 /** Read-only list of the submitted feedbacks of one session. */
 export function SubmittedFeedbacks({

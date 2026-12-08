@@ -59,9 +59,8 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
     notFound();
   }
 
-  const interviewers = users
-    .filter((user) => user.actor === "interviewer")
-    .map((user) => ({ id: user.id, name: user.name }));
+  // Anyone active can interview, the responsible included
+  const interviewers = users.map((user) => ({ id: user.id, name: user.name }));
 
   const exerciseCopies = (
     await Promise.all(

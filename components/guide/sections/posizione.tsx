@@ -88,7 +88,8 @@ export function PosizioneSection() {
                 fase, in quattro blocchi: <strong>1. Checklist</strong> (cosa
                 l&apos;intervistatore deve verificare),{" "}
                 <strong>2. Domande</strong> (facoltative, aiutano a condurre la
-                sessione), <strong>3. Intervistatori predefiniti</strong> e{" "}
+                sessione), <strong>3. Intervistatori predefiniti</strong> (chiunque, anche il
+                responsabile) e{" "}
                 <strong>4. Esercizio</strong>. Il pulsante{" "}
                 <strong>Proposta dall&apos;AI dalla posizione</strong> aggiunge
                 checklist e domande a partire dal testo della posizione: la

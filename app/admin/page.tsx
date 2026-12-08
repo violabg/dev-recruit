@@ -1,17 +1,21 @@
 import PageHeader from "@/components/page-header";
 import { NAV_BY_ACTOR, type Section } from "@/components/dashboard/sections";
+import { PendingWork } from "@/components/admin/pending-work";
 import { requireAdminPage } from "@/lib/auth-server";
+import { getPendingWorkOverview } from "@/lib/data/applications";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
 /**
- * Home of the Amministratore: one link per list and per shared configuration
- * page, grouped as in the sidebar.
+ * Home of the Amministratore: the work waiting for anyone across positions,
+ * then one link per list and per shared configuration page, grouped as in
+ * the sidebar.
  */
 async function AdminHomeContent() {
   await connection();
   await requireAdminPage();
+  const pendingWork = await getPendingWorkOverview();
 
   return (
     <div className="flex flex-col gap-6 w-full">
@@ -19,6 +23,7 @@ async function AdminHomeContent() {
         title="Area admin"
         description="Correggi i dati e gestisci la configurazione condivisa."
       />
+      <PendingWork rows={pendingWork} />
       <div className="flex flex-col gap-8">
         {NAV_BY_ACTOR.admin.map((group, index) => (
           <section key={group.label ?? index} className="flex flex-col gap-3">

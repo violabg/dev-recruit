@@ -43,7 +43,7 @@ export function GiornoPerGiornoSection() {
           [
             "Vedere una posizione e le sue candidature",
             <strong key="b">Posizioni → Candidati</strong>,
-            "Board per fase; le card con \"Tocca a te\" aspettano te",
+            "Board per fase; ogni card dice a chi tocca, \"Tocca a te\" se aspetta te",
           ],
           [
             "Preparare una fase",

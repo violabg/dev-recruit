@@ -256,14 +256,10 @@ export const saveExerciseTool = defineTool({
 // PHASE PREPARATION
 // ====================
 
-/** Interviewer names of the ids, refusing a user who is not an interviewer */
+/** Interviewer names of the ids, refusing an unknown or blocked user */
 async function interviewerNames(ids: readonly string[]): Promise<string[]> {
   const users = await getSelectableUsers();
-  const byId = new Map(
-    users
-      .filter((user) => user.actor === "interviewer")
-      .map((user) => [user.id, user.name]),
-  );
+  const byId = new Map(users.map((user) => [user.id, user.name]));
   return ids.map((id) => {
     const name = byId.get(id);
     if (!name) throw new UserError("Intervistatore non valido");

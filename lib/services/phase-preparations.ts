@@ -23,8 +23,8 @@ const INVALID_INTERVIEWER_MESSAGE = "Intervistatore non valido";
 
 /**
  * Replaces the items and the predefined interviewers of a phase preparation,
- * incrementing its version. Only non-banned users with the interviewer actor
- * can be predefined interviewers.
+ * incrementing its version. Any non-banned user can be a predefined
+ * interviewer, a Responsabile included.
  */
 export async function savePhasePreparation(
   actor: Actor,
@@ -56,13 +56,13 @@ export async function savePhasePreparation(
   if (payload.interviewerIds.length > 0) {
     const users = await prisma.user.findMany({
       where: { id: { in: payload.interviewerIds } },
-      select: { id: true, banned: true, actor: true },
+      select: { id: true, banned: true },
     });
     const usersById = new Map(users.map((user) => [user.id, user]));
 
     const valid = payload.interviewerIds.every((userId) => {
       const user = usersById.get(userId);
-      return Boolean(user) && !user?.banned && user?.actor === "interviewer";
+      return Boolean(user) && !user?.banned;
     });
 
     if (!valid) {

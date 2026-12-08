@@ -153,16 +153,13 @@ describe("savePhasePreparation", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it("refuses a user who is not an interviewer", async () => {
+  it("accepts a Responsabile or an Amministratore as interviewer", async () => {
     vi.mocked(prisma.user.findMany).mockResolvedValueOnce([
-      { id: "user-1", banned: false, actor: "admin" },
-      { id: "user-2", banned: false, actor: "interviewer" },
+      { id: "user-1", banned: false },
+      { id: "user-2", banned: false },
     ] as never);
 
-    await expect(savePhasePreparation(actor, values)).rejects.toThrow(
-      "Intervistatore non valido",
-    );
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    await expect(savePhasePreparation(actor, values)).resolves.toBeDefined();
   });
 
   it("refuses an interviewer id that does not exist", async () => {

@@ -86,7 +86,10 @@ export function CandidaturaSection() {
           (tutti i riscontri sono arrivati), <strong>Avanti</strong> o{" "}
           <strong>Stop</strong>. Sulla board della posizione le candidature sono
           in colonne: Triage, una per fase, Chiuse; le card che aspettano
-          un&apos;azione tua hanno il segno <strong>Tocca a te</strong>.
+          un&apos;azione tua hanno il segno <strong>Tocca a te</strong>, le
+          altre dicono a chi tocca e cosa (per esempio{" "}
+          <strong>Tocca a Marco Rossi · riscontro</strong>). La stessa riga è
+          nell&apos;intestazione della candidatura.
         </GuideText>
       </GuideSubsection>
 
@@ -186,7 +189,10 @@ export function CandidaturaSection() {
         </GuideList>
         <GuideText>
           Una fase decisa mostra l&apos;esito con chi l&apos;ha deciso e quando
-          (per esempio <strong>Avanti · Anna Conti · 8 dic 2026</strong>). Chi
+          (per esempio <strong>Avanti · Anna Conti · 8 dic 2026</strong>). Una
+          sessione conclusa mostra quanti riscontri sono arrivati e chi manca
+          (<strong>Riscontri: 1 di 2 inviati · mancano: Marco Rossi</strong>):
+          Avanti si sblocca quando arrivano tutti. Chi
           non è il responsabile non vede Avanti e Stop ma la riga{" "}
           <strong>Avanti o stop li decide …, responsabile della posizione</strong>.
           Tra gli intervistatori, chi guarda la pagina compare come

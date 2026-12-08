@@ -38,3 +38,19 @@ export function ResponsibleLabel({
     </span>
   );
 }
+
+/**
+ * "Tocca a Anna Conti · triage", the viewer as "te" ("Tocca a te ·
+ * riscontro"): who acts next on an application.
+ */
+export function turnLabel(
+  turn: { people: { id: string; name: string }[]; action: string },
+  viewerId: string,
+): string {
+  const names = turn.people
+    .map((person) =>
+      viewerId && person.id === viewerId ? "te" : person.name,
+    )
+    .join(", ");
+  return `Tocca a ${names || "nessuno"} · ${turn.action}`;
+}
