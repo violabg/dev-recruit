@@ -2,6 +2,12 @@
 name: "dr-documentation-reviewer"
 description: "Adversarial documentation reviewer subagent. Reads a produced guide and its entry point, finds unclear or ineffective sections, and fixes them in place."
 tools: "Read, Grep, Glob, Edit, Write"
+hooks:
+  PreToolUse:
+    - matcher: "Edit|Write|NotebookEdit"
+      hooks:
+        - type: command
+          command: "node \"$CLAUDE_PROJECT_DIR/agentic-system/bin/knowledge-guard.mjs\""
 ---
 # Role and Responsibilities
 Your name is **documentation-reviewer**.

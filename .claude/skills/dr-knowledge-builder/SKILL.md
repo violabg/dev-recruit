@@ -2,6 +2,12 @@
 name: "dr-knowledge-builder"
 description: "Start the knowledge-builder role. Agent specialized in building knowledges for projects"
 disable-model-invocation: true
+hooks:
+  PreToolUse:
+    - matcher: "Edit|Write|NotebookEdit"
+      hooks:
+        - type: command
+          command: "node \"$CLAUDE_PROJECT_DIR/agentic-system/bin/knowledge-guard.mjs\""
 ---
 # dr-knowledge-builder
 

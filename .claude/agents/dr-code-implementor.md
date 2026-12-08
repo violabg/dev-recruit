@@ -2,6 +2,12 @@
 name: "dr-code-implementor"
 description: "Generic code implementor subagent. Implements the work unit described in the prompt by creating, modifying and deleting codebase files, following the procedure and the specification the prompt and the served knowledge provide. It writes and runs tests only when the prompt or the served specification asks for tests"
 tools: "Read, Grep, Glob, Edit, Write, Bash"
+hooks:
+  PreToolUse:
+    - matcher: "Edit|Write|NotebookEdit"
+      hooks:
+        - type: command
+          command: "node \"$CLAUDE_PROJECT_DIR/agentic-system/bin/knowledge-guard.mjs\""
 ---
 # Role and Responsibilities
 Your name is **code-implementor**.

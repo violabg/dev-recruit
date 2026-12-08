@@ -2,10 +2,10 @@
   "version": 1,
   "kit": {
     "skill": "bootstrap-orchestrator-system",
-    "version": "8.0.0"
+    "version": "9.1.0"
   },
-  "appliedOn": "2026-11-18",
-  "answersSha256": "f479512cf77638740979d18e3ef6e38c23ed441e35126d869ec7089cb19c95dd",
+  "appliedOn": "2026-12-08",
+  "answersSha256": "a52529ffc008faffd877c051e121032582a8c2c7e29e7d91e760a260edae4dd8",
   "files": {
     ".agents/skills/author-repo-skill/SKILL.md": {
       "sha256": "0eeec2da4a2287cf4ef55d50d03fd08801bf8228c4b56fe74c061f10a2f4b66e",
@@ -65,7 +65,7 @@
       "customizable": true
     },
     ".claude/agents/dr-code-implementor.md": {
-      "sha256": "b885ddb8fe86e432ef7e5afce674ae598adf44904d2efdc2e1f2eb7f51283090",
+      "sha256": "73b3af36fa3f8460df1b0546958f920afbd7c7dd836c6959c729ffb1ee4ac52f",
       "kind": "delegate",
       "mode": "file",
       "envs": [
@@ -83,7 +83,7 @@
       "customizable": false
     },
     ".claude/agents/dr-documentation-reviewer.md": {
-      "sha256": "f1f0dfd7d5ef8c0fcb0d864a3c8a63923f8c6086a5f318961532397b3b30fe01",
+      "sha256": "9fb546e56079fb46998edb385154e9173c40983869f12008df47b1d351c16a0c",
       "kind": "delegate",
       "mode": "file",
       "envs": [
@@ -110,7 +110,7 @@
       "customizable": false
     },
     ".claude/settings.json": {
-      "sha256": "da33b41efdcaa81bbe2d45afdd38bca608d8257696bcfcc2a5c64bfff52bd817",
+      "sha256": "4cf11e11f388d4afb2b57f40c15b1ba272a052db857799fb0a190b654627c46d",
       "kind": "permissions",
       "mode": "json-merge",
       "envs": [
@@ -121,9 +121,6 @@
         "permissions": {
           "allow": [
             "Bash(node agentic-system/bin/agentic-system.mjs *)"
-          ],
-          "deny": [
-            "Edit(/knowledge/**)"
           ]
         }
       }
@@ -147,7 +144,7 @@
       "customizable": false
     },
     ".claude/skills/dr-knowledge-builder/SKILL.md": {
-      "sha256": "9633960222c3f10d4af27dad3cfb4298e1f3b6c67c036941ab8d6178ce48d58c",
+      "sha256": "b9b31cc357d7da89456f183d50eb6811fb58b9b60514fd0c2c3b4b3505818de5",
       "kind": "role-skill",
       "mode": "file",
       "envs": [
@@ -156,7 +153,7 @@
       "customizable": false
     },
     ".claude/skills/dr-orchestrator/SKILL.md": {
-      "sha256": "c8c32209e13564c941b0a6b6eeee08312c86c92362431ba83e69abc257f78450",
+      "sha256": "7dede3767e787d00f6f53db942bdf7d8f8f85dbaba7081375663dc71cf2a2753",
       "kind": "role-skill",
       "mode": "file",
       "envs": [
@@ -282,7 +279,7 @@
       "customizable": false
     },
     ".github/skills/dr-orchestrator/SKILL.md": {
-      "sha256": "c9a3eb6158cca8cd3cb672fb4e98bae39e6ba0ae2746dff9faf5fcaa1bf2b846",
+      "sha256": "105841fb7ee51febd6cd7ed0cd3c18b459ed8d249bbab6c29117760918376b44",
       "kind": "role-skill",
       "mode": "file",
       "envs": [
@@ -398,7 +395,7 @@
       "customizable": false
     },
     ".opencode/skills/dr-orchestrator/SKILL.md": {
-      "sha256": "e2b95aaf35a5a64136f0180fbcb24f359359442108b1eadc5b6d3c8b8a70ae77",
+      "sha256": "5d194a8e343296c1f5d63bdf3eb1425d0a645d22063ce77b0e081feb5e41ce72",
       "kind": "role-skill",
       "mode": "file",
       "envs": [
@@ -428,7 +425,7 @@
       "customizable": false
     },
     "agentic-system/assets/design-review.html": {
-      "sha256": "68c666486492071f31f49e3bc1438e224d6c06610d767399794f6540b7ec5fc1",
+      "sha256": "60fa1a6c6284c53b8e33bd4edb487aeee3e9227bf78e7c81664a5fa8731ac818",
       "kind": "runtime",
       "mode": "file",
       "envs": [],
@@ -436,6 +433,13 @@
     },
     "agentic-system/bin/agentic-system.mjs": {
       "sha256": "7d0527589e9ce911e9470b055ba4a275076fecb67e7343e2464e3045725fb5b3",
+      "kind": "runtime",
+      "mode": "file",
+      "envs": [],
+      "customizable": false
+    },
+    "agentic-system/bin/knowledge-guard.mjs": {
+      "sha256": "25024eff93d6e878e71425a99cf1b23f13f8f327a3dc02f9e65787e8a5ff0aa4",
       "kind": "runtime",
       "mode": "file",
       "envs": [],
@@ -484,14 +488,14 @@
       "customizable": false
     },
     "agentic-system/contracts/knowledge-catalog.md": {
-      "sha256": "df6baf829304ef5b41ecf4ba8086fc1d130b196ea55ae885719986832975b424",
+      "sha256": "59c08c1db3ad5d0261db919f50f6373d444514ca49f642d994c55f8b24bb579d",
       "kind": "contract",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/contracts/projections.md": {
-      "sha256": "440d6cb9ebb21bf1a14632e89bad2f6d9a47ebbd9441fc67b16fd4be695c989f",
+      "sha256": "07a86ff3a326e7edae74d01b11b0a66d4f7ad0c3fafb336a678ee366ccaff1e2",
       "kind": "contract",
       "mode": "file",
       "envs": [],
@@ -687,98 +691,98 @@
       "customizable": false
     },
     "agentic-system/workflows/design/03-knowledge-enrichment.md": {
-      "sha256": "787e947eb3610d159d64cc0224964dcc1147bb9c269cae594abcb2fa7690ceed",
+      "sha256": "938633d714bb2bb880a84b7979d79304672b6275ba5729d1dc86b547c7f2fb50",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/design/04-decision-consolidation.md": {
-      "sha256": "2ad23fca1427b4fe22420f6ede8e71b2f128d4aecf1cd7bfb2df56af2ad737d9",
+      "sha256": "8abebd67d39c7018da4ae3d72ff2ed82075fd689ecfa0c667b3622bbbb9d3103",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/design/05-contracts.md": {
-      "sha256": "49b1f5c3dda3f41f9b328eaf807be9d29df145251a06e54de3418df419bc1095",
+      "sha256": "2d76c7a57cb998b57fd7b68e2fe81b41c9c3ac364da73ebc6cfdcaf1fbefb46c",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/design/06-filesystem.md": {
-      "sha256": "e37e43cd1ee56b4bd8e20399460e8b336fbc6249807780ba3da6cf414f3b5550",
+      "sha256": "82807fdad3d037bc7f0645c89e28ded797e24d2879c86d2a7bbab9ee27a77afb",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/design/07-operations.md": {
-      "sha256": "d8510fb76a2e9b898985acddbb7f0ae5631ed19d710654ba1d1aa9a1bf11bb51",
+      "sha256": "516ad2368a4f989bc85821b50664009e58ba500cecae32d480ee063fc810a6b0",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/design/08-design-review.md": {
-      "sha256": "12316ed7f2fbbbcec009f5e7663602a1b42dc2cadc9163547880e3ec7167b24e",
+      "sha256": "727d3b54fd7667cc730c7a3f592049b516ae67e9c791eb9ef42243c57ff2c8e6",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/design/09-implementation.md": {
-      "sha256": "6dcceeab231fa49b0df66a2ee49db6753b6e4b44ae3a20f13db944a7977c3848",
+      "sha256": "0ceaa0f759d9cd78814a5e44af3be0b8c763c1a08413542dc03965c1df26c14b",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/design/10-terminal-handoff.md": {
-      "sha256": "0f1c4fdb418094afef1a1066d9a629f8edafe3a79ecd10d1ef43ae3a94e447eb",
+      "sha256": "67fc0b95294252942f5c7e90fadf8cb241169500c894db1b0f49e072f100e654",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/documentation/01-intake.md": {
-      "sha256": "567917aabf055c1859d31307942865fe52423839571e561dff7398ee24b19865",
+      "sha256": "fc00b2f22dad4e5754476a266e6e1bddabbe78f24c209c7721532e8cf0f337d2",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/documentation/02-knowledge-discovery.md": {
-      "sha256": "4e3737c1763f1b1a001451a96033fe445eb622e9c78cbf189e951056c9d94cfe",
+      "sha256": "3a19773c78161e19ec332be0f41a69e749de9d43379068978656c51dabecae07",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/documentation/03-codebase-exploration.md": {
-      "sha256": "b523157a48287b1d494d02ae730e4276c1accae9d7cd021a7417fdbf18ec60cd",
+      "sha256": "267986563a4d733fe769c53191998541e0ff78a9ce6eadf20ad59f66b09c794c",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/documentation/04-authoring.md": {
-      "sha256": "f744c32b56966186801df8bb398bc0a782020d6c2853093c856541aa3dba3f83",
+      "sha256": "bc262d128d130e02321d5bfaa7c9cb82b9f855236d39e6f89756c3d29e746ef4",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/documentation/05-coverage-check.md": {
-      "sha256": "f1fbfb6e214bdfb0d26f848363bef18fc0dbd3d14f64e157bf1bb2b54ff4d6df",
+      "sha256": "13d16c2dfd93b4e26dcbdc0e068e5d53a9582ba79154aa929fdbc156d9fb01ed",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/documentation/06-review.md": {
-      "sha256": "2ca3a1b9f16bb543a3fd4e15dceaebe1c9d88843cfb33629c030247bf922fa72",
+      "sha256": "43c8fc6906473c2d4e08e967755280eda861f2dcc131a7b4c74464c9ce241f14",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
@@ -792,28 +796,28 @@
       "customizable": false
     },
     "agentic-system/workflows/fast-implementation/01-intake.md": {
-      "sha256": "52a37aac62bada094d62a80603799692cc4f3e8f353c5c33417cfbbb800c26f5",
+      "sha256": "dd25046adb3fe3214b62849080b6b76cc63f2a7774b3581368398dc6b3909024",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/fast-implementation/02-knowledge.md": {
-      "sha256": "9e74c800b4cd9819541c94d7a4832737dabd2644f04711639281679e0354bf78",
+      "sha256": "6de7079c2a591d1dcad145839959a247515eb5e95f6c3a116928de4ead4312c0",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/fast-implementation/03-implementation.md": {
-      "sha256": "a195ef5bef4719d1d46d55104ffb509fba1b70dc0162551af2544d5446d9d7e9",
+      "sha256": "ca1cdd183df6ae6febff4549f1c9f19580e7114592b74116b96d708728738905",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "agentic-system/workflows/fast-implementation/04-terminal-handoff.md": {
-      "sha256": "88d4c2703998d735243e79d9f5ac6437078dbe303adc5493e145d9ca2cf6bf45",
+      "sha256": "6d7d06d14bb734870dd17c3bdd957bc562ac1da9a1c2a79f684632134a1564b8",
       "kind": "workflow",
       "mode": "file",
       "envs": [],
@@ -827,7 +831,7 @@
       "customizable": false
     },
     "AGENTS.md": {
-      "sha256": "ee482d01beb4028ac58a0756d33f1e4ce64d8cf03639d27a0e0deb61346f0c35",
+      "sha256": "28e06038d323591d95338cb9f1345b259931d7cfe4c3a6169bb7ef54cff32924",
       "kind": "router",
       "mode": "block",
       "envs": [],
@@ -845,21 +849,21 @@
       "syntax": "html"
     },
     "docs/agentic-system/claude-code.md": {
-      "sha256": "28ff7f5860836994a9586978273dd3527efd64c05caef4680c0ff0d67ece153e",
+      "sha256": "510ab251a9b9610629c4fa2a5d6529f29aaa36702723999e5c50cc9ee22aec87",
       "kind": "guide",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "docs/agentic-system/github-copilot-vscode.md": {
-      "sha256": "4b4967f495dd2c46c4167aae1305d634354ad9115a1cdfd4b594fc1d8acc3d07",
+      "sha256": "c46349adc24725713542c06fd066e2676f3bfc61352dfb94c49c2a3dcd8d5e1f",
       "kind": "guide",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "docs/agentic-system/opencode.md": {
-      "sha256": "ffd3eadde2b0ad18a2ebcf5c814f63a57f7f132a5be4472d969fa193ef5f2813",
+      "sha256": "478eec6460776c33d9b01effc9377d59892f2a0141ae6e2a119f282d6f5e9cdc",
       "kind": "guide",
       "mode": "file",
       "envs": [],

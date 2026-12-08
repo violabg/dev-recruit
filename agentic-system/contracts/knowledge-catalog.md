@@ -72,6 +72,8 @@ Lab-authored. A role's file tools can reach the knowledge folder, so the runtime
 
 The refusal: `workflow-step-next failed: knowledge changed outside knowledge-create and knowledge-update: <paths>. No workflow agent may edit knowledge, and the step did not advance. Halt and report this to the developer: the change must be restored or applied through knowledge-builder.`
 
+Where the client runs a hook before a file edit, the role's own file carries `runtime/bin/knowledge-guard.mjs` (Lab-authored, maintainer request 2026-12-07): it reads the client's `{ "cwd", "tool_input": { "file_path" } }` (also `notebook_path` or `path`) on stdin, resolves the path against `cwd`, and blocks with exit code 2 an edit inside the knowledge root of the runtime config. Being on the role file, it never limits the client's default agent: outside a role or skill of the agentic system, the repository's rules do not apply (`instructions/AGENTS.md`, Scope). A repository-wide path deny that also blocks the default agent is a Bootstrap choice, not the default.
+
 Limits: it detects a change at the next advance and does not prevent it, so the client's own path deny is the stronger layer where it has one. A change after the last `workflow-step-next` of a job is not checked. A developer's hand edit, or a merge that changes knowledge during a job, is refused too.
 
 ## rebuild

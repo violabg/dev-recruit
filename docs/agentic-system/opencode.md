@@ -40,3 +40,4 @@ What Bootstrap verified for this client:
 - 6 shared workflow skills discovered once: unverified (OpenCode reads both .agents/skills and .claude/skills (symlinks), and role skills now live in .opencode/skills; check the skill list shows each once)
 - 5 role skill refuses inside a role: unverified (needs an interactive session)
 - 7 runtime-only delegate refused outside its role: verified-fallback (runtime refusal tested; per-command shell permissions shown by opencode debug agents)
+- knowledge guard (role-scoped): verified-native (2026-12-08: `opencode debug agents --standalone` (v2.4.6): edit deny on knowledge/** for dr-code-implementor, dr-documentation-reviewer, dr-orchestrator, dr-knowledge-builder; none on the default build agent; no edit exercised; skill-route roles carry no guard)

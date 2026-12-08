@@ -103,6 +103,10 @@
         "7 runtime-only delegate refused outside its role": {
           "status": "verified-fallback",
           "note": "runtime refuses session-list for design-verifier; the role-guard PreToolUse hook blocks `ls` and allows its runtime command (tested directly; the hook runs only once the folder is trusted)"
+        },
+        "knowledge guard (role-scoped)": {
+          "status": "verified-fallback",
+          "note": "2026-12-08: knowledge-guard.mjs tested directly (knowledge path exit 2, README.md exit 0); the hook firing inside the client is not exercised: the dr-code-implementor probe refused to write by its own rule"
         }
       }
     },
@@ -204,6 +208,10 @@
         "7 runtime-only delegate refused outside its role": {
           "status": "verified-fallback",
           "note": "runtime refusal tested; per-command shell permissions shown by opencode debug agents"
+        },
+        "knowledge guard (role-scoped)": {
+          "status": "verified-native",
+          "note": "2026-12-08: `opencode debug agents --standalone` (v2.4.6): edit deny on knowledge/** for dr-code-implementor, dr-documentation-reviewer, dr-orchestrator, dr-knowledge-builder; none on the default build agent; no edit exercised; skill-route roles carry no guard"
         }
       }
     },
@@ -273,6 +281,10 @@
         "7 runtime-only delegate refused outside its role": {
           "status": "verified-fallback",
           "note": "runtime refusal tested; Copilot has no per-command limit"
+        },
+        "knowledge guard (role-scoped)": {
+          "status": "unverified",
+          "note": "no role-scoped guard in this client; the runtime refuses the next workflow step after a direct knowledge edit (not exercised)"
         }
       }
     }
@@ -498,6 +510,13 @@
       "answer": "context7 for Claude Code is client-level via enabledMcpjsonServers in .claude/settings.local.json; Copilot has no knowledge/ deny (runtime catches it); duplicate discovery via .claude/skills accepted and checked in phase F; on the skill route roleTools for ask and orchestrator cannot be listed in a role skill, so context7 stays client-level in Claude Code and OpenCode",
       "source": "user",
       "evidence": "file plan approval 2026-11-14; skill route adopted 2026-11-14"
+    },
+    {
+      "id": "knowledge-guard",
+      "answer": "roles",
+      "source": "user",
+      "evidence": "upgrade to 9.1.0, 2026-12-08; the project-wide Edit(/knowledge/**) deny is withdrawn"
     }
-  ]
+  ],
+  "knowledgeGuard": "roles"
 }

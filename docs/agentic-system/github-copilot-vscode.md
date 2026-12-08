@@ -39,3 +39,4 @@ What Bootstrap verified for this client:
 - 6 shared workflow skills discovered once: unverified (.github/skills symlinks are undocumented for the Copilot harness; fall back to an approved copy if they are not listed)
 - 5 role skill refuses inside a role: unverified (needs a VS Code session)
 - 7 runtime-only delegate refused outside its role: verified-fallback (runtime refusal tested; Copilot has no per-command limit)
+- knowledge guard (role-scoped): unverified (no role-scoped guard in this client; the runtime refuses the next workflow step after a direct knowledge edit (not exercised))

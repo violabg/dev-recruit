@@ -4,6 +4,10 @@ Route the current request through this file, then load only what that request ne
 
 Be extremely concise. Sacrifice grammar for the sake of concision.
 
+## Scope
+
+The rules of this file bind only a session started through an agentic-system entry point: one of the roles below, or a skill in `.agents/skills (workflow skills), .claude/skills (Claude Code role skills), .opencode/skills (OpenCode role skills), .github/skills (GitHub Copilot in VS Code role skills)` that the agentic system installed or that runs one of its workflows. The client's default agent (a plain build or chat session) is outside the system: it reads the knowledge and the glossary below as repository context and validates its changes, and no other rule of this file (roles, runtime, workflow order, sessions, the single knowledge writer) applies to it or blocks it.
+
 ## Roles
 
 Started by the developer, each as the main conversation of its session:
@@ -36,7 +40,7 @@ Repository skills live in `.agents/skills (workflow skills), .claude/skills (Cla
 
 - Read the knowledge catalogue with `#capability:knowledge-catalog`. Every `MustHave` document is read in full; `PerContext` and `PerComponent` documents are read when the work touches them.
 - Knowledge documents live in `knowledge`. Resolve repository vocabulary in `CONTEXT.md`.
-- Only `knowledge-builder` changes knowledge. No workflow and no delegate creates, edits or deletes a file in `knowledge`, in a correction round either. A knowledge statement the work made stale is never fixed in place: report it to the developer, who takes it to `knowledge-builder`.
+- Inside the system, only `knowledge-builder` changes knowledge. No workflow and no delegate creates, edits or deletes a file in `knowledge`, in a correction round either. A knowledge statement the work made stale is never fixed in place: report it to the developer, who takes it to `knowledge-builder`.
 
 ## Validation
 
