@@ -10,7 +10,7 @@
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
-import { InstallError, isOutside, readJson, writeText } from "./util.mjs";
+import { InstallError, isOutside, readJson, removeAdded, writeText } from "./util.mjs";
 
 const LOCATIONS = ["runtimeRoot", "maintenanceRoot", "sessionsRoot", "guideRoot"];
 export const LEGACY_ROOTS = [".agentic-system", ".agentic-system-maintenance", ".agentic-system-sessions", ".agentic-system-session"];
@@ -114,19 +114,6 @@ function renameDeep(value, rename) {
 }
 
 // Removes what the installer itself merged into a settings file, so a settings entry for the old path does not stay.
-function removeAdded(target, added) {
-  for (const [key, value] of Object.entries(added)) {
-    if (!(key in target)) continue;
-    if (Array.isArray(value) && Array.isArray(target[key])) {
-      target[key] = target[key].filter((item) => !value.some((other) => JSON.stringify(other) === JSON.stringify(item)));
-      if (!target[key].length) delete target[key];
-    } else if (value && typeof value === "object" && target[key] && typeof target[key] === "object") {
-      removeAdded(target[key], value);
-      if (!Object.keys(target[key]).length) delete target[key];
-    } else if (JSON.stringify(target[key]) === JSON.stringify(value)) delete target[key];
-  }
-}
-
 export function migrateApply(repo, explicit) {
   const { moves, problems } = migratePlan(repo, explicit);
   if (problems.length) throw new InstallError(problems.join("\n"));

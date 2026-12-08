@@ -1,7 +1,7 @@
 // Renders every target file from the payload, the client profiles and the answers. Pure: reads the kit, never the target.
 import { dirname, join, relative } from "node:path";
 import { bindingFor, isLocalTracker, rankSkillFolders, skillFolders, slotValues } from "./answers.mjs";
-import { agentFile, deniesKnowledgeEdits, enforcesTools, isRuntimeOnly, permissionOutput } from "./formats.mjs";
+import { agentFile, claudeRoleHooks, deniesKnowledgeEdits, enforcesTools, guardsRoleSkills, isRuntimeOnly, permissionOutput, withHook } from "./formats.mjs";
 import { fillSlots, isOutside, readText, runtimeRelative, splitFrontmatter, yamlFrontmatter } from "./util.mjs";
 
 const DEFAULT_PART_LIMIT = 24000;
@@ -158,7 +158,8 @@ export function render(kit, answers) {
           path: `${dir}/SKILL.md`,
           kind: "role-skill",
           envs: [env.id],
-          content: yamlFrontmatter({ name: nativeName(role.name), description: `Start the ${role.name} role. ${role.description}`, ...rule.frontmatter }) + intro + body,
+          // A Claude Code skill hook is registered when the skill is invoked and lasts the conversation, which is the role's.
+          content: withHook(yamlFrontmatter({ name: nativeName(role.name), description: `Start the ${role.name} role. ${role.description}`, ...rule.frontmatter }), guardsRoleSkills(env) ? claudeRoleHooks(role, rt, { shell: false }) : null) + intro + body,
         });
         for (const extra of rule.extra) add({ ...extra, kind: "role-skill", envs: [env.id] });
       }
@@ -181,8 +182,13 @@ export function render(kit, answers) {
     if (profile.scopedInstructions) {
       add({ path: `${profile.scopedInstructions.dir}/sessions.instructions.md`, kind: "instruction", envs: [env.id], content: fillSlots(payload("instructions/sessions.instructions.md"), slots) });
     }
-    const permission = permissionOutput(env, runtimeCommand, outsidePaths, answers.locations.knowledgeRoot);
-    if (!deniesKnowledgeEdits(env)) warnings.push(`${env.id}: no path deny is rendered for the knowledge folder on ${profile.label}; a direct edit is caught only when the runtime refuses the next workflow step`);
+    const permission = permissionOutput(env, runtimeCommand, outsidePaths, answers.locations.knowledgeRoot, answers.knowledgeGuard);
+    if (answers.knowledgeGuard !== "repository") {
+      if (!deniesKnowledgeEdits(env)) warnings.push(`${env.id}: ${profile.label} has no role-scoped knowledge guard; a role's direct edit of the knowledge folder is caught only when the runtime refuses the next workflow step`);
+      else if (env.route === "skill" && !guardsRoleSkills(env)) warnings.push(`${env.id}: on the skill route the user-started roles have no role file, so only the delegates carry the knowledge guard; a direct edit by the others is caught when the runtime refuses the next workflow step`);
+    } else if (!["claude-settings", "opencode-json"].includes(profile.permissions.format)) {
+      warnings.push(`${env.id}: knowledgeGuard is repository, but ${profile.label} has no project permission file to deny the knowledge folder in; the role files and the runtime check still apply`);
+    }
     if (permission) add({ ...permission, kind: "permissions", envs: [env.id] });
     else warnings.push(`${env.id}: ${profile.label} has no project permission file; approve the runtime command${outsidePaths.length ? " and the outside sessions folder" : ""} on first use and record it`);
   }

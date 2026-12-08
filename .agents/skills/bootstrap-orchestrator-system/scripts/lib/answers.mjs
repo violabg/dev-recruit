@@ -33,6 +33,8 @@ export function normalizeAnswers(raw, profiles) {
     need(!isHiddenLocation(locations[key]), `answers.locations.${key} is '${locations[key]}': a system folder in the repository must be visible, so its name must not start with a dot. For an existing installation run: node install.mjs migrate plan`);
   }
   need(["user", "workspace"].includes(locations.documentationTemplates), "answers.locations.documentationTemplates must be user or workspace");
+  const knowledgeGuard = raw.knowledgeGuard ?? "roles";
+  need(["roles", "repository"].includes(knowledgeGuard), "answers.knowledgeGuard must be roles or repository");
   if (raw.prefix !== "") need(/^[a-z0-9][a-z0-9-]*$/.test(raw.prefix), "answers.prefix may hold lowercase letters, digits and hyphens only");
 
   const ids = new Set();
@@ -60,6 +62,7 @@ export function normalizeAnswers(raw, profiles) {
     prefix: raw.prefix,
     locations,
     glossaryPath: raw.glossaryPath ?? "CONTEXT.md",
+    knowledgeGuard,
     validationCommands: raw.validationCommands,
     tracker: { adapter: raw.tracker.adapter, localContract: raw.tracker.localContract ?? `${locations.runtimeRoot}/work-items/README.md` },
     skills: raw.skills,

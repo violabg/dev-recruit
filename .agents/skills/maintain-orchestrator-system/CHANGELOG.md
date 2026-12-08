@@ -2,6 +2,11 @@
 
 Versions follow semantic versioning.
 
+## 1.3.0
+
+- An upgrade to Bootstrap 9.1.0 asks the new `knowledgeGuard` decision before planning when the answers file lacks it. Answering `roles` (the default) withdraws the project-wide knowledge deny an earlier kit added; only the installer's own entry is removed.
+- The plan explains an `update` of a settings file that withdraws an entry the kit no longer renders.
+
 ## 1.2.1
 
 - The maintenance plan says when an upgrade ends running jobs, as the Bootstrap changelog states it, and asks whether a job is in progress. A job file is never edited to carry it over.

@@ -104,6 +104,29 @@ export function mergeInto(target, additions, path = []) {
   return conflicts;
 }
 
+// Removes from `target` what `added` holds: array items, equal scalars, and objects left empty. The inverse of
+// mergeInto for entries the installer wrote; anything else in the file stays.
+export function removeAdded(target, added) {
+  for (const [key, value] of Object.entries(added)) {
+    if (!(key in target)) continue;
+    if (Array.isArray(value) && Array.isArray(target[key])) {
+      target[key] = target[key].filter((item) => !value.some((other) => JSON.stringify(other) === JSON.stringify(item)));
+      if (!target[key].length) delete target[key];
+    } else if (value && typeof value === "object" && target[key] && typeof target[key] === "object") {
+      removeAdded(target[key], value);
+      if (!Object.keys(target[key]).length) delete target[key];
+    } else if (JSON.stringify(target[key]) === JSON.stringify(value)) delete target[key];
+  }
+}
+
+// What an earlier install added that the new render no longer adds, or null when nothing was dropped.
+export function withdrawn(recorded, current) {
+  if (!recorded) return null;
+  const stale = structuredClone(recorded);
+  removeAdded(stale, current);
+  return Object.keys(stale).length ? stale : null;
+}
+
 // True when every addition is already present in `target`.
 export function contains(target, additions) {
   const copy = structuredClone(target);

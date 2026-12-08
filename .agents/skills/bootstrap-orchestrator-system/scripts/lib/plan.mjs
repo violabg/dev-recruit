@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { skillFolders } from "./answers.mjs";
 import { LEGACY_ROOTS } from "./migrate.mjs";
 import { render } from "./render.mjs";
-import { InstallError, absolutePath, contains, isOutside, mergeInto, readText, sha256, writeText } from "./util.mjs";
+import { InstallError, absolutePath, contains, isOutside, mergeInto, readText, removeAdded, sha256, withdrawn, writeText } from "./util.mjs";
 
 const markers = {
   html: ["<!-- agentic-system:start -->", "<!-- agentic-system:end -->"],
@@ -110,12 +110,21 @@ export function plan(kit, answers, repo) {
     } else if (output.mode === "json-merge") {
       const hash = sha256(JSON.stringify(output.add));
       output.sha256 = hash;
+      // Entries an earlier install added and this render no longer adds are withdrawn, and only those.
+      const stale = withdrawn(recorded?.add, output.add);
+      let present = false;
+      if (stale && state.exists && !state.unparseable) {
+        const after = structuredClone(state.value);
+        removeAdded(after, stale);
+        present = JSON.stringify(after) !== JSON.stringify(state.value);
+      }
+      if (present) output.withdraw = stale;
       if (state.unparseable) [action, reason] = ["conflict", "the settings file is not plain JSON; add the entries by hand"];
       else if (!state.exists) action = "create";
-      else if (contains(state.value, output.add)) action = "unchanged";
+      else if (contains(state.value, output.add) && !present) action = "unchanged";
       else {
         const conflicts = mergeInto(structuredClone(state.value), output.add);
-        [action, reason] = conflicts.length ? ["conflict", `already set differently: ${conflicts.join(", ")}`] : ["update", ""];
+        [action, reason] = conflicts.length ? ["conflict", `already set differently: ${conflicts.join(", ")}`] : ["update", present ? `withdraws entries the kit no longer renders: ${JSON.stringify(stale)}` : ""];
       }
     } else {
       const hash = sha256(output.content);
@@ -222,6 +231,7 @@ export function apply(kit, answers, repo, { take = [], keep = [] } = {}) {
     if (write) {
       if (entry.mode === "json-merge") {
         const value = existsSync(target) ? JSON.parse(readFileSync(target, "utf8")) : {};
+        if (entry.withdraw) removeAdded(value, entry.withdraw);
         mergeInto(value, entry.add);
         writeText(target, `${JSON.stringify(value, null, 2)}\n`);
       } else if (entry.mode === "block") writeText(target, writeBlock(existsSync(target) ? readText(target) : null, entry.syntax, entry.content));

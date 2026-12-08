@@ -4,6 +4,10 @@ Route the current request through this file, then load only what that request ne
 
 Be extremely concise. Sacrifice grammar for the sake of concision.
 
+## Scope
+
+The rules of this file bind only a session started through an agentic-system entry point: one of the roles below, or a skill in `{{SKILL_ROOT}}` that the agentic system installed or that runs one of its workflows. The client's default agent (a plain build or chat session) is outside the system: it reads the knowledge and the glossary below as repository context and validates its changes, and no other rule of this file (roles, runtime, workflow order, sessions, the single knowledge writer) applies to it or blocks it.
+
 ## Roles
 
 Started by the developer, each as the main conversation of its session:
@@ -36,7 +40,7 @@ Repository skills live in `{{SKILL_ROOT}}`. Read a skill's `SKILL.md` before run
 
 - Read the knowledge catalogue with `#capability:knowledge-catalog`. Every `MustHave` document is read in full; `PerContext` and `PerComponent` documents are read when the work touches them.
 - Knowledge documents live in `{{KNOWLEDGE_ROOT}}`. Resolve repository vocabulary in `{{CONTEXT_GLOSSARY_PATH}}`.
-- Only `knowledge-builder` changes knowledge. No workflow and no delegate creates, edits or deletes a file in `{{KNOWLEDGE_ROOT}}`, in a correction round either. A knowledge statement the work made stale is never fixed in place: report it to the developer, who takes it to `knowledge-builder`.
+- Inside the system, only `knowledge-builder` changes knowledge. No workflow and no delegate creates, edits or deletes a file in `{{KNOWLEDGE_ROOT}}`, in a correction round either. A knowledge statement the work made stale is never fixed in place: report it to the developer, who takes it to `knowledge-builder`.
 
 ## Validation
 

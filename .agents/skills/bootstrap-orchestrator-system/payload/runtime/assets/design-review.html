@@ -141,6 +141,17 @@ main { min-width: 0; padding: 34px 44px 90px; }
 .card-id { margin-right: 4px; font: 700 15px var(--sans); font-variant-numeric: tabular-nums; color: var(--ref); text-decoration: none; }
 .card-id:hover { text-decoration: underline; }
 .card h4 { margin: 0 0 12px; font: 600 19px/1.35 var(--serif); }
+/* Operation cards fold to their head: an arrow, the ID, the badges and the title. */
+details.card.op > summary { display: block; list-style: none; cursor: pointer; }
+details.card.op > summary::-webkit-details-marker { display: none; }
+details.card.op > summary > .card-head::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 6px 0 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s ease; }
+details.card.op[open] > summary > .card-head::before { transform: translate(0, -2px) rotate(45deg); }
+details.card.op:not([open]) { padding-bottom: 8px; }
+details.card.op:not([open]) > summary > h4 { margin-bottom: 6px; }
+details.card.op > summary:hover > .card-head::before { border-color: var(--ink); }
+details.card.op > summary:focus-visible { outline: 2px solid var(--ref); outline-offset: 4px; border-radius: 4px; }
+.plan-bar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.plan-bar .tool { border-color: var(--line); }
 .statement { max-width: var(--measure); margin: 0 0 14px; font: 18px/1.6 var(--serif); }
 .prose { font: 16.5px/1.7 var(--serif); overflow-wrap: anywhere; }
 .prose > p, .prose > ul, .prose > ol, .anchored > p { max-width: var(--measure); }
@@ -282,12 +293,12 @@ dialog[open] { animation: rise .16s ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flash, dialog[open] { animation: none; }
-  details.edges > summary::before, .row.folder::before { transition: none; }
+  details.edges > summary::before, .row.folder::before, details.card.op > summary > .card-head::before { transition: none; }
 }
 @media print {
   body { background: #fff; }
   .topbar { position: static; }
-  .path, .tools, .stage-nav { display: none; }
+  .path, .tools, .stage-nav, .plan-bar { display: none; }
   .shell { display: block; }
   .stage[hidden] { display: block; }
   .stage + .stage { break-before: page; }
@@ -524,10 +535,22 @@ dialog[open] { animation: rise .16s ease-out; }
   }
   const opsDone = path.operations.filter((o) => o.implementationStatus === "Completed").length;
   const opsImplemented = path.operations.filter((o) => o.implementationStatus === "Implemented").length;
+  // Each operation folds to its head. Before the implementation starts every card is open; once an operation has
+  // left Not started, only the active one is: the one in progress, else the one implemented and awaiting review,
+  // else the next one not started. When every operation is completed, all are folded.
+  const opStatus = (o) => o.implementationStatus || "NotStarted";
+  const opsStarted = path.operations.some((o) => opStatus(o) !== "NotStarted");
+  const firstWith = (status) => path.operations.filter((o) => opStatus(o) === status)[0];
+  const activeOp = opsStarted ? firstWith("InProgress") || firstWith("Implemented") || firstWith("NotStarted") : null;
+  function opCard(op, badges, title, body) {
+    return '<details class="card op" id="' + esc(op.id) + '"' + (!opsStarted || op === activeOp ? " open" : "") + ">" +
+      '<summary><div class="card-head"><a class="card-id" href="#' + esc(op.id) + '">' + esc(op.id) + "</a>" + badges + "</div><h4>" + title + "</h4></summary>" + body + "</details>";
+  }
   stage("plan", "Implementation plan", "How it is built", "The operations an implementor carries out, in order.",
     path.operations.length, "",
-    (path.operations.length ? tally([[path.operations.length, "operations"], opsImplemented && [opsImplemented, "implemented, not verified", "warn"], [opsDone, "completed", opsDone === path.operations.length ? "ok" : ""]]) : "") +
-    (path.operations.length ? path.operations.map((op) => card(op.id,
+    (path.operations.length ? tally([[path.operations.length, "operations"], opsImplemented && [opsImplemented, "implemented, not verified", "warn"], [opsDone, "completed", opsDone === path.operations.length ? "ok" : ""]]) +
+      '<div class="plan-bar"><button class="tool" type="button" id="plan-fold">Collapse all</button></div>' : "") +
+    (path.operations.length ? path.operations.map((op) => opCard(op,
       badge(op.kind, "ref") + (op.testType ? badge(op.testType) : "") + (batches[op.id] ? facet("batch", batches[op.id].batch, batches[op.id].authorisation) : "") +
         (op.hasDestructiveSideEffects ? badge("destructive", "risk") : "") + statusBadge(op.implementationStatus) + badge("from " + String(op.source || "design").toLowerCase()),
       inline(op.operation),
@@ -681,6 +704,28 @@ dialog[open] { animation: rise .16s ease-out; }
   syncBar();
   if (window.ResizeObserver) new ResizeObserver(syncBar).observe(topbar);
 
+  // ---------- Operation cards: expand or collapse all; print shows every card open. ----------
+  const opCards = () => Array.from(document.querySelectorAll("details.card.op"));
+  const planFold = document.getElementById("plan-fold");
+  if (planFold) {
+    const syncFold = () => {
+      const allOpen = opCards().every((d) => d.open);
+      planFold.textContent = allOpen ? "Collapse all" : "Expand all";
+      planFold.setAttribute("aria-expanded", String(allOpen));
+    };
+    planFold.addEventListener("click", () => {
+      const open = !opCards().every((d) => d.open);
+      opCards().forEach((d) => { d.open = open; });
+      syncFold();
+    });
+    // `toggle` does not bubble; a capturing listener on the stage still sees every card's.
+    document.getElementById("plan").addEventListener("toggle", syncFold, true);
+    syncFold();
+  }
+  let foldedForPrint = [];
+  window.addEventListener("beforeprint", () => { foldedForPrint = opCards().filter((d) => !d.open); foldedForPrint.forEach((d) => { d.open = true; }); });
+  window.addEventListener("afterprint", () => { foldedForPrint.forEach((d) => { d.open = false; }); foldedForPrint = []; });
+
   // ---------- File dialog ----------
   const fileDialog = document.getElementById("file");
   function openFile(id) {
@@ -726,7 +771,11 @@ dialog[open] { animation: rise .16s ease-out; }
     if (fileDialog.open && !(target && target.dataset.file)) fileDialog.close();
     shownHash = hash;
     if (!scroll) return;
-    if (target && target !== section) for (let p = target.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+    if (target && target !== section) {
+      for (let p = target.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+      // A link to an operation opens its folded card.
+      if (target.matches && target.matches("details.card.op")) target.open = true;
+    }
     if (restored !== null) {
       window.scrollTo(0, restored);
       if (target && target.dataset.file) openFile(target.dataset.file);

@@ -12,7 +12,7 @@ The installer renders the files from the current kit and answers, and compares e
 | --- | --- | --- |
 | `unchanged` | Already matches. | Nothing. |
 | `create` | New in this kit or for this decision. | Approve. |
-| `update` | The repository copy is untouched since the last apply. | Approve. |
+| `update` | The repository copy is untouched since the last apply, or a settings file still holds an entry an earlier apply added and this kit no longer renders (the reason names it; only that entry is removed). | Approve. |
 | `delete` | No longer installed, untouched. | Approve. |
 | `merge` | A customizable file (router block, skill) was edited by hand and the render changed. | Merge, below. |
 | `conflict` | A non-customizable file (role, workflow, contract, runtime, config) was edited by hand, a removed file was edited, or a settings value is set differently. | The user decides, below. |
@@ -20,6 +20,8 @@ The installer renders the files from the current kit and answers, and compares e
 The maintenance plan states the mode and why, the kit versions, the changed answers, every entry other than `unchanged` with its reason, the clients to re-verify, and rollback notes (git restores every tracked file; files in the user folder are listed separately). Approval is false by default.
 
 A job keeps the list of instructions it was created with. When the changelog between the two kit versions says the upgrade ends running jobs (the workflow steps were removed or renumbered), say so in the plan and ask the user whether a job is in progress: it is finished before the apply, or started again as a new job after it. Never edit a job file to carry it over.
+
+A new decision the kit introduces is asked before the plan, when the answers file does not record it. Bootstrap 9.1.0 introduces `knowledgeGuard` (`registry/questions.json`, `knowledge-guard`): without it the answer is `roles`, and the plan withdraws the project-wide knowledge deny an earlier kit added to the client settings. Ask the user first, and record `repository` when they want to keep that deny, which also limits the client's default agent. The router block gains a Scope section: the rules bind only the system's roles and skills, so it is merged like any customized router.
 
 ## Merge a customizable file
 

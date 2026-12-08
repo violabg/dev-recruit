@@ -5,7 +5,7 @@
       "source": "violabg/agentic-system-kit",
       "sourceType": "github",
       "skillPath": "skills/orchestrator-system/bootstrap-orchestrator-system/SKILL.md",
-      "computedHash": "ce2375239e3a51cbe840598237110e200a7a8d1b343ba156e58113a4c6dd180a"
+      "computedHash": "eb065cbe33e82d50630a009eb422a8203d9a793cef8c3da579e398b6f0a0bd22"
     },
     "frontend-design": {
       "source": "anthropics/skills",
@@ -23,7 +23,7 @@
       "source": "violabg/agentic-system-kit",
       "sourceType": "github",
       "skillPath": "skills/orchestrator-system/maintain-orchestrator-system/SKILL.md",
-      "computedHash": "06b992906a0b1d51fe63367ccb8ba742ab929799adea3c32ac5dfa11cc3ab84e"
+      "computedHash": "27c7f4f20335e98841dc05b83151644c82d73b89bb838cca7490008d98633347"
     },
     "migrate-radix-to-base": {
       "source": "shadcn-ui/ui",

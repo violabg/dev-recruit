@@ -612,6 +612,7 @@
   ],
   "runtime": [
     "runtime/bin/agentic-system.mjs",
+    "runtime/bin/knowledge-guard.mjs",
     "runtime/bin/role-guard.mjs",
     "runtime/lib/api.mjs",
     "runtime/lib/checks.mjs",

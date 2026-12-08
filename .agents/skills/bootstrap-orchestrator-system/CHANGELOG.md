@@ -2,6 +2,16 @@
 
 Versions follow semantic versioning. The installer reads the first version heading as the kit version it records in the target's manifest.
 
+## 9.1.0
+
+Upstream 3.2.2 run 8, and two Lab changes. Re-install to apply the new rendered files; the answers, the sessions and the designs are kept.
+
+- **The system's rules bind only its entry points.** The router gains a Scope section: its rules apply to a session started through one of the roles or one of the system's skills. The client's default agent (a plain build or chat session) reads the knowledge and the glossary and validates its changes, and nothing else in the router applies to it or blocks it.
+- **The knowledge guard is role-scoped by default.** New answer `knowledgeGuard` (question `knowledge-guard`): `roles` (default) puts a `PreToolUse` hook running `bin/knowledge-guard.mjs` on every Claude Code agent file and role skill whose role writes files, and keeps the OpenCode per-agent `edit` deny. The Claude Code project `permissions.deny` on the knowledge folder is no longer rendered, so other sessions in the repository are not limited. `repository` keeps that deny and adds an `opencode.json` `edit` deny.
+- **Settings entries are withdrawn when the kit stops rendering them.** A `json-merge` settings file that still holds an entry an earlier apply added, and this render no longer adds, is an `update` that removes that entry only; the user's own entries stay.
+- **The design review collapses the implementation plan.** Each operation card folds to its head. Every card is open before the implementation starts; afterwards only the active one is (in progress, else implemented and awaiting review, else the next not started). An Expand all / Collapse all toggle sits above the cards.
+- **DESIGN 10/10 is the run-8 capture.** One verbatim wording fix (`read them`).
+
 ## 9.0.0
 
 Upstream 3.2.1. Re-install to apply the new rendered files. Major because the DOCUMENTATION exploration step no longer allows the single `bash`/`grep`/`glob` escape hatch: a directive is grounded from the cluster listings and the reads they return.

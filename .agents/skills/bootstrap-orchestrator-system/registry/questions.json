@@ -316,6 +316,19 @@
       ]
     },
     {
+      "id": "knowledge-guard",
+      "phase": "C",
+      "ask": "always",
+      "question": "Should the knowledge folder be protected only inside agentic-system roles and skills, or for every session in the repository, including the client's default agent?",
+      "recommend": "`roles`: a hook or permission on each writing role keeps it out of the knowledge folder, and a plain session of the client stays free to work outside the system. `repository` adds a project-wide deny that also blocks the default agent.",
+      "infer_from": [
+        "an existing project-wide deny on the knowledge folder in the client settings"
+      ],
+      "answers": [
+        "knowledgeGuard"
+      ]
+    },
+    {
       "id": "glossary",
       "phase": "C",
       "ask": "derived",

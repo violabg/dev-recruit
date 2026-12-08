@@ -5,8 +5,11 @@ import { InstallError, tomlMultiline, tomlString, yamlFrontmatter } from "./util
 const has = (role, op) => role.operations.includes(op);
 const cleanRoot = (root) => root.replace(/^\.\//, "").replace(/\/+$/, "");
 
-// Whether this client's files deny direct edits of the knowledge folder (contracts/knowledge-catalog.md, guard).
-export const deniesKnowledgeEdits = (env) => env.profile.agents.format === "opencode" || env.profile.permissions.format === "claude-settings";
+// Whether this client's role files keep a role out of the knowledge folder (contracts/knowledge-catalog.md, guard):
+// OpenCode through the agent's permission, Claude Code through the knowledge-guard hook of the agent file or of the
+// role skill. An OpenCode role started as a skill has no agent file, so only its delegates carry the guard.
+export const deniesKnowledgeEdits = (env) => ["opencode", "claude"].includes(env.profile.agents.format);
+export const guardsRoleSkills = (env) => env.profile.agents.format === "claude";
 
 // OpenCode expresses tool access as permissions; every key a role does not need is denied.
 function opencodePermission(role, runtimeCommand, delegates, runtimeTokens, knowledgeRoot) {
@@ -25,10 +28,14 @@ function opencodePermission(role, runtimeCommand, delegates, runtimeTokens, know
   return permission;
 }
 
-// A subagent hook that limits a runtime-only role's shell to its own runtime commands.
-function claudeRoleHook(role, runtimeRoot) {
-  const command = `node "$CLAUDE_PROJECT_DIR/${runtimeRoot}/bin/role-guard.mjs" ${role.name}`;
-  return ["hooks:", "  PreToolUse:", '    - matcher: "Bash"', "      hooks:", "        - type: command", `          command: ${JSON.stringify(command)}`].join("\n");
+// The agent's own hooks, so they bind the role and never the client's default agent: a runtime-only role's shell is
+// limited to its runtime commands, and a role that writes files is kept out of the knowledge folder.
+export function claudeRoleHooks(role, runtimeRoot, { shell = true } = {}) {
+  const entries = [];
+  const entry = (matcher, command) => entries.push(`    - matcher: ${JSON.stringify(matcher)}`, "      hooks:", "        - type: command", `          command: ${JSON.stringify(command)}`);
+  if (shell && isRuntimeOnly(role)) entry("Bash", `node "$CLAUDE_PROJECT_DIR/${runtimeRoot}/bin/role-guard.mjs" ${role.name}`);
+  if (has(role, "write")) entry("Edit|Write|NotebookEdit", `node "$CLAUDE_PROJECT_DIR/${runtimeRoot}/bin/knowledge-guard.mjs"`);
+  return entries.length ? ["hooks:", "  PreToolUse:", ...entries].join("\n") : null;
 }
 
 export const isRuntimeOnly = (role) => has(role, "runtime") && !has(role, "terminal");
@@ -38,7 +45,7 @@ export function agentFile(env, spec) {
   const dir = env.profile.agents.dir;
   switch (env.profile.agents.format) {
     case "claude":
-      return { path: `${dir}/${name}.md`, content: withHook(yamlFrontmatter({ name, description, tools: tools.length ? tools.join(", ") : undefined }), isRuntimeOnly(role) ? claudeRoleHook(role, runtimeRoot) : null) + body };
+      return { path: `${dir}/${name}.md`, content: withHook(yamlFrontmatter({ name, description, tools: tools.length ? tools.join(", ") : undefined }), claudeRoleHooks(role, runtimeRoot)) + body };
     case "copilot":
       return {
         path: `${dir}/${name}.agent.md`,
@@ -76,14 +83,17 @@ export function agentFile(env, spec) {
   }
 }
 
-const withHook = (frontmatter, hook) => (hook ? frontmatter.replace(/---\n$/, `${hook}\n---\n`) : frontmatter);
+export const withHook = (frontmatter, hook) => (hook ? frontmatter.replace(/---\n$/, `${hook}\n---\n`) : frontmatter);
 
 // Whether the format can restrict a role's tools at runtime; otherwise the role's limits are instruction-only.
 export const enforcesTools = (env) => ["claude", "copilot", "opencode"].includes(env.profile.agents.format);
 
 // The settings that let the roles run the runtime command and reach locations outside the repository.
 // Returns null when the client has no project permission file (approve on first use; recorded by Bootstrap).
-export function permissionOutput(env, runtimeCommand, outsidePaths, knowledgeRoot) {
+// `knowledgeGuard` "repository" also denies knowledge edits project-wide, which limits the client's default agent too;
+// "roles" (the default) leaves that to the role files.
+export function permissionOutput(env, runtimeCommand, outsidePaths, knowledgeRoot, knowledgeGuard = "roles") {
+  const repositoryDeny = knowledgeGuard === "repository";
   const { format, file } = env.profile.permissions;
   const prune = (object) => JSON.parse(JSON.stringify(object));
   switch (format) {
@@ -91,7 +101,7 @@ export function permissionOutput(env, runtimeCommand, outsidePaths, knowledgeRoo
       return {
         mode: "json-merge",
         path: file,
-        add: prune({ permissions: { allow: [`Bash(${runtimeCommand} *)`], deny: [`Edit(/${cleanRoot(knowledgeRoot)}/**)`], additionalDirectories: outsidePaths.length ? outsidePaths : undefined } }),
+        add: prune({ permissions: { allow: [`Bash(${runtimeCommand} *)`], deny: repositoryDeny ? [`Edit(/${cleanRoot(knowledgeRoot)}/**)`] : undefined, additionalDirectories: outsidePaths.length ? outsidePaths : undefined } }),
       };
     case "vscode-settings":
       return { mode: "json-merge", path: file, add: { "chat.tools.terminal.autoApprove": { [runtimeCommand]: true } } };
@@ -102,6 +112,7 @@ export function permissionOutput(env, runtimeCommand, outsidePaths, knowledgeRoo
         add: prune({
           permission: {
             bash: { [`${runtimeCommand} *`]: "allow" },
+            edit: repositoryDeny ? { [`${cleanRoot(knowledgeRoot)}/**`]: "deny" } : undefined,
             external_directory: outsidePaths.length ? Object.fromEntries(outsidePaths.map((p) => [`${p}/**`, "allow"])) : undefined,
           },
         }),
