@@ -294,6 +294,11 @@ export function SessionFeedbackForm({
         </div>
       )}
 
+      <p className="text-muted-foreground text-xs">
+        Dopo l&apos;invio i riscontri non sono più modificabili e diventano
+        visibili al responsabile (e ai colleghi che hanno già inviato i propri).
+      </p>
+
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"

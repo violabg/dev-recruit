@@ -61,7 +61,7 @@ export default async function PositionsPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Posizioni"
-        description="Gestisci le posizioni"
+        description="Posizioni aperte e percorsi di selezione"
         actionBtns={
           <Suspense fallback={null}>
             <NewPositionButton />
@@ -93,7 +93,7 @@ async function NewPositionButton() {
       className={buttonVariants({ variant: "default", size: "sm" })}
     >
       <Plus className="mr-1 size-4" />
-      Nuova Posizione
+      Nuova posizione
     </Link>
   );
 }

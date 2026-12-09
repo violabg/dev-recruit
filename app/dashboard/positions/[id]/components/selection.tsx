@@ -1,7 +1,9 @@
 import { routes } from "@/lib/routes";
 import { ApplicationBoard } from "@/components/applications/application-board";
 import { AssociateCandidatesDialog } from "@/components/positions/associate-candidates-dialog";
+import { CopyApplyLinkButton } from "@/components/positions/copy-apply-link-button";
 import { buttonVariants } from "@/components/ui/button";
+import { HelpTip } from "@/components/ui/help-tip";
 import { getCurrentUser } from "@/lib/auth-server";
 import {
   getActionCenterForUser,
@@ -53,9 +55,16 @@ export default async function Selection({ params }: Props) {
   return (
     <>
       <div className="flex flex-wrap justify-between gap-2">
-        <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">
-          Candidati
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">
+            Candidati
+          </h2>
+          <HelpTip
+            guideSection="candidatura"
+            label="Come funziona la bacheca candidati"
+            text="Apri una card per fare triage, pianificare sessioni o decidere: le candidature avanzano automaticamente tra le colonne."
+          />
+        </div>
         <div className="flex flex-wrap gap-2">
           {isOpen && (
             <Link
@@ -80,7 +89,7 @@ export default async function Selection({ params }: Props) {
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
               <ExternalLink className="mr-1 size-4" />
-              Modulo pubblico
+              Anteprima modulo
             </Link>
           )}
         </div>
@@ -93,6 +102,27 @@ export default async function Selection({ params }: Props) {
         waitingIds={waitingIds}
         viewerId={user?.id ?? ""}
         positionStatus={position?.status}
+        emptyActions={
+          position?.status === "draft" ? (
+            <Link
+              href={routes.position(id, "percorso")}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Vai al percorso
+            </Link>
+          ) : isOpen ? (
+            <>
+              <Link
+                href={newCandidateHref}
+                className={buttonVariants({ variant: "default", size: "sm" })}
+              >
+                <Plus className="mr-1 size-4" />
+                Aggiungi candidato
+              </Link>
+              <CopyApplyLinkButton positionId={id} />
+            </>
+          ) : undefined
+        }
       />
     </>
   );

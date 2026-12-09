@@ -17,6 +17,24 @@ export const QUEUE_TITLES = {
 
 export type QueueKey = keyof typeof QUEUE_TITLES;
 
+/** Short explanation of each queue, shown in a contextual tooltip. */
+export const QUEUE_HELP: Record<QueueKey, string> = {
+  triage:
+    "Nuove candidature in triage: leggi il CV (e la sintesi AI) e scegli se portarle in selezione o scartarle.",
+  readyForDecision:
+    "Tutti gli intervistatori hanno inviato i riscontri della sessione: decidi se passare alla fase successiva o fermare il candidato.",
+  withoutSession:
+    "Candidati entrati in una fase ma ancora senza colloquio pianificato.",
+  phasesToPrepare:
+    "Fasi a cui manca la checklist o almeno un intervistatore predefinito.",
+  finalDecisions:
+    "Candidati che hanno superato l'ultima fase: registra l'esito finale (assunto/ingaggiato o scartato).",
+  upcomingSessions:
+    "I tuoi colloqui di oggi e domani. Apri una sessione per rivedere il materiale o avviare la modalità live.",
+  feedbackToWrite:
+    "Sessioni già concluse in cui manca ancora il tuo riscontro: finché non lo invii il responsabile non può decidere.",
+};
+
 const OWNER_QUEUES: readonly QueueKey[] = [
   "triage",
   "readyForDecision",

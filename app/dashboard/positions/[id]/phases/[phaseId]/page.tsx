@@ -112,6 +112,26 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
   const next = index >= 0 ? phases[index + 1] : undefined;
   const phaseHref = (targetId: string) =>
     routes.positionPhase(position.id, targetId);
+  const nextUnprepared = phases.find(
+    (phase) => phase.id !== phaseId && !phase.isPrepared,
+  );
+  const nextStep = nextUnprepared
+    ? {
+        href: phaseHref(nextUnprepared.id),
+        label: `Prepara la prossima: ${nextUnprepared.name}`,
+      }
+    : position.status === "draft" && !isInterviewer
+      ? {
+          href: routes.position(position.id, "percorso"),
+          label: "Vai alla posizione per pubblicare",
+        }
+      : {
+          href: routes.position(
+            position.id,
+            isInterviewer ? "percorso" : "candidati",
+          ),
+          label: "Vai alla posizione",
+        };
   const inPhase = applications.filter(
     (card) =>
       boardColumnOf({ stage: card.stage, currentPhase: card.currentPhase }) ===
@@ -166,6 +186,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
               (entry) => entry.userId,
             )}
             users={interviewers}
+            nextStep={nextStep}
           />
 
           <PhaseExerciseSection {...exerciseSectionProps} />

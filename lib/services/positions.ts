@@ -48,13 +48,13 @@ export async function createPosition(
 
   let normalized: NormalizedPosition;
 
-  if ("pathTemplateId" in input) {
+  if ("engagementType" in input || "pathTemplateId" in input) {
     const payload = positionCreateSchema.parse(input);
     normalized = {
       title: payload.title,
       description: payload.description?.trim() || null,
       engagementType: payload.engagementType,
-      pathTemplateId: payload.pathTemplateId,
+      pathTemplateId: payload.pathTemplateId ?? null,
       ownerId: payload.ownerId ?? actor.userId,
       // The extended fields are filled from the edit page (D7)
       experienceLevel: "",

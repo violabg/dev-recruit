@@ -63,13 +63,15 @@ export function PosizioneSection() {
             title: "Percorso",
             body: (
               <>
-                Alla creazione si sceglie un <strong>modello di percorso</strong>:
-                una sequenza di fasi di tipo <strong>Conoscitivo</strong>,{" "}
-                <strong>Tecnico</strong> o <strong>Finale</strong>. Il tab
-                Percorso mostra le fasi in ordine, ognuna con il suo stato di
-                preparazione e i pulsanti <strong>Prepara la fase</strong> o{" "}
-                <strong>Modifica la preparazione</strong>; si possono aggiungere,
-                modificare, riordinare ed eliminare fasi.
+                Alla creazione si può scegliere un{" "}
+                <strong>modello di percorso</strong> (oppure partire senza
+                modello e definire le fasi da zero): una sequenza di fasi di tipo{" "}
+                <strong>Conoscitivo</strong>, <strong>Tecnico</strong> o{" "}
+                <strong>Finale</strong>. Il tab Percorso mostra le fasi in
+                ordine, ognuna con il suo stato di preparazione e i pulsanti{" "}
+                <strong>Prepara la fase</strong> o{" "}
+                <strong>Modifica la preparazione</strong>; il responsabile può
+                aggiungere, modificare, riordinare ed eliminare fasi.
                 <GuideList>
                   <li>
                     Una fase già raggiunta da almeno una candidatura{" "}

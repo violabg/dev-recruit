@@ -1,11 +1,6 @@
-import { routes } from "@/lib/routes";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPositionById } from "@/lib/data/positions";
-import { cn } from "cn";
-import { ExternalLink } from "lucide-react";
-import Link from "next/link";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -21,18 +16,6 @@ export async function PositionDetailsContent({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      {position.status === "open" && (
-        <div>
-          <Link
-            href={routes.publicPosition(position.id)}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <ExternalLink className="mr-1 size-4" />
-            Apri il modulo di candidatura
-          </Link>
-        </div>
-      )}
-
       <div className="gap-4 grid @3xl/page:grid-cols-2">
         <Card>
           <CardHeader>

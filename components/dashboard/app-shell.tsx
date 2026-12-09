@@ -1,8 +1,8 @@
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
+import { ContextualGuideLink } from "@/components/dashboard/contextual-guide-link";
 import { SessionRefreshProvider } from "@/components/dashboard/session-refresh-provider";
 import { UserSelector } from "@/components/dashboard/user-selector";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { buttonVariants } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -18,8 +18,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getSelectableUsers } from "@/lib/data/users";
 import { isPocMode } from "@/lib/poc";
-import { CircleHelp } from "lucide-react";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ViewTransition } from "react";
@@ -57,18 +55,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <HeaderUserSelector />
               </Suspense>
             )}
-            <Link
-              href="/guida"
-              title="Guida operativa"
-              aria-label="Apri la guida operativa"
-              className={buttonVariants({
-                variant: "ghost",
-                size: "icon-sm",
-                className: "text-muted-foreground",
-              })}
-            >
-              <CircleHelp className="size-[1.2rem]" />
-            </Link>
+            <Suspense fallback={<Skeleton className="size-8" />}>
+              <ContextualGuideLink />
+            </Suspense>
             <ThemeToggle />
           </div>
         </header>

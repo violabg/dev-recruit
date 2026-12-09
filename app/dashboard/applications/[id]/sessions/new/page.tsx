@@ -3,7 +3,7 @@ import PageHeader from "@/components/page-header";
 import { ScheduleSessionForm } from "@/components/sessions/schedule-session-form";
 import { buttonVariants } from "@/components/ui/button";
 import { getSchedulingData } from "@/lib/data/sessions";
-import { positionTrail } from "@/components/breadcrumbs";
+import { applicationTrail } from "@/components/breadcrumbs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -39,8 +39,12 @@ async function NewSessionContent({ params, searchParams }: Props) {
       <PageHeader
         title="Pianifica sessione"
         description={`${data.candidateName} · ${data.phaseName}`}
-        breadcrumbs={positionTrail(
-          { id: data.positionId, title: data.positionTitle },
+        breadcrumbs={applicationTrail(
+          {
+            id: data.applicationId,
+            candidateName: data.candidateName,
+            position: { id: data.positionId, title: data.positionTitle },
+          },
           { label: data.phaseName },
           { label: "Pianifica sessione" },
         )}

@@ -31,14 +31,14 @@ export default async function CandidatesPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Candidati"
-        description="Gestisci i candidati per le tue posizioni aperte"
+        description="Archivio di tutti i candidati e delle loro candidature"
         actionBtns={
           <Link
             href={routes.newCandidate()}
             className={buttonVariants({ variant: "default", size: "sm" })}
           >
             <Plus className="mr-1 size-4" />
-            Nuovo Candidato
+            Nuovo candidato
           </Link>
         }
       />

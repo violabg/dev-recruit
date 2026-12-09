@@ -83,6 +83,11 @@ export function PositionPathTrack({
             )}
             <Link
               href={station.href}
+              title={
+                isPhase
+                  ? `Apri la preparazione di ${station.label}`
+                  : "Vai alla bacheca candidature"
+              }
               className="group relative flex flex-col items-start gap-1.5 pr-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span

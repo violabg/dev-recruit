@@ -1,6 +1,12 @@
 import { routes } from "@/lib/routes";
 import { PracticalInfoEditor } from "@/components/applications/practical-info-editor";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getApplicationDetail } from "@/lib/data/applications";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
@@ -90,6 +96,10 @@ export async function ApplicationSide({ params }: Props) {
         <Card>
           <CardHeader>
             <CardTitle>Informazioni pratiche</CardTitle>
+            <CardDescription>
+              Valori ufficiali a cura del responsabile. Ciò che raccolgono gli
+              intervistatori compare sotto, senza sovrascrivere questi campi.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <PracticalInfoEditor

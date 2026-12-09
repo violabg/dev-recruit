@@ -11,11 +11,21 @@ import {
 import { UNPREPARED_PHASE_LABEL } from "@/lib/presentation/phase";
 import { turnLabel } from "@/components/people/person-label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import type { ApplicationCard } from "@/lib/data/applications";
 import type { PositionPhaseRow } from "@/lib/data/position-phases";
 import type { PositionStatus } from "@/lib/schemas";
 import { boardColumnOf } from "@/lib/utils/application-stage";
+import { Users } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 type Column = {
   key: string;
@@ -37,6 +47,7 @@ export function ApplicationBoard({
   waitingIds,
   viewerId,
   positionStatus = "open",
+  emptyActions,
 }: {
   positionId: string;
   applications: ApplicationCard[];
@@ -45,6 +56,8 @@ export function ApplicationBoard({
   /** The viewer, named "te" in the next turn */
   viewerId: string;
   positionStatus?: PositionStatus;
+  /** Optional contextual CTAs shown in the empty state */
+  emptyActions?: ReactNode;
 }) {
   const columns: Column[] = [
     { key: "triage", title: "Triage" },
@@ -58,14 +71,35 @@ export function ApplicationBoard({
   ];
 
   if (applications.length === 0) {
+    const emptyTitle =
+      positionStatus === "draft"
+        ? "Posizione in bozza"
+        : positionStatus === "closed"
+          ? "Nessuna candidatura"
+          : "Nessuna candidatura ancora";
     const emptyText =
       positionStatus === "draft"
         ? "La posizione è in bozza: pubblicala per ricevere o aggiungere candidature."
         : positionStatus === "closed"
           ? "La posizione è chiusa e non ha candidature."
-          : "Nessuna candidatura: aggiungi un candidato o condividi il modulo pubblico.";
+          : "Nessuna candidatura: aggiungi un candidato, associa dal bacino o condividi il link pubblico.";
 
-    return <p className="text-muted-foreground text-sm">{emptyText}</p>;
+    return (
+      <Empty className="border bg-card">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Users />
+          </EmptyMedia>
+          <EmptyTitle>{emptyTitle}</EmptyTitle>
+          <EmptyDescription>{emptyText}</EmptyDescription>
+        </EmptyHeader>
+        {emptyActions && (
+          <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+            {emptyActions}
+          </EmptyContent>
+        )}
+      </Empty>
+    );
   }
 
   return (

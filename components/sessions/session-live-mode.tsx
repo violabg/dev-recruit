@@ -118,6 +118,11 @@ export function SessionLiveMode({
   const [notes, setNotes] = useState(session.myFeedback?.notes ?? "");
   const [exerciseUrl, setExerciseUrl] = useState<string | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
+  const activeExercisePath =
+    exerciseUrl ??
+    (session.exerciseAttempt?.token
+      ? `/recruiting/${session.exerciseAttempt.token}`
+      : null);
 
   const editable =
     isInterviewer &&
@@ -237,24 +242,43 @@ export function SessionLiveMode({
       <LegalReminder />
 
       {session.exercise && session.status === "in_progress" && (
-        <div className="flex flex-col gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={openExercise}
-            disabled={isPending}
-          >
-            Apri esercizio
-          </Button>
-          {exerciseUrl && (
-            <div className="flex items-center gap-2 break-all rounded-md bg-muted px-3 py-2 text-sm">
-              <span className="truncate">{exerciseUrl}</span>
+        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-semibold text-sm">
+                Esercizio della fase: {session.exercise.title}
+              </span>
+              <span className="text-muted-foreground text-xs">
+                Genera un link temporaneo valido solo per questa sessione, da
+                incollare nella chat della call con il candidato.
+              </span>
+            </div>
+            {!activeExercisePath && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={openExercise}
+                disabled={isPending}
+              >
+                Apri esercizio
+              </Button>
+            )}
+          </div>
+          {activeExercisePath && (
+            <div className="flex flex-wrap items-center gap-2 break-all rounded-md bg-muted px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                {activeExercisePath}
+              </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(exerciseUrl);
+                  const fullUrl = activeExercisePath.startsWith("http")
+                    ? activeExercisePath
+                    : `${window.location.origin}${activeExercisePath}`;
+                  await navigator.clipboard.writeText(fullUrl);
                   toast.success("Link copiato");
                 }}
               >
@@ -267,8 +291,12 @@ export function SessionLiveMode({
       )}
 
       {editable ? (
-        <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground text-xs">
+          <span>
+            Le note prese qui vengono salvate in bozza e te le ritrovi già
+            pronte in Riscontri.
+          </span>
+          <span>
             {status === "saving"
               ? "Salvataggio..."
               : status === "error"

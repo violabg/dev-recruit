@@ -1,3 +1,5 @@
+import type { Route } from "next";
+
 /**
  * Table of contents of the in-app guide (`/guida`): the single source of the
  * section ids, so a deep link like `/guida#decisione` and the sticky index can
@@ -42,6 +44,6 @@ export const GUIDE_SECTION = Object.fromEntries(
 ) as Record<GuideSectionId, GuideSectionMeta>;
 
 /** Deep link to a section of the guide, for cards and empty states. */
-export function guideHref(id: GuideSectionId) {
-  return `/guida#${id}`;
+export function guideHref(id: GuideSectionId): Route {
+  return `/guida#${id}` as Route;
 }

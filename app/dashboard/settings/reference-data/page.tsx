@@ -47,9 +47,13 @@ export default async function ReferenceDataPage() {
           <TabsContent key={cat.value} value={cat.value}>
             <div className="flex flex-col gap-4">
               <Dialog>
-                <DialogTrigger render={<Button />}>
+                <DialogTrigger
+                  render={
+                    <Button aria-label={`Aggiungi voce in ${cat.label}`} />
+                  }
+                >
                   <Plus className="mr-2 w-4 h-4" />
-                  Aggiungi {cat.label}
+                  Aggiungi voce
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>

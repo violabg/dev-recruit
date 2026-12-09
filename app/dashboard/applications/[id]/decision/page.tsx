@@ -2,12 +2,17 @@ import { fullName } from "@/lib/presentation/person";
 import { formatLongDate } from "@/lib/utils/dates";
 import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
+import { AddToPositionDialog } from "@/components/applications/add-to-position-dialog";
 import { FinalDecisionForm } from "@/components/applications/final-decision-form";
 import PageHeader from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
-import { getFinalDecisionPage } from "@/lib/data/applications";
+import {
+  getCandidateApplicationPositionIds,
+  getFinalDecisionPage,
+} from "@/lib/data/applications";
+import { getOpenPositionsForSelect } from "@/lib/data/positions";
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getActiveReasons } from "@/lib/data/reasons";
 import { routes } from "@/lib/routes";
@@ -83,6 +88,17 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
   }
 
   const isOwner = user?.id === detail.position.ownerId;
+  const availablePositions =
+    detail.decision?.outcome === "rejected"
+      ? await (async () => {
+          const [openPositions, appliedPositionIds] = await Promise.all([
+            getOpenPositionsForSelect(),
+            getCandidateApplicationPositionIds(detail.candidate.id),
+          ]);
+          const applied = new Set(appliedPositionIds);
+          return openPositions.filter((position) => !applied.has(position.id));
+        })()
+      : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -122,35 +138,80 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
           <CardHeader>
             <CardTitle>Decisione registrata</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-1 text-sm">
-            <span className="font-display font-bold text-heading text-xl">
-              {DECISION_OUTCOME_LABEL[detail.decision.outcome]}
-            </span>
-            <span className="text-muted-foreground">
-              {[detail.decision.decidedByName, detail.decision.decidedAt
-                ? formatLongDate(detail.decision.decidedAt)
-                : null]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-            {detail.decision.reason && (
-              <span>Motivo: {detail.decision.reason}</span>
-            )}
-            {detail.decision.note && (
-              <p className="whitespace-pre-wrap">{detail.decision.note}</p>
-            )}
-            {detail.decision.outcome === "hired" && (
-              <span>
-                RAL {detail.decision.salary ?? "—"} € ·{" "}
-                {detail.decision.contractType ?? "—"}
+          <CardContent className="flex flex-col gap-3 text-sm">
+            <div className="flex flex-col gap-1">
+              <span className="font-display font-bold text-heading text-xl">
+                {DECISION_OUTCOME_LABEL[detail.decision.outcome]}
               </span>
-            )}
-            {detail.decision.outcome === "engaged" && (
-              <span>
-                Tariffa {detail.decision.dailyRate ?? "—"} € ·{" "}
-                {detail.decision.durationMonths ?? "—"} mesi
+              <span className="text-muted-foreground">
+                {[detail.decision.decidedByName, detail.decision.decidedAt
+                  ? formatLongDate(detail.decision.decidedAt)
+                  : null]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
-            )}
+              {detail.decision.reason && (
+                <span>Motivo: {detail.decision.reason}</span>
+              )}
+              {detail.decision.note && (
+                <p className="whitespace-pre-wrap">{detail.decision.note}</p>
+              )}
+              {detail.decision.outcome === "hired" && (
+                <span>
+                  RAL {detail.decision.salary ?? "—"} € ·{" "}
+                  {detail.decision.contractType ?? "—"}
+                </span>
+              )}
+              {detail.decision.outcome === "engaged" && (
+                <span>
+                  Tariffa {detail.decision.dailyRate ?? "—"} € ·{" "}
+                  {detail.decision.durationMonths ?? "—"} mesi
+                </span>
+              )}
+            </div>
+
+            {(detail.decision.outcome === "hired" ||
+              detail.decision.outcome === "engaged") &&
+              detail.position.status === "open" && (
+                <p className="rounded-md bg-muted/60 px-3 py-2 text-muted-foreground text-sm">
+                  La posizione è ancora aperta: se la ricerca è conclusa puoi
+                  chiuderla dalla pagina della posizione.
+                </p>
+              )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Link
+                href={routes.application(id)}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Vai alla candidatura
+              </Link>
+              <Link
+                href={routes.position(detail.position.id)}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Vai alla posizione
+              </Link>
+              {detail.decision.outcome === "rejected" &&
+                availablePositions.length > 0 && (
+                  <AddToPositionDialog
+                    applicationId={detail.id}
+                    positions={availablePositions}
+                    doNotContact={detail.candidate.doNotContact}
+                    doNotContactNote={detail.candidate.doNotContactNote}
+                    trigger={
+                      <span
+                        className={buttonVariants({
+                          variant: "outline",
+                          size: "sm",
+                        })}
+                      >
+                        Aggiungi a un&apos;altra posizione
+                      </span>
+                    }
+                  />
+                )}
+            </div>
           </CardContent>
         </Card>
       ) : detail.canDecide && !isOwner ? (

@@ -57,14 +57,16 @@ export function ArrivoSection() {
           <strong>Posizione non trovata</strong>.
         </li>
         <li>
-          <strong>Da dashboard</strong> (Candidati → Nuovo Candidato): il
+          <strong>Da dashboard</strong> (Candidati → Nuovo candidato): il
           responsabile inserisce i dati, carica il CV e sceglie una o più
-          posizioni. Si crea una candidatura per ogni posizione.
+          posizioni. Si crea una candidatura per ogni posizione. Dal profilo di
+          un candidato già presente si può anche usare{" "}
+          <strong>Associa a una posizione</strong>.
         </li>
         <li>
           <strong>Dalla posizione</strong> (Posizioni → la posizione → tab
           Candidati, solo se la posizione è aperta):{" "}
-          <strong>Aggiungi Candidato</strong> apre il form del nuovo candidato
+          <strong>Aggiungi candidato</strong> apre il form del nuovo candidato
           con la posizione già scelta; <strong>Associa candidati</strong> apre
           un dropdown dei candidati già presenti, con ricerca e filtri (altra
           posizione, fase, nascondi non contattabili) per trovare i più adatti.

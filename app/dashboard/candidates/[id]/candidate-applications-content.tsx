@@ -1,7 +1,9 @@
 import { routes } from "@/lib/routes";
 import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
+import { AssignPositionDialog } from "@/components/candidates/assign-position-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
+import { getOpenPositionsForSelect } from "@/lib/data/positions";
 import { formatDate } from "@/lib/utils/dates";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -18,23 +20,40 @@ export async function CandidateApplicationsContent({ params }: Props) {
   const { id } = await params;
   // The viewer is a request value: "tu" when the viewer is the responsible
   await connection();
-  const [candidate, viewerId] = await Promise.all([
+  const [candidate, viewerId, openPositions] = await Promise.all([
     getCandidateWithDetails(id),
     getViewerId(),
+    getOpenPositionsForSelect(),
   ]);
 
   if (!candidate) {
     return null;
   }
 
+  const appliedPositionIds = new Set(
+    candidate.applications.map((application) => application.position.id),
+  );
+  const availablePositions = openPositions.filter(
+    (position) => !appliedPositionIds.has(position.id),
+  );
+
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>Candidature</CardTitle>
+        <AssignPositionDialog
+          candidateId={candidate.id}
+          positions={availablePositions}
+          doNotContact={candidate.doNotContact}
+          doNotContactNote={candidate.doNotContactNote}
+        />
       </CardHeader>
       <CardContent>
         {candidate.applications.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Nessuna candidatura</p>
+          <p className="text-muted-foreground text-sm">
+            Nessuna candidatura ancora. Usa &ldquo;Associa a una posizione&rdquo;
+            per avviare la selezione su una posizione aperta.
+          </p>
         ) : (
           <ul className="flex flex-col -mx-2">
             {candidate.applications.map((application) => {

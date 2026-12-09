@@ -172,6 +172,7 @@ export function StationStop({
   tone,
   clearText,
   hint,
+  help,
   children,
 }: {
   id?: string;
@@ -182,6 +183,8 @@ export function StationStop({
   clearText?: string;
   /** Optional clarifying line under the heading */
   hint?: ReactNode;
+  /** Optional contextual help icon next to the title */
+  help?: ReactNode;
   children?: ReactNode;
 }) {
   const headingId = id ? `${id}-title` : undefined;
@@ -203,7 +206,7 @@ export function StationStop({
       <h2
         id={headingId}
         className={cn(
-          "flex flex-wrap items-baseline gap-x-2.5 font-display leading-7",
+          "flex flex-wrap items-center gap-x-2 font-display leading-7",
           tone === "clear"
             ? "font-semibold text-muted-foreground text-base"
             : cn(
@@ -212,7 +215,8 @@ export function StationStop({
               ),
         )}
       >
-        {title}
+        <span>{title}</span>
+        {help}
         {tone === "clear" ? (
           <span className="font-sans font-medium text-success text-sm">
             <Check className="inline mr-1 size-3.5" aria-hidden />

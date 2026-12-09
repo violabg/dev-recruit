@@ -1,11 +1,32 @@
 import PageHeader from "@/components/page-header";
-import { NAV_BY_ACTOR, type Section } from "@/components/dashboard/sections";
+import {
+  NAV_BY_ACTOR,
+  type Section,
+  type SectionKey,
+} from "@/components/dashboard/sections";
 import { PendingWork } from "@/components/admin/pending-work";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getPendingWorkOverview } from "@/lib/data/applications";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
+
+const ADMIN_TILE_DESCRIPTION: Partial<Record<SectionKey, string>> = {
+  users: "Account, ruoli (Responsabile, Intervistatore, Admin) e blocchi",
+  adminPositions: "Posizioni, stati e modifica diretta delle fasi",
+  adminPathTemplates: "Sequenze di fasi proposte alla creazione di una posizione",
+  adminCandidates: "Anagrafiche candidati, CV e flag Non ricontattare",
+  adminApplications: "Stadi, triage e riapertura di candidature chiuse",
+  adminSessions: "Colloqui pianificati, in corso, conclusi o annullati",
+  adminFeedbacks: "Riapri bozze o correggi riscontri già inviati",
+  adminDecisions: "Modifica o rettifica decisioni finali registrate",
+  adminExercises: "Esercizi tecnici collegati alle fasi o in libreria",
+  adminQuestions: "Archivio domande riutilizzabili e preferite",
+  adminReasons: "Causali obbligatorie per scarto, stop e rifiuto finale",
+  presets: "Ricette riutilizzabili per generare domande con AI",
+  settings: "Linguaggi, framework, livelli di esperienza e contratti",
+  mcp: "Accesso e token per l'integrazione MCP",
+};
 
 /**
  * Home of the Amministratore: the work waiting for anyone across positions,
@@ -21,7 +42,7 @@ async function AdminHomeContent() {
     <div className="flex flex-col gap-6 w-full">
       <PageHeader
         title="Area admin"
-        description="Correggi i dati e gestisci la configurazione condivisa."
+        description="Visione globale del lavoro in attesa, configurazione condivisa e correzioni fuori flusso."
       />
       <PendingWork rows={pendingWork} />
       <div className="flex flex-col gap-8">
@@ -44,20 +65,28 @@ async function AdminHomeContent() {
 
 function AdminHomeLink({ section }: { section: Section }) {
   const Icon = section.icon;
+  const subtitle = ADMIN_TILE_DESCRIPTION[section.key];
 
   return (
     <li>
       <Link
         href={section.href}
-        className="flex items-center gap-3 p-3 border hover:bg-muted/50 rounded-lg transition-colors"
+        className="flex items-start gap-3 p-3 border hover:bg-muted/50 rounded-lg transition-colors h-full"
       >
         <span
           aria-hidden
-          className={`inline-flex justify-center items-center rounded-md ring-1 size-8 ${section.tile}`}
+          className={`inline-flex justify-center items-center rounded-md ring-1 size-8 shrink-0 ${section.tile}`}
         >
           <Icon className={`size-4 ${section.text}`} />
         </span>
-        <span className="font-medium text-sm">{section.label}</span>
+        <span className="flex flex-col gap-0.5 min-w-0">
+          <span className="font-medium text-sm">{section.label}</span>
+          {subtitle && (
+            <span className="text-muted-foreground text-xs leading-snug">
+              {subtitle}
+            </span>
+          )}
+        </span>
       </Link>
     </li>
   );

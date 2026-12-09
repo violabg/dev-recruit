@@ -58,6 +58,9 @@ function ReferenceDataLink() {
 
 type PositionFormValues = PositionEditData & { pathTemplateId?: string };
 
+/** Sentinel value when the user chooses to build phases from scratch */
+const NO_PATH_TEMPLATE = "__none__";
+
 type PositionFormProps = {
   position?: Position;
   onCancel?: () => void;
@@ -156,18 +159,28 @@ export function PositionForm({
   }, [defaultValues, form, pathname]);
 
   const engagementType = useWatch({ control, name: "engagementType" });
+  const selectedTemplateId = useWatch({ control, name: "pathTemplateId" });
+  const selectedTemplate = pathTemplates.find(
+    (template) => template.id === selectedTemplateId,
+  );
 
-  // The creation form proposes the model of the chosen engagement type, and
-  // the person may change it before saving.
+  // The creation form proposes the model of the chosen engagement type, unless
+  // the person explicitly opted out to build a custom path from scratch.
   useEffect(() => {
     if (isEditing) return;
+    if (getValues("pathTemplateId") === NO_PATH_TEMPLATE) return;
     setValue(
       "pathTemplateId",
-      proposedTemplateId(pathTemplates, engagementType ?? "internal"),
+      proposedTemplateId(pathTemplates, engagementType ?? "internal") ||
+        NO_PATH_TEMPLATE,
     );
-  }, [engagementType, isEditing, pathTemplates, setValue]);
+  }, [engagementType, getValues, isEditing, pathTemplates, setValue]);
 
   function onSubmit(values: PositionFormValues) {
+    const chosenTemplateId =
+      values.pathTemplateId && values.pathTemplateId !== NO_PATH_TEMPLATE
+        ? values.pathTemplateId
+        : undefined;
     // On success the action redirects and returns nothing
     run(
       () =>
@@ -177,7 +190,7 @@ export function PositionForm({
               title: values.title,
               description: values.description,
               engagementType: values.engagementType ?? "internal",
-              pathTemplateId: values.pathTemplateId ?? "",
+              pathTemplateId: chosenTemplateId,
               ownerId: values.ownerId,
             }),
       { errorTitle: "Impossibile salvare la posizione" },
@@ -266,7 +279,7 @@ export function PositionForm({
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Briefcase className="size-5 text-primary" />
-                Dettagli Posizione
+                Dettagli posizione
               </CardTitle>
             </CardHeader>
             <CardContent className="gap-6 grid grid-cols-1 @3xl/page:grid-cols-2">
@@ -383,20 +396,37 @@ export function PositionForm({
                 </>
               ) : (
                 <>
-                  <SelectField<PositionFormValues>
-                    control={control}
-                    name="pathTemplateId"
-                    label="Modello di percorso"
-                    required
-                    placeholder="Scegli un modello di percorso"
-                    triggerProps={{ className: "w-full" }}
-                  >
-                    {pathTemplates.map((template) => (
-                      <SelectItem key={template.id} value={template.id}>
-                        {template.name}
+                  <div className="flex flex-col gap-1.5">
+                    <SelectField<PositionFormValues>
+                      control={control}
+                      name="pathTemplateId"
+                      label="Modello di percorso"
+                      placeholder="Scegli un modello o crea da zero"
+                      triggerProps={{ className: "w-full" }}
+                    >
+                      <SelectItem value={NO_PATH_TEMPLATE}>
+                        Nessun modello (definisci le fasi da zero)
                       </SelectItem>
-                    ))}
-                  </SelectField>
+                      {pathTemplates.map((template) => (
+                        <SelectItem key={template.id} value={template.id}>
+                          {template.name}
+                        </SelectItem>
+                      ))}
+                    </SelectField>
+                    <p className="text-muted-foreground text-xs leading-snug">
+                      {selectedTemplate && selectedTemplate.phases.length > 0 ? (
+                        <>
+                          Fasi proposte:{" "}
+                          {selectedTemplate.phases
+                            .map((phase) => phase.name)
+                            .join(" → ")}{" "}
+                          (modificabili dopo nel Percorso).
+                        </>
+                      ) : (
+                        "Nessuna fase preimpostata: le aggiungerai tu nel tab Percorso prima di pubblicare."
+                      )}
+                    </p>
+                  </div>
 
                   <SelectField<PositionFormValues>
                     control={control}
@@ -424,7 +454,7 @@ export function PositionForm({
             <CardHeader className="z-10 relative pb-0">
               <CardTitle className="flex items-center gap-2 text-primary text-lg">
                 <Sparkles className="size-5" />
-                Descrizione IA
+                Descrizione AI
               </CardTitle>
             </CardHeader>
             <CardContent className="z-10 relative flex flex-col gap-4 pt-4">
@@ -448,7 +478,7 @@ export function PositionForm({
                   ) : (
                     <>
                       <Sparkles className="mr-2 size-4" />
-                      Genera con IA
+                      Genera con AI
                     </>
                   )}
                 </Button>
@@ -491,6 +521,13 @@ export function PositionForm({
 
           <Card className="top-6 sticky">
             <CardContent className="flex flex-col gap-3 pt-6">
+              {!isEditing && (
+                <p className="text-muted-foreground text-sm leading-snug">
+                  La posizione nasce in <strong>Bozza</strong>: subito dopo
+                  potrai personalizzare e preparare le fasi nel Percorso, poi
+                  pubblicarla per aprire le candidature.
+                </p>
+              )}
               <Button type="submit" disabled={isPending} className="w-full">
                 {isPending ? (
                   <>

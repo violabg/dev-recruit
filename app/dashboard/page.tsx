@@ -40,7 +40,11 @@ async function DashboardQueues() {
     <div className="flex flex-col">
       <PageHeader
         title="Le mie azioni"
-        description="Il lavoro che aspetta te, nell'ordine della selezione. Qui vedi solo le sessioni di oggi e domani: clicca su Agenda per vedere tutte le altre sessioni pianificate."
+        description={
+          actor === "interviewer"
+            ? "Le fasi da preparare, i tuoi colloqui imminenti e i riscontri da inviare."
+            : "Le attività sulle tue posizioni, nell'ordine della selezione."
+        }
         actionBtns={
           actor !== "interviewer" ? (
             <Link

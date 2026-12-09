@@ -93,6 +93,26 @@ async function SessionContent({ params }: Props) {
       <div className="flex flex-col gap-4">
         <LegalReminder />
 
+        {editable && (
+          <p className="rounded-lg border bg-card px-4 py-3 text-muted-foreground text-sm">
+            {isInterviewer ? (
+              <>
+                Prima della call: rivedi CV e materiale, aggiungi eventuali
+                domande su {session.candidate.firstName}, poi clicca{" "}
+                <strong className="text-foreground">Inizia la sessione</strong>{" "}
+                quando avvii la riunione.
+              </>
+            ) : (
+              <>
+                Sessione pianificata: usa{" "}
+                <strong className="text-foreground">.ics</strong> o{" "}
+                <strong className="text-foreground">Copia riepilogo</strong> in
+                alto per inviare l&apos;invito a candidato e intervistatori.
+              </>
+            )}
+          </p>
+        )}
+
         <div className="gap-4 grid @5xl/page:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row flex-wrap justify-between items-start gap-3">

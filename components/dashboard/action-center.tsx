@@ -7,11 +7,14 @@ import {
   StationStop,
   type QueueSummaryItem,
 } from "@/components/flow";
+import { buttonVariants } from "@/components/ui/button";
+import { HelpTip } from "@/components/ui/help-tip";
 import type { ActionCenterData } from "@/lib/data/applications";
 import type { ActorType } from "@/lib/prisma/client";
 import { formatDate } from "@/lib/utils/dates";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import {
+  QUEUE_HELP,
   QUEUE_TITLES,
   queuesForActor,
   type QueueKey,
@@ -80,6 +83,7 @@ export function ActionCenter({
   const tone = (key: QueueKey) => (counts[key] === 0 ? "clear" : "active");
   // The page's single primary: the first row of the first non-empty queue
   const firstKey = keys.find((key) => counts[key] > 0);
+  const allClear = firstKey === undefined;
 
   const stop = (
     key: QueueKey,
@@ -94,6 +98,12 @@ export function ActionCenter({
       tone={tone(key)}
       clearText={clearText}
       hint={hint}
+      help={
+        <HelpTip
+          text={QUEUE_HELP[key]}
+          label={`Informazioni su ${QUEUE_TITLES[key]}`}
+        />
+      }
     >
       <QueueList>{children}</QueueList>
     </StationStop>
@@ -103,7 +113,57 @@ export function ActionCenter({
     firstKey === key && index === 0;
 
   return (
-    <StationLine>
+    <div className="flex flex-col gap-6">
+      {allClear && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
+          <p className="text-muted-foreground">
+            {actor === "interviewer"
+              ? laterSessionsCount > 0
+                ? `Tutto in pari per oggi e domani. Hai ${
+                    laterSessionsCount === 1
+                      ? "1 sessione pianificata"
+                      : `${laterSessionsCount} sessioni pianificate`
+                  } nei prossimi giorni in Agenda.`
+                : "Tutto in pari per oggi e domani. Controlla l'Agenda o apri una posizione per preparare le fasi."
+              : "Nessuna azione in attesa sulle tue posizioni. Crea una nuova posizione o aprine una esistente per seguire le candidature."}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {actor === "interviewer" ? (
+              <>
+                <Link
+                  href={routes.agenda()}
+                  className={buttonVariants({ variant: "default", size: "sm" })}
+                >
+                  Vai all&apos;Agenda
+                </Link>
+                <Link
+                  href={routes.positions()}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Vai alle posizioni
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href={routes.newPosition()}
+                  className={buttonVariants({ variant: "default", size: "sm" })}
+                >
+                  Nuova posizione
+                </Link>
+                <Link
+                  href={routes.positions()}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Vai alle posizioni
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      <StationLine>
       {keys.includes("triage") &&
         stop(
           "triage",
@@ -238,6 +298,7 @@ export function ActionCenter({
             />
           )),
         )}
-    </StationLine>
+      </StationLine>
+    </div>
   );
 }

@@ -87,7 +87,8 @@ export function PhaseStopBody({
         </p>
       ) : (
         <p className="bg-warning/10 px-3 py-2 rounded-md text-warning text-sm">
-          Fase da preparare: mancano la checklist o gli intervistatori.{" "}
+          Fase da preparare: mancano la checklist o gli intervistatori. Puoi già
+          pianificare, ma conviene prepararla prima della call.{" "}
           <Link
             href={preparationHref}
             className="font-medium underline"

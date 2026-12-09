@@ -5,13 +5,18 @@ import { baseSchemas } from "./base";
 // POSITION SCHEMAS
 // ====================
 
-// Creation input: the four fields of the creation form (the responsible is
-// optional in the input and set by the service from the actor when absent).
+// Creation input: title, description, engagement type, optional path model
+// (omitted or empty creates an empty path to build from scratch) and optional
+// responsible (set by the service from the actor when absent).
 export const positionCreateSchema = z.object({
   title: z.string().trim().min(2, "Il titolo deve avere almeno 2 caratteri"),
   description: baseSchemas.description,
   engagementType: z.enum(["internal", "external"]),
-  pathTemplateId: z.string().min(1, "Scegli un modello di percorso"),
+  pathTemplateId: z
+    .string()
+    .trim()
+    .transform((value) => (value ? value : undefined))
+    .optional(),
   ownerId: z.string().min(1).optional(),
 });
 

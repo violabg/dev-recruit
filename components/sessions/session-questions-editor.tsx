@@ -80,7 +80,10 @@ export function SessionQuestionsEditor({
   const save = form.handleSubmit((values) => {
     run(() => saveSessionQuestionsAction(values), {
       success: "Domande personalizzate salvate",
-      onSuccess: () => router.refresh(),
+      onSuccess: () => {
+        form.reset(values);
+        router.refresh();
+      },
     });
   });
 
@@ -135,33 +138,43 @@ export function SessionQuestionsEditor({
       </ul>
 
       {editable && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={generate}
-            disabled={isPending}
-          >
-            {isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Sparkles className="size-4" />
-            )}
-            Genera dal CV
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              append({ text: "", origin: "manual", sourceRef: undefined })
-            }
-          >
-            <Plus className="size-4" />
-            Aggiungi domanda
-          </Button>
-          <Button type="submit" disabled={isPending}>
-            Salva domande
-          </Button>
+        <div className="flex flex-col gap-2">
+          {form.formState.isDirty && (
+            <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+              Modifiche non salvate
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={generate}
+              disabled={isPending}
+            >
+              {isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Sparkles className="size-4" />
+              )}
+              Genera dal CV
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                append({ text: "", origin: "manual", sourceRef: undefined })
+              }
+            >
+              <Plus className="size-4" />
+              Aggiungi domanda
+            </Button>
+            <Button
+              type="submit"
+              disabled={isPending || !form.formState.isDirty}
+            >
+              Salva domande
+            </Button>
+          </div>
         </div>
       )}
     </form>

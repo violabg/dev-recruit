@@ -9,6 +9,7 @@ import {
 import { TableRowLink } from "@/components/ui/table-row-link";
 import type { PendingWorkRow } from "@/lib/data/applications";
 import { formatOptional } from "@/lib/utils/dates";
+import { ChevronRight } from "lucide-react";
 
 /**
  * Admin overview: everything waiting for someone, with who has to act. Each
@@ -38,6 +39,7 @@ export function PendingWork({ rows }: { rows: PendingWorkRow[] }) {
                 <TableHead>Candidato</TableHead>
                 <TableHead>Posizione</TableHead>
                 <TableHead>Da quando</TableHead>
+                <TableHead className="w-8" aria-label="Apri" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -54,6 +56,12 @@ export function PendingWork({ rows }: { rows: PendingWorkRow[] }) {
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {formatOptional(row.since)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <ChevronRight
+                      aria-hidden
+                      className="inline size-4 text-muted-foreground group-hover:text-foreground transition-colors"
+                    />
                   </TableCell>
                 </TableRow>
               ))}

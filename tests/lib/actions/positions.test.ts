@@ -121,14 +121,26 @@ describe("createPositionAction", () => {
   it("returns the validation message of the creation schema", async () => {
     const result = await createPositionAction({
       ...createValues,
-      pathTemplateId: "",
+      title: "A",
     });
 
     expect(result).toEqual({
       success: false,
-      error: "Scegli un modello di percorso",
+      error: "Il titolo deve avere almeno 2 caratteri",
     });
     expect(createPosition).not.toHaveBeenCalled();
+  });
+
+  it("allows omitting pathTemplateId to build phases from scratch", async () => {
+    await createPositionAction({
+      ...createValues,
+      pathTemplateId: "",
+    });
+
+    expect(createPosition).toHaveBeenCalledWith(
+      { userId: "user-123", role: "user" },
+      { ...createValues, pathTemplateId: undefined },
+    );
   });
 
   it("requires a signed-in user", async () => {

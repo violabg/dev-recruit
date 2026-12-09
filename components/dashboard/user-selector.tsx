@@ -1,6 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { HelpTip } from "@/components/ui/help-tip";
 import {
   Select,
   SelectContent,
@@ -38,6 +39,33 @@ export function UserSelector({
 
   return (
     <div className="flex items-center gap-2">
+      <HelpTip
+        wide
+        guideSection="mappa"
+        label="Cosa fa ogni ruolo"
+        text={
+          <div className="flex flex-col gap-1.5">
+            <p className="font-semibold">Ruoli nella modalità POC</p>
+            <ul className="flex flex-col gap-1">
+              <li>
+                <strong>Responsabile:</strong> crea e pubblica posizioni, valuta
+                i CV, pianifica sessioni e decide gli esiti.
+              </li>
+              <li>
+                <strong>Intervistatore:</strong> prepara le fasi, conduce i
+                colloqui live e invia i riscontri.
+              </li>
+              <li>
+                <strong>Amministratore:</strong> configura utenti, modelli e
+                motivi e corregge dati fuori flusso.
+              </li>
+            </ul>
+            <p className="opacity-80">
+              Cambiando utente torni alla home di quel ruolo.
+            </p>
+          </div>
+        }
+      />
       <span className="hidden text-muted-foreground text-sm @2xl/page:inline">
         Stai usando l&apos;app come:
       </span>

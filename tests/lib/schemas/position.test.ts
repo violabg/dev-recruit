@@ -97,15 +97,19 @@ describe("positionCreateSchema: the four creation fields", () => {
     );
   });
 
-  it("refuses a missing path model with the Italian message", () => {
-    const result = positionCreateSchema.safeParse({
+  it("accepts a missing or empty path model to build phases from scratch", () => {
+    const empty = positionCreateSchema.parse({
       ...valid,
       pathTemplateId: "",
     });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe(
-      "Scegli un modello di percorso",
-    );
+    expect(empty.pathTemplateId).toBeUndefined();
+
+    const omitted = positionCreateSchema.parse({
+      title: valid.title,
+      description: valid.description,
+      engagementType: valid.engagementType,
+    });
+    expect(omitted.pathTemplateId).toBeUndefined();
   });
 
   it("refuses an unknown engagement type", () => {

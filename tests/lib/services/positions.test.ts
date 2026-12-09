@@ -143,6 +143,25 @@ describe("createPosition: path model", () => {
     expect(getPathTemplateById).toHaveBeenCalledWith("tpl-1");
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
+
+  it("creates a draft position without phases when pathTemplateId is omitted", async () => {
+    const { pathTemplateId: _omitted, ...withoutTemplate } = createValues;
+    void _omitted;
+
+    await createPosition(actor, withoutTemplate);
+
+    expect(getPathTemplateById).not.toHaveBeenCalled();
+    const call = vi.mocked(prisma.position.create).mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(call.data).toMatchObject({
+      title: "Backend Developer",
+      engagementType: "external",
+      pathTemplateId: null,
+      status: "draft",
+    });
+    expect(call.data).not.toHaveProperty("phases");
+  });
 });
 
 describe("createPosition: draft arm", () => {

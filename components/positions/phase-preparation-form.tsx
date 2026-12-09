@@ -1,7 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -18,7 +18,9 @@ import {
 import type { PhasePreparationRow } from "@/lib/data/phase-preparations";
 import { phasePreparationFormSchema } from "@/lib/schemas/phase-preparation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowRight, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useFieldArray, useForm, type FieldPath } from "react-hook-form";
 import type { z } from "zod";
 
@@ -30,6 +32,8 @@ type PhasePreparationFormProps = {
   items: PhasePreparationRow["items"];
   interviewerIds: string[];
   users: { id: string; name: string }[];
+  /** Contextual link shown in the save bar for the next step */
+  nextStep?: { href: Route; label: string };
 };
 
 /**
@@ -42,6 +46,7 @@ export function PhasePreparationForm({
   items,
   interviewerIds,
   users,
+  nextStep,
 }: PhasePreparationFormProps) {
   const { run: save, isPending: isSaving } = useAction();
   const { run: generate, isPending: isGenerating } = useAction();
@@ -235,10 +240,23 @@ export function PhasePreparationForm({
       </Card>
 
       <div className="bottom-0 z-10 sticky flex flex-wrap justify-end items-center gap-3 bg-band/95 backdrop-blur px-4 py-3 border rounded-xl">
-        {isDirty && (
+        {isDirty ? (
           <span className="mr-auto font-medium text-warning text-sm">
-            Modifiche non salvate
+            Modifiche non salvate (sezioni 1–3)
           </span>
+        ) : (
+          <span className="mr-auto text-muted-foreground text-xs">
+            Salva checklist, domande e intervistatori (sezioni 1–3).
+          </span>
+        )}
+        {nextStep && (
+          <Link
+            href={nextStep.href}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {nextStep.label}
+            <ArrowRight className="ml-1 size-4" />
+          </Link>
         )}
         <Button type="submit" disabled={isSaving}>
           {isSaving ? (

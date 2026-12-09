@@ -114,8 +114,7 @@ export default async function PresetsPage({
     <div className="flex flex-col gap-6 w-full">
       <PageHeader
         title="Preset"
-        description="Crea e gestisci preset per la generazione di domande per le tue
-            posizioni"
+        description="Ricette riutilizzabili per generare domande AI negli esercizi delle fasi"
         actionBtns={
           <Link
             href="/dashboard/presets/new"

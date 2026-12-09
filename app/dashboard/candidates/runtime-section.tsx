@@ -119,7 +119,7 @@ export const CandidatesRuntimeSection = async ({
                 })}
               >
                 <Plus className="mr-1 size-4" />
-                Nuovo Candidato
+                Nuovo candidato
               </Link>
             </EmptyContent>
           </Empty>

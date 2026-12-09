@@ -70,14 +70,31 @@ async function SessionFeedbackContent({ params }: Props) {
           <p className="text-sm text-muted-foreground">
             Non partecipi a questa sessione.
           </p>
-          {!isInterviewerActor && (
-            <Link
-              href={routes.application(session.applicationId)}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Vai alla candidatura
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {!isInterviewerActor ? (
+              <Link
+                href={routes.application(session.applicationId)}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Vai alla candidatura
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href={routes.home()}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Le mie azioni
+                </Link>
+                <Link
+                  href={routes.agenda()}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Agenda
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       ) : !my ? (
         <div className="flex flex-col items-start gap-3">
@@ -130,14 +147,31 @@ async function SessionFeedbackContent({ params }: Props) {
                 ? `In attesa dei riscontri di ${peopleNames(missingColleagues, viewerId)}.`
                 : `Tutti i riscontri sono inviati: ora tocca a ${personName(session.position.owner, viewerId)} decidere Avanti o Stop.`}
             </span>
-            {!isInterviewerActor && (
-              <Link
-                href={routes.application(session.applicationId)}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                Vai alla candidatura
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!isInterviewerActor ? (
+                <Link
+                  href={routes.application(session.applicationId)}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Vai alla candidatura
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href={routes.home()}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Le mie azioni
+                  </Link>
+                  <Link
+                    href={routes.agenda()}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Agenda
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
 
           {session.otherFeedbacks.length > 0 && (
