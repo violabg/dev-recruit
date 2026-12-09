@@ -1,7 +1,9 @@
 import {
+  isAdminAreaPathname,
   NAV_BY_ACTOR,
   navGroupsFor,
   SECTIONS,
+  sidebarGroupsFor,
 } from "@/components/dashboard/sections";
 import { describe, expect, it } from "vitest";
 
@@ -129,5 +131,29 @@ describe("sidebar per actor", () => {
     for (const section of Object.values(SECTIONS)) {
       expect(section).not.toHaveProperty("adminOnly");
     }
+  });
+
+  it("switches admin sidebar groups between the admin area and the dashboard", () => {
+    expect(isAdminAreaPathname("/admin")).toBe(true);
+    expect(isAdminAreaPathname("/admin/users")).toBe(true);
+    expect(isAdminAreaPathname("/dashboard/settings/mcp")).toBe(true);
+    expect(isAdminAreaPathname("/dashboard")).toBe(false);
+    expect(isAdminAreaPathname("/dashboard/positions")).toBe(false);
+
+    expect(sidebarGroupsFor("admin", "/admin")).toEqual(NAV_BY_ACTOR.admin);
+    expect(sidebarGroupsFor("admin", "/admin/users")).toEqual(
+      NAV_BY_ACTOR.admin,
+    );
+    expect(sidebarGroupsFor("admin", "/dashboard/settings/mcp")).toEqual(
+      NAV_BY_ACTOR.admin,
+    );
+    expect(sidebarGroupsFor("admin", "/dashboard")).toEqual(NAV_BY_ACTOR.owner);
+    expect(sidebarGroupsFor("admin", "/dashboard/positions")).toEqual(
+      NAV_BY_ACTOR.owner,
+    );
+    expect(sidebarGroupsFor("owner", "/admin")).toEqual(NAV_BY_ACTOR.owner);
+    expect(sidebarGroupsFor("interviewer", "/dashboard")).toEqual(
+      NAV_BY_ACTOR.interviewer,
+    );
   });
 });

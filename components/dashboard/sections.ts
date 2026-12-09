@@ -321,3 +321,23 @@ export const NAV_BY_ACTOR: Record<ActorType, NavGroup[]> = {
 export function navGroupsFor(actor: ActorType): NavGroup[] {
   return NAV_BY_ACTOR[actor];
 }
+
+/** True when the route belongs to the admin area rather than the work area. */
+export function isAdminAreaPathname(pathname: string): boolean {
+  return (
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === routes.settingsMcp() ||
+    pathname.startsWith(`${routes.settingsMcp()}/`)
+  );
+}
+
+/**
+ * Sidebar groups for the active route: non-admin actors keep their fixed menu,
+ * while an admin sees the admin groups in the admin area and the work-area
+ * groups when switching to the dashboard.
+ */
+export function sidebarGroupsFor(actor: ActorType, pathname: string): NavGroup[] {
+  if (actor !== "admin") return NAV_BY_ACTOR[actor];
+  return isAdminAreaPathname(pathname) ? NAV_BY_ACTOR.admin : NAV_BY_ACTOR.owner;
+}

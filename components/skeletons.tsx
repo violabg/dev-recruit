@@ -210,8 +210,8 @@ export function PageHeaderSkeleton({
 }) {
   return (
     <div className={PAGE_BAND_CLASS}>
-      <div className="flex lg:flex-row flex-col lg:justify-between lg:items-start gap-4">
-        <div className="min-w-0">
+      <div className="flex flex-wrap justify-between items-start gap-x-6 gap-y-4">
+        <div className="min-w-0 flex-1 basis-96">
           <Suspense fallback={<SectionMarkPlaceholder />}>
             <SectionMark />
           </Suspense>
@@ -237,7 +237,7 @@ export function PageHeaderSkeleton({
           )}
         </div>
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             {actions}
           </div>
         )}

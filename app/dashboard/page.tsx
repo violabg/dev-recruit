@@ -7,7 +7,6 @@ import { getCurrentUser } from "@/lib/auth-server";
 import { getActionCenterForUser } from "@/lib/data/applications";
 import { CalendarDays, Plus } from "lucide-react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -31,7 +30,6 @@ async function DashboardQueues() {
 
   const user = await getCurrentUser();
   if (!user) return null;
-  if (user.actor === "admin") redirect(routes.admin.home());
 
   const { data, actor, laterSessionsCount } = await getActionCenterForUser(
     { id: user.id, actor: user.actor },

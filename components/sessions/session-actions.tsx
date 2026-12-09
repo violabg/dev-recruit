@@ -83,7 +83,7 @@ export function SessionActions({
     });
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
       {session.status === "scheduled" && (
         <>
           <Button
@@ -190,6 +190,6 @@ export function SessionActions({
       )}
 
 
-    </div>
+    </>
   );
 }

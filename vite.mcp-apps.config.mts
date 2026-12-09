@@ -17,15 +17,17 @@ import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
+const ROOT_DIR = import.meta.dirname;
+
 const BUNDLES = {
   widgets: {
-    root: resolve(__dirname, "mcp-apps"),
-    module: resolve(__dirname, "lib/mcp/widgets/html.generated.ts"),
+    root: resolve(ROOT_DIR, "mcp-apps"),
+    module: resolve(ROOT_DIR, "lib/mcp/widgets/html.generated.ts"),
     exportName: "WIDGET_HTML",
   },
   react: {
-    root: resolve(__dirname, "mcp-apps/react"),
-    module: resolve(__dirname, "lib/mcp/widgets/react-html.generated.ts"),
+    root: resolve(ROOT_DIR, "mcp-apps/react"),
+    module: resolve(ROOT_DIR, "lib/mcp/widgets/react-html.generated.ts"),
     exportName: "REACT_WIDGET_HTML",
   },
 } as const;
@@ -67,7 +69,7 @@ export default defineConfig(({ mode }) => {
       writeHtmlModule(outDir, bundle.module, bundle.exportName),
     ],
     resolve: {
-      alias: { "@": resolve(__dirname, "./") },
+      alias: { "@": resolve(ROOT_DIR, "./") },
     },
     build: {
       outDir,
