@@ -3,6 +3,7 @@ import { baseSchemas } from "./base";
 import { phasePreparationProposalSchema } from "./phase-preparation";
 import { positionFormSchema } from "./position";
 import { exerciseEditorSchema } from "./exercise";
+import { meetingLinkSchema } from "./session";
 
 // ====================
 // MCP TOOL INPUTS (read tools)
@@ -193,7 +194,7 @@ export const openScheduleFormInputSchema = z.object({
     .optional()
     .describe("Data e ora con fuso orario, per esempio 2026-12-01T10:00:00+01:00."),
   durationMinutes: z.int().min(10).max(480).optional(),
-  meetingUrl: z.url({ message: "Link della riunione non valido" }).optional(),
+  meetingUrl: meetingLinkSchema.optional(),
   interviewerIds: z.array(baseSchemas.id).max(10).optional(),
 });
 

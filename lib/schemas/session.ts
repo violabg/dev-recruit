@@ -19,6 +19,16 @@ export type SessionStatus = (typeof SESSION_STATUS_VALUES)[number];
 
 export const ACTIVE_SESSION_STATUSES = ["scheduled", "in_progress"] as const;
 
+/**
+ * A meeting link: a URL with no whitespace or control character, which
+ * `z.url()` alone accepts and the calendar invite cannot hold.
+ */
+export const meetingLinkSchema = z
+  .url("Link della riunione non valido")
+  .refine((link) => !/[\s\u0000-\u001f\u007f]/.test(link), {
+    message: "Link della riunione non valido",
+  });
+
 export const SESSION_FEEDBACK_STATUS_VALUES = ["draft", "submitted"] as const;
 export type SessionFeedbackStatus =
   (typeof SESSION_FEEDBACK_STATUS_VALUES)[number];
@@ -30,9 +40,7 @@ const sessionWhenSchema = {
     .int()
     .min(10, "Durata minima 10 minuti")
     .max(480, "Durata massima 480 minuti"),
-  meetingUrl: z
-    .union([z.url("Link della riunione non valido"), z.literal("")])
-    .optional(),
+  meetingUrl: z.union([meetingLinkSchema, z.literal("")]).optional(),
   interviewerIds: z
     .array(baseSchemas.id)
     .min(1, "Aggiungi almeno un intervistatore")

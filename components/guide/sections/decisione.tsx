@@ -37,9 +37,9 @@ export function DecisioneSection() {
 
       <GuideList>
         <li>
-          <strong>Avanti</strong> compare quando tutti i riscontri della
-          sessione sono inviati; senza sessione o con riscontri mancanti non si
-          può avanzare.
+          <strong>Avanti</strong> compare quando sono inviati tutti i riscontri
+          delle sessioni concluse della fase, anche di una sessione rifatta;
+          senza sessione o con riscontri mancanti non si può avanzare.
         </li>
         <li>
           <strong>Stop</strong> si dà in qualsiasi momento della fase, con un{" "}

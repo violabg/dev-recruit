@@ -93,6 +93,31 @@ describe("scheduleSessionSchema", () => {
       }).error?.issues[0]?.message,
     ).toBe("Link della riunione non valido");
   });
+
+  it("stores a link without the line breaks z.url() strips", () => {
+    expect(
+      scheduleSessionSchema.parse({
+        applicationPhaseId: "phase-1",
+        ...when,
+        meetingUrl: "https://meet.example/a\r\nb",
+      }).meetingUrl,
+    ).toBe("https://meet.example/ab");
+  });
+
+  it("rejects a link with a space or a control character", () => {
+    for (const meetingUrl of [
+      "https://meet.example/a b",
+      "https://meet.example/a\u0000",
+    ]) {
+      expect(
+        scheduleSessionSchema.safeParse({
+          applicationPhaseId: "phase-1",
+          ...when,
+          meetingUrl,
+        }).error?.issues[0]?.message,
+      ).toBe("Link della riunione non valido");
+    }
+  });
 });
 
 describe("rescheduleSessionSchema", () => {

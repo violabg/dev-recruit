@@ -8,7 +8,11 @@ import {
   APPLICATION_PHASE_STATUS_VALUES,
   PHASE_OUTCOME_VALUES,
 } from "./application-phase";
-import { SESSION_STATUS_VALUES, EXERCISE_OUTCOME_VALUES } from "./session";
+import {
+  SESSION_STATUS_VALUES,
+  EXERCISE_OUTCOME_VALUES,
+  meetingLinkSchema,
+} from "./session";
 
 // ====================
 // ADMIN CORRECTION SCHEMAS
@@ -114,7 +118,7 @@ export const adminExerciseFormSchema = z.object({
 export const adminSessionFormSchema = z.object({
   scheduledAt: z.iso.datetime({ offset: true, error: "Data e ora non valide" }),
   durationMinutes: z.number().int().min(10).max(480),
-  meetingUrl: z.string().nullable(),
+  meetingUrl: z.union([meetingLinkSchema, z.literal("")]).nullable(),
   status: z.enum(SESSION_STATUS_VALUES),
 });
 

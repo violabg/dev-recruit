@@ -80,6 +80,11 @@ export function PosizioneSection() {
                     Le fasi che nessuno ha raggiunto si riordinano tra loro,
                     dopo quelle già raggiunte.
                   </li>
+                  <li>
+                    Una fase <strong>non si aggiunge</strong> mentre una
+                    candidatura aspetta la decisione finale: prima si registra
+                    la decisione.
+                  </li>
                 </GuideList>
               </>
             ),

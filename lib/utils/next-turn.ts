@@ -3,7 +3,8 @@
  * the same rules as "Le mie azioni" and the phase status
  * (lib/services/application-phases refreshPhaseStatus): the responsible does
  * the triage, schedules a phase without a session, gives avanti/stop and the
- * final decision; the interviewers hold the session and send their feedback.
+ * final decision; the interviewers hold the session and send their feedback,
+ * owed on every completed session of the phase until the phase is decided.
  * Pure: no database access.
  */
 
@@ -46,20 +47,20 @@ export type NextTurn = {
 
 const ACTIVE: SessionStatus[] = ["scheduled", "in_progress"];
 
-/** The session that sets the phase status: the active one, else the last completed. */
-export function decisiveSession(
-  sessions: TurnSession[],
-): TurnSession | undefined {
-  return (
-    sessions.find((session) => ACTIVE.includes(session.status)) ??
-    sessions.find((session) => session.status === "completed")
-  );
-}
-
 /** Interviewers of a completed session who have not sent their feedback */
 export function missingFeedback(session: TurnSession): TurnPerson[] {
   const submitted = new Set(session.submittedIds);
   return session.interviewers.filter((person) => !submitted.has(person.id));
+}
+
+/** Interviewers who owe feedback on any completed session of the phase, once each */
+export function phaseMissingFeedback(sessions: TurnSession[]): TurnPerson[] {
+  const owed = new Map<string, TurnPerson>();
+  for (const session of sessions) {
+    if (session.status !== "completed") continue;
+    for (const person of missingFeedback(session)) owed.set(person.id, person);
+  }
+  return [...owed.values()];
 }
 
 /** Who acts next on the application; null when it is closed. */
@@ -86,17 +87,17 @@ export function nextTurn(input: TurnInput): NextTurn | null {
     return { people: owner, action: "avanti o stop" };
   }
 
-  const session = decisiveSession(phase.sessions);
+  const active = phase.sessions.find((session) =>
+    ACTIVE.includes(session.status),
+  );
 
-  if (session && ACTIVE.includes(session.status)) {
-    return { people: session.interviewers, action: "sessione" };
+  if (active) {
+    return { people: active.interviewers, action: "sessione" };
   }
 
-  if (session?.status === "completed") {
-    const missing = missingFeedback(session);
-    if (missing.length > 0) {
-      return { people: missing, action: "riscontro" };
-    }
+  const missing = phaseMissingFeedback(phase.sessions);
+  if (missing.length > 0) {
+    return { people: missing, action: "riscontro" };
   }
 
   return { people: owner, action: "pianificare la sessione" };

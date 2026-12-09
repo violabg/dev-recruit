@@ -26,7 +26,10 @@ export async function assertPhaseNotReached(phaseId: string): Promise<void> {
   await assertNoApplicationPhase(prisma, phaseId);
 }
 
-/** Adds a phase after the last one, beyond the phases of the template. */
+/**
+ * Adds a phase after the last one, beyond the phases of the template. Refused
+ * while an application of the position waits for its final decision.
+ */
 export async function addPositionPhase(
   actor: Actor,
   positionId: string,
@@ -34,6 +37,23 @@ export async function addPositionPhase(
 ): Promise<{ phaseId: string }> {
   void actor;
   const payload = positionPhaseFormSchema.parse(input);
+
+  // An application that advanced every phase waits for the final decision,
+  // which a new last phase would refuse.
+  const waitingForDecision = await prisma.application.count({
+    where: {
+      positionId,
+      stage: "in_phases",
+      decision: null,
+      phases: { some: {}, none: { status: { not: "advanced" } } },
+    },
+  });
+
+  if (waitingForDecision > 0) {
+    throw new UserError(
+      "Una candidatura aspetta la decisione finale: registrala prima di aggiungere una fase",
+    );
+  }
 
   const last = await prisma.positionPhase.findFirst({
     where: { positionId },

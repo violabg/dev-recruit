@@ -918,6 +918,7 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
       where: {
         status: { in: ["in_progress", "completed"] },
         applicationPhase: {
+          status: { notIn: ["advanced", "stopped"] },
           application: { stage: { notIn: [...CLOSED_STAGES] } },
         },
       },

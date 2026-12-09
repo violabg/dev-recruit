@@ -220,6 +220,17 @@ describe("adminSessionFormSchema", () => {
     expect(adminSessionFormSchema.parse(valid).durationMinutes).toBe(60);
   });
 
+  it("accepts an empty or valid meeting link and rejects a space", () => {
+    expect(adminSessionFormSchema.safeParse({ ...valid, meetingUrl: "" }).success).toBe(true);
+    expect(
+      adminSessionFormSchema.safeParse({ ...valid, meetingUrl: "https://meet.example/a" }).success,
+    ).toBe(true);
+    expect(
+      adminSessionFormSchema.safeParse({ ...valid, meetingUrl: "https://meet.example/a b" }).error
+        ?.issues[0]?.message,
+    ).toBe("Link della riunione non valido");
+  });
+
   it("requires an offset in the date", () => {
     expect(
       adminSessionFormSchema.safeParse({

@@ -94,8 +94,9 @@ export async function currentApplicationPhase(
 
 /**
  * Status of the phase derived from its sessions: a scheduled or in-progress
- * session keeps it planned; a completed session with every panel feedback
- * submitted makes it await the decision; anything else is pending.
+ * session keeps it planned; feedback missing on any completed session keeps
+ * it planned too; completed sessions with every panel feedback submitted make
+ * it await the decision; without a completed session it is pending.
  */
 export async function refreshPhaseStatus(
   tx: Prisma.TransactionClient,
@@ -129,17 +130,19 @@ export async function refreshPhaseStatus(
       session.status as (typeof ACTIVE_SESSION_STATUSES)[number],
     ),
   );
-  const latestCompleted = phase.sessions.find(
+  const completed = phase.sessions.filter(
     (session) => session.status === "completed",
   );
 
   let status: ApplicationPhaseStatus;
   if (active) {
     status = "session_planned";
-  } else if (latestCompleted) {
-    status = allFeedbackSubmitted(
-      latestCompleted.interviewers.map((interviewer) => interviewer.userId),
-      latestCompleted.feedbacks,
+  } else if (completed.length > 0) {
+    status = completed.every((session) =>
+      allFeedbackSubmitted(
+        session.interviewers.map((interviewer) => interviewer.userId),
+        session.feedbacks,
+      ),
     )
       ? "awaiting_decision"
       : "session_planned";

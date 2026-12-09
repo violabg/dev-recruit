@@ -83,8 +83,9 @@ export function CandidaturaSection() {
         <GuideText>
           Ogni fase del percorso ha un suo stato: <strong>Da pianificare</strong>,{" "}
           <strong>Sessione pianificata</strong> (<strong>In attesa dei riscontri</strong>{" "}
-          quando la sessione è conclusa e manca almeno un riscontro),{" "}
-          <strong>In attesa</strong> (tutti i riscontri sono arrivati),{" "}
+          quando a una sessione conclusa della fase manca almeno un riscontro),{" "}
+          <strong>In attesa</strong> (tutti i riscontri delle sessioni concluse
+          sono arrivati),{" "}
           <strong>Avanti</strong> o <strong>Stop</strong>. Sulla board della
           posizione le candidature sono in colonne: Triage, una per fase,
           Chiuse; le card che aspettano un&apos;azione tua hanno il badge{" "}
@@ -186,8 +187,8 @@ export function CandidaturaSection() {
         </GuideText>
         <GuideList>
           <li>
-            <strong>Avanti:</strong> solo quando tutti i riscontri della
-            sessione sono inviati (stato In attesa).
+            <strong>Avanti:</strong> solo quando tutti i riscontri delle
+            sessioni concluse della fase sono inviati (stato In attesa).
           </li>
           <li>
             <strong>Stop:</strong> si può dare in qualsiasi momento di una fase,

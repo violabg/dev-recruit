@@ -48,17 +48,43 @@ export function isTodayOrTomorrow(date: Date | string, now: Date): boolean {
   return key === today || key === nextDayKey(today);
 }
 
-/** Italian date-time text, e.g. 'lunedì 17 novembre 2026, 10:30'. */
+const SESSION_DATE_PARTS = new Intl.DateTimeFormat("it-IT", {
+  timeZone: APP_TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * Italian date-time text, e.g. 'martedì 17 novembre 2026, 10:30'. Built from
+ * the parts, so the joiner is the same in every runtime ('alle ore' in some).
+ */
 export function formatSessionDateTime(date: Date | string): string {
-  return new Intl.DateTimeFormat("it-IT", {
-    timeZone: APP_TIME_ZONE,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(toDate(date));
+  const p = Object.fromEntries(
+    SESSION_DATE_PARTS.formatToParts(toDate(date)).map((part) => [
+      part.type,
+      part.value,
+    ]),
+  );
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute}`;
+}
+
+/**
+ * The meeting link as a browser opens it (WHATWG URL: line breaks and tabs
+ * removed, spaces percent-encoded); null when there is none or it does not
+ * parse. The .ics URL property is a URI and cannot hold a raw line break.
+ */
+function meetingLink(meetingUrl: string | null): string | null {
+  if (!meetingUrl) return null;
+  try {
+    return new URL(meetingUrl).href;
+  } catch {
+    return null;
+  }
 }
 
 /** Name of the .ics file shared by hand for a session */
@@ -73,7 +99,8 @@ export function buildSessionSummary(data: SessionInviteData): string {
     data.status === "cancelled" ? `ANNULLATA — ${title}` : title,
     `Quando: ${formatSessionDateTime(data.scheduledAt)} (durata ${data.durationMinutes} min)`,
   ];
-  if (data.meetingUrl) lines.push(`Link: ${data.meetingUrl}`);
+  const link = meetingLink(data.meetingUrl);
+  if (link) lines.push(`Link: ${link}`);
   if (data.interviewers.length > 0) {
     lines.push("Intervistatori:");
     for (const interviewer of data.interviewers) {
@@ -91,13 +118,17 @@ function icsDateTime(date: Date): string {
     .replace(/[-:]/g, "");
 }
 
-/** Escapes a TEXT value: backslash, semicolon, comma and newlines */
+/**
+ * Escapes a TEXT value: backslash, semicolon, comma and line breaks; drops the
+ * other control characters, which TEXT cannot hold (RFC 5545 §3.3.11)
+ */
 function escapeIcsText(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r\n|\r|\n/g, "\\n");
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
 }
 
 const encoder = new TextEncoder();
@@ -125,9 +156,9 @@ function foldIcsLine(line: string): string {
 /**
  * VCALENDAR (PRODID '-//dev-recruit//Sessioni//IT', METHOD:PUBLISH) with one
  * VEVENT: UID '{sessionId}@dev-recruit', DTSTAMP, DTSTART/DTEND UTC,
- * SUMMARY 'Sessione: {title}', DESCRIPTION = summary, LOCATION/URL =
- * meetingUrl, SEQUENCE = sequence, STATUS CANCELLED when cancelled else
- * CONFIRMED.
+ * SUMMARY 'Sessione: {title}', DESCRIPTION = summary, LOCATION/URL = the
+ * meeting link as a browser opens it (left out when it does not parse),
+ * SEQUENCE = sequence, STATUS CANCELLED when cancelled else CONFIRMED.
  */
 export function buildSessionIcs(
   data: SessionInviteData,
@@ -150,9 +181,10 @@ export function buildSessionIcs(
     `SUMMARY:${escapeIcsText(`Sessione: ${data.title}`)}`,
     `DESCRIPTION:${escapeIcsText(buildSessionSummary(data))}`,
   ];
-  if (data.meetingUrl) {
-    lines.push(`LOCATION:${escapeIcsText(data.meetingUrl)}`);
-    lines.push(`URL:${data.meetingUrl}`);
+  const link = meetingLink(data.meetingUrl);
+  if (link) {
+    lines.push(`LOCATION:${escapeIcsText(link)}`);
+    lines.push(`URL:${link}`);
   }
   lines.push(
     `SEQUENCE:${data.sequence}`,

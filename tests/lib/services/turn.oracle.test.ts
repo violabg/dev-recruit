@@ -1,0 +1,873 @@
+/**
+ * This oracle owns whose turn it is on an application: the phase status the
+ * services store (`refreshPhaseStatus`, through scheduling, starting,
+ * completing, cancelling and no-showing a session and submitting feedback),
+ * the next turn the board shows (`getApplicationsByPosition` → `nextTurn`),
+ * the queues of "Le mie azioni" (`getActionCenterData`), and the commands
+ * that move an application on: triage (`triageApplication`), avanti
+ * (`advanceApplicationPhase`), stop (`stopApplication`), the final decision
+ * (`recordFinalDecision`) and a phase added to the path (`addPositionPhase`).
+ *
+ * ```ts
+ * // one phase; session S1 (Marco) completed without Marco's feedback;
+ * // session S2 (Giulia) completed with Giulia's feedback
+ * board turn        // → Marco, "riscontro"; the phase stays session_planned
+ * Le mie azioni     // → feedbackToWrite: Marco @ S1; nothing ready for decision
+ * // every phase advanced, waiting for the final decision
+ * addPositionPhase(actor, positionId, { name: "Extra", type: "technical" })
+ * // → refused: "Una candidatura aspetta la decisione finale: …"
+ * ```
+ *
+ * Why can an older session matter? A phase can hold several sessions: one is
+ * re-run (no-show, a technical problem, a second round) while an interviewer
+ * of the first still owes feedback. Every place that names the turn has to
+ * read the same sessions, or the owner is offered avanti while "Le mie
+ * azioni" still asks for feedback that nobody will ever need again.
+ *
+ * The laws. Turn agreement: after every step of a history, for each
+ * application, the stage, the phase status, the statuses of its sessions
+ * (stop cancels the open one), the board's next turn and the queues of "Le
+ * mie azioni" are the ones the rules give (the comment of
+ * lib/utils/next-turn.ts, which says the three follow the same rules): the
+ * owner triages (or adds the phases when the path is empty), plans a phase
+ * without a session, gives avanti or stop once every completed session of
+ * the phase has all its feedback, and records the final decision after the
+ * last phase; the panel holds the active session; an interviewer who owes
+ * feedback on any completed session of the phase writes it. "Triage" is the
+ * triage queue, "avanti o stop" is readyForDecision, "pianificare la
+ * sessione" is withoutSession, "decisione finale" is finalDecisions,
+ * "sessione" is upcomingSessions with the same panel; feedbackToWrite holds
+ * whoever owes feedback on a completed session of the undecided current
+ * phase, and the panel of a session in progress. Never stuck: while an
+ * application is open its next turn names someone, and the service accepts
+ * the action the turn names. Feedback settles: a feedbackToWrite row of an
+ * open application is always for a session of its current phase, before
+ * that phase is decided. Decisions by Paolo Bernardini (GitHub violabg),
+ * 2026-12-09: feedback missing on any completed session of the phase blocks
+ * the decision; a phase cannot be added while an application of the
+ * position waits for its final decision.
+ *
+ * How the oracle knows. The model is a small state machine of the rules
+ * written from the comments above and the decisions, not from the services:
+ * it replays the history's commands on two applications of one position,
+ * decides which ones are accepted, and gives the expected stage, status,
+ * turn and queues of each application after each step. The driver runs the
+ * real services against an in-memory database (tests/mocks/memory-prisma.ts)
+ * and reads the board and "Le mie azioni" through the real data functions,
+ * then tries the action the board names on a copy of the database. Two
+ * applications make a query that mixes them up visible.
+ *
+ * Limits: one position, two applications, three interviewers; no
+ * reschedule, no exercise and no correction from the admin area. The cache
+ * of the data functions is not exercised (the tests run them directly), and
+ * the in-memory database answers only the query shapes these services use.
+ */
+import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";
+import type { Observation, Verdict } from "@tanstack/oracles";
+import fc from "fast-check";
+import { describe, vi } from "vitest";
+import { memoryPrisma } from "../../mocks/memory-prisma";
+
+vi.mock("@/lib/prisma", async () => ({
+  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+}));
+
+import { getActionCenterData, getApplicationsByPosition } from "@/lib/data/applications";
+import { advanceApplicationPhase, stopApplication } from "@/lib/services/application-phases";
+import { recordFinalDecision } from "@/lib/services/application-decisions";
+import { triageApplication } from "@/lib/services/applications";
+import { addPositionPhase } from "@/lib/services/position-phases";
+import {
+  cancelSession,
+  completeSession,
+  markSessionNoShow,
+  scheduleSession,
+  startSession,
+} from "@/lib/services/sessions";
+import { submitFeedback } from "@/lib/services/session-feedback";
+import { UserError } from "@/lib/services/user-error";
+
+const AUTHORITY =
+  "The comment of nextTurn (lib/utils/next-turn.ts): the turn follows the same rules as 'Le mie azioni' and the phase status (refreshPhaseStatus). Decisions by Paolo Bernardini (GitHub violabg), 2026-12-09: feedback missing on any completed session of the phase blocks avanti/stop; a phase cannot be added while an application of the position waits for its final decision";
+
+// ---------------------------------------------------------------- histories
+
+const OPS = [
+  "schedule",
+  "start",
+  "complete",
+  "submit",
+  "submit",
+  "advance",
+  "cancel",
+  "noShow",
+  "stop",
+  "final",
+  "addPhase",
+  "triage",
+  "discard",
+] as const;
+type Op = (typeof OPS)[number];
+
+const USERS = ["u1", "u2", "u3"] as const;
+const OWNER = "owner";
+const APPS = ["app1", "app2"] as const;
+
+/** `pick` chooses a completed session of the current phase, 0 being the most recent */
+type Step = { app: number; op: number; who: number; panel: number; pick: number };
+type History = { phases: number; triage: boolean[]; steps: Step[] };
+
+const stepArbitrary = fc.record({
+  app: fc.integer({ min: 0, max: 1 }),
+  op: fc.integer({ min: 0, max: OPS.length - 1 }),
+  who: fc.integer({ min: 0, max: 2 }),
+  panel: fc.integer({ min: 1, max: 7 }),
+  pick: fc.integer({ min: 0, max: 3 }),
+});
+
+const historyArbitrary = fc.record({
+  phases: fc.integer({ min: 0, max: 3 }),
+  triage: fc.array(fc.boolean(), { minLength: 2, maxLength: 2 }),
+  steps: fc.array(stepArbitrary, { minLength: 1, maxLength: 28 }),
+});
+
+type Command = { app: number; op: Op; who: string; panel: string[]; pick: number };
+type Plan = { history: History; commands: Command[] };
+
+const panelOf = (mask: number) => USERS.filter((_, i) => mask & (1 << i));
+
+function resolve(history: History): Plan {
+  return {
+    history,
+    commands: history.steps.map((step) => ({
+      app: step.app,
+      op: OPS[step.op]!,
+      who: USERS[step.who]!,
+      panel: panelOf(step.panel),
+      pick: step.pick,
+    })),
+  };
+}
+
+/** A step by name, for the constructed histories */
+const s = (op: Op, options: { app?: number; who?: number; panel?: number; pick?: number } = {}): Step => ({
+  app: options.app ?? 0,
+  op: OPS.indexOf(op),
+  who: options.who ?? 0,
+  panel: options.panel ?? 1,
+  pick: options.pick ?? 0,
+});
+const U1 = 1;
+const U2 = 2;
+const U12 = 3;
+
+/** One interview of an application's current phase with every feedback in */
+const interview = (panel = U1, app = 0): Step[] => [
+  s("schedule", { app, panel }),
+  s("start", { app }),
+  s("complete", { app }),
+  ...panelOf(panel).map((user) => s("submit", { app, who: USERS.indexOf(user as (typeof USERS)[number]) })),
+];
+
+const IN_PHASES = [false, false];
+
+const constructed = [
+  {
+    name: "older interview with feedback missing",
+    enters: ["interview re-run while feedback is missing", "two completed interviews in one phase"],
+    build: (): History => ({
+      phases: 1,
+      triage: IN_PHASES,
+      steps: [s("schedule", { panel: U1 }), s("start"), s("complete"), ...interview(U2), s("advance"), s("submit", { who: 0, pick: 1 }), s("advance")],
+    }),
+  },
+  {
+    name: "phase added after the last one",
+    enters: ["phase added while waiting for the final decision"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [...interview(), s("advance"), s("addPhase"), s("final")] }),
+  },
+  {
+    name: "phase added before the last decision",
+    enters: ["phase added mid-path", "advanced into an added phase"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [...interview(), s("addPhase"), s("advance"), ...interview(U2), s("advance"), s("final")] }),
+  },
+  {
+    name: "phase added while another application is past an advanced phase",
+    enters: ["phase added mid-path", "second phase reached"],
+    build: (): History => ({ phases: 2, triage: IN_PHASES, steps: [...interview(), s("advance"), s("addPhase", { app: 1 }), ...interview(U2), s("advance"), s("advance", { app: 1 })] }),
+  },
+  {
+    name: "two phases to the final decision",
+    enters: ["second phase reached", "final decision recorded"],
+    build: (): History => ({ phases: 2, triage: IN_PHASES, steps: [...interview(), s("advance"), ...interview(U12), s("advance"), s("final")] }),
+  },
+  {
+    name: "panel of two, one feedback in",
+    enters: ["panel partly submitted"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule", { panel: U12 }), s("start"), s("complete"), s("submit", { who: 1 }), s("advance"), s("submit", { who: 0 })] }),
+  },
+  {
+    name: "stopped with an interview open",
+    enters: ["stopped with an interview open", "stopped"],
+    build: (): History => ({ phases: 2, triage: IN_PHASES, steps: [s("schedule"), s("stop"), s("schedule"), s("submit")] }),
+  },
+  {
+    name: "cancelled then no-show then held",
+    enters: ["cancelled interview", "no-show"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule"), s("cancel"), s("schedule"), s("noShow"), ...interview(), s("advance")] }),
+  },
+  {
+    name: "feedback before the end of the interview",
+    enters: ["feedback refused"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule"), s("start"), s("submit"), s("complete"), s("submit"), s("submit")] }),
+  },
+  {
+    name: "triage on an empty path",
+    enters: ["triage without phases", "triaged into selection", "discarded in triage"],
+    build: (): History => ({ phases: 0, triage: [true, true], steps: [s("triage"), s("addPhase", { app: 1 }), s("triage"), s("discard", { app: 1 }), ...interview(), s("advance")] }),
+  },
+  {
+    name: "both applications in the same phase",
+    enters: ["two applications in phases"],
+    build: (): History => ({ phases: 2, triage: IN_PHASES, steps: [s("schedule", { panel: U1 }), s("schedule", { app: 1, panel: U2 }), s("start", { app: 1 }), s("complete", { app: 1 }), s("start"), s("stop", { app: 1 }), s("complete"), s("submit")] }),
+  },
+];
+
+const STATES = [
+  "interview re-run while feedback is missing",
+  "two completed interviews in one phase",
+  "phase added while waiting for the final decision",
+  "phase added mid-path",
+  "advanced into an added phase",
+  "second phase reached",
+  "final decision recorded",
+  "panel partly submitted",
+  "stopped",
+  "stopped with an interview open",
+  "cancelled interview",
+  "no-show",
+  "feedback refused",
+  "triage without phases",
+  "triaged into selection",
+  "discarded in triage",
+  "two applications in phases",
+];
+
+const histories = {
+  arbitrary: historyArbitrary,
+  states: STATES,
+  runs: 60,
+  fixedSeeds: [20261209],
+  constructed,
+};
+
+// ---------------------------------------------------------------- model
+
+type MSession = { status: string; panel: string[]; submitted: string[] };
+type MPhase = { pos: number; status: string; sessions: MSession[] };
+type MApp = { phases: MPhase[]; stage: string; decided: boolean };
+type MState = { phaseCount: number; apps: MApp[] };
+
+type Turn = { action: string; people: string[] } | null;
+type Queues = {
+  triage: boolean;
+  ready: boolean;
+  final: boolean;
+  without: boolean;
+  /** Interviewers of the application's upcoming sessions */
+  upcoming: string[];
+  /** Interviewers owing feedback on a completed session */
+  feedback: string[];
+  /** Interviewers of a session in progress (feedback written live) */
+  feedbackLive: string[];
+};
+type View = { stage: string; status: string | null; sessions: string[]; turn: Turn; queues: Queues };
+type Expected = { views: View[][]; states: string[] };
+
+const ACTIVE = ["scheduled", "in_progress"];
+const sorted = (ids: Iterable<string>) => [...new Set(ids)].sort();
+
+const currentOf = (app: MApp) =>
+  app.phases.find((phase) => phase.status !== "advanced") ?? app.phases.at(-1) ?? null;
+
+const missingOf = (session: MSession) => session.panel.filter((id) => !session.submitted.includes(id));
+
+/** The status rule: the active session, else every completed session's feedback */
+function derive(phase: MPhase) {
+  if (phase.status === "advanced" || phase.status === "stopped") return;
+  const completed = phase.sessions.filter((x) => x.status === "completed");
+  if (phase.sessions.some((x) => ACTIVE.includes(x.status))) phase.status = "session_planned";
+  else if (completed.length === 0) phase.status = "pending";
+  else phase.status = completed.every((x) => missingOf(x).length === 0) ? "awaiting_decision" : "session_planned";
+}
+
+function turnOf(state: MState, app: MApp): Turn {
+  if (app.stage === "triage") return { action: state.phaseCount > 0 ? "triage" : "aggiungere le fasi", people: [OWNER] };
+  if (app.stage !== "in_phases") return null;
+  const phase = currentOf(app);
+  if (!phase || phase.status === "stopped") return null;
+  if (phase.status === "advanced") return { action: "decisione finale", people: [OWNER] };
+  if (phase.status === "awaiting_decision") return { action: "avanti o stop", people: [OWNER] };
+  const active = phase.sessions.find((x) => ACTIVE.includes(x.status));
+  if (active) return { action: "sessione", people: sorted(active.panel) };
+  const missing = phase.sessions.filter((x) => x.status === "completed").flatMap(missingOf);
+  if (missing.length > 0) return { action: "riscontro", people: sorted(missing) };
+  return { action: "pianificare la sessione", people: [OWNER] };
+}
+
+/** Feedback owed on the completed sessions of the current phase, while that phase is undecided */
+function owedFeedback(app: MApp): string[] {
+  const phase = currentOf(app);
+  if (app.stage !== "in_phases" || !phase || phase.status === "advanced" || phase.status === "stopped") return [];
+  return sorted(phase.sessions.filter((x) => x.status === "completed").flatMap(missingOf));
+}
+
+function viewOf(state: MState, app: MApp): View {
+  const turn = turnOf(state, app);
+  const phase = currentOf(app);
+  const live = app.stage === "in_phases" ? phase?.sessions.find((x) => x.status === "in_progress") : undefined;
+  const action = turn?.action;
+  return {
+    stage: app.stage,
+    status: phase?.status ?? null,
+    sessions: phase?.sessions.map((x) => x.status) ?? [],
+    turn,
+    queues: {
+      triage: app.stage === "triage",
+      ready: action === "avanti o stop",
+      final: action === "decisione finale",
+      without: action === "pianificare la sessione",
+      upcoming: action === "sessione" ? turn!.people : [],
+      feedback: owedFeedback(app),
+      feedbackLive: live ? sorted(missingOf(live)) : [],
+    },
+  };
+}
+
+function model(plan: Plan): Expected {
+  const state: MState = {
+    phaseCount: plan.history.phases,
+    apps: plan.history.triage.map((inTriage) => ({
+      phases: inTriage || plan.history.phases === 0 ? [] : [{ pos: 0, status: "pending", sessions: [] }],
+      stage: inTriage || plan.history.phases === 0 ? "triage" : "in_phases",
+      decided: false,
+    })),
+  };
+  const states = new Set<string>();
+  const views: View[][] = [];
+  const waitingForFinal = (app: MApp) => app.stage === "in_phases" && !app.decided && app.phases.length > 0 && app.phases.every((p) => p.status === "advanced");
+
+  for (const command of plan.commands) {
+    const app = state.apps[command.app]!;
+    const phase = currentOf(app);
+    const latest = phase?.sessions.at(-1);
+    const open = app.stage === "in_phases";
+    switch (command.op) {
+      case "schedule":
+        if (phase && open && phase.status !== "advanced" && phase.status !== "stopped" && !phase.sessions.some((x) => ACTIVE.includes(x.status))) {
+          if (phase.sessions.some((x) => x.status === "completed" && missingOf(x).length > 0)) states.add("interview re-run while feedback is missing");
+          phase.sessions.push({ status: "scheduled", panel: command.panel, submitted: [] });
+          derive(phase);
+        }
+        break;
+      case "start":
+        if (latest?.status === "scheduled") latest.status = "in_progress";
+        break;
+      case "complete":
+        if (phase && latest?.status === "in_progress") {
+          latest.status = "completed";
+          derive(phase);
+          if (phase.sessions.filter((x) => x.status === "completed").length > 1) states.add("two completed interviews in one phase");
+        }
+        break;
+      case "cancel":
+      case "noShow":
+        if (phase && latest?.status === "scheduled") {
+          latest.status = command.op === "cancel" ? "cancelled" : "no_show";
+          states.add(command.op === "cancel" ? "cancelled interview" : "no-show");
+          derive(phase);
+        }
+        break;
+      case "submit": {
+        if (!phase) break;
+        const completed = phase.sessions.filter((x) => x.status === "completed");
+        const target = completed.length > 0 ? completed[completed.length - 1 - (command.pick % completed.length)]! : latest;
+        if (!target) break;
+        if (target.status === "completed" && target.panel.includes(command.who) && !target.submitted.includes(command.who)) {
+          target.submitted.push(command.who);
+          if (target.panel.length > 1 && missingOf(target).length > 0) states.add("panel partly submitted");
+          derive(phase);
+        } else if (target.status !== "completed") {
+          states.add("feedback refused");
+        }
+        break;
+      }
+      case "advance":
+        if (phase && open && phase.status === "awaiting_decision") {
+          phase.status = "advanced";
+          if (phase.pos + 1 < state.phaseCount) {
+            app.phases.push({ pos: phase.pos + 1, status: "pending", sessions: [] });
+            states.add("second phase reached");
+            if (phase.pos + 1 >= plan.history.phases) states.add("advanced into an added phase");
+          }
+        }
+        break;
+      case "stop":
+        if (phase && open && phase.status !== "advanced") {
+          if (phase.sessions.some((x) => ACTIVE.includes(x.status))) states.add("stopped with an interview open");
+          phase.status = "stopped";
+          for (const x of phase.sessions) if (ACTIVE.includes(x.status)) x.status = "cancelled";
+          app.stage = "rejected";
+          states.add("stopped");
+        }
+        break;
+      case "final":
+        if (!app.decided && app.phases.some((p) => p.pos === state.phaseCount - 1 && p.status === "advanced")) {
+          app.decided = true;
+          app.stage = "hired";
+          states.add("final decision recorded");
+        }
+        break;
+      case "addPhase":
+        if (state.apps.some(waitingForFinal)) {
+          states.add("phase added while waiting for the final decision");
+        } else {
+          state.phaseCount += 1;
+          if (state.apps.some((a) => a.stage === "in_phases")) states.add("phase added mid-path");
+        }
+        break;
+      case "triage":
+        if (app.stage === "triage") {
+          if (state.phaseCount === 0) {
+            states.add("triage without phases");
+          } else {
+            app.stage = "in_phases";
+            app.phases.push({ pos: 0, status: "pending", sessions: [] });
+            states.add("triaged into selection");
+          }
+        }
+        break;
+      case "discard":
+        if (app.stage === "triage") {
+          app.stage = "rejected";
+          states.add("discarded in triage");
+        }
+        break;
+    }
+    if (state.apps.every((a) => a.stage === "in_phases")) states.add("two applications in phases");
+    views.push(state.apps.map((a) => viewOf(state, a)));
+  }
+
+  return { views, states: [...states] };
+}
+
+// ---------------------------------------------------------------- driver
+
+const NAMES: Record<string, string> = { owner: "Anna", u1: "Marco", u2: "Giulia", u3: "Luca" };
+const actorOf = (userId: string) => ({ userId, role: "user" as const });
+const POSITION = "pos1";
+let clock = 0;
+
+function seed(history: History) {
+  clock = 0;
+  const inTriage = (i: number) => history.triage[i] || history.phases === 0;
+  memoryPrisma.load({
+    user: Object.entries(NAMES).map(([id, name]) => ({ id, name, banned: false })),
+    candidate: APPS.map((_, i) => ({ id: `c${i + 1}`, firstName: ["Carla", "Dario"][i], lastName: "Neri", doNotContact: false })),
+    reason: [{ id: "r1", label: "Non adatto", isActive: true }],
+    position: [{ id: POSITION, title: "Dev", ownerId: OWNER, engagementType: "internal", status: "open" }],
+    positionPhase: Array.from({ length: history.phases }, (_, i) => ({ id: `p${i + 1}`, positionId: POSITION, name: `Fase ${i + 1}`, type: "technical", order: i + 1 })),
+    application: APPS.map((id, i) => ({ id, candidateId: `c${i + 1}`, positionId: POSITION, stage: inTriage(i) ? "triage" : "in_phases", decision: null, createdAt: new Date(i) })),
+    applicationPhase: APPS.flatMap((id, i) => (inTriage(i) ? [] : [{ id: `ap-${id}`, applicationId: id, positionPhaseId: "p1", status: "pending" }])),
+  });
+}
+
+type Db = ReturnType<typeof memoryPrisma.snapshot>;
+
+/** An application's current phase and its sessions, read off the rows the way the rules define it */
+function currentPhaseRow(db: Db, appId: string) {
+  const orderOf = (id: unknown) => db.positionPhase!.find((p) => p.id === id)!.order as number;
+  const phases = (db.applicationPhase ?? [])
+    .filter((p) => p.applicationId === appId)
+    .sort((a, b) => orderOf(a.positionPhaseId) - orderOf(b.positionPhaseId));
+  const phase = phases.find((p) => p.status !== "advanced") ?? phases.at(-1);
+  const sessions = (db.phaseSession ?? [])
+    .filter((x) => phase !== undefined && x.applicationPhaseId === phase.id)
+    .sort((a, b) => (a.scheduledAt as Date).getTime() - (b.scheduledAt as Date).getTime());
+  return { phase, sessions };
+}
+
+type Outcome = { accepted: boolean; error?: string; crash?: boolean };
+
+async function attempt(run: () => Promise<unknown>): Promise<Outcome> {
+  try {
+    await run();
+    return { accepted: true };
+  } catch (error) {
+    return { accepted: false, error: String((error as Error).message ?? error), crash: !(error instanceof UserError) };
+  }
+}
+
+const nextWhen = () => new Date(Date.UTC(2026, 11, 1, 8) + (clock += 1) * 3_600_000).toISOString();
+const SKIPPED = { skipped: true } as const;
+
+async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
+  const appId = APPS[command.app]!;
+  const { phase, sessions } = currentPhaseRow(memoryPrisma.snapshot(), appId);
+  const latest = sessions.at(-1);
+  const owner = actorOf(OWNER);
+  switch (command.op) {
+    case "schedule":
+      return phase ? attempt(() => scheduleSession(owner, { applicationPhaseId: phase.id as string, scheduledAt: nextWhen(), durationMinutes: 60, interviewerIds: command.panel })) : SKIPPED;
+    case "start":
+      return latest ? attempt(() => startSession(owner, { sessionId: latest.id as string })) : SKIPPED;
+    case "complete":
+      return latest ? attempt(() => completeSession(owner, { sessionId: latest.id as string })) : SKIPPED;
+    case "cancel":
+      return latest ? attempt(() => cancelSession(owner, { sessionId: latest.id as string })) : SKIPPED;
+    case "noShow":
+      return latest ? attempt(() => markSessionNoShow(owner, { sessionId: latest.id as string })) : SKIPPED;
+    case "submit": {
+      const completed = sessions.filter((x) => x.status === "completed");
+      const target = completed.length > 0 ? completed[completed.length - 1 - (command.pick % completed.length)] : latest;
+      return target ? attempt(() => submitFeedback(actorOf(command.who), { sessionId: target.id as string, items: [] })) : SKIPPED;
+    }
+    case "advance":
+      return phase ? attempt(() => advanceApplicationPhase(owner, { applicationPhaseId: phase.id as string })) : SKIPPED;
+    case "stop":
+      return attempt(() => stopApplication(owner, { applicationId: appId, reasonId: "r1" }));
+    case "final":
+      return attempt(() => recordFinalDecision(owner, { applicationId: appId, outcome: "hired" }));
+    case "addPhase":
+      return attempt(() => addPositionPhase(owner, POSITION, { name: "Fase aggiunta", type: "technical" }));
+    case "triage":
+      return attempt(() => triageApplication(owner, { applicationId: appId, outcome: "in_selection" }));
+    case "discard":
+      return attempt(() => triageApplication(owner, { applicationId: appId, outcome: "rejected", reasonId: "r1" }));
+  }
+}
+
+/** Tries the action the board names on a copy of the database, then puts the database back */
+async function tryTurn(appId: string, turn: Turn): Promise<Outcome> {
+  if (!turn) return { accepted: false, error: "no turn" };
+  const saved = memoryPrisma.snapshot();
+  const { phase, sessions } = currentPhaseRow(saved, appId);
+  const owner = actorOf(OWNER);
+  try {
+    switch (turn.action) {
+      case "triage":
+        return await attempt(() => triageApplication(owner, { applicationId: appId, outcome: "in_selection" }));
+      case "aggiungere le fasi":
+        return await attempt(() => addPositionPhase(owner, POSITION, { name: "Prima fase", type: "screening" }));
+      case "avanti o stop":
+        if (!phase) return { accepted: false, error: "no current phase" };
+        return await attempt(() => advanceApplicationPhase(owner, { applicationPhaseId: phase.id as string }));
+      case "decisione finale":
+        return await attempt(() => recordFinalDecision(owner, { applicationId: appId, outcome: "hired" }));
+      case "pianificare la sessione":
+        if (!phase) return { accepted: false, error: "no current phase" };
+        return await attempt(() => scheduleSession(owner, { applicationPhaseId: phase.id as string, scheduledAt: nextWhen(), durationMinutes: 60, interviewerIds: ["u1"] }));
+      case "sessione": {
+        const active = sessions.find((x) => ACTIVE.includes(x.status as string));
+        if (!active) return { accepted: false, error: "no active session" };
+        const run = active.status === "scheduled" ? startSession : completeSession;
+        return await attempt(() => run(actorOf(turn.people[0]!), { sessionId: active.id as string }));
+      }
+      case "riscontro": {
+        for (const person of turn.people) {
+          const owed = sessions.find(
+            (x) =>
+              x.status === "completed" &&
+              (saved.sessionInterviewer ?? []).some((i) => i.sessionId === x.id && i.userId === person) &&
+              !(saved.sessionFeedback ?? []).some((f) => f.sessionId === x.id && f.interviewerId === person && f.status === "submitted"),
+          );
+          if (!owed) return { accepted: false, error: `${person} owes no feedback in the current phase` };
+          const outcome = await attempt(() => submitFeedback(actorOf(person), { sessionId: owed.id as string, items: [] }));
+          if (!outcome.accepted) return outcome;
+        }
+        return { accepted: true };
+      }
+      default:
+        return { accepted: false, error: `no service for "${turn.action}"` };
+    }
+  } finally {
+    memoryPrisma.load(saved);
+  }
+}
+
+type FeedbackRow = { sessionId: string; interviewerId: string; sessionStatus: string; current: boolean; phaseStatus: string };
+type Observed = View & { feedbackRows: FeedbackRow[]; probe: Outcome };
+type ViewObservation = Observed | { error: string };
+
+async function observeViews(): Promise<ViewObservation[]> {
+  const db = memoryPrisma.snapshot();
+  const cards = await getApplicationsByPosition(POSITION);
+  const center = await getActionCenterData();
+  const views: ViewObservation[] = [];
+  for (const appId of APPS) {
+    const { phase, sessions } = currentPhaseRow(db, appId);
+    const card = cards.find((c) => c.applicationId === appId);
+    if (!card) {
+      views.push({ error: `the board has no card for ${appId}` });
+      continue;
+    }
+    const feedbackRows = center.feedbackToWrite
+      .filter((row) => row.applicationId === appId)
+      .map((row) => {
+        const session = db.phaseSession!.find((x) => x.id === row.sessionId)!;
+        const phaseRow = db.applicationPhase!.find((p) => p.id === session.applicationPhaseId)!;
+        return {
+          sessionId: row.sessionId,
+          interviewerId: row.interviewerId,
+          sessionStatus: session.status as string,
+          current: phaseRow.id === phase?.id,
+          phaseStatus: phaseRow.status as string,
+        };
+      });
+    const turn: Turn = card.turn ? { action: card.turn.action, people: sorted(card.turn.people.map((p) => p.id)) } : null;
+    views.push({
+      stage: card.stage,
+      status: (phase?.status as string | undefined) ?? null,
+      sessions: sessions.map((x) => x.status as string),
+      turn,
+      queues: {
+        triage: center.triage.some((row) => row.applicationId === appId),
+        ready: center.readyForDecision.some((row) => row.applicationId === appId),
+        final: center.finalDecisions.some((row) => row.applicationId === appId),
+        without: center.withoutSession.some((row) => row.applicationId === appId),
+        upcoming: sorted(center.upcomingSessions.filter((row) => row.applicationId === appId).flatMap((row) => row.interviewerIds)),
+        feedback: sorted(feedbackRows.filter((row) => row.sessionStatus === "completed").map((row) => row.interviewerId)),
+        feedbackLive: sorted(feedbackRows.filter((row) => row.sessionStatus === "in_progress").map((row) => row.interviewerId)),
+      },
+      feedbackRows,
+      probe: await tryTurn(appId, turn),
+    });
+  }
+  return views;
+}
+
+async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) => void) {
+  seed(plan.history);
+  for (const [i, command] of plan.commands.entries()) {
+    observe(`step ${i}`, { command, outcome: await runCommand(command) });
+    let views: ViewObservation[];
+    try {
+      views = await observeViews();
+    } catch (error) {
+      views = APPS.map(() => ({ error: `reading the board or Le mie azioni threw: ${String((error as Error).message ?? error)}` }));
+    }
+    for (const [a, view] of views.entries()) observe(`view ${i} ${APPS[a]}`, view);
+  }
+}
+
+/** Every view of the trace, with the step index and the application index it belongs to */
+const viewsOf = (trace: ReadonlyArray<Observation>) =>
+  trace
+    .filter((o) => o.checkpoint.startsWith("view "))
+    .map((o) => {
+      const [, step, appId] = o.checkpoint.split(" ");
+      return { checkpoint: o.checkpoint, step: Number(step), app: APPS.indexOf(appId as (typeof APPS)[number]), view: o.value as ViewObservation };
+    });
+
+/** A crash (an error that is not a UserError) or a view that could not be read is never allowed */
+function broken(trace: ReadonlyArray<Observation>, law: string): Verdict | undefined {
+  const crash = trace.find((o) => o.checkpoint.startsWith("step ") && (o.value as { outcome: Outcome }).outcome.crash);
+  if (crash) return violation(crash.checkpoint, `crashed: ${(crash.value as { outcome: Outcome }).outcome.error}`, law);
+  const unreadable = viewsOf(trace).find((v) => "error" in v.view);
+  if (unreadable) return violation(unreadable.checkpoint, (unreadable.view as { error: string }).error, law);
+  return undefined;
+}
+
+// ---------------------------------------------------------------- checks, one per law
+
+const LAW_AGREE = "turn agreement";
+function checkAgreement(_plan: Plan, trace: ReadonlyArray<Observation>, expected: Expected): Verdict {
+  const failed = broken(trace, LAW_AGREE);
+  if (failed) return failed;
+  for (const { checkpoint, step, app, view } of viewsOf(trace)) {
+    const seen = view as Observed;
+    const want = expected.views[step]![app]!;
+    const verdict =
+      differs(`${checkpoint} stage`, LAW_AGREE, seen.stage, want.stage) ??
+      differs(`${checkpoint} phase status`, LAW_AGREE, seen.status, want.status) ??
+      differs(`${checkpoint} sessions`, LAW_AGREE, seen.sessions, want.sessions) ??
+      differs(`${checkpoint} board turn`, LAW_AGREE, seen.turn, want.turn) ??
+      differs(`${checkpoint} Le mie azioni`, LAW_AGREE, seen.queues, want.queues);
+    if (verdict) return verdict;
+  }
+  return pass;
+}
+
+const OPEN_STAGES = ["triage", "in_phases"];
+
+const LAW_STUCK = "never stuck";
+function checkNeverStuck(_plan: Plan, trace: ReadonlyArray<Observation>): Verdict {
+  const failed = broken(trace, LAW_STUCK);
+  if (failed) return failed;
+  for (const { checkpoint, view } of viewsOf(trace)) {
+    const seen = view as Observed;
+    if (!OPEN_STAGES.includes(seen.stage)) continue;
+    if (!seen.turn) return violation(checkpoint, "the application is open and its next turn names nobody", LAW_STUCK);
+    if (!seen.probe.accepted)
+      return violation(checkpoint, `the turn is "${seen.turn.action}" but the service refuses it: ${seen.probe.error}`, LAW_STUCK);
+  }
+  return pass;
+}
+
+const LAW_SETTLE = "feedback settles";
+function checkFeedbackSettles(_plan: Plan, trace: ReadonlyArray<Observation>): Verdict {
+  const failed = broken(trace, LAW_SETTLE);
+  if (failed) return failed;
+  for (const { checkpoint, view } of viewsOf(trace)) {
+    const seen = view as Observed;
+    const stale = seen.feedbackRows.find((row) => !row.current || row.phaseStatus === "advanced" || row.phaseStatus === "stopped");
+    if (stale)
+      return violation(
+        checkpoint,
+        `feedbackToWrite asks ${stale.interviewerId} for session ${stale.sessionId}, whose phase is ${stale.current ? "current" : "not current"} and ${stale.phaseStatus}`,
+        LAW_SETTLE,
+      );
+  }
+  return pass;
+}
+
+// ---------------------------------------------------------------- calibrations: wrong answers each law must reject
+
+const editView = (trace: ReadonlyArray<Observation>, pick: (view: Observed) => boolean, edit: (view: Observed) => Observed) => {
+  let done = false;
+  return trace.map((o) => {
+    if (done || !o.checkpoint.startsWith("view ") || "error" in (o.value as ViewObservation) || !pick(o.value as Observed)) return o;
+    done = true;
+    return { ...o, value: edit(o.value as Observed) };
+  });
+};
+
+const common = {
+  histories,
+  resolve,
+  model: (plan: Plan) => model(plan),
+  reached: (_plan: Plan, _trace: ReadonlyArray<Observation>, expected: Expected) => expected.states,
+  driver,
+};
+
+describe("whose turn on an application", () => {
+  oracleProperty({
+    ...common,
+    owns: [
+      "lib/utils/next-turn.ts#nextTurn",
+      "lib/services/application-phases.ts#refreshPhaseStatus",
+      "lib/services/application-phases.ts#advanceApplicationPhase",
+      "lib/services/application-phases.ts#stopApplication",
+      "lib/services/application-decisions.ts#recordFinalDecision",
+      "lib/services/applications.ts#triageApplication",
+      "lib/services/position-phases.ts#addPositionPhase",
+      "lib/services/sessions.ts#scheduleSession",
+      "lib/data/applications.ts#getApplicationsByPosition",
+      "lib/data/applications.ts#getActionCenterData",
+    ],
+    id: "application-turn/agreement",
+    law: {
+      statement:
+        "After every step of a history, for each application, the stage, the phase status, the board's next turn and the queues of 'Le mie azioni' are the ones the rules give, and the sessions of the current phase have the statuses the commands gave them (stop cancels the open one): triage (or aggiungere le fasi on an empty path) in triage (triage queue), avanti o stop once every completed session of the phase has all its feedback (readyForDecision), riscontro for whoever owes feedback on any completed session of the phase, sessione for the panel of the active session (upcomingSessions), pianificare la sessione otherwise (withoutSession), decisione finale after the last phase (finalDecisions), nothing once closed; feedbackToWrite holds the feedback owed in the undecided current phase and the panel of a session in progress.",
+      authority: AUTHORITY,
+      limits: "One position, two applications, three interviewers; no reschedule, exercise or admin correction; the data functions run without their cache.",
+    },
+    check: checkAgreement,
+    calibrations: [
+      {
+        name: "avanti offered while an older interview owes feedback",
+        law: LAW_AGREE,
+        history: { constructed: "older interview with feedback missing" },
+        corrupt: (trace) =>
+          editView(trace, (v) => v.turn?.action === "riscontro", (v) => ({ ...v, status: "awaiting_decision", turn: { action: "avanti o stop", people: [OWNER] } })),
+      },
+      {
+        name: "ready for decision missing from Le mie azioni",
+        law: LAW_AGREE,
+        history: { constructed: "two phases to the final decision" },
+        corrupt: (trace) => editView(trace, (v) => v.queues.ready, (v) => ({ ...v, queues: { ...v.queues, ready: false } })),
+      },
+      {
+        name: "triage card missing from Le mie azioni",
+        law: LAW_AGREE,
+        history: { constructed: "triage on an empty path" },
+        corrupt: (trace) => editView(trace, (v) => v.queues.triage, (v) => ({ ...v, queues: { ...v.queues, triage: false } })),
+      },
+    ],
+  });
+
+  oracleProperty({
+    ...common,
+    owns: [
+      "lib/utils/next-turn.ts#nextTurn",
+      "lib/services/application-phases.ts#refreshPhaseStatus",
+      "lib/services/application-phases.ts#advanceApplicationPhase",
+      "lib/services/application-phases.ts#stopApplication",
+      "lib/services/application-decisions.ts#recordFinalDecision",
+      "lib/services/applications.ts#triageApplication",
+      "lib/services/position-phases.ts#addPositionPhase",
+      "lib/services/sessions.ts#scheduleSession",
+      "lib/data/applications.ts#getApplicationsByPosition",
+      "lib/data/applications.ts#getActionCenterData",
+    ],
+    id: "application-turn/never-stuck",
+    law: {
+      statement:
+        "While an application is open (in triage or in its phases), the board's next turn names someone, and the service accepts the action it names (triage, adding the first phase, avanti, the final decision, scheduling, starting or completing the session, submitting the owed feedback).",
+      authority: AUTHORITY,
+      limits: "The action is tried on a copy of the database after each step; avanti stands for 'avanti o stop'.",
+    },
+    check: checkNeverStuck,
+    calibrations: [
+      {
+        name: "final decision refused",
+        law: LAW_STUCK,
+        history: { constructed: "two phases to the final decision" },
+        corrupt: (trace) =>
+          editView(trace, (v) => v.turn?.action === "decisione finale", (v) => ({ ...v, probe: { accepted: false, error: "La candidatura non ha concluso tutte le fasi" } })),
+      },
+      {
+        name: "open application with no turn",
+        law: LAW_STUCK,
+        history: { constructed: "panel of two, one feedback in" },
+        corrupt: (trace) => editView(trace, (v) => v.stage === "in_phases", (v) => ({ ...v, turn: null })),
+      },
+    ],
+  });
+
+  oracleProperty({
+    ...common,
+    owns: [
+      "lib/utils/next-turn.ts#nextTurn",
+      "lib/services/application-phases.ts#refreshPhaseStatus",
+      "lib/services/application-phases.ts#advanceApplicationPhase",
+      "lib/services/application-phases.ts#stopApplication",
+      "lib/services/application-decisions.ts#recordFinalDecision",
+      "lib/services/applications.ts#triageApplication",
+      "lib/services/position-phases.ts#addPositionPhase",
+      "lib/services/sessions.ts#scheduleSession",
+      "lib/data/applications.ts#getApplicationsByPosition",
+      "lib/data/applications.ts#getActionCenterData",
+    ],
+    id: "application-turn/feedback-settles",
+    law: {
+      statement:
+        "A feedbackToWrite row of an open application is always for a session of its current phase, before that phase is advanced or stopped: once the decision the feedback was for is taken, nobody is asked for it.",
+      authority: AUTHORITY,
+      limits: "Rows of closed applications are left out by the query itself and are not judged.",
+    },
+    check: checkFeedbackSettles,
+    calibrations: [
+      {
+        name: "feedback still asked after avanti",
+        law: LAW_SETTLE,
+        history: { constructed: "two phases to the final decision" },
+        corrupt: (trace) =>
+          editView(trace, (v) => v.status === "pending" && v.stage === "in_phases", (v) => ({
+            ...v,
+            feedbackRows: [...v.feedbackRows, { sessionId: "old", interviewerId: "u1", sessionStatus: "completed", current: false, phaseStatus: "advanced" }],
+          })),
+      },
+    ],
+  });
+});

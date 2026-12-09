@@ -15,6 +15,7 @@ vi.mock("@/lib/prisma", () => ({
       findMany: vi.fn(),
     },
     applicationPhase: { count: vi.fn(), findMany: vi.fn() },
+    application: { count: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -41,6 +42,7 @@ beforeEach(() => {
     positionId: "pos-1",
   } as never);
   vi.mocked(prisma.applicationPhase.count).mockResolvedValue(0 as never);
+  vi.mocked(prisma.application.count).mockResolvedValue(0 as never);
   vi.mocked(prisma.applicationPhase.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.$transaction).mockImplementation((async (
     callback: (client: unknown) => unknown,
@@ -48,6 +50,23 @@ beforeEach(() => {
 });
 
 describe("addPositionPhase", () => {
+  it("refuses while an application waits for its final decision", async () => {
+    vi.mocked(prisma.application.count).mockResolvedValueOnce(1 as never);
+
+    await expect(
+      addPositionPhase(actor, "pos-1", { name: "Extra", type: "technical" }),
+    ).rejects.toThrow("Una candidatura aspetta la decisione finale");
+    expect(prisma.application.count).toHaveBeenCalledWith({
+      where: {
+        positionId: "pos-1",
+        stage: "in_phases",
+        decision: null,
+        phases: { some: {}, none: { status: { not: "advanced" } } },
+      },
+    });
+    expect(prisma.positionPhase.create).not.toHaveBeenCalled();
+  });
+
   it("puts the new phase after the last one", async () => {
     vi.mocked(prisma.positionPhase.findFirst).mockResolvedValueOnce({
       order: 2,
