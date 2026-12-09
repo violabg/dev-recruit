@@ -23,10 +23,14 @@ import {
   invalidatePositionPhaseCache,
 } from "@/lib/utils/cache-utils";
 import { refreshPhaseStatus } from "./application-phases";
+import { createFeedbackDrafts } from "./session-feedback";
 import { assertPositionOwnerEligible } from "./position-owner";
 import { UserError } from "./user-error";
 
 type AdminClient = PrismaClient | Prisma.TransactionClient;
+type SessionStatus = AdminSessionFormData["status"];
+
+const STARTED_SESSION_STATUSES: SessionStatus[] = ["in_progress", "completed"];
 
 const NOT_FOUND_MESSAGE = "Elemento non trovato";
 const DUPLICATE_CANDIDATE_EMAIL_MESSAGE =
@@ -522,7 +526,6 @@ async function sessionRef(client: AdminClient, id: string) {
   const session = await client.phaseSession.findUnique({
     where: { id },
     select: {
-      id: true,
       applicationPhaseId: true,
       applicationPhase: {
         select: {
@@ -536,6 +539,24 @@ async function sessionRef(client: AdminClient, id: string) {
     throw new UserError(NOT_FOUND_MESSAGE);
   }
   return session;
+}
+
+/**
+ * Puts a session's phase back in line after a correction, as the flow would
+ * leave it: every panel member of a started session holds a feedback to write
+ * (the flow creates the drafts on start), and the phase status follows from
+ * the sessions and feedback that remain.
+ */
+async function settlePhase(
+  client: AdminClient,
+  applicationPhaseId: string,
+  session?: { id: string; status: SessionStatus },
+): Promise<void> {
+  const tx = client as Prisma.TransactionClient;
+  if (session && STARTED_SESSION_STATUSES.includes(session.status)) {
+    await createFeedbackDrafts(tx, session.id);
+  }
+  await refreshPhaseStatus(tx, applicationPhaseId);
 }
 
 export async function adminUpdateSession(
@@ -561,10 +582,10 @@ export async function adminUpdateSession(
     },
   });
 
-  await refreshPhaseStatus(
-    client as Prisma.TransactionClient,
-    session.applicationPhaseId,
-  );
+  await settlePhase(client, session.applicationPhaseId, {
+    id,
+    status: data.status,
+  });
 
   return {
     applicationId: session.applicationPhase.applicationId,
@@ -588,6 +609,7 @@ export async function adminDeleteSession(
   const session = await sessionRef(client, id);
 
   await client.phaseSession.delete({ where: { id } });
+  await settlePhase(client, session.applicationPhaseId);
 
   return {
     applicationId: session.applicationPhase.applicationId,
@@ -602,10 +624,10 @@ async function feedbackRef(client: AdminClient, id: string) {
   const feedback = await client.sessionFeedback.findUnique({
     where: { id },
     select: {
-      id: true,
       session: {
         select: {
           id: true,
+          status: true,
           applicationPhaseId: true,
           applicationPhase: {
             select: {
@@ -651,10 +673,7 @@ export async function adminUpdateFeedback(
     },
   });
 
-  await refreshPhaseStatus(
-    client as Prisma.TransactionClient,
-    feedback.session.applicationPhaseId,
-  );
+  await settlePhase(client, feedback.session.applicationPhaseId);
 
   return {
     applicationId: feedback.session.applicationPhase.applicationId,
@@ -666,6 +685,7 @@ export async function adminUpdateFeedback(
   };
 }
 
+/** Deletes a feedback; on a started session the interviewer starts again from an empty draft. */
 export async function adminDeleteFeedback(
   client: AdminClient,
   id: string,
@@ -680,10 +700,10 @@ export async function adminDeleteFeedback(
   const feedback = await feedbackRef(client, id);
 
   await client.sessionFeedback.delete({ where: { id } });
-
-  await refreshPhaseStatus(
-    client as Prisma.TransactionClient,
+  await settlePhase(
+    client,
     feedback.session.applicationPhaseId,
+    feedback.session,
   );
 
   return {

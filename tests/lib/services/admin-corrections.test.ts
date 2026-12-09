@@ -31,6 +31,9 @@ vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 const refreshPhaseStatus = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/services/application-phases", () => ({ refreshPhaseStatus }));
 
+const createFeedbackDrafts = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/services/session-feedback", () => ({ createFeedbackDrafts }));
+
 import {
   adminDeleteApplication,
   adminDeleteApplicationPhase,
@@ -65,7 +68,7 @@ const sessionRef = {
 
 const feedbackRef = {
   id: "fb-1",
-  session: sessionRef,
+  session: { ...sessionRef, status: "completed" },
 };
 
 beforeEach(() => {
@@ -593,8 +596,21 @@ describe("sessions and feedbacks", () => {
         status: "completed",
       },
     });
+    expect(createFeedbackDrafts).toHaveBeenCalledWith(client, "sess-1");
     expect(refreshPhaseStatus).toHaveBeenCalledWith(client, "ap-1");
     expect(result.sessionId).toBe("sess-1");
+  });
+
+  it("creates no feedback draft for a session that has not started", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRef);
+    await adminUpdateSession(client, "sess-1", {
+      scheduledAt: "2026-11-18T10:00:00+01:00",
+      durationMinutes: 90,
+      meetingUrl: null,
+      status: "cancelled",
+    });
+    expect(createFeedbackDrafts).not.toHaveBeenCalled();
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(client, "ap-1");
   });
 
   it("deletes a session", async () => {
@@ -603,6 +619,7 @@ describe("sessions and feedbacks", () => {
     expect(prismaMock.phaseSession.delete).toHaveBeenCalledWith({
       where: { id: "sess-1" },
     });
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(client, "ap-1");
     expect(result).toMatchObject({ sessionId: "sess-1", applicationId: "app-1" });
   });
 
@@ -645,6 +662,7 @@ describe("sessions and feedbacks", () => {
     expect(prismaMock.sessionFeedback.delete).toHaveBeenCalledWith({
       where: { id: "fb-1" },
     });
+    expect(createFeedbackDrafts).toHaveBeenCalledWith(client, "sess-1");
     expect(refreshPhaseStatus).toHaveBeenCalledWith(client, "ap-1");
     expect(result).toMatchObject({ feedbackId: "fb-1", sessionId: "sess-1" });
   });

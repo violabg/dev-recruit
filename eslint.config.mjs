@@ -1,4 +1,5 @@
 import nextVitals from 'eslint-config-next/core-web-vitals'
+import oracles from '@tanstack/eslint-plugin-oracles'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 const eslintConfig = defineConfig([
@@ -21,6 +22,19 @@ const eslintConfig = defineConfig([
     'agentic-system-maintenance/**',
     'agentic-system-sessions/**',
   ]),
+  // Oracle tests (@tanstack/oracles): the rules for oracle files, and the
+  // probe form in production source, which lives outside src/ here
+  oracles.configs.recommended,
+  oracles.configs.production,
+  {
+    files: ['{app,components,hooks,lib}/**/*.{ts,tsx}'],
+    ignores: ['lib/prisma/**'],
+    plugins: { oracle: oracles },
+    rules: {
+      'oracle/no-oracle-disable': 'error',
+      'oracle/probe-form': 'error',
+    },
+  },
 ])
 
 export default eslintConfig

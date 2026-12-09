@@ -6,7 +6,10 @@
  * the queues of "Le mie azioni" (`getActionCenterData`), and the commands
  * that move an application on: triage (`triageApplication`), avanti
  * (`advanceApplicationPhase`), stop (`stopApplication`), the final decision
- * (`recordFinalDecision`) and a phase added to the path (`addPositionPhase`).
+ * (`recordFinalDecision`) and a phase added to the path (`addPositionPhase`),
+ * and the admin's corrections of a session or a feedback
+ * (`adminUpdateSession`, `adminDeleteSession`, `adminUpdateFeedback`,
+ * `adminDeleteFeedback`).
  *
  * ```ts
  * // one phase; session S1 (Marco) completed without Marco's feedback;
@@ -16,6 +19,8 @@
  * // every phase advanced, waiting for the final decision
  * addPositionPhase(actor, positionId, { name: "Extra", type: "technical" })
  * // → refused: "Una candidatura aspetta la decisione finale: …"
+ * adminDeleteSession(prisma, onlySessionId)
+ * // → the phase is pending again and sits in withoutSession
  * ```
  *
  * Why can an older session matter? A phase can hold several sessions: one is
@@ -45,7 +50,11 @@
  * that phase is decided. Decisions by Paolo Bernardini (GitHub violabg),
  * 2026-12-09: feedback missing on any completed session of the phase blocks
  * the decision; a phase cannot be added while an application of the
- * position waits for its final decision.
+ * position waits for its final decision; after an admin correction of a
+ * session or a feedback the phase status is the one the flow gives for the
+ * sessions and feedback that remain. Deleting the only session must not
+ * leave "session_planned" with nothing planned, nor "awaiting_decision"
+ * with no interview behind it.
  *
  * How the oracle knows. The model is a small state machine of the rules
  * written from the comments above and the decisions, not from the services:
@@ -58,7 +67,9 @@
  * applications make a query that mixes them up visible.
  *
  * Limits: one position, two applications, three interviewers; no
- * reschedule, no exercise and no correction from the admin area. The cache
+ * reschedule and no exercise; the admin corrections cover sessions and
+ * feedback of the current phase, not the direct edit of a phase's status
+ * (`adminUpdateApplicationPhase`), which is an override by design. The cache
  * of the data functions is not exercised (the tests run them directly), and
  * the in-memory database answers only the query shapes these services use.
  */
@@ -86,9 +97,15 @@ import {
 } from "@/lib/services/sessions";
 import { submitFeedback } from "@/lib/services/session-feedback";
 import { UserError } from "@/lib/services/user-error";
+import {
+  adminDeleteFeedback,
+  adminDeleteSession,
+  adminUpdateFeedback,
+  adminUpdateSession,
+} from "@/lib/services/admin-corrections";
 
 const AUTHORITY =
-  "The comment of nextTurn (lib/utils/next-turn.ts): the turn follows the same rules as 'Le mie azioni' and the phase status (refreshPhaseStatus). Decisions by Paolo Bernardini (GitHub violabg), 2026-12-09: feedback missing on any completed session of the phase blocks avanti/stop; a phase cannot be added while an application of the position waits for its final decision";
+  "The comment of nextTurn (lib/utils/next-turn.ts): the turn follows the same rules as 'Le mie azioni' and the phase status (refreshPhaseStatus). Decisions by Paolo Bernardini (GitHub violabg), 2026-12-09: feedback missing on any completed session of the phase blocks avanti/stop; a phase cannot be added while an application of the position waits for its final decision; after an admin correction of a session or a feedback (update or delete) the phase status is the one the flow gives for what remains";
 
 // ---------------------------------------------------------------- histories
 
@@ -106,6 +123,10 @@ const OPS = [
   "addPhase",
   "triage",
   "discard",
+  "adminDelete",
+  "adminStatus",
+  "adminReopen",
+  "adminDropFeedback",
 ] as const;
 type Op = (typeof OPS)[number];
 
@@ -113,7 +134,11 @@ const USERS = ["u1", "u2", "u3"] as const;
 const OWNER = "owner";
 const APPS = ["app1", "app2"] as const;
 
-/** `pick` chooses a completed session of the current phase, 0 being the most recent */
+/**
+ * `pick` chooses a session of the current phase, 0 being the most recent: a
+ * completed one for feedback, any one for the admin's session corrections.
+ * `panel` also gives the status the admin sets (ADMIN_STATUSES).
+ */
 type Step = { app: number; op: number; who: number; panel: number; pick: number };
 type History = { phases: number; triage: boolean[]; steps: Step[] };
 
@@ -131,8 +156,10 @@ const historyArbitrary = fc.record({
   steps: fc.array(stepArbitrary, { minLength: 1, maxLength: 28 }),
 });
 
-type Command = { app: number; op: Op; who: string; panel: string[]; pick: number };
+type Command = { app: number; op: Op; who: string; panel: string[]; pick: number; status: (typeof ADMIN_STATUSES)[number] };
 type Plan = { history: History; commands: Command[] };
+
+const ADMIN_STATUSES = ["scheduled", "in_progress", "completed", "cancelled", "no_show"] as const;
 
 const panelOf = (mask: number) => USERS.filter((_, i) => mask & (1 << i));
 
@@ -145,6 +172,7 @@ function resolve(history: History): Plan {
       who: USERS[step.who]!,
       panel: panelOf(step.panel),
       pick: step.pick,
+      status: ADMIN_STATUSES[step.panel % ADMIN_STATUSES.length]!,
     })),
   };
 }
@@ -227,6 +255,32 @@ const constructed = [
     build: (): History => ({ phases: 0, triage: [true, true], steps: [s("triage"), s("addPhase", { app: 1 }), s("triage"), s("discard", { app: 1 }), ...interview(), s("advance")] }),
   },
   {
+    name: "admin deletes the only scheduled session",
+    enters: ["session deleted by admin", "phase emptied by admin"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule"), s("adminDelete")] }),
+  },
+  {
+    name: "admin deletes the only completed interview",
+    enters: ["session deleted by admin", "phase emptied by admin"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [...interview(), s("adminDelete"), s("advance"), ...interview(U2), s("advance")] }),
+  },
+  {
+    name: "admin deletes the re-run, the older interview owes feedback",
+    enters: ["session deleted by admin", "interview re-run while feedback is missing"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule", { panel: U1 }), s("start"), s("complete"), s("schedule", { panel: U2 }), s("adminDelete"), s("submit"), s("advance")] }),
+  },
+  {
+    name: "admin reopens and deletes feedback",
+    enters: ["feedback reopened by admin", "feedback deleted by admin"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [...interview(U12), s("adminReopen"), s("advance"), s("submit"), s("adminDropFeedback", { who: 1 }), s("advance"), s("submit", { who: 1 }), s("advance")] }),
+  },
+  {
+    name: "admin sets a session's status",
+    enters: ["session status set by admin"],
+    // panel 3 → cancelled, panel 2 → completed
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule"), s("adminStatus", { panel: 3 }), s("schedule"), s("adminStatus", { panel: 2 }), s("submit"), s("advance")] }),
+  },
+  {
     name: "both applications in the same phase",
     enters: ["two applications in phases"],
     build: (): History => ({ phases: 2, triage: IN_PHASES, steps: [s("schedule", { panel: U1 }), s("schedule", { app: 1, panel: U2 }), s("start", { app: 1 }), s("complete", { app: 1 }), s("start"), s("stop", { app: 1 }), s("complete"), s("submit")] }),
@@ -251,6 +305,11 @@ const STATES = [
   "triaged into selection",
   "discarded in triage",
   "two applications in phases",
+  "session deleted by admin",
+  "phase emptied by admin",
+  "feedback reopened by admin",
+  "feedback deleted by admin",
+  "session status set by admin",
 ];
 
 const histories = {
@@ -453,6 +512,33 @@ function model(plan: Plan): Expected {
           states.add("discarded in triage");
         }
         break;
+      // Admin corrections: the phase status follows the sessions that remain, as the flow's own rule gives it
+      case "adminDelete":
+      case "adminStatus": {
+        if (!phase || phase.sessions.length === 0) break;
+        const index = phase.sessions.length - 1 - (command.pick % phase.sessions.length);
+        if (command.op === "adminDelete") {
+          phase.sessions.splice(index, 1);
+          states.add("session deleted by admin");
+          if (phase.sessions.length === 0) states.add("phase emptied by admin");
+        } else {
+          phase.sessions[index]!.status = command.status;
+          states.add("session status set by admin");
+        }
+        derive(phase);
+        break;
+      }
+      case "adminReopen":
+      case "adminDropFeedback": {
+        const completed = phase?.sessions.filter((x) => x.status === "completed") ?? [];
+        if (!phase || completed.length === 0) break;
+        const target = completed[completed.length - 1 - (command.pick % completed.length)]!;
+        if (!target.submitted.includes(command.who)) break;
+        target.submitted = target.submitted.filter((id) => id !== command.who);
+        states.add(command.op === "adminReopen" ? "feedback reopened by admin" : "feedback deleted by admin");
+        derive(phase);
+        break;
+      }
     }
     if (state.apps.every((a) => a.stage === "in_phases")) states.add("two applications in phases");
     views.push(state.apps.map((a) => viewOf(state, a)));
@@ -513,9 +599,11 @@ const SKIPPED = { skipped: true } as const;
 
 async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
   const appId = APPS[command.app]!;
-  const { phase, sessions } = currentPhaseRow(memoryPrisma.snapshot(), appId);
+  const db = memoryPrisma.snapshot();
+  const { phase, sessions } = currentPhaseRow(db, appId);
   const latest = sessions.at(-1);
   const owner = actorOf(OWNER);
+  const admin = memoryPrisma.client as unknown as Parameters<typeof adminDeleteSession>[0];
   switch (command.op) {
     case "schedule":
       return phase ? attempt(() => scheduleSession(owner, { applicationPhaseId: phase.id as string, scheduledAt: nextWhen(), durationMinutes: 60, interviewerIds: command.panel })) : SKIPPED;
@@ -544,6 +632,33 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
       return attempt(() => triageApplication(owner, { applicationId: appId, outcome: "in_selection" }));
     case "discard":
       return attempt(() => triageApplication(owner, { applicationId: appId, outcome: "rejected", reasonId: "r1" }));
+    case "adminDelete":
+    case "adminStatus": {
+      const target = sessions[sessions.length - 1 - (command.pick % Math.max(sessions.length, 1))];
+      if (!target) return SKIPPED;
+      const id = target.id as string;
+      return command.op === "adminDelete"
+        ? attempt(() => adminDeleteSession(admin, id))
+        : attempt(() =>
+            adminUpdateSession(admin, id, {
+              scheduledAt: (target.scheduledAt as Date).toISOString(),
+              durationMinutes: target.durationMinutes as number,
+              meetingUrl: (target.meetingUrl as string | null) ?? null,
+              status: command.status,
+            }),
+          );
+    }
+    case "adminReopen":
+    case "adminDropFeedback": {
+      const completed = sessions.filter((x) => x.status === "completed");
+      const target = completed[completed.length - 1 - (command.pick % Math.max(completed.length, 1))];
+      const feedback = target && db.sessionFeedback?.find((f) => f.sessionId === target.id && f.interviewerId === command.who);
+      if (!feedback) return SKIPPED;
+      const id = feedback.id as string;
+      return command.op === "adminReopen"
+        ? attempt(() => adminUpdateFeedback(admin, id, { notes: null, exerciseOutcome: null, reopen: true }))
+        : attempt(() => adminDeleteFeedback(admin, id));
+    }
   }
 }
 
@@ -764,13 +879,17 @@ describe("whose turn on an application", () => {
       "lib/services/sessions.ts#scheduleSession",
       "lib/data/applications.ts#getApplicationsByPosition",
       "lib/data/applications.ts#getActionCenterData",
+      "lib/services/admin-corrections.ts#adminUpdateSession",
+      "lib/services/admin-corrections.ts#adminDeleteSession",
+      "lib/services/admin-corrections.ts#adminUpdateFeedback",
+      "lib/services/admin-corrections.ts#adminDeleteFeedback",
     ],
     id: "application-turn/agreement",
     law: {
       statement:
-        "After every step of a history, for each application, the stage, the phase status, the board's next turn and the queues of 'Le mie azioni' are the ones the rules give, and the sessions of the current phase have the statuses the commands gave them (stop cancels the open one): triage (or aggiungere le fasi on an empty path) in triage (triage queue), avanti o stop once every completed session of the phase has all its feedback (readyForDecision), riscontro for whoever owes feedback on any completed session of the phase, sessione for the panel of the active session (upcomingSessions), pianificare la sessione otherwise (withoutSession), decisione finale after the last phase (finalDecisions), nothing once closed; feedbackToWrite holds the feedback owed in the undecided current phase and the panel of a session in progress.",
+        "After every step of a history, admin corrections of a session or a feedback included, for each application, the stage, the phase status, the board's next turn and the queues of 'Le mie azioni' are the ones the rules give, and the sessions of the current phase have the statuses the commands gave them (stop cancels the open one): triage (or aggiungere le fasi on an empty path) in triage (triage queue), avanti o stop once every completed session of the phase has all its feedback (readyForDecision), riscontro for whoever owes feedback on any completed session of the phase, sessione for the panel of the active session (upcomingSessions), pianificare la sessione otherwise (withoutSession), decisione finale after the last phase (finalDecisions), nothing once closed; feedbackToWrite holds the feedback owed in the undecided current phase and the panel of a session in progress.",
       authority: AUTHORITY,
-      limits: "One position, two applications, three interviewers; no reschedule, exercise or admin correction; the data functions run without their cache.",
+      limits: "One position, two applications, three interviewers; no reschedule or exercise; admin corrections of sessions and feedback of the current phase only, not the direct edit of a phase's status; the data functions run without their cache.",
     },
     check: checkAgreement,
     calibrations: [
@@ -786,6 +905,13 @@ describe("whose turn on an application", () => {
         law: LAW_AGREE,
         history: { constructed: "two phases to the final decision" },
         corrupt: (trace) => editView(trace, (v) => v.queues.ready, (v) => ({ ...v, queues: { ...v.queues, ready: false } })),
+      },
+      {
+        name: "status kept after the admin deletes the only session",
+        law: LAW_AGREE,
+        history: { constructed: "admin deletes the only scheduled session" },
+        corrupt: (trace) =>
+          editView(trace, (v) => v.sessions.length === 0 && v.turn?.action === "pianificare la sessione", (v) => ({ ...v, status: "session_planned", queues: { ...v.queues, without: false } })),
       },
       {
         name: "triage card missing from Le mie azioni",
@@ -809,6 +935,10 @@ describe("whose turn on an application", () => {
       "lib/services/sessions.ts#scheduleSession",
       "lib/data/applications.ts#getApplicationsByPosition",
       "lib/data/applications.ts#getActionCenterData",
+      "lib/services/admin-corrections.ts#adminUpdateSession",
+      "lib/services/admin-corrections.ts#adminDeleteSession",
+      "lib/services/admin-corrections.ts#adminUpdateFeedback",
+      "lib/services/admin-corrections.ts#adminDeleteFeedback",
     ],
     id: "application-turn/never-stuck",
     law: {
@@ -848,6 +978,10 @@ describe("whose turn on an application", () => {
       "lib/services/sessions.ts#scheduleSession",
       "lib/data/applications.ts#getApplicationsByPosition",
       "lib/data/applications.ts#getActionCenterData",
+      "lib/services/admin-corrections.ts#adminUpdateSession",
+      "lib/services/admin-corrections.ts#adminDeleteSession",
+      "lib/services/admin-corrections.ts#adminUpdateFeedback",
+      "lib/services/admin-corrections.ts#adminDeleteFeedback",
     ],
     id: "application-turn/feedback-settles",
     law: {

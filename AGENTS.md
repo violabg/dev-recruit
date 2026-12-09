@@ -55,6 +55,10 @@ Repository skills live in `.agents/skills (workflow skills), .claude/skills (Cla
 - Knowledge documents live in `knowledge`. Resolve repository vocabulary in `CONTEXT.md`.
 - Inside the system, only `knowledge-builder` changes knowledge. No workflow and no delegate creates, edits or deletes a file in `knowledge`, in a correction round either. A knowledge statement the work made stale is never fixed in place: report it to the developer, who takes it to `knowledge-builder`.
 
+## Oracle tests
+
+Oracles (`tests/**/*.oracle.test.{ts,tsx}`, `@tanstack/oracles`) own parts of the code through their `owns` lists. Before changing an oracle or code it owns, follow the `Oracle tests` block in `CLAUDE.md`.
+
 ## Validation
 
 Validate every change with `pnpm lint && pnpm test:run && pnpm build` before handing work back.

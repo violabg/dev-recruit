@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UrlPagination } from "@/components/ui/url-pagination";
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import { parsePageParam, parsePageSizeParam } from "@/lib/data/pagination";
 import { getFilteredCandidates } from "@/lib/data/candidates";
 import { APPLICATION_STAGE_VALUES, type ApplicationStage } from "@/lib/schemas";
 import { Plus, Users } from "lucide-react";
@@ -42,18 +42,6 @@ const normalizeView = (value?: string): CandidateView =>
     ? (value as CandidateView)
     : "table";
 
-const normalizePageValue = (value: string | undefined, fallback: number) => {
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = Number(value);
-  if (Number.isNaN(parsed) || parsed < 1) {
-    return fallback;
-  }
-
-  return Math.floor(parsed);
-};
 
 export const CandidatesRuntimeSection = async ({
   searchParams,
@@ -69,8 +57,8 @@ export const CandidatesRuntimeSection = async ({
   const positionId = params.position?.trim() || "all";
   const sort = normalizeSort(params.sort);
   const view = normalizeView(params.view);
-  const page = normalizePageValue(params.page, 1);
-  const pageSize = normalizePageValue(params.pageSize, DEFAULT_PAGE_SIZE);
+  const page = parsePageParam(params.page);
+  const pageSize = parsePageSizeParam(params.pageSize);
 
   // Fetch all data in parallel within the same Suspense boundary
   const candidatesData = await getFilteredCandidates({

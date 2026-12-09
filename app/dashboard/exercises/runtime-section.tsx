@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import { parsePageParam, parsePageSizeParam } from "@/lib/data/pagination";
 import { ExerciseListSkeleton } from "./fallbacks";
 import { ExerciseListSection } from "./exercise-list-section";
 
@@ -42,18 +42,6 @@ const normalizeView = (value?: string): ExerciseView =>
     ? (value as ExerciseView)
     : "table";
 
-const normalizePageValue = (value: string | undefined, fallback: number) => {
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = Number(value);
-  if (Number.isNaN(parsed) || parsed < 1) {
-    return fallback;
-  }
-
-  return Math.floor(parsed);
-};
 
 export const normalizeSearchParams = (params: {
   search?: string;
@@ -69,8 +57,8 @@ export const normalizeSearchParams = (params: {
   filter: params.filter?.trim() || "all",
   positionId: params.positionId?.trim() || "all",
   view: normalizeView(params.view),
-  page: normalizePageValue(params.page, 1),
-  pageSize: normalizePageValue(params.pageSize, DEFAULT_PAGE_SIZE),
+  page: parsePageParam(params.page),
+  pageSize: parsePageSizeParam(params.pageSize),
 });
 
 export type NormalizedExercisesParams = ReturnType<typeof normalizeSearchParams>;

@@ -6,7 +6,8 @@
  * `some`/`none`/`every`), select with nested relations, `where`/`orderBy` on
  * to-many selects and `_count`, orderBy on a field or a to-one relation's
  * field, `distinct`, nested `create`, `{ increment }`, and `$transaction`,
- * which rolls back when its callback throws.
+ * which rolls back when its callback throws. A delete cascades as the
+ * schema's `onDelete: Cascade` relations do.
  *
  * Only the models and relations declared in RELATIONS exist; a relation it
  * does not know is an error, never a silent empty answer.
@@ -80,6 +81,19 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
   exerciseAttempt: {},
 };
 
+/** Rows a delete removes with its parent: the `onDelete: Cascade` relations of prisma/schema.prisma among the models above */
+const CASCADES: Record<string, Array<[model: string, foreign: string]>> = {
+  candidate: [["application", "candidateId"], ["exerciseAttempt", "candidateId"]],
+  position: [["positionPhase", "positionId"], ["application", "positionId"], ["exercise", "positionId"]],
+  positionPhase: [["applicationPhase", "positionPhaseId"], ["phasePreparation", "positionPhaseId"], ["exercise", "positionPhaseId"]],
+  phasePreparation: [["phasePreparationItem", "preparationId"], ["phasePreparationInterviewer", "preparationId"]],
+  exercise: [["exerciseAttempt", "exerciseId"]],
+  application: [["applicationPhase", "applicationId"]],
+  applicationPhase: [["phaseSession", "applicationPhaseId"]],
+  phaseSession: [["sessionInterviewer", "sessionId"], ["sessionPreparationItem", "sessionId"], ["sessionFeedback", "sessionId"], ["exerciseAttempt", "phaseSessionId"]],
+  sessionFeedback: [["sessionFeedbackItem", "feedbackId"]],
+};
+
 /** Column defaults a create fills in, as the schema declares them */
 const DEFAULTS: Record<string, () => Row> = {
   applicationPhase: () => ({ status: "pending", outcome: null, reasonId: null, note: null, decidedBy: null, decidedAt: null, enteredAt: new Date() }),
@@ -123,6 +137,15 @@ export function createMemoryPrisma(): MemoryPrisma {
   };
 
   const relationOf = (model: string, name: string) => RELATIONS[model]?.[name];
+
+  /** Deletes the rows and, as the database does, the rows that cascade from them */
+  function remove(model: string, list: Row[]) {
+    if (list.length === 0) return;
+    tables[model] = rows(model).filter((r) => !list.includes(r));
+    for (const [child, foreign] of CASCADES[model] ?? []) {
+      remove(child, rows(child).filter((r) => list.some((parent) => same(r[foreign], parent.id))));
+    }
+  }
 
   const related = (row: Row, relation: Relation): Row[] =>
     rows(relation.model).filter((other) => same(other[relation.foreign], row[relation.local]));
@@ -328,12 +351,12 @@ export function createMemoryPrisma(): MemoryPrisma {
       delete: async (args: Row) => {
         const row = find(model, { where: args.where })[0];
         if (!row) throw new Error(`memory-prisma: ${model}.delete found no row`);
-        tables[model] = rows(model).filter((r) => r !== row);
+        remove(model, [row]);
         return row;
       },
       deleteMany: async (args: Row = {}) => {
         const list = find(model, { where: args.where });
-        tables[model] = rows(model).filter((r) => !list.includes(r));
+        remove(model, list);
         return { count: list.length };
       },
     };

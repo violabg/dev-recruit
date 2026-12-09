@@ -1,4 +1,4 @@
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from "@/lib/constants";
 
 /**
  * Pagination shared by every paginated read of the data layer and by the
@@ -22,14 +22,26 @@ export type PageMeta = {
   hasPrevPage: boolean;
 };
 
-const positive = (value: unknown): number | undefined =>
+/**
+ * A positive safe integer, else undefined. Prisma refuses a skip that is not
+ * a whole number within 64 bits, so Infinity, 1e20 or 1.5 never reach it.
+ */
+const positiveWhole = (value: unknown): number | undefined =>
   // No Math.max(): it calls .valueOf(), which fails on temporary client references
-  typeof value === "number" && value > 0 ? value : undefined;
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? value
+    : undefined;
 
-/** Normalize a requested page and page size (1 and DEFAULT_PAGE_SIZE by default) */
+/**
+ * Normalize a requested page and page size (1 and DEFAULT_PAGE_SIZE by
+ * default, the size at most MAX_PAGE_SIZE)
+ */
 export function toPaging(page?: unknown, pageSize?: unknown): Paging {
-  const normalizedPage = positive(page) ?? 1;
-  const normalizedPageSize = positive(pageSize) ?? DEFAULT_PAGE_SIZE;
+  const normalizedPage = positiveWhole(page) ?? 1;
+  const normalizedPageSize = Math.min(
+    positiveWhole(pageSize) ?? DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+  );
   return {
     page: normalizedPage,
     pageSize: normalizedPageSize,
@@ -51,10 +63,23 @@ export function pageMeta(totalCount: number, paging: Paging): PageMeta {
   };
 }
 
+/** The whole number a search param reads as, when it is a positive safe integer */
+function wholeParam(value: string | string[] | undefined): number | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw === undefined ? undefined : positiveWhole(Math.floor(Number(raw)));
+}
+
 /** The `?page=` search param of a page, as a page number (1 when missing or invalid) */
 export function parsePageParam(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return Math.max(1, Math.floor(Number(raw)) || 1);
+  return wholeParam(value) ?? 1;
+}
+
+/**
+ * The `?pageSize=` search param of a page: DEFAULT_PAGE_SIZE when missing or
+ * invalid, at most MAX_PAGE_SIZE
+ */
+export function parsePageSizeParam(value: string | string[] | undefined): number {
+  return Math.min(wholeParam(value) ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
 }
 
 /**

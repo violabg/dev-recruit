@@ -36,16 +36,15 @@ import { unwrap, errorMessage } from "@/lib/utils/action-result";
 import { getRemainingSeconds } from "@/lib/utils/exercise-attempt-utils";
 import { splitExerciseQuestions } from "@/lib/utils/question-utils";
 import { AlertTriangle, BrainCircuit } from "lucide-react";
-import { useCallback, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useExerciseAnswers, type ExerciseAnswers } from "@/hooks/use-exercise-answers";
 import { toast } from "sonner";
 import { ThemeToggle } from "../theme-toggle";
-
-type StoredAnswer = string | { code: string } | null;
 
 type ExerciseAttemptRecord = {
   token: string;
   status: ExerciseAttemptStatus;
-  answers: Record<string, StoredAnswer> | null;
+  answers: ExerciseAnswers | null;
   startedAt: string | null;
   codebaseStartedAt?: string | null;
 };
@@ -62,25 +61,6 @@ type ExerciseData = {
   questions: SavedQuestion[];
 };
 
-/**
- * Find the index of the first unanswered question
- * Returns 0 if all questions are answered or no questions exist
- */
-function findFirstUnansweredQuestionIndex(
-  questions: { dbId: string }[],
-  answers: Record<string, StoredAnswer> | null
-): number {
-  if (!answers || questions.length === 0) return 0;
-
-  for (let i = 0; i < questions.length; i++) {
-    if (answers[questions[i].dbId] === undefined) {
-      return i;
-    }
-  }
-  // All answered, go to last question
-  return questions.length - 1;
-}
-
 export function ExerciseAttemptClient({
   exerciseAttempt,
   exercise,
@@ -96,28 +76,9 @@ export function ExerciseAttemptClient({
   const isCodebaseOnly =
     regularQuestions.length === 0 && codebaseQuestion !== null;
 
-  // Calculate initial question index - resume to first unanswered question if exercise attempt in progress
-  const initialQuestionIndex =
-    exerciseAttempt.status === "in_progress"
-      ? findFirstUnansweredQuestionIndex(
-          regularQuestions,
-          exerciseAttempt.answers,
-        )
-      : 0;
-
-  const [currentQuestionIndex, setCurrentQuestionIndex] =
-    useState(initialQuestionIndex);
-  const [answers, setAnswers] = useState<Record<string, StoredAnswer>>(
-    exerciseAttempt.answers ? { ...exerciseAttempt.answers } : {}
-  );
-  const [pendingAnswer, setPendingAnswer] = useState<StoredAnswer>(null);
   const [codebaseStartedAt, setCodebaseStartedAt] = useState<string | null>(
     exerciseAttempt.codebaseStartedAt ?? null,
   );
-  const handlePendingAnswerChange = useCallback((answer: StoredAnswer) => {
-    setPendingAnswer(answer);
-  }, []);
-
   // Calculate remaining time from startedAt if exercise attempt is in progress
   // Note: We compute this during render but defer side effects to useEffect
   const initialTimeRemaining = isCodebaseOnly
@@ -140,17 +101,14 @@ export function ExerciseAttemptClient({
   const [isInactive, setIsInactive] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const showActionError = useCallback(
-    (cause: unknown, fallback: string) => {
-      const message = errorMessage(cause, fallback);
-      if (message === "L'esercizio non è più attivo") {
-        setIsInactive(true);
-        return;
-      }
-      toast.error("Errore", { description: message });
-    },
-    [],
-  );
+  const showActionError = (cause: unknown, fallback: string) => {
+    const message = errorMessage(cause, fallback);
+    if (message === "L'esercizio non è più attivo") {
+      setIsInactive(true);
+      return;
+    }
+    toast.error("Errore", { description: message });
+  };
 
   // Show dialog on mount if time is already expired and exercise attempt not completed
   const [showTimeExpiredDialog, setShowTimeExpiredDialog] = useState(
@@ -160,62 +118,37 @@ export function ExerciseAttemptClient({
       exerciseAttempt.status !== "completed"
   );
 
-  const handleTimeExpired = useCallback(() => {
-    setShowTimeExpiredDialog(true);
-  }, []);
+  const handleTimeExpired = () => setShowTimeExpiredDialog(true);
 
-  const handleConfirmTimeExpired = useCallback(() => {
-    const currentQuestion = regularQuestions[currentQuestionIndex];
-    const answerToSave =
-      currentQuestion && pendingAnswer !== null && !answers[currentQuestion.dbId]
-        ? pendingAnswer
-        : null;
-
-    if (currentQuestion && answerToSave !== null) {
-      setAnswers((prev) => ({
-        ...prev,
-        [currentQuestion.dbId]: answerToSave,
-      }));
-    }
-
+  const run = (work: () => Promise<void>, failure: string) =>
     startTransition(async () => {
       try {
-        if (currentQuestion && answerToSave !== null) {
-          // The server accepts a last answer shortly after the limit. If it
-          // is refused anyway, the exercise attempt must still be closed.
-          await submitAnswerAction(
-            exerciseAttempt.token,
-            currentQuestion.dbId,
-            answerToSave,
-          );
-        }
-        unwrap(await completeExerciseAttemptAction(exerciseAttempt.token));
-        setIsCompleted(true);
+        await work();
       } catch (cause) {
-        showActionError(cause, "Impossibile completare l'esercizio");
+        showActionError(cause, failure);
       }
     });
+
+  const exerciseAnswers = useExerciseAnswers({
+    questionIds: regularQuestions.map((question) => question.dbId),
+    saved: exerciseAttempt.answers,
+    resume: exerciseAttempt.status === "in_progress",
+    submit: async (questionId, answer) => {
+      unwrap(await submitAnswerAction(exerciseAttempt.token, questionId, answer));
+    },
+    complete: async () => {
+      unwrap(await completeExerciseAttemptAction(exerciseAttempt.token));
+      setIsCompleted(true);
+    },
+    run,
+  });
+  const currentQuestionIndex = exerciseAnswers.index;
+
+  const handleConfirmTimeExpired = () => {
+    exerciseAnswers.finishOnTime();
     setIsTimeExpired(true);
     setShowTimeExpiredDialog(false);
-  }, [
-    regularQuestions,
-    currentQuestionIndex,
-    pendingAnswer,
-    answers,
-    exerciseAttempt.token,
-    showActionError,
-  ]);
-
-  const handleCompleteExerciseAttempt = useCallback(() => {
-    startTransition(async () => {
-      try {
-        unwrap(await completeExerciseAttemptAction(exerciseAttempt.token));
-        setIsCompleted(true);
-      } catch (cause) {
-        showActionError(cause, "Impossibile completare l'esercizio");
-      }
-    });
-  }, [exerciseAttempt.token, showActionError]);
+  };
 
   // Calculate remaining time from startedAt if exercise attempt is in progress
   // Note: We compute this during render but defer side effects to useEffect
@@ -244,21 +177,6 @@ export function ExerciseAttemptClient({
     });
   };
 
-  const handleAnswer = (questionId: string, answer: StoredAnswer) => {
-    // Optimistically update UI, then submit via transition
-    setAnswers((prev) => ({
-      ...prev,
-      [questionId]: answer,
-    }));
-    startTransition(async () => {
-      try {
-        unwrap(await submitAnswerAction(exerciseAttempt.token, questionId, answer));
-      } catch (cause) {
-        showActionError(cause, "Impossibile salvare la risposta");
-      }
-    });
-  };
-
   const handleSaveAndNext = () => {
     // Block navigation if time expired
     if (isTimeExpired) {
@@ -267,42 +185,7 @@ export function ExerciseAttemptClient({
       });
       return;
     }
-
-    const currentQuestion = regularQuestions[currentQuestionIndex];
-    if (currentQuestion && pendingAnswer !== null) {
-      handleAnswer(currentQuestion.dbId, pendingAnswer);
-    }
-    if (currentQuestionIndex < regularQuestions.length - 1) {
-      setCurrentQuestionIndex((prev) => prev + 1);
-    }
-  };
-
-  const handleSaveAndComplete = () => {
-    const currentQuestion = regularQuestions[currentQuestionIndex];
-    if (currentQuestion && pendingAnswer !== null && !answers[currentQuestion.dbId]) {
-      // Save the pending answer first, then complete
-      setAnswers((prev) => ({
-        ...prev,
-        [currentQuestion.dbId]: pendingAnswer,
-      }));
-      startTransition(async () => {
-        try {
-          unwrap(
-            await submitAnswerAction(
-              exerciseAttempt.token,
-              currentQuestion.dbId,
-              pendingAnswer,
-            ),
-          );
-          unwrap(await completeExerciseAttemptAction(exerciseAttempt.token));
-          setIsCompleted(true);
-        } catch (cause) {
-          showActionError(cause, "Impossibile completare l'esercizio");
-        }
-      });
-    } else {
-      handleCompleteExerciseAttempt();
-    }
+    exerciseAnswers.next();
   };
 
   if (isInactive) {
@@ -433,10 +316,7 @@ export function ExerciseAttemptClient({
       </div>
     );
   }
-  const totalQuestions = regularQuestions.length;
-  const totalAnswers = regularQuestions.filter(
-    (q) => answers[q.dbId] !== undefined && answers[q.dbId] !== null,
-  ).length;
+  const currentQuestion = regularQuestions[currentQuestionIndex];
   return (
     <div className="flex flex-col min-h-dvh">
       <header className="top-0 z-10 sticky bg-background border-b">
@@ -477,12 +357,12 @@ export function ExerciseAttemptClient({
             />
           </div>
 
-          {regularQuestions[currentQuestionIndex] && (
+          {currentQuestion && (
             <ExerciseAttemptQuestion
-              question={regularQuestions[currentQuestionIndex]}
+              question={currentQuestion}
               questionNumber={currentQuestionIndex + 1}
-              onAnswerChange={handlePendingAnswerChange}
-              currentAnswer={answers[regularQuestions[currentQuestionIndex].dbId]}
+              onAnswerChange={exerciseAnswers.setOnScreen}
+              currentAnswer={exerciseAnswers.answers[currentQuestion.dbId]}
               exerciseAttemptToken={exerciseAttempt.token}
             />
           )}
@@ -490,35 +370,22 @@ export function ExerciseAttemptClient({
           <div className="flex justify-between mt-6">
             <Button
               variant="outline"
-              onClick={() => setCurrentQuestionIndex(currentQuestionIndex - 1)}
+              onClick={exerciseAnswers.previous}
               disabled={currentQuestionIndex === 0}
             >
               Precedente
             </Button>
-            {currentQuestionIndex < totalQuestions - 1 ? (
+            {currentQuestionIndex < regularQuestions.length - 1 ? (
               <Button
                 onClick={handleSaveAndNext}
-                disabled={
-                  pendingAnswer === null &&
-                  !answers[regularQuestions[currentQuestionIndex].dbId]
-                }
+                disabled={!exerciseAnswers.canGoNext}
               >
                 Successiva
               </Button>
             ) : (
               <Button
-                onClick={handleSaveAndComplete}
-                disabled={
-                  (pendingAnswer === null &&
-                    !answers[regularQuestions[currentQuestionIndex].dbId]) ||
-                  totalQuestions !==
-                    totalAnswers +
-                      (pendingAnswer !== null &&
-                      !answers[regularQuestions[currentQuestionIndex].dbId]
-                        ? 1
-                        : 0) ||
-                  isPending
-                }
+                onClick={exerciseAnswers.finish}
+                disabled={!exerciseAnswers.canComplete || isPending}
               >
                 {codebaseQuestion
                   ? "Completa domande e passa alla codebase"
