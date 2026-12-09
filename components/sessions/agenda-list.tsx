@@ -135,7 +135,7 @@ export function AgendaList({
                 return (
                   <li
                     key={session.sessionId}
-                    className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 lg:flex-row lg:items-center"
+                    className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 @5xl/page:flex-row @5xl/page:items-center"
                   >
                     <span className="w-14 shrink-0 font-mono text-sm tabular-nums">
                       {formatTime(session.scheduledAt)}

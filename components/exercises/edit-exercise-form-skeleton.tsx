@@ -27,8 +27,8 @@ export function EditExerciseFormSkeleton({ questions = 3 }: { questions?: number
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="gap-6 grid grid-cols-1 lg:grid-cols-12">
-        <div className="flex flex-col gap-6 lg:col-span-9">
+      <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-12">
+        <div className="flex flex-col gap-6 @5xl/page:col-span-9">
           {/* ExerciseSettings */}
           <Card>
             <CardHeader>
@@ -49,7 +49,7 @@ export function EditExerciseFormSkeleton({ questions = 3 }: { questions?: number
             {/* QuestionsHeader */}
             <Card>
               <CardHeader>
-                <div className="flex sm:flex-row flex-col sm:justify-between sm:items-center gap-4 sm:gap-0">
+                <div className="flex @2xl/page:flex-row flex-col @2xl/page:justify-between @2xl/page:items-center gap-4 @2xl/page:gap-0">
                   <div>
                     <CardTitle>Domande ({questions})</CardTitle>
                     <CardDescription>
@@ -113,7 +113,7 @@ export function EditExerciseFormSkeleton({ questions = 3 }: { questions?: number
         </div>
 
         {/* Actions (sticky) */}
-        <div className="flex flex-col gap-6 lg:col-span-3">
+        <div className="flex flex-col gap-6 @5xl/page:col-span-3">
           <Card className="top-6 sticky">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-lg">

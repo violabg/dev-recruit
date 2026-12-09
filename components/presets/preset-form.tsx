@@ -162,14 +162,14 @@ export function PresetForm({ preset }: PresetFormProps) {
       className="flex flex-col gap-6"
       noValidate
     >
-      <div className="gap-6 grid grid-cols-1 lg:grid-cols-12">
+      <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-12">
         {/* Left Column: Core Info & AI Instructions */}
-        <div className="flex flex-col gap-6 lg:col-span-8">
+        <div className="flex flex-col gap-6 @5xl/page:col-span-8">
           <div className="bg-card/50 shadow-sm p-6 border rounded-xl">
             <h3 className="mb-4 font-heading font-semibold text-foreground/90 text-lg">
               Informazioni Principali
             </h3>
-            <div className="gap-6 grid grid-cols-1 md:grid-cols-2">
+            <div className="gap-6 grid grid-cols-1 @3xl/page:grid-cols-2">
               <InputField
                 control={form.control}
                 name="name"
@@ -246,7 +246,7 @@ export function PresetForm({ preset }: PresetFormProps) {
               <h3 className="font-heading font-medium text-base">
                 Configurazione Domanda Aperta / Scenario
               </h3>
-              <div className="gap-6 grid grid-cols-1 md:grid-cols-2">
+              <div className="gap-6 grid grid-cols-1 @3xl/page:grid-cols-2">
                 <SelectField
                   control={form.control}
                   name="expectedResponseLength"
@@ -272,7 +272,7 @@ export function PresetForm({ preset }: PresetFormProps) {
               <h3 className="font-heading font-medium text-base">
                 Configurazione Snippet
               </h3>
-              <div className="gap-6 grid grid-cols-1 md:grid-cols-2">
+              <div className="gap-6 grid grid-cols-1 @3xl/page:grid-cols-2">
                 <InputField
                   control={form.control}
                   name="language"
@@ -310,7 +310,7 @@ export function PresetForm({ preset }: PresetFormProps) {
         </div>
 
         {/* Right Column: Settings & Actions */}
-        <div className="flex flex-col gap-6 lg:col-span-4">
+        <div className="flex flex-col gap-6 @5xl/page:col-span-4">
           <div className="top-6 sticky bg-card/50 shadow-sm p-6 border rounded-xl">
             <h3 className="mb-4 font-heading font-semibold text-foreground/90 text-lg">
               Impostazioni

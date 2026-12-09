@@ -132,7 +132,7 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
             onValueChange={handleActorChange}
             disabled={isSelf || isPending}
           >
-            <SelectTrigger id={actorId} className="w-full sm:w-60">
+            <SelectTrigger id={actorId} className="w-full @2xl/page:w-60">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -95,7 +95,7 @@ const SETTINGS_LABELS = [
 export function ExerciseSettingsTabSkeleton() {
   return (
     <Card size="sm">
-      <CardContent className="gap-4 grid sm:grid-cols-2 xl:grid-cols-4">
+      <CardContent className="gap-4 grid @2xl/page:grid-cols-2 @7xl/page:grid-cols-4">
         {SETTINGS_LABELS.map(([label, width]) => (
           <div key={label} className="flex flex-col gap-1">
             <span className="text-muted-foreground text-xs">{label}</span>

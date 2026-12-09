@@ -102,7 +102,7 @@ export function PathTemplateForm({
             {fields.map((field, index) => (
               <div
                 key={field.fieldKey}
-                className="flex flex-col md:flex-row md:items-end gap-3 p-3 border rounded-lg"
+                className="flex flex-col @3xl/page:flex-row @3xl/page:items-end gap-3 p-3 border rounded-lg"
               >
                 <div className="flex-1">
                   <InputField
@@ -113,7 +113,7 @@ export function PathTemplateForm({
                     required
                   />
                 </div>
-                <div className="md:w-48">
+                <div className="@3xl/page:w-48">
                   <SelectField
                     control={form.control}
                     name={`phases.${index}.type`}

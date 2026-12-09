@@ -110,7 +110,7 @@ export function PositionPhasesEditor({
             return (
               <li
                 key={phase.id}
-                className="items-start gap-x-4 gap-y-3 grid grid-cols-[1.5rem_minmax(0,1fr)] sm:grid-cols-[1.5rem_minmax(0,1fr)_auto] p-4"
+                className="items-start gap-x-4 gap-y-3 grid grid-cols-[1.5rem_minmax(0,1fr)] @2xl/page:grid-cols-[1.5rem_minmax(0,1fr)_auto] p-4"
               >
                 <span className="pt-0.5 font-display font-bold text-muted-foreground tabular-nums">
                   {index + 1}
@@ -138,7 +138,7 @@ export function PositionPhasesEditor({
                     {preparationSummary(phase)}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-1 sm:justify-end col-start-2 sm:col-start-3">
+                <div className="flex flex-wrap items-center gap-1 @2xl/page:justify-end col-start-2 @2xl/page:col-start-3">
                   <Link
                     href={href}
                     className={buttonVariants({
@@ -192,7 +192,7 @@ export function PositionPhasesEditor({
 
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className="flex flex-col gap-3 sm:flex-row sm:items-end"
+        className="flex flex-col gap-3 @2xl/page:flex-row @2xl/page:items-end"
         noValidate
       >
         <div className="flex-1">
@@ -203,7 +203,7 @@ export function PositionPhasesEditor({
             placeholder="es. Fase tecnica"
           />
         </div>
-        <div className="sm:w-52">
+        <div className="@2xl/page:w-52">
           <SelectField<PositionPhaseFormData>
             control={form.control}
             name="type"

@@ -256,9 +256,9 @@ export function EditExerciseForm({
           className="flex flex-col gap-6"
           noValidate
         >
-          <div className="gap-6 grid grid-cols-1 lg:grid-cols-12">
+          <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-12">
             {/* Left Column: Form Content */}
-            <div className="flex flex-col gap-6 lg:col-span-9">
+            <div className="flex flex-col gap-6 @5xl/page:col-span-9">
               {/* Exercise Settings */}
               <ExerciseSettings
                 form={form}
@@ -305,7 +305,7 @@ export function EditExerciseForm({
             </div>
 
             {/* Right Column: Actions (Sticky) */}
-            <div className="flex flex-col gap-6 lg:col-span-3">
+            <div className="flex flex-col gap-6 @5xl/page:col-span-3">
               <Card
                 className={cn(
                   "top-6 sticky transition-colors",

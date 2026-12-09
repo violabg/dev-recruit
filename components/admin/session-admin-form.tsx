@@ -74,7 +74,7 @@ export function SessionAdminForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @3xl/page:grid-cols-2">
             <InputField
               control={form.control}
               name="scheduledAt"

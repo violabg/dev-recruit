@@ -42,7 +42,7 @@ function getInitials(firstName: string, lastName: string): string {
 // Candidate grid component
 export function CandidateGrid({ candidates }: CandidateGridProps) {
   return (
-    <div className="gap-4 grid sm:grid-cols-2 lg:grid-cols-3">
+    <div className="gap-4 grid @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
       {candidates.map((candidate) => {
         const activeApplications = candidate.applications;
         const furthest = furthestApplication(candidate.applications);

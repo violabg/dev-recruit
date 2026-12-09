@@ -10,8 +10,8 @@ import { Brain, Briefcase, Sparkles } from "lucide-react";
 export function PositionFormSkeleton() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="gap-6 grid grid-cols-1 lg:grid-cols-12">
-        <div className="flex flex-col gap-6 lg:col-span-8">
+      <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-12">
+        <div className="flex flex-col gap-6 @5xl/page:col-span-8">
           <Card>
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -19,8 +19,8 @@ export function PositionFormSkeleton() {
                 Dettagli Posizione
               </CardTitle>
             </CardHeader>
-            <CardContent className="gap-6 grid grid-cols-1 md:grid-cols-2">
-              <div className="md:col-span-2">
+            <CardContent className="gap-6 grid grid-cols-1 @3xl/page:grid-cols-2">
+              <div className="@3xl/page:col-span-2">
                 <FieldSkeleton label="Titolo della posizione" required />
               </div>
               <FieldSkeleton label="Tipo di contratto" />
@@ -50,7 +50,7 @@ export function PositionFormSkeleton() {
           </Card>
         </div>
 
-        <div className="flex flex-col gap-6 lg:col-span-4">
+        <div className="flex flex-col gap-6 @5xl/page:col-span-4">
           <Card className="top-6 sticky">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-lg">

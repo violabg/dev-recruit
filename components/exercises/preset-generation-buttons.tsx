@@ -102,7 +102,7 @@ function PresetGenerationButtonsContent({
         </CardHeader>
         <CollapsibleContent>
           <CardContent>
-            <div className="gap-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 min-w-0">
+            <div className="gap-3 grid grid-cols-1 @3xl/page:grid-cols-2 @7xl/page:grid-cols-3 min-w-0">
               {presets.length === 0 ? (
                 <p className="col-span-full text-muted-foreground text-sm">
                   Nessun preset disponibile al momento.

@@ -231,9 +231,9 @@ export const CandidateForm = (props: CandidateFormProps) => {
       onSubmit={form.handleSubmit(handleFormSubmission)}
       className="flex flex-col gap-6"
     >
-      <div className="gap-6 grid grid-cols-1 lg:grid-cols-12">
+      <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-12">
         {/* Left Column: Personal Info & Resume */}
-        <div className="flex flex-col gap-6 lg:col-span-8">
+        <div className="flex flex-col gap-6 @5xl/page:col-span-8">
           <Card>
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -241,7 +241,7 @@ export const CandidateForm = (props: CandidateFormProps) => {
                 Dati Personali
               </CardTitle>
             </CardHeader>
-            <CardContent className="gap-6 grid grid-cols-1 md:grid-cols-2">
+            <CardContent className="gap-6 grid grid-cols-1 @3xl/page:grid-cols-2">
               <InputField
                 control={form.control}
                 name="firstName"
@@ -298,7 +298,7 @@ export const CandidateForm = (props: CandidateFormProps) => {
         </div>
 
         {/* Right Column: Position & Status */}
-        <div className="flex flex-col gap-6 lg:col-span-4">
+        <div className="flex flex-col gap-6 @5xl/page:col-span-4">
           <Card className="top-6 sticky">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-lg">

@@ -93,7 +93,7 @@ async function SessionContent({ params }: Props) {
       <div className="flex flex-col gap-4">
         <LegalReminder />
 
-        <div className="gap-4 grid lg:grid-cols-2">
+        <div className="gap-4 grid @5xl/page:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row flex-wrap justify-between items-start gap-3">
               <CardTitle>Quando e con chi</CardTitle>

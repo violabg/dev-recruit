@@ -75,7 +75,7 @@ export function StationTrack({
   return (
     <ol
       aria-label={label}
-      className={cn("grid", className)}
+      className={cn("@container grid", className)}
       style={{ gridTemplateColumns: `repeat(${stations.length}, minmax(0, 1fr))` }}
     >
       {stations.map((station, index) => {
@@ -85,13 +85,13 @@ export function StationTrack({
             <StationNode state={station.state} />
             <span
               className={cn(
-                "flex flex-col items-center mt-2 px-1 max-w-full text-xs sm:text-sm text-center leading-tight",
+                "flex flex-col items-center mt-2 px-1 max-w-full text-xs @md:text-sm text-center leading-tight",
                 station.state === "current"
                   ? "font-semibold text-primary-ink"
                   : station.state === "done"
                     ? "text-foreground"
                     : "text-muted-foreground",
-                station.state !== "current" && "max-sm:sr-only",
+                station.state !== "current" && "@max-md:sr-only",
               )}
             >
               <span className="max-w-full truncate">{station.label}</span>
@@ -259,12 +259,12 @@ export type QueueSummaryItem = {
  */
 export function QueueSummary({ items }: { items: QueueSummaryItem[] }) {
   return (
-    <ul className="gap-x-1 gap-y-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+    <ul className="gap-x-1 gap-y-4 grid grid-cols-2 @2xl/page:grid-cols-3 @5xl/page:grid-cols-5">
       {items.map((item) => {
         const clear = item.count === 0;
         const warn = item.tone === "warn";
         return (
-          <li key={item.key} className={cn(warn && "lg:ml-5")}>
+          <li key={item.key} className={cn(warn && "@5xl/page:ml-5")}>
             <a
               href={item.href}
               className="group flex flex-col gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -325,7 +325,7 @@ export function QueueRow({
     <li>
       <Link
         href={href}
-        className="group items-center gap-x-4 gap-y-1 grid grid-cols-[1fr_auto] md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] hover:bg-muted/60 focus-visible:bg-muted/60 px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-colors"
+        className="group items-center gap-x-4 gap-y-1 grid grid-cols-[1fr_auto] @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] hover:bg-muted/60 focus-visible:bg-muted/60 px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-colors"
       >
         <span className="flex flex-col min-w-0">
           <span className="font-medium truncate">{title}</span>
@@ -335,7 +335,7 @@ export function QueueRow({
             </span>
           )}
         </span>
-        <span className="max-md:order-last max-md:col-span-2 min-w-0 text-muted-foreground text-sm truncate">
+        <span className="@max-3xl/page:order-last @max-3xl/page:col-span-2 min-w-0 text-muted-foreground text-sm truncate">
           {detail}
         </span>
         <span

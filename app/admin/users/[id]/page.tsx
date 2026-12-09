@@ -61,7 +61,7 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
           ) : undefined
         }
       />
-      <div className="gap-6 grid grid-cols-1 lg:grid-cols-2">
+      <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-2">
         <UserDataForm user={user} />
         <UserAccessCard user={user} isSelf={isSelf} poc={poc} />
       </div>

@@ -31,7 +31,7 @@ export function PositionHeaderSkeleton() {
 /** Mirrors PositionDetailsContent: description card | skills cards. */
 export function PositionDetailsSkeleton() {
   return (
-    <div className="gap-4 grid md:grid-cols-2">
+    <div className="gap-4 grid @3xl/page:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle>Descrizione</CardTitle>
@@ -97,7 +97,7 @@ function PositionTabCardsSkeleton({
         <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">{title}</h2>
         <ButtonSkeleton size="sm" className={actionClassName} />
       </div>
-      <div className="gap-4 grid md:grid-cols-2">
+      <div className="gap-4 grid @3xl/page:grid-cols-2">
         {Array.from({ length: 2 }, (_, i) => (
           <Card key={i}>
             <CardHeader className="pb-2">

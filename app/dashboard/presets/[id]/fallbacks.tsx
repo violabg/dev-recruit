@@ -42,7 +42,7 @@ export function PresetDetailSkeleton() {
               <BadgeSkeleton className="w-28" />
               <BadgeSkeleton className="w-20" />
             </div>
-            <div className="gap-4 grid sm:grid-cols-2">
+            <div className="gap-4 grid @2xl/page:grid-cols-2">
               <div>
                 <p className="text-muted-foreground text-sm">Identificatore</p>
                 <TextSkeleton lineClassName="h-6" className="w-40" />

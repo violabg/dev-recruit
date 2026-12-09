@@ -14,7 +14,7 @@ export default function ExercisesError({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-display font-extrabold text-heading text-[2.125rem] lg:text-[2.5rem] text-balance leading-[2.5rem] lg:leading-[2.875rem] tracking-[-0.03em]">Esercizi</h1>
+        <h1 className="font-display font-extrabold text-heading text-[2.125rem] @5xl/page:text-[2.5rem] text-balance leading-[2.5rem] @5xl/page:leading-[2.875rem] tracking-[-0.03em]">Esercizi</h1>
         <p className="text-muted-foreground">
           Gestisci gli esercizi per le tue posizioni aperte
         </p>

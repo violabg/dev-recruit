@@ -51,7 +51,7 @@ export const QuestionsHeader = ({
   return (
     <Card>
       <CardHeader>
-        <div className="flex sm:flex-row flex-col sm:justify-between sm:items-center gap-4 sm:gap-0">
+        <div className="flex @2xl/page:flex-row flex-col @2xl/page:justify-between @2xl/page:items-center gap-4 @2xl/page:gap-0">
           <div>
             <CardTitle>Domande ({fieldsLength})</CardTitle>
             <CardDescription>

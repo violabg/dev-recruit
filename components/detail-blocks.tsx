@@ -46,7 +46,7 @@ export function Fact({
 export function FactStrip({ children }: { children: ReactNode }) {
   return (
     <Card size="sm">
-      <CardContent className="gap-4 grid sm:grid-cols-2 xl:grid-cols-4">
+      <CardContent className="gap-4 grid @2xl/page:grid-cols-2 @7xl/page:grid-cols-4">
         {children}
       </CardContent>
     </Card>
@@ -82,7 +82,7 @@ export function Stat({
 
 export function StatGrid({ children }: { children: ReactNode }) {
   return (
-    <div className="gap-4 grid grid-cols-2 sm:grid-cols-4">{children}</div>
+    <div className="gap-4 grid grid-cols-2 @2xl/page:grid-cols-4">{children}</div>
   );
 }
 
@@ -120,7 +120,7 @@ export function ChapterHeader({
 export function FactStripSkeleton({ labels }: { labels: string[] }) {
   return (
     <Card size="sm">
-      <CardContent className="gap-4 grid sm:grid-cols-2 xl:grid-cols-4">
+      <CardContent className="gap-4 grid @2xl/page:grid-cols-2 @7xl/page:grid-cols-4">
         {labels.map((label) => (
           <div key={label} className="flex items-start gap-3">
             <Skeleton className="rounded-md size-8 shrink-0" />

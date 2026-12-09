@@ -33,7 +33,7 @@ export async function PositionDetailsContent({ params }: Props) {
         </div>
       )}
 
-      <div className="gap-4 grid md:grid-cols-2">
+      <div className="gap-4 grid @3xl/page:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Descrizione</CardTitle>

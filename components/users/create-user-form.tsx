@@ -51,7 +51,7 @@ export function CreateUserForm() {
       className="flex flex-col gap-4"
       noValidate
     >
-      <div className="gap-4 grid grid-cols-1 md:grid-cols-2">
+      <div className="gap-4 grid grid-cols-1 @3xl/page:grid-cols-2">
         <InputField
           control={form.control}
           name="firstName"

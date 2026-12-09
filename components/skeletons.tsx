@@ -173,13 +173,13 @@ function CellSkeleton({
 /** Mirrors <UrlPagination>: count text + prev / pages / next (h-8 controls). */
 export function PaginationSkeleton() {
   return (
-    <div className="flex sm:flex-row flex-col justify-between items-center gap-4">
+    <div className="flex @2xl/page:flex-row flex-col justify-between items-center gap-4">
       <div className="flex justify-center items-center gap-2 mx-auto w-full">
         <TextSkeleton className="w-40" />
         <div className="flex items-center gap-0.5">
-          <Skeleton className="rounded-lg w-8 sm:w-24 h-8" />
+          <Skeleton className="rounded-lg w-8 @2xl/page:w-24 h-8" />
           <Skeleton className="rounded-lg size-8" />
-          <Skeleton className="rounded-lg w-8 sm:w-24 h-8" />
+          <Skeleton className="rounded-lg w-8 @2xl/page:w-24 h-8" />
         </div>
       </div>
     </div>
@@ -219,7 +219,7 @@ export function PageHeaderSkeleton({
             <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
           ) : (
             <TextSkeleton
-              lineClassName="h-9 lg:h-10"
+              lineClassName="h-9 @5xl/page:h-10"
               className={cn("h-7", titleClassName)}
             />
           )}
@@ -252,7 +252,7 @@ export function StationTrackSkeleton({ count }: { count: number }) {
   return (
     <div
       aria-hidden
-      className="grid"
+      className="@container grid"
       style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
     >
       {Array.from({ length: count }, (_, i) => (
@@ -261,7 +261,7 @@ export function StationTrackSkeleton({ count }: { count: number }) {
             <span className="top-[9px] left-1/2 absolute bg-track-rail rounded-full w-full h-1" />
           )}
           <span className="z-10 bg-band border-4 border-track-rail rounded-full size-[22px]" />
-          <TextSkeleton lineClassName="mt-2 h-5 max-sm:hidden" className="w-16" />
+          <TextSkeleton lineClassName="mt-2 h-5 @max-md:hidden" className="w-16" />
         </div>
       ))}
     </div>

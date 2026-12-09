@@ -16,6 +16,7 @@ html {
 @layer components {
   .page-shell {
     container-type: inline-size;
+    container-name: page;
   }
   .page-frame {
     --page-gutter: max(1rem, calc((100cqi - 1400px) / 2));
@@ -23,7 +24,7 @@ html {
     padding-inline: var(--page-gutter);
     padding-top: var(--page-frame-padding-top);
   }
-  @media (width >= 48rem) {
+  @container page (width >= 48rem) {
     .page-frame {
       --page-gutter: max(2rem, calc((100cqi - 1400px) / 2));
       --page-frame-padding-top: 2rem;

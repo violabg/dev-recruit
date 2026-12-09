@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           nowrap content of a wide table would push the whole page instead of
           scrolling inside the table container. */}
       <SidebarInset className="page-shell overflow-clip min-w-0">
-        <header className="top-0 z-30 sticky flex items-center gap-3 bg-band/90 supports-backdrop-filter:bg-band/75 backdrop-blur px-4 md:px-8 border-b h-12 shrink-0">
+        <header className="top-0 z-30 sticky flex items-center gap-3 bg-band/90 supports-backdrop-filter:bg-band/75 backdrop-blur px-4 @3xl/page:px-8 border-b h-12 shrink-0">
           <SidebarTrigger className="-ml-1.5 text-muted-foreground" />
           <div className="flex items-center gap-1 ml-auto">
             {poc && (

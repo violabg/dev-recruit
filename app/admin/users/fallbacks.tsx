@@ -51,7 +51,7 @@ export const CreateUserSkeleton = () => (
     />
     <Card>
       <CardContent className="flex flex-col gap-4">
-        <div className="gap-4 grid grid-cols-1 md:grid-cols-2">
+        <div className="gap-4 grid grid-cols-1 @3xl/page:grid-cols-2">
           <FieldSkeleton label="Nome" required />
           <FieldSkeleton label="Cognome" required />
         </div>
@@ -74,7 +74,7 @@ export const UserDetailSkeleton = () => (
       description
       info={<TextSkeleton className="w-64" />}
     />
-    <div className="gap-6 grid grid-cols-1 lg:grid-cols-2">
+    <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle>Dati</CardTitle>

@@ -120,7 +120,7 @@ export function UrlPagination({
   return (
     <div
       className={cn(
-        "flex sm:flex-row flex-col justify-between items-center gap-4",
+        "flex @2xl/page:flex-row flex-col justify-between items-center gap-4",
         className
       )}
     >

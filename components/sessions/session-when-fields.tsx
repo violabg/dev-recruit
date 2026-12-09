@@ -73,32 +73,34 @@ export function SessionWhenFields<T extends WhenValues>({
 
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-[1fr_10rem]">
-        <InputField
-          control={control}
-          name={"scheduledAt" as Path<T>}
-          label="Data e ora"
-          type="datetime-local"
-          required
-          disabled={disabled}
-        />
-        <InputField
-          control={control}
-          name={"durationMinutes" as Path<T>}
-          label="Durata (minuti)"
-          type="number"
-          min={10}
-          max={480}
-          required
-          disabled={disabled}
-          onChange={(event) =>
-            setValue(
-              "durationMinutes" as Path<T>,
-              event.currentTarget.valueAsNumber as T[Path<T>],
-              { shouldDirty: true, shouldValidate: true },
-            )
-          }
-        />
+      <div className="@container">
+        <div className="grid gap-4 @md:grid-cols-[1fr_10rem]">
+          <InputField
+            control={control}
+            name={"scheduledAt" as Path<T>}
+            label="Data e ora"
+            type="datetime-local"
+            required
+            disabled={disabled}
+          />
+          <InputField
+            control={control}
+            name={"durationMinutes" as Path<T>}
+            label="Durata (minuti)"
+            type="number"
+            min={10}
+            max={480}
+            required
+            disabled={disabled}
+            onChange={(event) =>
+              setValue(
+                "durationMinutes" as Path<T>,
+                event.currentTarget.valueAsNumber as T[Path<T>],
+                { shouldDirty: true, shouldValidate: true },
+              )
+            }
+          />
+        </div>
       </div>
 
       <InputField

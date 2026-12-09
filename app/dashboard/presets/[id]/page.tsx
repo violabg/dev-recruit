@@ -287,7 +287,7 @@ async function PresetDetailContent({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="gap-4 grid sm:grid-cols-2">
+              <div className="gap-4 grid @2xl/page:grid-cols-2">
                 {questionBehaviorItems.map((item) => (
                   <div key={item.label}>
                     <p className="text-muted-foreground text-sm">

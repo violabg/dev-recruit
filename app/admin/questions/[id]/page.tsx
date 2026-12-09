@@ -67,7 +67,7 @@ async function QuestionContent({ params }: QuestionPageProps) {
 
       <section className="flex flex-col gap-4 p-4 border rounded-lg">
         <h2 className="font-semibold text-heading text-base">Domanda</h2>
-        <dl className="gap-4 grid grid-cols-1 md:grid-cols-2">
+        <dl className="gap-4 grid grid-cols-1 @3xl/page:grid-cols-2">
           <Field label="Testo" value={data.question} />
           <Field label="Tipo" value={getQuestionTypeLabel(data.type)} />
           <Field

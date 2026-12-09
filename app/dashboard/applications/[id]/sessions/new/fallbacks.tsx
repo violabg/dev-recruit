@@ -15,7 +15,7 @@ export function NewSessionSkeleton() {
       <PageHeaderSkeleton title="Pianifica sessione" description />
 
       <div className="flex flex-col gap-6 w-full max-w-3xl">
-        <div className="gap-4 grid md:grid-cols-[1fr_10rem]">
+        <div className="gap-4 grid @3xl/page:grid-cols-[1fr_10rem]">
           <div className="flex flex-col gap-2">
             <TextSkeleton className="w-20" />
             <Skeleton className="rounded-lg w-full h-9" />

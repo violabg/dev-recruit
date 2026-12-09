@@ -30,7 +30,7 @@ async function AdminHomeContent() {
             <h2 className="font-semibold text-heading text-sm">
               {group.label}
             </h2>
-            <ul className="gap-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+            <ul className="gap-2 grid grid-cols-1 @3xl/page:grid-cols-2 @5xl/page:grid-cols-3">
               {group.items.map((section) => (
                 <AdminHomeLink key={section.key} section={section} />
               ))}

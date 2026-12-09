@@ -38,7 +38,7 @@ export function UserSelector({
 
   return (
     <div className="flex items-center gap-2">
-      <span className="hidden text-muted-foreground text-sm sm:inline">
+      <span className="hidden text-muted-foreground text-sm @2xl/page:inline">
         Stai usando l&apos;app come:
       </span>
       <Select
