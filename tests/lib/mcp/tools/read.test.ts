@@ -132,10 +132,16 @@ describe("action_center", () => {
 });
 
 describe("list_positions", () => {
-  it("lists the titles with their status and the page data", async () => {
+  it("lists the titles with their status, candidate counts and the page data", async () => {
     data.getPositions.mockResolvedValue({
       positions: [
-        { id: "pos-1", title: "Backend", status: "open", experienceLevel: "senior" },
+        {
+          id: "pos-1",
+          title: "Backend",
+          status: "open",
+          experienceLevel: "senior",
+          applicationsCount: 3,
+        },
       ],
       totalCount: 1,
       currentPage: 1,
@@ -154,8 +160,12 @@ describe("list_positions", () => {
       page: 1,
       pageSize: 20,
     });
-    expect(result.text).toBe("Backend (open)");
-    expect(result.structured).toMatchObject({ totalCount: 1, currentPage: 1 });
+    expect(result.text).toBe("Backend (open, 3 candidati)");
+    expect(result.structured).toMatchObject({
+      positions: [expect.objectContaining({ id: "pos-1", applicationsCount: 3 })],
+      totalCount: 1,
+      currentPage: 1,
+    });
   });
 });
 

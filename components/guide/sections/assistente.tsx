@@ -15,11 +15,15 @@ export function AssistenteSection() {
       <GuideText>
         In alto a destra nella barra della dashboard trovi il pulsante{" "}
         <strong>Assistente</strong> (scorciatoia <strong>⌘J</strong> /{" "}
-        <strong>Ctrl+J</strong>). Apre un pannello laterale che non blocca la
-        pagina: puoi continuare a scorrere, cliccare e modificare a mano mentre
+        <strong>Ctrl+J</strong>). Apre un pannello laterale da cui
         l&apos;assistente legge i controlli visibili, consulta in sola lettura i
         dati della selezione (attività in sospeso, posizioni, candidature e
-        sessioni) e opera direttamente sull&apos;interfaccia al posto tuo.
+        sessioni) e opera direttamente sull&apos;interfaccia al posto tuo. Un
+        clic fuori dal pannello lo chiude, ma la conversazione e
+        l&apos;eventuale richiesta in corso restano: riaprendolo le ritrovi. Il
+        cestino svuota la conversazione; se l&apos;assistente sta ancora
+        lavorando chiede prima conferma, perché annulla anche la richiesta in
+        corso.
       </GuideText>
 
       <GuideSubsection
@@ -36,8 +40,17 @@ export function AssistenteSection() {
           <strong>Invio</strong> o <strong>Invia</strong>. Durante
           l&apos;esecuzione i <strong>badge</strong> mostrano ogni passaggio
           (lettura pagina, consultazione dati, anteprima suggerimenti, azione UI
-          o navigazione) e <strong>Stop</strong> interrompe la richiesta in
-          qualsiasi momento.
+          o navigazione) con accanto cosa ha chiesto (per esempio i filtri
+          della ricerca o i campi da compilare): un clic sul <strong>badge</strong>{" "}
+          mostra il risultato, e un <strong>badge</strong> rosso segnala un
+          passaggio non riuscito con il motivo. <strong>Stop</strong>{" "}
+          interrompe la richiesta in qualsiasi momento. Sotto ogni risposta
+          compare il modello AI che l&apos;ha prodotta; se è un modello di
+          riserva, la riga è evidenziata e dice perché il modello principale
+          non era disponibile. Quando il modello lo fornisce, il blocco{" "}
+          <strong>Ragionamento</strong> mostra cosa sta pensando l&apos;assistente:
+          resta aperto durante l&apos;elaborazione e si chiude da solo a
+          risposta pronta, ma puoi riaprirlo con un clic.
         </GuideText>
       </GuideSubsection>
 
@@ -65,8 +78,8 @@ export function AssistenteSection() {
             ],
             [
               <strong key="esercizi">Esercizi e domande</strong>,
-              '"Apri Genera con AI per creare un esercizio TypeScript" oppure "Apri Genera domanda con AI per uno snippet di codice"',
-              "Filtra gli esercizi, modifica i campi e usa i dialog integrati di generazione AI per creare esercizi o domande con codice",
+              '"Quali fasi devo ancora preparare? Aprine una per creare l\'esercizio" oppure, nella modifica di un esercizio, "Genera con AI una domanda snippet di codice su TypeScript"',
+              "Filtra la libreria degli esercizi, porta alla preparazione della fase dove si crea un esercizio nuovo e, nella modifica, usa Genera domanda con AI, Rigenera domanda con AI e Genera un nuovo esercizio con AI",
             ],
             [
               <strong key="feedback">Riscontro sessione</strong>,

@@ -1,7 +1,23 @@
 "use client";
 
+import { AssistantMarkdown } from "@/components/dashboard/assistant-markdown";
+import { AssistantReasoning } from "@/components/dashboard/assistant-reasoning";
 import { DictationButton } from "@/components/sessions/dictation-button";
-import { Badge } from "@/components/ui/badge";
+import { AssistantToolStep } from "@/components/dashboard/assistant-tool-step";
+import {
+  assistantModelLabel,
+  type AssistantUIMessage,
+} from "@/lib/assistant/message-metadata";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -121,8 +137,9 @@ function getQuickPrompts(pathname: string): string[] {
   }
   if (pathname.includes("/exercises/") && pathname.endsWith("/edit")) {
     return [
-      "Apri 'Genera domanda con AI' per aggiungere una domanda code snippet",
+      "Genera con AI una domanda snippet di codice su TypeScript",
       "Migliora titolo e descrizione dell'esercizio in anteprima",
+      "Rigenera con AI la prima domanda dell'esercizio",
     ];
   }
   if (pathname.includes("/exercises/")) {
@@ -133,8 +150,8 @@ function getQuickPrompts(pathname: string): string[] {
   }
   if (pathname.includes("/exercises")) {
     return [
-      "Apri 'Genera con AI' per creare un nuovo esercizio tecnico",
       "Filtra gli esercizi visibili su questa pagina",
+      "Quali fasi devo ancora preparare? Aprine una per creare l'esercizio",
     ];
   }
   if (pathname.endsWith("/candidates/new") || pathname.includes("/candidates/")) {
@@ -228,6 +245,46 @@ async function waitForRouteChange(
   return undefined;
 }
 
+async function waitForTargetRoute(
+  targetPath: string,
+  isStopped: () => boolean,
+): Promise<{ arrived: boolean; currentPath: string }> {
+  if (typeof window === "undefined") {
+    return { arrived: false, currentPath: "" };
+  }
+  const parsed = new URL(targetPath, window.location.origin);
+  const matchesTarget = () =>
+    window.location.pathname === parsed.pathname &&
+    (!parsed.search || window.location.search === parsed.search);
+
+  const maxAttempts = 42; // ~5s total (42 * 120ms)
+  for (let i = 0; i < maxAttempts && !isStopped(); i++) {
+    if (matchesTarget()) {
+      // Allow the destination route's UI SDK controls to finish mounting.
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+      return {
+        arrived: true,
+        currentPath: `${window.location.pathname}${window.location.search}`,
+      };
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 120));
+  }
+  return {
+    arrived: matchesTarget(),
+    currentPath: `${window.location.pathname}${window.location.search}`,
+  };
+}
+
+// Keep panel open state and messages alive across sibling layout boundaries
+// (e.g. /dashboard/* <-> /admin/*) where AppShell remounts.
+const persistedCopilotState: {
+  open: boolean;
+  messages: AssistantUIMessage[];
+} = {
+  open: false,
+  messages: [],
+};
+
 const assistantTransport = new DefaultChatTransport({
   api: "/api/assistant",
   body: () => ({
@@ -246,8 +303,9 @@ export function UiCopilotSheet() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => persistedCopilotState.open);
   const [input, setInput] = useState("");
+  const [isNavigating, setIsNavigating] = useState(false);
   const [undoCheckpoints, setUndoCheckpoints] = useState<number[]>([]);
   const [redoCheckpoints, setRedoCheckpoints] = useState<number[]>([]);
   const [isUndoing, setIsUndoing] = useState(false);
@@ -257,6 +315,9 @@ export function UiCopilotSheet() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const stoppedRef = useRef(false);
   const scrollEndRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLDivElement>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const { sessions, staged, stage, accept, revertLast, revertAll } =
     useAgentStagedChanges();
@@ -338,7 +399,9 @@ export function UiCopilotSheet() {
     error,
     clearError,
     setMessages,
-  } = useChat({
+  } = useChat<AssistantUIMessage>({
+      id: "ui-copilot",
+      messages: persistedCopilotState.messages,
       transport: assistantTransport,
       sendAutomaticallyWhen: ({ messages: currentMessages }) => {
         if (stoppedRef.current) return false;
@@ -356,7 +419,9 @@ export function UiCopilotSheet() {
               typeof part.type === "string" &&
               (part.type.startsWith("tool-") || part.type === "dynamic-tool"),
           ).length ?? 0;
-        return toolCount < 6;
+        // At 6 tool calls /api/assistant forces a written answer, so one more
+        // request still goes out; past that, stop as a safety net.
+        return toolCount <= 6;
       },
       async onToolCall({ toolCall }) {
         if (stoppedRef.current) return;
@@ -419,9 +484,40 @@ export function UiCopilotSheet() {
               emitOutput({ error: "Percorso non consentito" });
               return;
             }
-            router.push(path as Route);
-            await new Promise((resolve) => window.setTimeout(resolve, 450));
-            emitOutput({ ok: true, navigatedTo: path });
+            const parsed =
+              typeof window !== "undefined"
+                ? new URL(path, window.location.origin)
+                : null;
+            const alreadyHere =
+              parsed !== null &&
+              window.location.pathname === parsed.pathname &&
+              (!parsed.search || window.location.search === parsed.search);
+
+            if (alreadyHere) {
+              emitOutput({
+                ok: true,
+                navigatedTo: `${window.location.pathname}${window.location.search}`,
+                arrived: true,
+                alreadyOnPage: true,
+              });
+              return;
+            }
+
+            setIsNavigating(true);
+            try {
+              router.push(path as Route);
+              const { arrived, currentPath } = await waitForTargetRoute(
+                path,
+                () => stoppedRef.current,
+              );
+              emitOutput({
+                ok: arrived,
+                navigatedTo: currentPath || path,
+                arrived,
+              });
+            } finally {
+              setIsNavigating(false);
+            }
             return;
           }
 
@@ -485,8 +581,49 @@ export function UiCopilotSheet() {
       },
     });
 
-  const isBusy = status === "submitted" || status === "streaming";
+  const isBusy = status === "submitted" || status === "streaming" || isNavigating;
   const quickPrompts = useMemo(() => getQuickPrompts(pathname), [pathname]);
+
+  const busyLabel = useMemo(() => {
+    if (isNavigating) return "Apertura pagina in corso...";
+    const lastMessage = messages[messages.length - 1];
+    if (lastMessage?.role === "assistant") {
+      // Reply text or reasoning streaming in is its own progress indicator.
+      const lastPart = lastMessage.parts[lastMessage.parts.length - 1];
+      if (
+        status === "streaming" &&
+        (lastPart?.type === "text" || lastPart?.type === "reasoning") &&
+        lastPart.text.trim()
+      ) {
+        return null;
+      }
+      for (let i = lastMessage.parts.length - 1; i >= 0; i--) {
+        const part = lastMessage.parts[i];
+        if (
+          typeof part.type === "string" &&
+          (part.type.startsWith("tool-") || part.type === "dynamic-tool")
+        ) {
+          const state = (part as { state?: string }).state;
+          if (state !== "output-available" && state !== "output-error") {
+            const toolName =
+              part.type === "dynamic-tool"
+                ? (part as { toolName: string }).toolName
+                : part.type.replace(/^tool-/, "");
+            return `${toolLabel(toolName)} in corso...`;
+          }
+        }
+      }
+    }
+    return "Elaborazione in corso...";
+  }, [isNavigating, messages, status]);
+
+  useEffect(() => {
+    persistedCopilotState.open = open;
+  }, [open]);
+
+  useEffect(() => {
+    persistedCopilotState.messages = messages;
+  }, [messages]);
 
   useEffect(() => {
     if (open) {
@@ -514,10 +651,55 @@ export function UiCopilotSheet() {
 
   const handleStop = () => {
     stoppedRef.current = true;
+    setIsNavigating(false);
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
-    void stop();
+    return stop();
   };
+
+  /** Cancels any pending request, then empties the conversation and its undo state. */
+  const clearConversation = async () => {
+    setConfirmClearOpen(false);
+    if (isBusy) {
+      await handleStop();
+    }
+    accept();
+    clearError();
+    persistedCopilotState.messages = [];
+    setMessages([]);
+    setUndoCheckpoints([]);
+    setRedoCheckpoints([]);
+    getUiSdkHistory()?.clear();
+  };
+
+  // Close the panel on a real click outside it. The toggle button, the clear
+  // confirmation and any page dialog or popup (which the assistant may be
+  // filling) do not count as outside.
+  useEffect(() => {
+    if (!open || confirmClearOpen) return;
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (!event.isTrusted) return;
+      const target = event.target;
+      if (!(target instanceof Element) || !target.isConnected) return;
+      if (
+        panelRef.current?.contains(target) ||
+        toggleRef.current?.contains(target) ||
+        target.closest(
+          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-sonner-toaster]',
+        ) ||
+        document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [open, confirmClearOpen]);
 
   const handleUndoStep = async () => {
     const history = getUiSdkHistory();
@@ -579,7 +761,27 @@ export function UiCopilotSheet() {
   };
 
   return (
-    <div data-agent-hidden="">
+    <div data-agent-hidden="" ref={toggleRef}>
+      <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+        <AlertDialogContent data-agent-hidden="">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Svuotare la conversazione?</AlertDialogTitle>
+            <AlertDialogDescription>
+              L&apos;assistente sta ancora lavorando: la richiesta in corso
+              verrà annullata e la conversazione cancellata.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continua</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => void clearConversation()}
+            >
+              Annulla richiesta e svuota
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -606,8 +808,10 @@ export function UiCopilotSheet() {
         typeof document !== "undefined" &&
         createPortal(
           <aside
+            ref={panelRef}
             data-agent-hidden=""
             aria-label="Assistente AI"
+            style={{ viewTransitionName: "assistant-panel" }}
             className="fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col border-l bg-popover text-popover-foreground shadow-xl"
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-popover px-4 py-3">
@@ -656,12 +860,11 @@ export function UiCopilotSheet() {
                   size="icon-sm"
                   aria-label="Svuota conversazione"
                   onClick={() => {
-                    accept();
-                    clearError();
-                    setMessages([]);
-                    setUndoCheckpoints([]);
-                    setRedoCheckpoints([]);
-                    getUiSdkHistory()?.clear();
+                    if (isBusy) {
+                      setConfirmClearOpen(true);
+                    } else {
+                      void clearConversation();
+                    }
                   }}
                 >
                   <Trash2 className="size-3.5" />
@@ -771,10 +974,21 @@ export function UiCopilotSheet() {
                         ) : (
                           <div
                             key={idx}
-                            className="rounded-xl border bg-card px-3 py-2 text-xs text-foreground whitespace-pre-wrap leading-relaxed"
+                            className="rounded-xl border bg-card px-3 py-2 text-xs text-foreground leading-relaxed"
                           >
-                            {display}
+                            <AssistantMarkdown content={display} />
                           </div>
+                        );
+                      }
+
+                      if (part.type === "reasoning") {
+                        if (!part.text.trim()) return null;
+                        return (
+                          <AssistantReasoning
+                            key={idx}
+                            text={part.text}
+                            streaming={part.state === "streaming" && isBusy}
+                          />
                         );
                       }
 
@@ -786,37 +1000,49 @@ export function UiCopilotSheet() {
                           part.type === "dynamic-tool"
                             ? (part as { toolName: string }).toolName
                             : part.type.replace(/^tool-/, "");
-                        const state = (part as { state?: string }).state;
-                        const done =
-                          state === "output-available" ||
-                          state === "output-error";
+                        const toolPart = part as {
+                          state?: string;
+                          input?: unknown;
+                          output?: unknown;
+                          errorText?: string;
+                        };
                         return (
-                          <Badge
+                          <AssistantToolStep
                             key={idx}
-                            variant="secondary"
-                            className="w-fit gap-1 text-[11px] font-normal"
-                          >
-                            {done ? (
-                              <Check className="size-3" />
-                            ) : (
-                              <Loader2 className="size-3 animate-spin" />
-                            )}
-                            {toolLabel(toolName)}
-                          </Badge>
+                            name={toolName}
+                            label={toolLabel(toolName)}
+                            state={toolPart.state}
+                            input={toolPart.input}
+                            output={toolPart.output}
+                            errorText={toolPart.errorText}
+                          />
                         );
                       }
 
                       return null;
                     })}
+                    {!isUser && message.metadata && (
+                      <p
+                        className={
+                          message.metadata.fallbackReason
+                            ? "text-[10px] text-amber-600 dark:text-amber-400"
+                            : "text-[10px] text-muted-foreground"
+                        }
+                      >
+                        {assistantModelLabel(message.metadata.modelId)}
+                        {message.metadata.fallbackReason &&
+                          ` · modello di riserva: ${message.metadata.fallbackReason}`}
+                      </p>
+                    )}
                   </div>
                 );
               })
             )}
 
-            {isBusy && (
+            {isBusy && busyLabel && (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Loader2 className="size-3 animate-spin" />
-                <span>Elaborazione in corso...</span>
+                <span>{busyLabel}</span>
               </div>
             )}
 

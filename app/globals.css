@@ -133,6 +133,28 @@ html {
   animation: 200ms ease-out 60ms both vt-fade-in;
 }
 
+/* Only the content area animates: the rest of the document (header, sidebar)
+   switches instantly instead of the browser's default root cross-fade. */
+::view-transition-group(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+/* The assistant panel is captured on its own and stays live and opaque above
+   the fading content while a navigation transition runs. */
+::view-transition-group(assistant-panel),
+::view-transition-new(assistant-panel) {
+  animation: none;
+}
+
+::view-transition-old(assistant-panel) {
+  display: none;
+}
+
 @keyframes vt-fade-out {
   to {
     opacity: 0;

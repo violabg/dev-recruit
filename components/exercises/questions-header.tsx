@@ -8,6 +8,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -25,7 +31,13 @@ import {
   getQuestionTypeLabel,
   questionTypes,
 } from "@/lib/utils/exercise-form-utils";
-import { ChevronDown, ChevronUp, Heart, Plus } from "lucide-react";
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Heart,
+  Plus,
+  Sparkles,
+} from "lucide-react";
 
 type QuestionsHeaderProps = {
   fieldsLength: number;
@@ -34,9 +46,22 @@ type QuestionsHeaderProps = {
   setQuestionTypeFilter: (filter: QuestionTypeFilter) => void;
   expandAllQuestions: () => void;
   collapseAllQuestions: () => void;
+  /** Whether every question is open: the toggle then collapses them all. */
+  allExpanded: boolean;
   onAddQuestion: (type: QuestionType) => void;
   onOpenFavorites?: () => void;
+  /** Opens AI generation of a new question of the chosen type. */
+  onGenerateQuestion?: (type: QuestionType) => void;
+  aiLoading?: boolean;
 };
+
+/** Types the AI question dialog can generate (Codebase is not one of them). */
+const AI_QUESTION_TYPES: QuestionType[] = [
+  "multiple_choice",
+  "open_question",
+  "code_snippet",
+  "behavioral_scenario",
+];
 
 export const QuestionsHeader = ({
   fieldsLength,
@@ -45,8 +70,11 @@ export const QuestionsHeader = ({
   setQuestionTypeFilter,
   expandAllQuestions,
   collapseAllQuestions,
+  allExpanded,
   onAddQuestion,
   onOpenFavorites,
+  onGenerateQuestion,
+  aiLoading = false,
 }: QuestionsHeaderProps) => {
   return (
     <Card>
@@ -82,28 +110,8 @@ export const QuestionsHeader = ({
           </div>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={expandAllQuestions}
-          >
-            <ChevronDown className="mr-1 size-4" />
-            Espandi tutto
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={collapseAllQuestions}
-          >
-            <ChevronUp className="mr-1 size-4" />
-            Comprimi tutto
-          </Button>
-
-          <div className="flex flex-wrap gap-2 ml-auto">
             {questionTypes.map((type) => {
               if (type.value === "all") return null;
               const disabled = type.value === "codebase" && hasCodebase;
@@ -134,6 +142,34 @@ export const QuestionsHeader = ({
               }
               return button;
             })}
+            {onGenerateQuestion && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={aiLoading}
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                    />
+                  }
+                >
+                  <Sparkles className="size-4 text-primary" />
+                  Genera domanda con AI
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {AI_QUESTION_TYPES.map((type) => (
+                    <DropdownMenuItem
+                      key={type}
+                      onClick={() => onGenerateQuestion(type)}
+                    >
+                      {getQuestionTypeLabel(type)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {onOpenFavorites && (
               <Tooltip>
                 <TooltipTrigger
@@ -153,8 +189,25 @@ export const QuestionsHeader = ({
                 <TooltipContent>Aggiungi domande dai preferiti</TooltipContent>
               </Tooltip>
             )}
-          </div>
         </div>
+
+        {fieldsLength > 0 && (
+          <div className="border-t pt-4">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={allExpanded ? collapseAllQuestions : expandAllQuestions}
+            >
+              {allExpanded ? (
+                <ChevronsDownUp className="mr-1 size-4" />
+              ) : (
+                <ChevronsUpDown className="mr-1 size-4" />
+              )}
+              {allExpanded ? "Comprimi tutto" : "Espandi tutto"}
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

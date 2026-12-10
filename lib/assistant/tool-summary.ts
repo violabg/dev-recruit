@@ -1,0 +1,209 @@
+/**
+ * Short Italian descriptions of what an assistant tool call asked for and what
+ * it returned, for the step badges of the in-app assistant.
+ */
+
+const MAX_TEXT = 140;
+
+const POSITION_STATUS: Record<string, string> = {
+  draft: "bozze",
+  open: "aperte",
+  closed: "chiuse",
+  all: "tutte",
+};
+
+const ACT_VERBS: Record<string, string> = {
+  fill: "Compila",
+  type: "Compila",
+  set: "Imposta",
+  clear: "Svuota",
+  press: "Premi",
+  click: "Premi",
+  select: "Seleziona",
+  check: "Spunta",
+  uncheck: "Togli spunta",
+  toggle: "Cambia",
+  open: "Apri",
+  close: "Chiudi",
+  focus: "Seleziona",
+};
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function shorten(value: string): string {
+  const firstLine = value.split("\n").find((line) => line.trim()) ?? value;
+  const clean = firstLine.replace(/[*_`#]/g, "").trim();
+  return clean.length > MAX_TEXT ? `${clean.slice(0, MAX_TEXT - 1)}…` : clean;
+}
+
+function formatDay(value: unknown): string | undefined {
+  const raw = text(value);
+  if (!raw) return undefined;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  return date.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** What the tool call asked for, or null when its input says nothing useful. */
+export function describeToolInput(name: string, input: unknown): string | null {
+  const args = record(input);
+
+  switch (name) {
+    case "list_positions": {
+      const parts: string[] = [];
+      const status = text(args.status);
+      if (status) parts.push(POSITION_STATUS[status] ?? status);
+      const search = text(args.search);
+      if (search) parts.push(`"${search}"`);
+      return parts.length > 0 ? parts.join(" · ") : null;
+    }
+    case "list_sessions": {
+      const parts: string[] = [];
+      if (args.mineOnly === true) parts.push("solo le mie");
+      const from = formatDay(args.from);
+      const to = formatDay(args.to);
+      if (from && to) parts.push(`dal ${from} al ${to}`);
+      else if (from) parts.push(`dal ${from}`);
+      else if (to) parts.push(`fino al ${to}`);
+      return parts.length > 0 ? parts.join(" · ") : null;
+    }
+    case "navigate":
+      return text(args.path) ?? null;
+    case "query": {
+      const query = text(args.text);
+      return query ? `"${query}"` : null;
+    }
+    case "act": {
+      const steps = Array.isArray(args.steps) ? args.steps.map(record) : [];
+      const groups = new Map<string, string[]>();
+      for (const step of steps) {
+        const action = text(step.action);
+        const ref = text(step.ref);
+        if (!action || !ref) continue;
+        const verb = ACT_VERBS[action] ?? action;
+        const refs = groups.get(verb) ?? [];
+        if (!refs.includes(ref)) refs.push(ref);
+        groups.set(verb, refs);
+      }
+      if (groups.size === 0) return null;
+      return [...groups]
+        .map(([verb, refs]) => `${verb}: ${refs.join(", ")}`)
+        .join(" · ");
+    }
+    case "stageSuggestions": {
+      const summary = text(args.summary);
+      if (summary) return shorten(summary);
+      const changes = Array.isArray(args.changes) ? args.changes.map(record) : [];
+      const refs = changes.map((change) => text(change.ref)).filter(Boolean);
+      return refs.length > 0 ? `Campi: ${refs.join(", ")}` : null;
+    }
+    default:
+      return null;
+  }
+}
+
+export type ToolOutcome = { text: string; failed: boolean };
+
+/** What the tool call returned, or null while there is nothing to tell. */
+export function describeToolOutput(
+  name: string,
+  state: string | undefined,
+  output: unknown,
+  errorText?: string,
+): ToolOutcome | null {
+  if (state === "output-error") {
+    return { text: shorten(errorText ?? "Passaggio non riuscito"), failed: true };
+  }
+  if (state !== "output-available") return null;
+
+  const result = record(output);
+  const error = text(result.error);
+  if (error) return { text: shorten(error), failed: true };
+
+  switch (name) {
+    case "snapshot":
+      return Array.isArray(output)
+        ? { text: `${plural(output.length, "controllo letto", "controlli letti")} nella pagina`, failed: false }
+        : null;
+    case "query":
+      return Array.isArray(output)
+        ? { text: plural(output.length, "risultato", "risultati"), failed: false }
+        : null;
+    case "act": {
+      const steps = Array.isArray(result.steps) ? result.steps.map(record) : [];
+      const changed = steps.filter(
+        (step) => Array.isArray(step.changes) && step.changes.length > 0,
+      ).length;
+      const navigatedTo = text(result.navigatedTo);
+      const parts = [
+        changed > 0
+          ? plural(changed, "controllo modificato", "controlli modificati")
+          : `${plural(steps.length, "azione eseguita", "azioni eseguite")}`,
+      ];
+      if (navigatedTo) parts.push(`ora su ${navigatedTo}`);
+      return { text: parts.join(" · "), failed: false };
+    }
+    case "stageSuggestions": {
+      const count = typeof result.appliedCount === "number" ? result.appliedCount : 0;
+      return result.ok === false || count === 0
+        ? { text: "Nessun campo compilato", failed: true }
+        : { text: `${plural(count, "campo", "campi")} in anteprima`, failed: false };
+    }
+    case "navigate": {
+      const destination = text(result.navigatedTo) ?? "";
+      if (result.alreadyOnPage === true) {
+        return { text: `Già su ${destination}`, failed: false };
+      }
+      return result.arrived === false
+        ? { text: `Pagina non raggiunta (ancora su ${destination})`, failed: true }
+        : { text: `Aperta ${destination}`, failed: false };
+    }
+    case "action_center": {
+      const queues = Array.isArray(result.queues) ? result.queues.map(record) : [];
+      const total = queues.reduce(
+        (sum, queue) => sum + (typeof queue.count === "number" ? queue.count : 0),
+        0,
+      );
+      return {
+        text:
+          total === 0
+            ? "Nessuna attività in sospeso"
+            : `${plural(total, "attività", "attività")} in ${plural(queues.length, "elenco", "elenchi")}`,
+        failed: false,
+      };
+    }
+    case "list_positions": {
+      const data = record(result.data);
+      const shown = Array.isArray(data.positions) ? data.positions.length : 0;
+      const total = typeof data.totalCount === "number" ? data.totalCount : shown;
+      return {
+        text:
+          total > shown
+            ? `${plural(total, "posizione trovata", "posizioni trovate")} (${shown} mostrate)`
+            : plural(total, "posizione trovata", "posizioni trovate"),
+        failed: false,
+      };
+    }
+    case "list_sessions": {
+      const data = record(result.data);
+      const count = Array.isArray(data.sessions) ? data.sessions.length : 0;
+      return { text: plural(count, "sessione trovata", "sessioni trovate"), failed: false };
+    }
+    default: {
+      const summary = text(result.summary);
+      return summary ? { text: shorten(summary), failed: false } : null;
+    }
+  }
+}

@@ -3,13 +3,17 @@ import { z } from "zod";
 
 vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("ai")>()),
+  gateway: vi.fn((modelId: string) => `gateway:${modelId}`),
   generateText: vi.fn(),
+  streamText: vi.fn(),
   NoObjectGeneratedError: class NoObjectGeneratedError extends Error {},
   Output: { object: vi.fn((config) => config) },
   wrapLanguageModel: vi.fn((config) => config.model),
 }));
 
-vi.mock("@ai-sdk/groq", () => ({ groq: vi.fn((modelId: string) => modelId) }));
+vi.mock("@ai-sdk/groq", () => ({
+  groq: vi.fn((modelId: string) => `groq:${modelId}`),
+}));
 
 vi.mock("@/lib/services/logger", () => ({
   aiLogger: { warn: vi.fn(), error: vi.fn() },
@@ -18,6 +22,10 @@ vi.mock("@/lib/services/logger", () => ({
 import {
   describeAIError,
   generateStructured,
+  isGatewayAvailable,
+  isGatewayCreditOrAuthError,
+  resetGatewayCooldown,
+  streamTextWithFallback,
 } from "@/lib/services/ai/generate";
 import { FALLBACK_MODELS, LLM_MODELS } from "@/lib/services/ai/models";
 import {
@@ -25,7 +33,7 @@ import {
   AIGenerationError,
   DEFAULT_CONFIG,
 } from "@/lib/services/ai/types";
-import { APICallError, generateText } from "ai";
+import { APICallError, gateway, generateText, streamText } from "ai";
 
 const schema = z.object({ value: z.string() });
 const base = {
@@ -37,24 +45,49 @@ const base = {
   config: { retryDelay: 0 },
 };
 
+const groqBase = {
+  ...base,
+  specificModel: LLM_MODELS.GPT_OSS_120B,
+};
+
 describe("generateStructured", () => {
   beforeEach(() => {
     vi.mocked(generateText).mockReset();
+    vi.mocked(streamText).mockReset();
+    vi.mocked(gateway).mockClear();
+    resetGatewayCooldown();
+    vi.stubEnv("AI_GATEWAY_API_KEY", "test-gateway-key");
   });
 
-  it("returns the model output", async () => {
+  it("uses Vercel AI Gateway Beam 1.0 Contributor by default without Groq providerOptions", async () => {
     vi.mocked(generateText).mockResolvedValue({
       output: { value: "ok" },
     } as any);
 
     await expect(generateStructured(base)).resolves.toEqual({ value: "ok" });
     expect(generateText).toHaveBeenCalledTimes(1);
+    const call = vi.mocked(generateText).mock.calls[0][0] as any;
+    expect(call.model).toBe(`gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`);
+    expect(call.providerOptions).toBeUndefined();
+  });
+
+  it("skips Vercel AI Gateway when AI_GATEWAY_API_KEY is not set", async () => {
+    vi.stubEnv("AI_GATEWAY_API_KEY", "");
+    vi.stubEnv("VERCEL_OIDC_TOKEN", "");
+    vi.mocked(generateText).mockResolvedValue({
+      output: { value: "groq-ok" },
+    } as any);
+
+    await expect(generateStructured(base)).resolves.toEqual({
+      value: "groq-ok",
+    });
+    expect(generateText).toHaveBeenCalledTimes(1);
     expect(vi.mocked(generateText).mock.calls[0][0].model).toBe(
-      LLM_MODELS.GPT_OSS_120B,
+      `groq:${LLM_MODELS.GPT_OSS_120B}`,
     );
   });
 
-  it("retries the primary model before succeeding", async () => {
+  it("retries the primary model before succeeding on transient errors", async () => {
     vi.mocked(generateText)
       .mockRejectedValueOnce(new Error("boom"))
       .mockResolvedValue({ output: { value: "ok" } } as any);
@@ -62,12 +95,48 @@ describe("generateStructured", () => {
     await expect(generateStructured(base)).resolves.toEqual({ value: "ok" });
 
     const models = vi.mocked(generateText).mock.calls.map((c) => c[0].model);
-    expect(models).toEqual([LLM_MODELS.GPT_OSS_120B, LLM_MODELS.GPT_OSS_120B]);
+    expect(models).toEqual([
+      `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
+      `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
+    ]);
+  });
+
+  it("falls back immediately to Groq without retrying when Vercel Gateway credits run out, then stays on Groq during cooldown", async () => {
+    const creditError = Object.assign(new Error("Free credits exhausted"), {
+      statusCode: 402,
+    });
+    vi.mocked(generateText).mockImplementation(async ({ model }: any) => {
+      if (model === `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`) throw creditError;
+      return { output: { value: "from-groq" } } as any;
+    });
+
+    await expect(
+      generateStructured({ ...base, config: { retryDelay: 0, maxRetries: 3 } }),
+    ).resolves.toEqual({ value: "from-groq" });
+
+    // Called Gateway once (no retries on 402), then immediately Groq GPT-OSS 120B
+    const firstCallModels = vi
+      .mocked(generateText)
+      .mock.calls.map((c) => c[0].model);
+    expect(firstCallModels).toEqual([
+      `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
+      `groq:${LLM_MODELS.GPT_OSS_120B}`,
+    ]);
+    expect(isGatewayAvailable()).toBe(false);
+
+    // Second request goes straight to Groq without hitting Gateway again
+    vi.mocked(generateText).mockClear();
+    await expect(generateStructured(base)).resolves.toEqual({
+      value: "from-groq",
+    });
+    expect(vi.mocked(generateText).mock.calls.map((c) => c[0].model)).toEqual([
+      `groq:${LLM_MODELS.GPT_OSS_120B}`,
+    ]);
   });
 
   it("falls back to the next model when the primary keeps failing", async () => {
     vi.mocked(generateText).mockImplementation(async ({ model }: any) => {
-      if (model === LLM_MODELS.GPT_OSS_120B) throw new Error("down");
+      if (model === `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`) throw new Error("down");
       return { output: { value: "fallback" } } as any;
     });
 
@@ -77,15 +146,15 @@ describe("generateStructured", () => {
 
     const models = vi.mocked(generateText).mock.calls.map((c) => c[0].model);
     expect(models).toEqual([
-      LLM_MODELS.GPT_OSS_120B,
-      LLM_MODELS.GPT_OSS_120B,
-      FALLBACK_MODELS[0],
+      `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
+      `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
+      `groq:${FALLBACK_MODELS[0]}`,
     ]);
   });
 
   it("falls back even when a specific model was requested", async () => {
     vi.mocked(generateText).mockImplementation(async ({ model }: any) => {
-      if (model === "custom-model") throw new Error("down");
+      if (model === "groq:custom-model") throw new Error("down");
       return { output: { value: "fallback" } } as any;
     });
 
@@ -163,12 +232,12 @@ describe("generateStructured", () => {
     });
   });
 
-  it("asks for strict structured outputs with the strict schema", async () => {
+  it("asks for strict structured outputs with the strict schema on Groq models", async () => {
     vi.mocked(generateText).mockResolvedValue({
       output: { value: "ok" },
     } as any);
 
-    await generateStructured(base);
+    await generateStructured(groqBase);
 
     const call = vi.mocked(generateText).mock.calls[0][0] as any;
     expect(call.providerOptions).toEqual({
@@ -181,7 +250,7 @@ describe("generateStructured", () => {
     });
   });
 
-  it("retries the same model in JSON mode when strict mode is refused", async () => {
+  it("retries the same Groq model in JSON mode when strict mode is refused", async () => {
     vi.mocked(generateText)
       .mockRejectedValueOnce(
         new APICallError({
@@ -193,7 +262,9 @@ describe("generateStructured", () => {
       )
       .mockResolvedValue({ output: { value: "json" } } as any);
 
-    await expect(generateStructured(base)).resolves.toEqual({ value: "json" });
+    await expect(generateStructured(groqBase)).resolves.toEqual({
+      value: "json",
+    });
 
     const calls = vi.mocked(generateText).mock.calls.map((c) => c[0] as any);
     expect(calls).toHaveLength(2);
@@ -220,7 +291,9 @@ describe("generateStructured", () => {
       .mockRejectedValueOnce(invalidJson())
       .mockResolvedValue({ output: { value: "ok" } } as any);
 
-    await expect(generateStructured(base)).resolves.toEqual({ value: "ok" });
+    await expect(generateStructured(groqBase)).resolves.toEqual({
+      value: "ok",
+    });
 
     const modes = vi
       .mocked(generateText)
@@ -247,7 +320,9 @@ describe("generateStructured", () => {
       .mockRejectedValueOnce(invalidJson())
       .mockResolvedValue({ output: { value: "json" } } as any);
 
-    await expect(generateStructured(base)).resolves.toEqual({ value: "json" });
+    await expect(generateStructured(groqBase)).resolves.toEqual({
+      value: "json",
+    });
 
     const modes = vi
       .mocked(generateText)
@@ -268,13 +343,106 @@ describe("generateStructured", () => {
     );
 
     await expect(
-      generateStructured({ ...base, config: { retryDelay: 0, maxRetries: 0 } }),
+      generateStructured({
+        ...groqBase,
+        config: { retryDelay: 0, maxRetries: 0 },
+      }),
     ).rejects.toThrow();
 
     const modes = vi
       .mocked(generateText)
-      .mock.calls.map((c) => (c[0] as any).providerOptions.groq.structuredOutputs);
+      .mock.calls.map(
+        (c) => (c[0] as any).providerOptions.groq.structuredOutputs,
+      );
     expect(modes.every(Boolean)).toBe(true);
+  });
+});
+
+describe("streamTextWithFallback", () => {
+  beforeEach(() => {
+    vi.mocked(streamText).mockReset();
+    resetGatewayCooldown();
+    vi.stubEnv("AI_GATEWAY_API_KEY", "test-gateway-key");
+  });
+
+  it("streams from Vercel AI Gateway when available", async () => {
+    vi.mocked(streamText).mockReturnValue({
+      textStream: (async function* () {
+        yield "Hello ";
+        yield "world";
+      })(),
+    } as any);
+
+    const res = await streamTextWithFallback({
+      task: "simple_task",
+      prompt: "hi",
+    });
+
+    const chunks: string[] = [];
+    for await (const c of res.textStream) chunks.push(c);
+
+    expect(chunks.join("")).toBe("Hello world");
+    expect(vi.mocked(streamText).mock.calls[0][0].model).toBe(
+      `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
+    );
+  });
+
+  it("falls back to Groq when Gateway fails via onError (402 credits exhausted) before emitting text", async () => {
+    vi.mocked(streamText).mockImplementation((opts: any) => {
+      if (opts.model === `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`) {
+        return {
+          textStream: (async function* () {
+            opts.onError?.({
+              error: Object.assign(new Error("Insufficient credits"), {
+                statusCode: 402,
+              }),
+            });
+          })(),
+        } as any;
+      }
+
+      return {
+        textStream: (async function* () {
+          yield "Fallback ";
+          yield "text";
+        })(),
+      } as any;
+    });
+
+    const res = await streamTextWithFallback({
+      task: "resume_evaluation",
+      prompt: "evaluate",
+    });
+
+    const response = res.toTextStreamResponse();
+    await expect(response.text()).resolves.toBe("Fallback text");
+    expect(vi.mocked(streamText).mock.calls.map((c) => c[0].model)).toEqual([
+      `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
+      `groq:${LLM_MODELS.GPT_OSS_120B}`,
+    ]);
+    expect(isGatewayAvailable()).toBe(false);
+  });
+});
+
+describe("isGatewayCreditOrAuthError", () => {
+  it("recognizes 402/401/403 status codes and credit exhaustion messages", () => {
+    expect(isGatewayCreditOrAuthError({ statusCode: 402 })).toBe(true);
+    expect(isGatewayCreditOrAuthError({ statusCode: 401 })).toBe(true);
+    expect(isGatewayCreditOrAuthError({ statusCode: 403 })).toBe(true);
+    expect(
+      isGatewayCreditOrAuthError(
+        new Error("Customer has insufficient credits"),
+      ),
+    ).toBe(true);
+    expect(
+      isGatewayCreditOrAuthError(
+        new Error("Free tier users do not have access to this model."),
+      ),
+    ).toBe(true);
+    expect(isGatewayCreditOrAuthError({ statusCode: 429 })).toBe(false);
+    expect(isGatewayCreditOrAuthError(new Error("network timeout"))).toBe(
+      false,
+    );
   });
 });
 

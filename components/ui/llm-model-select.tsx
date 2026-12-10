@@ -9,19 +9,31 @@ import {
 } from "@/components/ui/select";
 import { LLM_MODELS } from "@/lib/services/ai/models";
 
-// Groq free-plan chat models (see LLM_MODELS in lib/utils.ts)
+// Vercel AI Gateway models (primary + manual choices) + Groq free-plan fallback models
 const llmModelOptions = [
   {
+    value: LLM_MODELS.BEAM_CONTRIBUTOR,
+    label: "✨ Beam 1.0 (Vercel AI Gateway · Raccomandato)",
+  },
+  {
+    value: LLM_MODELS.NEMOTRON_3_5_SUPER_VL,
+    label: "⚡ Nemotron 3.5 Super (Vercel AI Gateway · Veloce)",
+  },
+  {
+    value: LLM_MODELS.ERGO_1_0,
+    label: "🔬 Amazon Ergo 1.0 (Vercel AI Gateway · Ragionamento)",
+  },
+  {
     value: LLM_MODELS.GPT_OSS_120B,
-    label: "🧠 GPT-OSS 120B - Ragionamento avanzato (Raccomandato)",
+    label: "🧠 GPT-OSS 120B (Groq · Fallback)",
   },
   {
     value: LLM_MODELS.GPT_OSS_20B,
-    label: "⚡ GPT-OSS 20B - Veloce",
+    label: "⚡ GPT-OSS 20B (Groq · Veloce)",
   },
   {
     value: LLM_MODELS.QWEN3_8_27B,
-    label: "🌍 Qwen3.8 27B - Multilingue (Anteprima)",
+    label: "🌍 Qwen3.8 27B (Groq · Anteprima)",
   },
 ];
 

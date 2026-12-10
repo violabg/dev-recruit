@@ -11,7 +11,8 @@ import { AIErrorCode, AIGenerationConfig, AIGenerationError } from "./types";
  */
 export async function withRetry<T>(
   fn: () => Promise<T>,
-  config: AIGenerationConfig
+  config: AIGenerationConfig,
+  shouldRetry?: (error: unknown) => boolean,
 ): Promise<T> {
   let lastError: Error | undefined;
 
@@ -26,6 +27,10 @@ export async function withRetry<T>(
         if (error.code === AIErrorCode.CONTENT_FILTERED) {
           throw error; // Don't retry content filtering
         }
+      }
+
+      if (shouldRetry && !shouldRetry(error)) {
+        throw error;
       }
 
       if (attempt < config.maxRetries) {

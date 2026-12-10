@@ -135,6 +135,7 @@ export function EditExerciseForm({
     aiLoading,
     setRegeneratingQuestionIndex,
     generatingQuestionType,
+    setGeneratingQuestionType,
     handleGenerateQuestion,
     handleRegenerateQuestion,
   } = AIGeneration;
@@ -240,6 +241,14 @@ export function EditExerciseForm({
     );
   };
 
+  const handleOpenQuestionGeneration = useCallback(
+    (type: QuestionType) => {
+      setGeneratingQuestionType(type);
+      setAiDialogOpen(true);
+    },
+    [setGeneratingQuestionType],
+  );
+
   const handleRegenerate = useCallback(
     (index: number) => {
       setRegeneratingQuestionIndex(index);
@@ -282,8 +291,13 @@ export function EditExerciseForm({
                   setQuestionTypeFilter={setQuestionTypeFilter}
                   expandAllQuestions={expandAllQuestions}
                   collapseAllQuestions={collapseAllQuestions}
+                  allExpanded={fields.every((field) =>
+                    expandedQuestions.has(field.id),
+                  )}
                   onAddQuestion={addBlankQuestion}
                   onOpenFavorites={() => setFavoritesDialogOpen(true)}
+                  onGenerateQuestion={handleOpenQuestionGeneration}
+                  aiLoading={aiLoading}
                 />
                 {/* Questions List */}
                 <QuestionsList

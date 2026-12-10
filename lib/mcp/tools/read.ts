@@ -81,7 +81,7 @@ export const listPositionsTool = defineTool({
   name: "list_positions",
   title: "Elenco posizioni",
   description:
-    "Le posizioni, filtrabili per titolo e stato (draft, open, closed, all), 20 per pagina.",
+    "Le posizioni con numero di candidature, filtrabili per titolo e stato (draft, open, closed, all), 20 per pagina.",
   scope: "recruit:read",
   group: "read",
   inputSchema: listPositionsInputSchema,
@@ -95,7 +95,10 @@ export const listPositionsTool = defineTool({
     });
     return {
       text: page.positions
-        .map((position) => `${position.title} (${position.status})`)
+        .map(
+          (position) =>
+            `${position.title} (${position.status}, ${position.applicationsCount ?? 0} candidati)`,
+        )
         .join("\n"),
       structured: {
         positions: page.positions.map((position) => ({
@@ -103,6 +106,7 @@ export const listPositionsTool = defineTool({
           title: position.title,
           status: position.status,
           experienceLevel: position.experienceLevel,
+          applicationsCount: position.applicationsCount ?? 0,
           url: links.position(position.id),
         })),
         totalCount: page.totalCount,

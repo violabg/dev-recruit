@@ -21,8 +21,12 @@ const ownerSelect = {
   owner: { select: { id: true, name: true } },
 } satisfies Prisma.PositionInclude;
 
+export type PositionListItem = PositionWithOwner & {
+  applicationsCount: number;
+};
+
 export type PaginatedPositions = PageMeta & {
-  positions: PositionWithOwner[];
+  positions: PositionListItem[];
 };
 
 export const getPositions = async (params?: {
@@ -35,7 +39,7 @@ export const getPositions = async (params?: {
 }): Promise<PaginatedPositions> => {
   "use cache";
   cacheLife("hours");
-  cacheTag(CacheTags.POSITIONS);
+  cacheTag(CacheTags.POSITIONS, CacheTags.CANDIDATES);
 
   const {
     search,
@@ -64,16 +68,26 @@ export const getPositions = async (params?: {
     where.ownerId = ownerId;
   }
 
-  const [positions, totalCount] = await Promise.all([
+  const [rawPositions, totalCount] = await Promise.all([
     prisma.position.findMany({
       where,
-      include: ownerSelect,
+      include: {
+        ...ownerSelect,
+        _count: { select: { applications: true } },
+      },
       orderBy: { createdAt: "desc" },
       skip: paging.skip,
       take: paging.take,
     }),
     prisma.position.count({ where }),
   ]);
+
+  const positions: PositionListItem[] = rawPositions.map(
+    ({ _count, ...position }) => ({
+      ...position,
+      applicationsCount: _count.applications,
+    }),
+  );
 
   return {
     positions,

@@ -8,6 +8,7 @@ import {
   DEFAULT_GENERATION_MODEL,
   FALLBACK_MODELS,
   getAllAvailableModels,
+  getModelProvider,
   getModelsByCategory,
   getOptimalModel,
   LLM_MODELS,
@@ -42,10 +43,25 @@ describe("getInitials", () => {
 });
 
 describe("LLM_MODELS", () => {
-  it("should only contain Groq free-plan models", () => {
+  it("should contain Vercel AI Gateway primary and Groq fallback models", () => {
+    expect(LLM_MODELS.BEAM_CONTRIBUTOR).toBe("reflection/beam-contributor");
+    expect(LLM_MODELS.NEMOTRON_3_5_SUPER_VL).toBe(
+      "nvidia/nemotron-3.5-super-vl",
+    );
+    expect(LLM_MODELS.ERGO_1_0).toBe("amazon/ergo-1.0");
     expect(LLM_MODELS.GPT_OSS_120B).toBe("openai/gpt-oss-120b");
     expect(LLM_MODELS.GPT_OSS_20B).toBe("openai/gpt-oss-20b");
     expect(LLM_MODELS.QWEN3_8_27B).toBe("qwen/qwen3.8-27b");
+    expect(DEFAULT_GENERATION_MODEL).toBe(LLM_MODELS.BEAM_CONTRIBUTOR);
+  });
+
+  it("should map models to the right provider", () => {
+    expect(getModelProvider(LLM_MODELS.BEAM_CONTRIBUTOR)).toBe("gateway");
+    expect(getModelProvider(LLM_MODELS.NEMOTRON_3_5_SUPER_VL)).toBe("gateway");
+    expect(getModelProvider(LLM_MODELS.ERGO_1_0)).toBe("gateway");
+    expect(getModelProvider(LLM_MODELS.GPT_OSS_120B)).toBe("groq");
+    expect(getModelProvider(LLM_MODELS.GPT_OSS_20B)).toBe("groq");
+    expect(getModelProvider(LLM_MODELS.QWEN3_8_27B)).toBe("groq");
   });
 
   it("should have whisper models", () => {
@@ -60,20 +76,19 @@ describe("LLM_MODELS", () => {
 });
 
 describe("getOptimalModel", () => {
-  it("should use GPT_OSS_120B for generation and evaluation tasks", () => {
+  it("should default to BEAM_CONTRIBUTOR via Vercel AI Gateway for all tasks", () => {
     for (const task of [
       "exercise_generation",
       "question_generation",
       "evaluation",
       "overall_evaluation",
       "resume_evaluation",
+      "phase_preparation_generation",
+      "session_questions_generation",
+      "simple_task",
     ] as const) {
-      expect(getOptimalModel(task)).toBe(LLM_MODELS.GPT_OSS_120B);
+      expect(getOptimalModel(task)).toBe(LLM_MODELS.BEAM_CONTRIBUTOR);
     }
-  });
-
-  it("should use the faster GPT_OSS_20B for simple_task", () => {
-    expect(getOptimalModel("simple_task")).toBe(LLM_MODELS.GPT_OSS_20B);
   });
 
   it("should use specific model when provided", () => {
@@ -84,8 +99,9 @@ describe("getOptimalModel", () => {
 });
 
 describe("FALLBACK_MODELS", () => {
-  it("should fall back to other free models, never the primary", () => {
+  it("should fall back to Groq free models, never the primary", () => {
     expect(FALLBACK_MODELS).toEqual([
+      LLM_MODELS.GPT_OSS_120B,
       LLM_MODELS.GPT_OSS_20B,
       LLM_MODELS.QWEN3_8_27B,
     ]);
@@ -97,6 +113,7 @@ describe("getAllAvailableModels", () => {
   it("should return array of all models", () => {
     const models = getAllAvailableModels();
     expect(Array.isArray(models)).toBe(true);
+    expect(models).toContain(LLM_MODELS.BEAM_CONTRIBUTOR);
     expect(models).toContain(LLM_MODELS.GPT_OSS_120B);
     expect(models).toContain(LLM_MODELS.GPT_OSS_20B);
   });
@@ -106,6 +123,11 @@ describe("getModelsByCategory", () => {
   it("should return models organized by category", () => {
     const categories = getModelsByCategory();
 
+    expect(categories.production.text).toContain(LLM_MODELS.BEAM_CONTRIBUTOR);
+    expect(categories.production.text).toContain(
+      LLM_MODELS.NEMOTRON_3_5_SUPER_VL,
+    );
+    expect(categories.production.text).toContain(LLM_MODELS.ERGO_1_0);
     expect(categories.production.text).toContain(LLM_MODELS.GPT_OSS_120B);
     expect(categories.production.audio).toContain(LLM_MODELS.WHISPER_LARGE_V3);
     expect(categories.preview.text).toContain(LLM_MODELS.QWEN3_8_27B);

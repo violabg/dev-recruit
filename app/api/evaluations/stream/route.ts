@@ -1,14 +1,12 @@
 import { requireUser } from "@/lib/auth-server";
 import { resumeEvaluationRequestSchema } from "@/lib/schemas";
-import { getLanguageModel } from "@/lib/services/ai/generate";
-import { getOptimalModel } from "@/lib/services/ai/models";
+import { streamTextWithFallback } from "@/lib/services/ai/generate";
 import { aiLogger } from "@/lib/services/logger";
 import {
   prepareResumeEvaluation,
   ResumeEvaluationError,
   saveResumeEvaluation,
 } from "@/lib/services/resume-evaluation";
-import { streamText } from "ai";
 
 /**
  * Streams a resume-based evaluation to the browser and stores it once the
@@ -34,8 +32,8 @@ export async function POST(request: Request) {
       body.data.positionId,
     );
 
-    const result = streamText({
-      model: await getLanguageModel(getOptimalModel("resume_evaluation")),
+    const result = await streamTextWithFallback({
+      task: "resume_evaluation",
       prompt: prepared.prompt,
       system: prepared.systemPrompt,
       temperature: 0,

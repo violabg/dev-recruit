@@ -42,7 +42,7 @@ export interface AIGenerationConfig {
   fallbackModels: string[];
 }
 
-// Default configuration (Groq free-plan models, see LLM_MODELS)
+// Default configuration (Vercel AI Gateway primary, Groq free-plan fallback)
 export const DEFAULT_CONFIG: AIGenerationConfig = {
   maxRetries: 3,
   retryDelay: 1000, // 1 second base delay

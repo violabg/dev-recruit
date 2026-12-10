@@ -140,6 +140,7 @@ vi.mock("@/lib/auth-server", () => ({
 
 // Test environment variables
 vi.stubEnv("DATABASE_URL", "postgresql://test:test@localhost:5432/test");
+vi.stubEnv("AI_GATEWAY_API_KEY", "test-gateway-key");
 vi.stubEnv("GROQ_API_KEY", "test-api-key");
 vi.stubEnv("BETTER_AUTH_SECRET", "test-secret");
 vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");

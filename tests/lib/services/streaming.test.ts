@@ -2,94 +2,87 @@
  * Tests for AI Service Streaming
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock the groq SDK
 vi.mock("@ai-sdk/groq", () => ({
-  groq: vi.fn().mockReturnValue("mock-model"),
+  groq: vi.fn((modelId: string) => `groq:${modelId}`),
 }));
 
-// Create a mock result object for streamText
-const mockStreamResult = {
-  textStream: (async function* () {
-    yield "Generated ";
-    yield "description ";
-    yield "text";
-  })(),
-  text: Promise.resolve("Generated description text"),
-};
+function makeStreamResult(chunks: string[]) {
+  return {
+    textStream: (async function* () {
+      for (const chunk of chunks) {
+        yield chunk;
+      }
+    })(),
+    text: Promise.resolve(chunks.join("")),
+  };
+}
 
-// Mock the ai SDK streamText
 vi.mock("ai", () => ({
-  streamText: vi.fn(() => mockStreamResult),
+  gateway: vi.fn((modelId: string) => `gateway:${modelId}`),
+  streamText: vi.fn(() =>
+    makeStreamResult(["Generated ", "description ", "text"]),
+  ),
+  APICallError: { isInstance: () => false },
+  NoObjectGeneratedError: class NoObjectGeneratedError extends Error {},
   Output: {
     object: vi.fn((config) => config),
   },
   wrapLanguageModel: vi.fn((config) => config.model),
 }));
 
-// Mock model selection
-vi.mock("@/lib/services/ai/models", () => ({
-  getOptimalModel: vi.fn().mockReturnValue("llama3-8b-8192"),
-  FALLBACK_MODELS: [],
-}));
 vi.mock("@/lib/utils", () => ({
   isDevelopment: false,
 }));
 
-// Mock prompts
 vi.mock("@/lib/services/ai/prompts", () => ({
   buildPositionDescriptionPrompt: vi.fn().mockReturnValue("mock prompt"),
 }));
 
-// Mock types
-vi.mock("@/lib/services/ai/types", () => ({
-  AIErrorCode: {
-    GENERATION_FAILED: "GENERATION_FAILED",
-  },
-  AIGenerationError: class AIGenerationError extends Error {
-    code: string;
-    details?: Record<string, unknown>;
-    constructor(
-      message: string,
-      code: string,
-      details?: Record<string, unknown>
-    ) {
-      super(message);
-      this.name = "AIGenerationError";
-      this.code = code;
-      this.details = details;
-    }
-  },
+vi.mock("@/lib/services/logger", () => ({
+  aiLogger: { warn: vi.fn(), error: vi.fn() },
 }));
 
+import { resetGatewayCooldown } from "@/lib/services/ai/generate";
+import { LLM_MODELS } from "@/lib/services/ai/models";
 import { buildPositionDescriptionPrompt } from "@/lib/services/ai/prompts";
 import { streamPositionDescription } from "@/lib/services/ai/streaming";
-import { AIGenerationError } from "@/lib/services/ai/types";
-import { getOptimalModel } from "@/lib/services/ai/models";
-import { groq } from "@ai-sdk/groq";
-import { streamText } from "ai";
+import { AIErrorCode, AIGenerationError } from "@/lib/services/ai/types";
+import { gateway, streamText } from "ai";
 
 describe("streamPositionDescription", () => {
-  it("should call streamText with correct parameters", async () => {
+  beforeEach(() => {
+    resetGatewayCooldown();
+    vi.stubEnv("AI_GATEWAY_API_KEY", "test-gateway-key");
+    vi.mocked(streamText).mockReset();
+    vi.mocked(streamText).mockImplementation(
+      () => makeStreamResult(["Generated ", "description ", "text"]) as any,
+    );
+    vi.mocked(gateway).mockClear();
+  });
+
+  it("should call streamText with Vercel AI Gateway Beam 1.0 Contributor by default", async () => {
     const params = {
       title: "Frontend Developer",
       experienceLevel: "senior" as const,
       skills: ["React", "TypeScript"],
     };
 
-    await streamPositionDescription(params);
+    const result = await streamPositionDescription(params);
 
-    expect(getOptimalModel).toHaveBeenCalledWith("simple_task", undefined);
-    expect(groq).toHaveBeenCalled();
+    expect(gateway).toHaveBeenCalledWith(LLM_MODELS.BEAM_CONTRIBUTOR);
     expect(buildPositionDescriptionPrompt).toHaveBeenCalledWith(params);
     expect(streamText).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: expect.anything(),
+        model: `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
         prompt: "mock prompt",
         temperature: 0.7,
-      })
+      }),
     );
+
+    const text = await result.toTextStreamResponse().text();
+    expect(text).toBe("Generated description text");
   });
 
   it("should use specific model when provided", async () => {
@@ -97,30 +90,62 @@ describe("streamPositionDescription", () => {
       title: "Backend Developer",
       experienceLevel: "mid" as const,
       skills: ["Node.js"],
-      specificModel: "custom-model",
+      specificModel: LLM_MODELS.GPT_OSS_120B,
     };
 
     await streamPositionDescription(params);
 
-    expect(getOptimalModel).toHaveBeenCalledWith("simple_task", "custom-model");
+    expect(streamText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: `groq:${LLM_MODELS.GPT_OSS_120B}`,
+      }),
+    );
   });
 
-  it("should return stream result", async () => {
-    const params = {
+  it("should fall back to Groq when Vercel AI Gateway credits run out", async () => {
+    vi.mocked(streamText).mockImplementation((opts: any) => {
+      if (opts.model === `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`) {
+        return {
+          textStream: (async function* () {
+            opts.onError?.({
+              error: Object.assign(new Error("Free credits exhausted"), {
+                statusCode: 402,
+              }),
+            });
+          })(),
+        } as any;
+      }
+      return makeStreamResult(["Groq ", "fallback"]) as any;
+    });
+
+    const result = await streamPositionDescription({
       title: "Developer",
       experienceLevel: "junior" as const,
       skills: ["JavaScript"],
-    };
+    });
 
-    const result = await streamPositionDescription(params);
+    const text = await result.toTextStreamResponse().text();
+    expect(text).toBe("Groq fallback");
+    expect(vi.mocked(streamText).mock.calls.map((c) => c[0].model)).toEqual([
+      `gateway:${LLM_MODELS.BEAM_CONTRIBUTOR}`,
+      `groq:${LLM_MODELS.GPT_OSS_120B}`,
+    ]);
+  });
+
+  it("should return stream result with textStream and toTextStreamResponse", async () => {
+    const result = await streamPositionDescription({
+      title: "Developer",
+      experienceLevel: "junior" as const,
+      skills: ["JavaScript"],
+    });
 
     expect(result).toBeDefined();
     expect(result.textStream).toBeDefined();
+    expect(typeof result.toTextStreamResponse).toBe("function");
   });
 
-  it("should throw AIGenerationError on failure", async () => {
-    // Reset mock to throw error
-    vi.mocked(streamText).mockImplementationOnce(() => {
+  it("should throw AIGenerationError when every model fails", async () => {
+    vi.mocked(streamText).mockImplementation(() => {
       throw new Error("Stream error");
     });
 
@@ -131,13 +156,13 @@ describe("streamPositionDescription", () => {
     };
 
     await expect(streamPositionDescription(params)).rejects.toThrow(
-      AIGenerationError
+      AIGenerationError,
     );
   });
 
   it("should include original error in AIGenerationError details", async () => {
     const originalError = new Error("Network failure");
-    vi.mocked(streamText).mockImplementationOnce(() => {
+    vi.mocked(streamText).mockImplementation(() => {
       throw originalError;
     });
 
@@ -152,15 +177,17 @@ describe("streamPositionDescription", () => {
       expect.fail("Should have thrown");
     } catch (error) {
       expect(error).toBeInstanceOf(AIGenerationError);
-      expect((error as AIGenerationError).code).toBe("GENERATION_FAILED");
+      expect((error as AIGenerationError).code).toBe(
+        AIErrorCode.GENERATION_FAILED,
+      );
       expect((error as AIGenerationError).details?.originalError).toBe(
-        "Network failure"
+        "Network failure",
       );
     }
   });
 
   it("should handle non-Error thrown values", async () => {
-    vi.mocked(streamText).mockImplementationOnce(() => {
+    vi.mocked(streamText).mockImplementation(() => {
       throw "string error";
     });
 
@@ -176,7 +203,7 @@ describe("streamPositionDescription", () => {
     } catch (error) {
       expect(error).toBeInstanceOf(AIGenerationError);
       expect((error as AIGenerationError).details?.originalError).toBe(
-        "string error"
+        "string error",
       );
     }
   });

@@ -4,9 +4,7 @@
  * Streaming utilities for AI-generated content like position descriptions.
  */
 
-import { streamText } from "ai";
-import { getLanguageModel } from "./generate";
-import { getOptimalModel } from "./models";
+import { streamTextWithFallback } from "./generate";
 import { buildPositionDescriptionPrompt } from "./prompts";
 import {
   AIErrorCode,
@@ -15,25 +13,21 @@ import {
 } from "./types";
 
 /**
- * Stream a position description from the AI model
+ * Stream a position description from the AI model (Vercel AI Gateway primary,
+ * automatic fallback to Groq).
  */
 export async function streamPositionDescription(
   params: GeneratePositionDescriptionParams
 ) {
   try {
-    const model = await getLanguageModel(
-      getOptimalModel("simple_task", params.specificModel),
-    );
-
     const prompt = buildPositionDescriptionPrompt(params);
 
-    const result = streamText({
-      model,
+    return await streamTextWithFallback({
+      task: "simple_task",
       prompt,
+      specificModel: params.specificModel,
       temperature: 0.7,
     });
-
-    return result;
   } catch (error) {
     throw new AIGenerationError(
       "Failed to stream position description",

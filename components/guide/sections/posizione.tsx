@@ -140,9 +140,14 @@ export function PosizioneSection() {
                 già un esercizio&quot;). <strong>Rimuovi dalla fase</strong>{" "}
                 toglie l&apos;esercizio dalla fase senza eliminarlo: la fase
                 resta senza e può riceverne un altro, mentre l&apos;esercizio
-                resta nella libreria con le sue prove già svolte. Oltre alle
-                domande standard (scelta multipla, aperta, snippet di codice,
-                scenario comportamentale), un esercizio può includere al massimo
+                resta nella libreria con le sue prove già svolte. Le domande
+                standard (scelta multipla, aperta, snippet di codice, scenario
+                comportamentale) si aggiungono a mano con i pulsanti del tipo
+                oppure con <strong>Genera domanda con AI</strong>, che chiede
+                il tipo e apre le opzioni di generazione; la domanda generata
+                compare in cima all&apos;elenco e si conferma con{" "}
+                <strong>Salva</strong>. Oltre a queste, un esercizio può
+                includere al massimo
                 una domanda manuale di tipo <strong>Codebase</strong> con URL
                 Git o archivio ZIP (fino a 25 MB), istruzioni, tag tecnologici
                 per il riuso dalle <strong>Domande Preferite</strong> e un

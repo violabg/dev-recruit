@@ -18,15 +18,22 @@
 import { groq } from "@ai-sdk/groq";
 import {
   APICallError,
+  gateway,
   generateText,
   NoObjectGeneratedError,
   Output,
+  streamText,
   wrapLanguageModel,
 } from "ai";
 import type { z } from "zod";
 import { isDevelopment } from "../../utils";
 import { aiLogger } from "../logger";
-import { getOptimalModel, type LLMTaskType } from "./models";
+import {
+  FALLBACK_MODELS,
+  getModelProvider,
+  getOptimalModel,
+  type LLMTaskType,
+} from "./models";
 import { withRetry, withTimeout } from "./retry";
 import { strictOutputSchema } from "./strict-schema";
 import {
@@ -36,12 +43,170 @@ import {
   DEFAULT_CONFIG,
 } from "./types";
 
+const GATEWAY_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
+let gatewayCooldownUntil = 0;
+
+function isGatewayConfigured(): boolean {
+  return Boolean(
+    process.env.AI_GATEWAY_API_KEY?.trim() ||
+      process.env.VERCEL_OIDC_TOKEN?.trim(),
+  );
+}
+
 /**
- * Resolve a model id to a provider model, wrapped with the AI SDK dev tools
- * in development.
+ * Whether Vercel AI Gateway can be attempted right now (configured and not
+ * in post-credit-exhaustion cooldown).
+ */
+export function isGatewayAvailable(): boolean {
+  if (!isGatewayConfigured()) return false;
+  return Date.now() >= gatewayCooldownUntil;
+}
+
+/**
+ * Temporarily skip Vercel AI Gateway after a billing/credit or auth failure
+ * so subsequent requests fall straight through to Groq without paying an
+ * extra failing round-trip.
+ */
+export function markGatewayUnavailable(error?: unknown): void {
+  gatewayCooldownUntil = Date.now() + GATEWAY_COOLDOWN_MS;
+  aiLogger.warn(
+    "Vercel AI Gateway unavailable (credits/auth), routing to Groq fallback",
+    {
+      cooldownMinutes: GATEWAY_COOLDOWN_MS / 60_000,
+      error: error instanceof Error ? error.message : String(error ?? ""),
+    },
+  );
+}
+
+/** Reset the in-memory Gateway cooldown (intended for tests). */
+export function resetGatewayCooldown(): void {
+  gatewayCooldownUntil = 0;
+}
+
+const CREDIT_OR_AUTH_MESSAGE_PATTERNS = [
+  "insufficient credit",
+  "insufficient fund",
+  "free credit",
+  "credits exhausted",
+  "credit balance",
+  "out of credits",
+  "payment required",
+  "spend limit",
+  "add a credit card",
+  "quota exceeded",
+  "billing",
+  "free tier users do not have access",
+];
+
+function extractErrorStatusCode(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  if (
+    "statusCode" in error &&
+    typeof (error as { statusCode?: unknown }).statusCode === "number"
+  ) {
+    return (error as { statusCode: number }).statusCode;
+  }
+  return undefined;
+}
+
+/**
+ * Detects Vercel AI Gateway billing/credit exhaustion and authentication
+ * errors so we fail over immediately to Groq instead of retrying.
+ */
+export function isGatewayCreditOrAuthError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current; depth++) {
+    const statusCode = extractErrorStatusCode(current);
+    if (statusCode === 401 || statusCode === 402 || statusCode === 403) {
+      return true;
+    }
+
+    if (typeof current === "object" && current !== null) {
+      const name =
+        "name" in current && typeof current.name === "string"
+          ? current.name
+          : "";
+      const type =
+        "type" in current && typeof current.type === "string"
+          ? current.type
+          : "";
+      if (
+        name === "GatewayAuthenticationError" ||
+        name === "GatewayForbiddenError" ||
+        type === "authentication_error" ||
+        type === "forbidden"
+      ) {
+        return true;
+      }
+
+      const message =
+        "message" in current && typeof current.message === "string"
+          ? current.message.toLowerCase()
+          : "";
+      if (
+        CREDIT_OR_AUTH_MESSAGE_PATTERNS.some((pattern) =>
+          message.includes(pattern),
+        )
+      ) {
+        return true;
+      }
+
+      current = "cause" in current ? current.cause : undefined;
+    } else {
+      break;
+    }
+  }
+  return false;
+}
+
+function isNonRetryableModelError(error: unknown): boolean {
+  if (isGatewayCreditOrAuthError(error)) return true;
+  const statusCode = extractErrorStatusCode(error);
+  if (statusCode === 404) return true;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    (error as { name?: unknown }).name === "GatewayModelNotFoundError"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Build the deduplicated model list to try for a request.
+ * When Vercel AI Gateway is unconfigured or in cooldown, Gateway models are
+ * skipped automatically so requests go straight to the Groq fallback chain.
+ */
+export function resolveModelChain(
+  primary: string,
+  fallbackModels: readonly string[] = FALLBACK_MODELS,
+): string[] {
+  const deduped = [
+    primary,
+    ...fallbackModels.filter((modelId) => modelId !== primary),
+  ];
+
+  if (isGatewayAvailable()) {
+    return deduped;
+  }
+
+  const nonGateway = deduped.filter(
+    (modelId) => getModelProvider(modelId) !== "gateway",
+  );
+  return nonGateway.length > 0 ? nonGateway : deduped;
+}
+
+/**
+ * Resolve a model id to its backing provider model (Vercel AI Gateway or
+ * Groq), wrapped with the AI SDK dev tools in development.
  */
 export async function getLanguageModel(modelId: string) {
-  const model = groq(modelId);
+  const model =
+    getModelProvider(modelId) === "gateway"
+      ? gateway(modelId)
+      : groq(modelId);
   if (!isDevelopment) return model;
 
   const { devToolsMiddleware } = await import("@ai-sdk/devtools");
@@ -83,6 +248,7 @@ async function requestOnce<TSchema extends z.ZodType>(
   mode: OutputMode,
   maxOutputTokens: number,
 ): Promise<z.infer<TSchema>> {
+  const isGroq = getModelProvider(modelId) === "groq";
   const { output } = await generateText({
     model: await getLanguageModel(modelId),
     prompt: params.prompt,
@@ -96,12 +262,14 @@ async function requestOnce<TSchema extends z.ZodType>(
     temperature: params.temperature ?? 0.7,
     maxOutputTokens,
     ...(params.seed !== undefined && { seed: params.seed }),
-    providerOptions: {
-      groq:
-        mode === "strict"
-          ? { structuredOutputs: true, strictJsonSchema: true }
-          : { structuredOutputs: false },
-    },
+    ...(isGroq && {
+      providerOptions: {
+        groq:
+          mode === "strict"
+            ? { structuredOutputs: true, strictJsonSchema: true }
+            : { structuredOutputs: false },
+      },
+    }),
   });
 
   if (!output) {
@@ -120,16 +288,27 @@ async function requestOnce<TSchema extends z.ZodType>(
  * can drop a brace on long arrays), not the schema. Only this error is worth
  * a second strict attempt: a schema the provider refuses would fail again.
  */
-function isInvalidGeneratedJson(error: APICallError): boolean {
-  if (!error.responseBody) return false;
-  try {
-    const body = JSON.parse(error.responseBody) as {
-      error?: { code?: string };
-    };
-    return body.error?.code === "json_validate_failed";
-  } catch {
-    return error.message.includes("Failed to generate JSON");
+function isInvalidGeneratedJson(error: unknown): boolean {
+  if (APICallError.isInstance(error) && error.responseBody) {
+    try {
+      const body = JSON.parse(error.responseBody) as {
+        error?: { code?: string };
+      };
+      return body.error?.code === "json_validate_failed";
+    } catch {
+      return error.message.includes("Failed to generate JSON");
+    }
   }
+  return (
+    error instanceof Error && error.message.includes("Failed to generate JSON")
+  );
+}
+
+function isBadRequestError(error: unknown): boolean {
+  return (
+    (APICallError.isInstance(error) && error.statusCode === 400) ||
+    extractErrorStatusCode(error) === 400
+  );
 }
 
 async function generateOnce<TSchema extends z.ZodType>(
@@ -137,11 +316,11 @@ async function generateOnce<TSchema extends z.ZodType>(
   params: GenerateStructuredParams<TSchema>,
   maxOutputTokens: number,
 ): Promise<z.infer<TSchema>> {
-  const fallbackToJson = (failure: APICallError) => {
+  const fallbackToJson = (failure: unknown) => {
     aiLogger.warn("Strict structured output refused, retrying in JSON mode", {
       task: params.task,
       modelId,
-      error: failure.message,
+      error: failure instanceof Error ? failure.message : String(failure),
     });
     return requestOnce(modelId, params, "json", maxOutputTokens);
   };
@@ -150,7 +329,7 @@ async function generateOnce<TSchema extends z.ZodType>(
     try {
       return await requestOnce(modelId, params, "strict", maxOutputTokens);
     } catch (error) {
-      if (!APICallError.isInstance(error) || error.statusCode !== 400) {
+      if (!isBadRequestError(error)) {
         throw error;
       }
 
@@ -166,10 +345,7 @@ async function generateOnce<TSchema extends z.ZodType>(
             maxOutputTokens,
           );
         } catch (retryError) {
-          if (
-            APICallError.isInstance(retryError) &&
-            retryError.statusCode === 400
-          ) {
+          if (isBadRequestError(retryError)) {
             return await fallbackToJson(retryError);
           }
           throw retryError;
@@ -200,10 +376,7 @@ export async function generateStructured<TSchema extends z.ZodType>(
   const config = { ...DEFAULT_CONFIG, ...params.config };
   const maxOutputTokens = params.maxOutputTokens ?? config.maxOutputTokens;
   const primary = getOptimalModel(params.task, params.specificModel);
-  const modelIds = [
-    primary,
-    ...config.fallbackModels.filter((modelId) => modelId !== primary),
-  ];
+  const modelIds = resolveModelChain(primary, config.fallbackModels);
 
   let lastError: unknown;
 
@@ -211,7 +384,9 @@ export async function generateStructured<TSchema extends z.ZodType>(
     const attempt = () => generateOnce(modelId, params, maxOutputTokens);
     try {
       return await withTimeout(
-        index === 0 ? withRetry(attempt, config) : attempt(),
+        index === 0
+          ? withRetry(attempt, config, (err) => !isNonRetryableModelError(err))
+          : attempt(),
         config.timeout,
       );
     } catch (error) {
@@ -223,6 +398,13 @@ export async function generateStructured<TSchema extends z.ZodType>(
         error.code === AIErrorCode.CONTENT_FILTERED
       ) {
         throw error;
+      }
+
+      if (
+        getModelProvider(modelId) === "gateway" &&
+        isGatewayCreditOrAuthError(error)
+      ) {
+        markGatewayUnavailable(error);
       }
 
       aiLogger.warn("AI generation failed, trying next model", {
@@ -246,6 +428,139 @@ export async function generateStructured<TSchema extends z.ZodType>(
         lastError instanceof Error ? lastError.message : String(lastError),
     },
   );
+}
+
+export type StreamTextWithFallbackParams = {
+  task: LLMTaskType;
+  prompt: string;
+  system?: string;
+  specificModel?: string;
+  temperature?: number;
+  maxOutputTokens?: number;
+  seed?: number;
+  abortSignal?: AbortSignal;
+  fallbackModels?: readonly string[];
+};
+
+export type StreamTextFallbackResult = {
+  textStream: AsyncIterable<string>;
+  toTextStreamResponse: (init?: ResponseInit) => Response;
+};
+
+/**
+ * Stream plain text with automatic provider/model fallback.
+ *
+ * Waits for the first chunk before returning so provider failures (such as
+ * exhausted Vercel AI Gateway credits or rate limits) switch to the Groq
+ * fallback chain before any bytes are sent to the client.
+ */
+export async function streamTextWithFallback(
+  params: StreamTextWithFallbackParams,
+): Promise<StreamTextFallbackResult> {
+  const primary = getOptimalModel(params.task, params.specificModel);
+  const modelIds = resolveModelChain(
+    primary,
+    params.fallbackModels ?? FALLBACK_MODELS,
+  );
+
+  let lastError: unknown;
+
+  for (const [index, modelId] of modelIds.entries()) {
+    let streamError: unknown = null;
+    try {
+      const model = await getLanguageModel(modelId);
+      const result = streamText({
+        model,
+        prompt: params.prompt,
+        ...(params.system !== undefined && { system: params.system }),
+        ...(params.temperature !== undefined && {
+          temperature: params.temperature,
+        }),
+        ...(params.maxOutputTokens !== undefined && {
+          maxOutputTokens: params.maxOutputTokens,
+        }),
+        ...(params.seed !== undefined && { seed: params.seed }),
+        ...(params.abortSignal !== undefined && {
+          abortSignal: params.abortSignal,
+        }),
+        maxRetries: index === 0 ? 1 : 0,
+        onError: ({ error }) => {
+          streamError = error;
+        },
+      });
+
+      const iterator = result.textStream[Symbol.asyncIterator]();
+      const first = await iterator.next();
+
+      if (streamError) {
+        throw streamError;
+      }
+
+      const textStream: AsyncIterable<string> = {
+        async *[Symbol.asyncIterator]() {
+          if (!first.done) {
+            yield first.value;
+            while (true) {
+              const next = await iterator.next();
+              if (next.done) break;
+              yield next.value;
+            }
+          }
+          if (streamError) {
+            throw streamError;
+          }
+        },
+      };
+
+      const toTextStreamResponse = (init?: ResponseInit) => {
+        const encoder = new TextEncoder();
+        const body = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            try {
+              for await (const chunk of textStream) {
+                controller.enqueue(encoder.encode(chunk));
+              }
+              controller.close();
+            } catch (err) {
+              controller.error(err);
+            }
+          },
+          async cancel() {
+            await iterator.return?.();
+          },
+        });
+        const headers = new Headers(init?.headers);
+        if (!headers.has("Content-Type")) {
+          headers.set("Content-Type", "text/plain; charset=utf-8");
+        }
+        return new Response(body, { ...init, headers });
+      };
+
+      return { textStream, toTextStreamResponse };
+    } catch (error) {
+      lastError = error;
+
+      if (params.abortSignal?.aborted) {
+        throw error;
+      }
+
+      if (
+        getModelProvider(modelId) === "gateway" &&
+        isGatewayCreditOrAuthError(error)
+      ) {
+        markGatewayUnavailable(error);
+      }
+
+      aiLogger.warn("AI stream failed before output, trying next model", {
+        task: params.task,
+        modelId,
+        hasFallback: index < modelIds.length - 1,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  throw lastError ?? new Error("All AI stream attempts failed");
 }
 
 /**
