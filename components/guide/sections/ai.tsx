@@ -47,6 +47,11 @@ export function AiSection() {
             "Corregge il testo prima di salvarlo",
           ],
           [
+            "Assistente UI (⌘J, in dashboard)",
+            "Precompilazione di form, filtri, navigazione e dettatura vocale dei comandi",
+            "Mantiene o ripristina l'anteprima, annulla passo passo e conferma le azioni critiche",
+          ],
+          [
             "Assistente (Claude, fuori dall'app)",
             "Bozza di posizione, anteprima dell'esercizio, preparazione della fase, domande personalizzate, modulo di sessione",
             "Conferma nel riquadro dell'assistente o dalla dashboard",

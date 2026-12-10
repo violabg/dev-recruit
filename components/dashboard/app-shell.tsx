@@ -1,6 +1,7 @@
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
 import { ContextualGuideLink } from "@/components/dashboard/contextual-guide-link";
 import { SessionRefreshProvider } from "@/components/dashboard/session-refresh-provider";
+import { UiCopilotSheet } from "@/components/dashboard/ui-copilot-sheet";
 import { UserSelector } from "@/components/dashboard/user-selector";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -55,6 +56,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <HeaderUserSelector />
               </Suspense>
             )}
+            <Suspense fallback={<Skeleton className="size-8" />}>
+              <UiCopilotSheet />
+            </Suspense>
             <Suspense fallback={<Skeleton className="size-8" />}>
               <ContextualGuideLink />
             </Suspense>

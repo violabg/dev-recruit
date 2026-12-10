@@ -37,6 +37,7 @@ export function NavUser() {
             render={
               <SidebarMenuButton
                 size="lg"
+                aria-label={user?.name ?? user?.email ?? "Menu utente"}
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               />
             }

@@ -164,3 +164,11 @@ html {
     transform: scaleX(0);
   }
 }
+
+/* Visual highlight when the UI SDK agent updates or stages a control */
+[data-agent-highlighted] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+  transition: outline-color 200ms ease-out;
+}

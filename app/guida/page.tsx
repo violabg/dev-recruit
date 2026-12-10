@@ -1,5 +1,6 @@
 import { AiSection } from "@/components/guide/sections/ai";
 import { ArrivoSection } from "@/components/guide/sections/arrivo";
+import { AssistenteSection } from "@/components/guide/sections/assistente";
 import { CandidaturaSection } from "@/components/guide/sections/candidatura";
 import { ColloquioSection } from "@/components/guide/sections/colloquio";
 import { ConcettoSection } from "@/components/guide/sections/concetto";
@@ -35,6 +36,7 @@ const SECTIONS: Record<GuideSectionId, () => ReactElement> = {
   decisione: DecisioneSection,
   "giorno-per-giorno": GiornoPerGiornoSection,
   ai: AiSection,
+  assistente: AssistenteSection,
   glossario: GlossarioSection,
   faq: FaqSection,
 };

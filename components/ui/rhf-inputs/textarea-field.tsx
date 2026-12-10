@@ -1,10 +1,11 @@
+import type { ComponentProps } from "react";
 import { FieldValues } from "react-hook-form";
 import { Textarea } from "../textarea";
 import { BaseController, BaseControllerProps } from "./base-controller";
 
 type FieldTextareaProps<T extends FieldValues> = Omit<
-  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
-  "name" | "id"
+  ComponentProps<typeof Textarea>,
+  "name" | "id" | "value" | "defaultValue"
 > & {
   maxLength?: number;
 } & Omit<BaseControllerProps<T>, "children">;
@@ -34,7 +35,7 @@ export function TextareaField<T extends FieldValues>({
             id={field.name}
             aria-required={required}
             {...field}
-            value={field.value ?? ""}
+            value={field.value == null ? "" : String(field.value)}
             {...textareaProps}
             aria-invalid={!!fieldState.error}
             aria-describedby={

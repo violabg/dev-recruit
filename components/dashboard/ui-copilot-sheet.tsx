@@ -1,0 +1,800 @@
+"use client";
+
+import { DictationButton } from "@/components/sessions/dictation-button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useAgentStagedChanges } from "@/hooks/use-agent-staged-changes";
+import {
+  getUiSdkAgent,
+  getUiSdkHistory,
+  highlightAgentRefs,
+} from "@/lib/ui-sdk-agent";
+import { useChat } from "@ai-sdk/react";
+import { elementOf } from "@ui-sdk/core/observe";
+import type { StagedChange } from "@ui-sdk/react/history";
+import { useShortcut } from "@ui-sdk/react/shortcuts";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+} from "ai";
+import {
+  Check,
+  Loader2,
+  Redo2,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react";
+import type { Route } from "next";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { toast } from "sonner";
+
+function getQuickPrompts(pathname: string): string[] {
+  if (pathname.includes("/sessions/") && pathname.endsWith("/feedback")) {
+    return [
+      "Compila il riscontro in anteprima: buon livello React, da approfondire SQL, valutazione positiva",
+      "Imposta la valutazione su positiva e aggiungi note di sintesi",
+    ];
+  }
+  if (pathname.includes("/sessions/")) {
+    return [
+      "Apri il modulo di riscontro per questa sessione",
+      "Copia il riepilogo della sessione negli appunti",
+    ];
+  }
+  if (pathname.includes("/positions/new") || pathname.includes("/positions/")) {
+    return [
+      "Compila in anteprima: Senior Frontend React/Next.js, assunzione interna, con una breve Job Description",
+      "Suggerisci titolo e descrizione per un profilo Backend Node/PostgreSQL",
+    ];
+  }
+  if (pathname.includes("/exercises")) {
+    return [
+      "Filtra gli esercizi per tipologia codebase",
+      "Apri la creazione di un nuovo esercizio",
+    ];
+  }
+  if (pathname.includes("/presets")) {
+    return [
+      "Compila in anteprima un preset per colloquio tecnico Senior",
+    ];
+  }
+  return [
+    "Vai a creare una nuova posizione",
+    "Filtra gli elementi visibili su questa pagina",
+  ];
+}
+
+function toolLabel(name: string): string {
+  switch (name) {
+    case "snapshot":
+      return "Lettura pagina";
+    case "query":
+      return "Ricerca opzioni";
+    case "act":
+      return "Azione UI";
+    case "stageSuggestions":
+      return "Anteprima suggerimenti";
+    case "navigate":
+      return "Navigazione";
+    default:
+      return name;
+  }
+}
+
+function compactSnapshot(
+  items: ReturnType<NonNullable<ReturnType<typeof getUiSdkAgent>>["snapshot"]>,
+) {
+  return items
+    .filter((item) => item.component !== "tooltip" && !item.offPage)
+    .map((item) => {
+      const clean = { ...item };
+      delete clean.source;
+      return clean;
+    });
+}
+
+async function waitForRouteChange(
+  pathBefore: string,
+  isStopped: () => boolean,
+): Promise<string | undefined> {
+  if (typeof window === "undefined") return undefined;
+  const maxAttempts = 20; // ~3s total (20 * 150ms)
+  for (let i = 0; i < maxAttempts && !isStopped(); i++) {
+    await new Promise((resolve) => window.setTimeout(resolve, 150));
+    if (window.location.pathname !== pathBefore) {
+      const destination = window.location.pathname;
+      // Allow the destination route's UI SDK controls to finish mounting.
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+      return destination;
+    }
+  }
+  return undefined;
+}
+
+const assistantTransport = new DefaultChatTransport({
+  api: "/api/assistant",
+  body: () => ({
+    pathname: typeof window !== "undefined" ? window.location.pathname : "",
+  }),
+});
+
+/**
+ * Non-modal AI Copilot panel powered by UI SDK's agent bridge (`snapshot`,
+ * `query`, `act`), `stageChanges` preview/revert, and `createHistory` undo.
+ *
+ * Marked with `data-agent-hidden` so the agent operates exclusively on the
+ * underlying dashboard page and never inspects or drives its own chat UI.
+ */
+export function UiCopilotSheet() {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [undoCheckpoints, setUndoCheckpoints] = useState<number[]>([]);
+  const [redoCheckpoints, setRedoCheckpoints] = useState<number[]>([]);
+  const [isUndoing, setIsUndoing] = useState(false);
+  const turnStartPosRef = useRef<number | null>(null);
+  const isSeekingRef = useRef(false);
+  const recentUserEditsRef = useRef<string[]>([]);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const stoppedRef = useRef(false);
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+
+  const { sessions, staged, stage, accept, revertLast, revertAll } =
+    useAgentStagedChanges();
+  const stageRef = useRef(stage);
+
+  useEffect(() => {
+    stageRef.current = stage;
+  }, [stage]);
+
+  const prevPathnameRef = useRef(pathname);
+
+  // Clear stale per-page staged previews and undo checkpoints when navigating
+  // to a different route where previous form controls are no longer mounted.
+  useEffect(() => {
+    if (prevPathnameRef.current === pathname) return;
+    prevPathnameRef.current = pathname;
+    accept();
+    setUndoCheckpoints([]);
+    setRedoCheckpoints([]);
+    getUiSdkHistory()?.clear();
+  }, [pathname, accept]);
+
+  useShortcut("mod+j", () => setOpen((prev) => !prev), {
+    description: "Apri o chiudi l'assistente AI",
+  });
+
+  // Record one undo checkpoint per assistant request whenever the agent
+  // mutates controls, so Annulla / Ripeti step one request at a time.
+  useEffect(() => {
+    const history = getUiSdkHistory();
+    if (!history) return;
+
+    const onHistoryChange = () => {
+      if (isSeekingRef.current) return;
+      const pos = history.position();
+      const entries = history.entries();
+      const latest = entries[pos - 1];
+      if (!latest || latest.source !== "agent" || latest.reverted) return;
+
+      const startPos = turnStartPosRef.current;
+      if (startPos !== null && pos > startPos) {
+        setUndoCheckpoints((prev) =>
+          prev[prev.length - 1] === startPos ? prev : [...prev, startPos],
+        );
+        setRedoCheckpoints([]);
+      }
+    };
+
+    const unsubscribe = history.subscribe(onHistoryChange);
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  // Observe manual edits between chat turns so the assistant knows what the
+  // recruiter just changed by hand.
+  useEffect(() => {
+    const agent = getUiSdkAgent();
+    if (!agent) return;
+
+    return agent.subscribe((change) => {
+      if (change.source === "agent") return;
+      const label = change.label || change.ref;
+      const entry = `${label} (${change.key} = ${JSON.stringify(change.value)})`;
+      recentUserEditsRef.current = [
+        ...recentUserEditsRef.current.slice(-4),
+        entry,
+      ];
+    });
+  }, []);
+
+  const {
+    messages,
+    sendMessage,
+    regenerate,
+    addToolOutput,
+    stop,
+    status,
+    error,
+    clearError,
+    setMessages,
+  } = useChat({
+      transport: assistantTransport,
+      sendAutomaticallyWhen: ({ messages: currentMessages }) => {
+        if (stoppedRef.current) return false;
+        if (
+          !lastAssistantMessageIsCompleteWithToolCalls({
+            messages: currentMessages,
+          })
+        ) {
+          return false;
+        }
+        const last = currentMessages[currentMessages.length - 1];
+        const toolCount =
+          last?.parts.filter(
+            (part) =>
+              typeof part.type === "string" &&
+              (part.type.startsWith("tool-") || part.type === "dynamic-tool"),
+          ).length ?? 0;
+        return toolCount < 6;
+      },
+      async onToolCall({ toolCall }) {
+        if (stoppedRef.current) return;
+
+        const emitOutput = (output: unknown) => {
+          if (stoppedRef.current) return;
+          void addToolOutput({
+            tool: toolCall.toolName,
+            toolCallId: toolCall.toolCallId,
+            output,
+          });
+        };
+
+        const agent = getUiSdkAgent();
+        if (!agent) {
+          emitOutput({ error: "Bridge UI SDK non disponibile" });
+          return;
+        }
+
+        const name = toolCall.toolName;
+        try {
+          if (name === "snapshot") {
+            emitOutput(compactSnapshot(agent.snapshot()));
+            return;
+          }
+
+          if (name === "query") {
+            const output = await agent.query(
+              (toolCall.input ?? {}) as Parameters<typeof agent.query>[0],
+            );
+            emitOutput(output);
+            return;
+          }
+
+          if (name === "stageSuggestions") {
+            const payload = toolCall.input as {
+              summary?: string;
+              changes?: StagedChange[];
+            };
+            const applied = await stageRef.current(
+              payload.summary ?? "Modifiche proposte dall'assistente",
+              payload.changes ?? [],
+            );
+            emitOutput({
+              ok: applied.length > 0,
+              appliedCount: applied.length,
+              applied,
+            });
+            return;
+          }
+
+          if (name === "navigate") {
+            const { path } = (toolCall.input ?? {}) as { path?: string };
+            if (!path || !path.startsWith("/dashboard")) {
+              emitOutput({ error: "Percorso non consentito" });
+              return;
+            }
+            router.push(path as Route);
+            await new Promise((resolve) => window.setTimeout(resolve, 450));
+            emitOutput({ ok: true, navigatedTo: path });
+            return;
+          }
+
+          if (name === "act") {
+            const pathBefore =
+              typeof window !== "undefined" ? window.location.pathname : "";
+            const actInput = toolCall.input as Parameters<typeof agent.act>[0];
+            const currentControls = agent.snapshot();
+            const pressedSubmit = Boolean(
+              actInput.steps?.some((step) => {
+                if (step.action !== "press") return false;
+                const matched = currentControls.find(
+                  (c) => c.ref === step.ref || c.label === step.ref,
+                );
+                const resolvedRef = matched?.ref ?? step.ref;
+                try {
+                  const el = elementOf(resolvedRef);
+                  return (
+                    el instanceof HTMLButtonElement &&
+                    (el.type === "submit" || el.closest("form") !== null)
+                  );
+                } catch {
+                  return false;
+                }
+              }),
+            );
+
+            const controller = new AbortController();
+            abortControllerRef.current = controller;
+            const output = await agent.act(actInput, {
+              signal: controller.signal,
+            });
+            if (abortControllerRef.current === controller) {
+              abortControllerRef.current = null;
+            }
+            const changedRefs = output.steps
+              .filter((step) => (step.changes?.length ?? 0) > 0)
+              .map((step) => step.ref);
+            if (changedRefs.length > 0) {
+              highlightAgentRefs(changedRefs);
+            }
+
+            // If a form submit button was pressed, give Next.js Server Action
+            // redirects a brief window to settle so follow-up steps (e.g.
+            // "salva e pubblica") see the destination page.
+            const navigatedTo = pressedSubmit
+              ? await waitForRouteChange(pathBefore, () => stoppedRef.current)
+              : undefined;
+
+            emitOutput(navigatedTo ? { ...output, navigatedTo } : output);
+            return;
+          }
+
+          emitOutput({ error: `Strumento non supportato: ${name}` });
+        } catch (err) {
+          emitOutput({
+            error:
+              err instanceof Error ? err.message : "Errore durante l'azione UI",
+          });
+        }
+      },
+    });
+
+  const isBusy = status === "submitted" || status === "streaming";
+  const quickPrompts = useMemo(() => getQuickPrompts(pathname), [pathname]);
+
+  useEffect(() => {
+    if (open) {
+      scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, open]);
+
+  const handleSend = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || isBusy) return;
+
+    stoppedRef.current = false;
+    turnStartPosRef.current = getUiSdkHistory()?.position() ?? 0;
+    clearError();
+    const userEdits = recentUserEditsRef.current;
+    recentUserEditsRef.current = [];
+    const payload =
+      userEdits.length > 0
+        ? `${trimmed}\n\n[Modifiche manuali recenti dell'utente: ${userEdits.join("; ")}]`
+        : trimmed;
+
+    setInput("");
+    void sendMessage({ text: payload });
+  };
+
+  const handleStop = () => {
+    stoppedRef.current = true;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    void stop();
+  };
+
+  const handleUndoStep = async () => {
+    const history = getUiSdkHistory();
+    if (!history || undoCheckpoints.length === 0) return;
+    const targetPos = undoCheckpoints[undoCheckpoints.length - 1];
+    const currentPos = history.position();
+    setIsUndoing(true);
+    isSeekingRef.current = true;
+    try {
+      await history.seek(targetPos);
+      setUndoCheckpoints((prev) => prev.slice(0, -1));
+      setRedoCheckpoints((prev) => [...prev, currentPos]);
+      toast.success("Ultima richiesta dell'assistente annullata");
+    } finally {
+      isSeekingRef.current = false;
+      setIsUndoing(false);
+    }
+  };
+
+  const handleRedoStep = async () => {
+    const history = getUiSdkHistory();
+    if (!history || redoCheckpoints.length === 0) return;
+    const targetPos = redoCheckpoints[redoCheckpoints.length - 1];
+    const currentPos = history.position();
+    setIsUndoing(true);
+    isSeekingRef.current = true;
+    try {
+      await history.seek(targetPos);
+      setRedoCheckpoints((prev) => prev.slice(0, -1));
+      setUndoCheckpoints((prev) => [...prev, currentPos]);
+      toast.success("Richiesta ripristinata");
+    } finally {
+      isSeekingRef.current = false;
+      setIsUndoing(false);
+    }
+  };
+
+  const handleRevertLastStaged = async () => {
+    isSeekingRef.current = true;
+    try {
+      await revertLast();
+      setUndoCheckpoints((prev) => prev.slice(0, -1));
+      toast.success("Ultima anteprima AI ripristinata");
+    } finally {
+      isSeekingRef.current = false;
+    }
+  };
+
+  const handleRevertAllStaged = async () => {
+    isSeekingRef.current = true;
+    try {
+      await revertAll();
+      setUndoCheckpoints([]);
+      setRedoCheckpoints([]);
+      toast.success("Tutte le anteprime AI ripristinate");
+    } finally {
+      isSeekingRef.current = false;
+    }
+  };
+
+  return (
+    <div data-agent-hidden="">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant={open ? "secondary" : "ghost"}
+              size="sm"
+              className="gap-1.5 text-muted-foreground hover:text-foreground"
+              aria-label="Assistente AI"
+              aria-expanded={open}
+              onClick={() => setOpen((prev) => !prev)}
+            />
+          }
+        >
+          <Sparkles className="size-4 text-primary" />
+          <span className="hidden sm:inline">Assistente</span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          Assistente AI pagina (⌘J)
+        </TooltipContent>
+      </Tooltip>
+
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <aside
+            data-agent-hidden=""
+            aria-label="Assistente AI"
+            className="fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col border-l bg-popover text-popover-foreground shadow-xl"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-popover px-4 py-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="size-4 shrink-0 text-primary" />
+              <div className="min-w-0">
+                <h2 className="font-heading text-sm font-semibold leading-none truncate">
+                  Assistente UI
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground truncate">
+                  Legge e compila i controlli su questa pagina
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {undoCheckpoints.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={isUndoing}
+                  onClick={handleUndoStep}
+                  title="Annulla l'ultima richiesta dell'assistente"
+                >
+                  <Undo2 className="size-3" />
+                  Annulla ({undoCheckpoints.length})
+                </Button>
+              )}
+              {redoCheckpoints.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  disabled={isUndoing}
+                  aria-label="Ripeti modifica annullata"
+                  title="Ripeti modifica annullata"
+                  onClick={handleRedoStep}
+                >
+                  <Redo2 className="size-3" />
+                </Button>
+              )}
+              {messages.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Svuota conversazione"
+                  onClick={() => {
+                    accept();
+                    clearError();
+                    setMessages([]);
+                    setUndoCheckpoints([]);
+                    setRedoCheckpoints([]);
+                    getUiSdkHistory()?.clear();
+                  }}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Chiudi assistente"
+                onClick={() => setOpen(false)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          </div>
+
+          {staged && (
+            <div className="flex shrink-0 flex-col gap-2 border-b bg-primary/5 px-4 py-3 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">
+                    Anteprima AI · {sessions.length}{" "}
+                    {sessions.length === 1 ? "richiesta" : "richieste"} (
+                    {staged.applied.length}{" "}
+                    {staged.applied.length === 1 ? "campo" : "campi"} nell&apos;ultima)
+                  </p>
+                  <p className="mt-0.5 text-muted-foreground">
+                    {staged.summary}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="default"
+                  onClick={accept}
+                >
+                  <Check className="size-3" />
+                  Mantieni
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={handleRevertLastStaged}
+                >
+                  <RotateCcw className="size-3" />
+                  {sessions.length > 1 ? "Ripristina ultima" : "Ripristina"}
+                </Button>
+                {sessions.length > 1 && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onClick={handleRevertAllStaged}
+                  >
+                    Ripristina tutte
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-3">
+            {messages.length === 0 ? (
+              <div className="flex flex-col gap-3 py-4">
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Chiedimi di leggere, filtrare o compilare in anteprima i campi
+                  visibili su questa pagina. Le azioni distruttive richiedono
+                  sempre la tua conferma.
+                </p>
+                <div className="flex flex-col gap-1.5">
+                  {quickPrompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => handleSend(prompt)}
+                      className="rounded-lg border bg-card px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((message) => {
+                const isUser = message.role === "user";
+                return (
+                  <div
+                    key={message.id}
+                    className={
+                      isUser
+                        ? "ml-8 self-end rounded-xl bg-primary px-3 py-2 text-xs text-primary-foreground whitespace-pre-wrap"
+                        : "mr-4 self-start flex flex-col gap-1.5 max-w-full"
+                    }
+                  >
+                    {message.parts.map((part, idx) => {
+                      if (part.type === "text") {
+                        const display = isUser
+                          ? part.text.split("\n\n[Modifiche manuali recenti")[0]
+                          : part.text;
+                        if (!display.trim()) return null;
+                        return isUser ? (
+                          <span key={idx}>{display}</span>
+                        ) : (
+                          <div
+                            key={idx}
+                            className="rounded-xl border bg-card px-3 py-2 text-xs text-foreground whitespace-pre-wrap leading-relaxed"
+                          >
+                            {display}
+                          </div>
+                        );
+                      }
+
+                      if (
+                        part.type.startsWith("tool-") ||
+                        part.type === "dynamic-tool"
+                      ) {
+                        const toolName =
+                          part.type === "dynamic-tool"
+                            ? (part as { toolName: string }).toolName
+                            : part.type.replace(/^tool-/, "");
+                        const state = (part as { state?: string }).state;
+                        const done =
+                          state === "output-available" ||
+                          state === "output-error";
+                        return (
+                          <Badge
+                            key={idx}
+                            variant="secondary"
+                            className="w-fit gap-1 text-[11px] font-normal"
+                          >
+                            {done ? (
+                              <Check className="size-3" />
+                            ) : (
+                              <Loader2 className="size-3 animate-spin" />
+                            )}
+                            {toolLabel(toolName)}
+                          </Badge>
+                        );
+                      }
+
+                      return null;
+                    })}
+                  </div>
+                );
+              })
+            )}
+
+            {isBusy && (
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2 className="size-3 animate-spin" />
+                <span>Elaborazione in corso...</span>
+              </div>
+            )}
+
+            {error && (
+              <div className="flex items-start justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span>
+                  {error.message || "Errore durante la richiesta all'assistente."}
+                </span>
+                {messages.length > 0 && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="shrink-0"
+                    onClick={() => {
+                      stoppedRef.current = false;
+                      clearError();
+                      void regenerate();
+                    }}
+                  >
+                    <RotateCcw className="size-3" />
+                    Riprova
+                  </Button>
+                )}
+              </div>
+            )}
+            <div ref={scrollEndRef} />
+          </div>
+
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleSend(input);
+            }}
+            className="shrink-0 border-t bg-popover p-3 flex flex-col gap-2"
+          >
+            <Textarea
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  handleSend(input);
+                }
+              }}
+              placeholder="Es. Proponi titolo e competenze per un Senior React..."
+              aria-label="Messaggio per l'assistente AI"
+              className="min-h-14 max-h-32 resize-none text-xs"
+              disabled={isBusy}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <DictationButton
+                  disabled={isBusy}
+                  onText={(transcript) => {
+                    const clean = transcript.trim();
+                    if (!clean) return;
+                    setInput((prev) =>
+                      prev.trim() ? `${prev.trim()} ${clean}` : clean,
+                    );
+                  }}
+                />
+                <span className="hidden sm:inline text-[11px] text-muted-foreground truncate">
+                  Invio spedisce · ⌘J chiude
+                </span>
+              </div>
+              {isBusy ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={handleStop}
+                >
+                  <Square className="size-3" />
+                  Stop
+                </Button>
+              ) : (
+                <Button type="submit" size="sm" disabled={!input.trim()}>
+                  <Send className="size-3.5" />
+                  Invia
+                </Button>
+              )}
+            </div>
+          </form>
+        </aside>,
+          document.body,
+        )}
+    </div>
+  );
+}

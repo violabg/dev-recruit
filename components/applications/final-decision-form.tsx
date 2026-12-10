@@ -153,7 +153,11 @@ export function FinalDecisionForm({
       )}
 
       <div>
-        <Button type="submit" disabled={isPending}>
+        <Button
+          type="submit"
+          disabled={isPending}
+          data-agent-confirm="Registrare definitivamente la decisione finale su questa candidatura?"
+        >
           Registra la decisione
         </Button>
       </div>

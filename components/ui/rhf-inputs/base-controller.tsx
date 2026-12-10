@@ -68,6 +68,7 @@ export function BaseController<T extends FieldValues>({
 
         const labelContent = label && (
           <FieldLabel
+            id={`${field.name}-label`}
             htmlFor={field.name}
             className={isInline ? undefined : "font-bold"}
           >

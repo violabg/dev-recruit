@@ -33,8 +33,13 @@ export const GUIDE_SECTIONS = [
   { id: "decisione", number: "7", title: "Percorso E · La decisione" },
   { id: "giorno-per-giorno", number: "8", title: "Il giorno per giorno" },
   { id: "ai", number: "9", title: "Dove interviene l'AI" },
-  { id: "glossario", number: "10", title: "Glossario rapido" },
-  { id: "faq", number: "11", title: "Domande frequenti" },
+  {
+    id: "assistente",
+    number: "10",
+    title: "L'assistente UI in dashboard",
+  },
+  { id: "glossario", number: "11", title: "Glossario rapido" },
+  { id: "faq", number: "12", title: "Domande frequenti" },
 ] as const satisfies readonly GuideSectionMeta[];
 
 export type GuideSectionId = (typeof GUIDE_SECTIONS)[number]["id"];

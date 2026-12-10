@@ -91,6 +91,7 @@ export function DeleteWithConfirm({
       variant={variant}
       size={iconOnly ? "icon" : size}
       disabled={disabled || isPending}
+      aria-label={iconOnly ? label : undefined}
     >
       <Trash2 className={iconOnly ? "size-4" : "mr-1 size-4"} />
       {!iconOnly && label}

@@ -1,28 +1,93 @@
 "use client";
 
-import { createAgent, registerTools, type AgentAction } from "@ui-sdk/react/agent";
+import {
+  createAgent,
+  registerTools,
+  type AgentAction,
+} from "@ui-sdk/react/agent";
+import { createHistory } from "@ui-sdk/react/history";
+import { elementOf } from "@ui-sdk/core/observe";
 
-type UiSdkAgent = ReturnType<typeof createAgent>;
+export type UiSdkAgentInstance = ReturnType<typeof createAgent>;
+export type UiSdkHistoryInstance = ReturnType<typeof createHistory>;
 
-let agentInstance: UiSdkAgent | null = null;
+export type AgentApprovalHandler = (
+  step: AgentAction,
+  context: { signal: AbortSignal },
+) => boolean | Promise<boolean>;
 
-function allowAgentStep(step: AgentAction): boolean {
-  if (step.confirm) {
-    return typeof window !== "undefined" && window.confirm(step.confirm);
+declare global {
+  interface Window {
+    __uiSdkAgent?: UiSdkAgentInstance;
+    __uiSdkHistory?: UiSdkHistoryInstance;
   }
-  return true;
+}
+
+let agentInstance: UiSdkAgentInstance | null = null;
+let historyInstance: UiSdkHistoryInstance | null = null;
+let approvalHandler: AgentApprovalHandler | null = null;
+
+/**
+ * Registers an in-app approval UI (e.g. an AlertDialog) for steps marked with
+ * `data-agent-confirm`. Returns a cleanup function that unregisters it.
+ */
+export function setAgentApprovalHandler(
+  handler: AgentApprovalHandler | null,
+): () => void {
+  approvalHandler = handler;
+  return () => {
+    if (approvalHandler === handler) {
+      approvalHandler = null;
+    }
+  };
+}
+
+function allowAgentStep(
+  step: AgentAction,
+  context: { signal: AbortSignal },
+): boolean | Promise<boolean> {
+  if (!step.confirm) {
+    return true;
+  }
+  if (approvalHandler) {
+    return approvalHandler(step, context);
+  }
+  return typeof window !== "undefined" && typeof window.confirm === "function"
+    ? window.confirm(step.confirm)
+    : false;
 }
 
 /**
  * Returns the singleton UI SDK agent bridge on the client.
- * Exposes `snapshot()`, `query()`, and `act()` for mounted UI SDK components.
+ * Exposes `snapshot()`, `query()`, `act()`, and `subscribe()` for mounted UI SDK components.
  */
-export function getUiSdkAgent(): UiSdkAgent | null {
+export function getUiSdkAgent(): UiSdkAgentInstance | null {
   if (typeof window === "undefined") return null;
   if (!agentInstance) {
     agentInstance = createAgent({ allow: allowAgentStep });
+    if (process.env.NODE_ENV === "development") {
+      window.__uiSdkAgent = agentInstance;
+    }
   }
   return agentInstance;
+}
+
+/**
+ * Returns the singleton UI SDK history recorder attached to the agent bridge.
+ * Supports `undoSource("agent")` to revert only agent-made changes while
+ * preserving manual user edits.
+ */
+export function getUiSdkHistory(): UiSdkHistoryInstance | null {
+  if (typeof window === "undefined") return null;
+  const agent = getUiSdkAgent();
+  if (!agent) return null;
+  if (!historyInstance) {
+    historyInstance = createHistory(agent);
+    if (process.env.NODE_ENV === "development") {
+      window.__uiSdkHistory = historyInstance;
+    }
+  }
+  return historyInstance;
 }
 
 /**
@@ -33,4 +98,41 @@ export function registerUiSdkWebMcpTools(): () => void {
   const agent = getUiSdkAgent();
   if (!agent) return () => {};
   return registerTools(agent, { allow: allowAgentStep });
+}
+
+/**
+ * Highlights mounted controls by their UI SDK ref (using `elementOf`) so the
+ * recruiter can immediately see which fields the agent modified or staged.
+ */
+export function highlightAgentRefs(
+  refs: readonly string[],
+  durationMs = 2400,
+): () => void {
+  if (typeof window === "undefined" || refs.length === 0) return () => {};
+
+  const elements: HTMLElement[] = [];
+  for (const ref of refs) {
+    try {
+      const el = elementOf(ref);
+      if (el) {
+        el.setAttribute("data-agent-highlighted", "");
+        elements.push(el);
+      }
+    } catch {
+      // Ignore refs that are no longer mounted.
+    }
+  }
+
+  const cleanup = () => {
+    for (const el of elements) {
+      el.removeAttribute("data-agent-highlighted");
+    }
+  };
+
+  if (durationMs <= 0) return cleanup;
+  const timer = window.setTimeout(cleanup, durationMs);
+  return () => {
+    window.clearTimeout(timer);
+    cleanup();
+  };
 }

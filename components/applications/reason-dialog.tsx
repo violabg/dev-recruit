@@ -91,7 +91,12 @@ export function ReasonDialog({
             >
               Annulla
             </Button>
-            <Button type="submit" variant="destructive" disabled={isPending}>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={isPending}
+              data-agent-confirm={`${title} — ${confirmLabel}?`}
+            >
               {confirmLabel}
             </Button>
           </DialogFooter>

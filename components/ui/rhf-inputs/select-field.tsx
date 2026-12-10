@@ -133,6 +133,7 @@ export function SelectField<T extends FieldValues>({
             {...selectProps}
           >
             <SelectTrigger
+              aria-labelledby={label ? `${field.name}-label` : undefined}
               aria-required={required}
               aria-invalid={!!fieldState.error}
               data-invalid={!!fieldState.error}
