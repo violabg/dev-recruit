@@ -17,24 +17,27 @@ export function AssistenteSection() {
         <strong>Assistente</strong> (scorciatoia <strong>⌘J</strong> /{" "}
         <strong>Ctrl+J</strong>). Apre un pannello laterale che non blocca la
         pagina: puoi continuare a scorrere, cliccare e modificare a mano mentre
-        l&apos;assistente legge i controlli visibili e opera direttamente
-        sull&apos;interfaccia al posto tuo.
+        l&apos;assistente legge i controlli visibili, consulta in sola lettura i
+        dati della selezione (attività in sospeso, posizioni, candidature e
+        sessioni) e opera direttamente sull&apos;interfaccia al posto tuo.
       </GuideText>
 
       <GuideSubsection
         id="assistente-come-si-usa"
-        title="Scrivere o dettare a voce"
+        title="Prompt rapidi, testo o dettatura a voce"
       >
         <GuideText>
-          Nel riquadro in basso puoi scrivere una richiesta oppure premere{" "}
+          Quando la conversazione è vuota il pannello propone{" "}
+          <strong>suggerimenti rapidi contestuali</strong> calibrati sulla
+          pagina aperta: basta un clic per avviare la richiesta. In alternativa
+          puoi scrivere nel riquadro in basso oppure premere{" "}
           <strong>Dettatura</strong> per parlare al microfono: la voce viene
-          trascritta in testo nel campo di input, così puoi controllarla o
-          rifinirla prima di inviarla con <strong>Invio</strong> o{" "}
-          <strong>Invia</strong>. Durante l&apos;esecuzione i{" "}
-          <strong>badge</strong> mostrano ogni operazione (lettura pagina,
-          ricerca opzioni, anteprima suggerimenti, azione UI o navigazione) e il
-          pulsante <strong>Stop</strong> interrompe la richiesta in qualsiasi
-          momento.
+          trascritta in testo, così puoi controllarla prima di spedirla con{" "}
+          <strong>Invio</strong> o <strong>Invia</strong>. Durante
+          l&apos;esecuzione i <strong>badge</strong> mostrano ogni passaggio
+          (lettura pagina, consultazione dati, anteprima suggerimenti, azione UI
+          o navigazione) e <strong>Stop</strong> interrompe la richiesta in
+          qualsiasi momento.
         </GuideText>
       </GuideSubsection>
 
@@ -46,9 +49,14 @@ export function AssistenteSection() {
           head={["Pagina", "Esempio di richiesta", "Cosa fa sull'interfaccia"]}
           rows={[
             [
+              <strong key="ovunque">Da qualsiasi pagina (dati e navigazione)</strong>,
+              '"Cosa devo fare oggi?" oppure "Apri la posizione Backend" o "Quali colloqui ho in programma?"',
+              "Interroga in sola lettura le tue code, posizioni, candidature e sessioni (rispettando la regola di indipendenza) e naviga direttamente alla scheda richiesta",
+            ],
+            [
               <strong key="pos-new">Nuova posizione / Modifica posizione</strong>,
-              '"Compila per Senior Frontend React/Next.js, contratto indeterminato, e genera la descrizione con AI"',
-              "Compila in anteprima titolo, select di modello/contratto/livello, competenze e avvia la generazione della descrizione",
+              '"Compila in anteprima: Senior Frontend React/Next.js, assunzione interna, con una breve Job Description"',
+              "Compila in anteprima titolo, tipo di ingaggio, modello di percorso, descrizione (o avvia 'Genera con AI') e, se richiesto, salva e pubblica la posizione",
             ],
             [
               <strong key="percorso">Percorso della posizione</strong>,
@@ -56,26 +64,24 @@ export function AssistenteSection() {
               "Compila il nome e il tipo di fase nei controlli in fondo al tab Percorso",
             ],
             [
+              <strong key="esercizi">Esercizi e domande</strong>,
+              '"Apri Genera con AI per creare un esercizio TypeScript" oppure "Apri Genera domanda con AI per uno snippet di codice"',
+              "Filtra gli esercizi, modifica i campi e usa i dialog integrati di generazione AI per creare esercizi o domande con codice",
+            ],
+            [
               <strong key="feedback">Riscontro sessione</strong>,
               '"Compila il riscontro: solido su React, da verificare SQL, valutazione positiva"',
-              "Popola i campi di valutazione e le note del riscontro (anche partendo da dettatura vocale)",
+              "Popola i campi di valutazione e le note del riscontro (anche partendo da dettatura vocale) o riassume prima la preparazione della sessione",
             ],
             [
               <strong key="decisione">Decisione finale</strong>,
-              '"Precompila l\'esito Assunto con RAL 55000 e contratto indeterminato"',
-              "Imposta i campi del modulo; la conferma definitiva richiede comunque la tua approvazione esplicita",
+              '"Riassumi i riscontri della candidatura" oppure "Precompila la motivazione in anteprima"',
+              "Riepiloga la candidatura e imposta i campi del modulo; la conferma definitiva richiede comunque la tua approvazione esplicita",
             ],
             [
-              <strong key="liste">
-                Elenchi e dialog (Posizioni, Candidati, Esercizi, Preset)
-              </strong>,
-              '"Filtra solo gli esercizi codebase" oppure "Crea un nuovo preset per Senior Backend"',
-              "Imposta i filtri, apre i dropdown/tab o naviga direttamente al form richiesto e lo precompila",
-            ],
-            [
-              <strong key="dettaglio">Pagine di dettaglio (es. Sessione)</strong>,
-              '"Apri il modulo di riscontro per questa sessione" oppure "Copia il riepilogo"',
-              "Naviga verso la vista operativa o attiva i pulsanti presenti sulla pagina",
+              <strong key="dettaglio">Pagine di dettaglio e liste</strong>,
+              '"Apri il modulo di riscontro per questa sessione" oppure "Filtra gli elementi visibili"',
+              "Imposta filtri, apre dropdown/tab, copia riepiloghi o naviga verso la vista operativa",
             ],
           ]}
         />
@@ -119,7 +125,7 @@ export function AssistenteSection() {
             [
               <strong key="ui">Assistente UI (⌘J)</strong>,
               "Dentro la dashboard",
-              "Compila form, guida filtri, naviga tra pagine della dashboard e trascrive la tua voce in comandi sull'interfaccia",
+              "Consulta in sola lettura attività, posizioni, candidature e sessioni, compila form in anteprima, guida filtri, naviga per nome e trascrive la tua voce",
             ],
             [
               <strong key="webmcp">WebMCP (browser)</strong>,

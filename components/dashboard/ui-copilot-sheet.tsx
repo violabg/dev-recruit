@@ -41,39 +41,131 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
+const SERVER_DB_TOOLS = new Set([
+  "action_center",
+  "list_positions",
+  "get_position",
+  "get_application",
+  "list_sessions",
+  "get_session",
+]);
+
 function getQuickPrompts(pathname: string): string[] {
   if (pathname.includes("/sessions/") && pathname.endsWith("/feedback")) {
     return [
       "Compila il riscontro in anteprima: buon livello React, da approfondire SQL, valutazione positiva",
+      "Riassumi la preparazione della sessione prima di scrivere il riscontro",
       "Imposta la valutazione su positiva e aggiungi note di sintesi",
     ];
   }
   if (pathname.includes("/sessions/")) {
     return [
+      "Riassumi checklist, domande e dettagli di questa sessione",
       "Apri il modulo di riscontro per questa sessione",
       "Copia il riepilogo della sessione negli appunti",
     ];
   }
-  if (pathname.includes("/positions/new") || pathname.includes("/positions/")) {
+  if (pathname.includes("/applications/") && pathname.endsWith("/decision")) {
+    return [
+      "Riassumi i riscontri della candidatura prima della decisione",
+      "Proponi una motivazione per la decisione finale in anteprima",
+    ];
+  }
+  if (
+    pathname.includes("/applications/") &&
+    pathname.endsWith("/sessions/new")
+  ) {
+    return [
+      "Proponi titolo e durata per questo colloquio in anteprima",
+      "Verifica i dettagli della candidatura prima di pianificare",
+    ];
+  }
+  if (pathname.includes("/applications/")) {
+    return [
+      "Riassumi il percorso e i riscontri di questa candidatura",
+      "Cosa manca per avanzare questo candidato?",
+    ];
+  }
+  if (pathname.endsWith("/positions/new")) {
     return [
       "Compila in anteprima: Senior Frontend React/Next.js, assunzione interna, con una breve Job Description",
       "Suggerisci titolo e descrizione per un profilo Backend Node/PostgreSQL",
+      "Compila una bozza completa, salva e pubblica la posizione",
+    ];
+  }
+  if (pathname.includes("/positions/") && pathname.endsWith("/edit")) {
+    return [
+      "Migliora la Job Description rendendola più chiara e sintetica",
+      "Aggiorna competenze e livello di esperienza in anteprima",
+    ];
+  }
+  if (pathname.includes("/positions/") && pathname.includes("/phases/")) {
+    return [
+      "Suggerisci checklist e domande per questa fase in anteprima",
+      "Verifica cosa manca per completare la preparazione della fase",
+    ];
+  }
+  if (pathname.includes("/positions/")) {
+    return [
+      "Riassumi lo stato di questa posizione, delle fasi e delle candidature",
+      "Apri la scheda Percorso",
+      "Pubblica la posizione",
+    ];
+  }
+  if (pathname.endsWith("/positions")) {
+    return [
+      "Mostrami le posizioni aperte e quanti candidati hanno",
+      "Filtra le posizioni visibili su questa pagina",
+      "Vai a creare una nuova posizione",
+    ];
+  }
+  if (pathname.includes("/exercises/") && pathname.endsWith("/edit")) {
+    return [
+      "Apri 'Genera domanda con AI' per aggiungere una domanda code snippet",
+      "Migliora titolo e descrizione dell'esercizio in anteprima",
+    ];
+  }
+  if (pathname.includes("/exercises/")) {
+    return [
+      "Vai a modificare questo esercizio",
+      "Riassumi le domande e la struttura di questo esercizio",
     ];
   }
   if (pathname.includes("/exercises")) {
     return [
-      "Filtra gli esercizi per tipologia codebase",
-      "Apri la creazione di un nuovo esercizio",
+      "Apri 'Genera con AI' per creare un nuovo esercizio tecnico",
+      "Filtra gli esercizi visibili su questa pagina",
+    ];
+  }
+  if (pathname.endsWith("/candidates/new") || pathname.includes("/candidates/")) {
+    return [
+      "Compila in anteprima i campi visibili di questa scheda candidato",
+      "Cosa devo fare oggi? Riassumi le attività in sospeso",
+    ];
+  }
+  if (pathname.endsWith("/candidates")) {
+    return [
+      "Cerca un candidato nell'elenco visibile",
+      "Vai a creare un nuovo candidato",
+      "Mostrami le candidature in attesa nelle mie azioni",
     ];
   }
   if (pathname.includes("/presets")) {
     return [
       "Compila in anteprima un preset per colloquio tecnico Senior",
+      "Vai a creare un nuovo preset",
+    ];
+  }
+  if (pathname.endsWith("/agenda")) {
+    return [
+      "Quali colloqui ho in programma questa settimana?",
+      "Cosa devo fare oggi? Riassumi le attività in sospeso",
     ];
   }
   return [
+    "Cosa devo fare oggi? Riassumi le attività in sospeso",
+    "Mostrami le posizioni aperte e quanti candidati hanno",
     "Vai a creare una nuova posizione",
-    "Filtra gli elementi visibili su questa pagina",
   ];
 }
 
@@ -89,6 +181,18 @@ function toolLabel(name: string): string {
       return "Anteprima suggerimenti";
     case "navigate":
       return "Navigazione";
+    case "action_center":
+      return "Attività in sospeso";
+    case "list_positions":
+      return "Ricerca posizioni";
+    case "get_position":
+      return "Dettaglio posizione";
+    case "get_application":
+      return "Dettaglio candidatura";
+    case "list_sessions":
+      return "Ricerca sessioni";
+    case "get_session":
+      return "Dettaglio sessione";
     default:
       return name;
   }
@@ -266,13 +370,18 @@ export function UiCopilotSheet() {
           });
         };
 
+        const name = toolCall.toolName;
+        // Server-executed DB tools stream their own output from /api/assistant.
+        if (SERVER_DB_TOOLS.has(name)) {
+          return;
+        }
+
         const agent = getUiSdkAgent();
         if (!agent) {
           emitOutput({ error: "Bridge UI SDK non disponibile" });
           return;
         }
 
-        const name = toolCall.toolName;
         try {
           if (name === "snapshot") {
             emitOutput(compactSnapshot(agent.snapshot()));
