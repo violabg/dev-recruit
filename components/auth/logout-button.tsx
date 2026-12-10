@@ -1,14 +1,11 @@
 "use client";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
-import { VariantProps } from "class-variance-authority";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-export function LogoutButton(
-  props: React.ComponentProps<"button"> & VariantProps<typeof buttonVariants>
-) {
+export function LogoutButton(props: React.ComponentProps<typeof Button>) {
   const router = useRouter();
 
   const logout = async () => {

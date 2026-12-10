@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 export default function PasswordInput({
   className,
   ...props
-}: React.ComponentProps<"input">) {
+}: React.ComponentProps<typeof Input>) {
   const id = useId();
   const [isVisible, setIsVisible] = useState<boolean>(false);
 
@@ -19,6 +19,7 @@ export default function PasswordInput({
     <div className="relative">
       <Input
         id={id}
+        data-agent-secret=""
         className={cn("pe-12", className)}
         placeholder="Password"
         type={isVisible ? "text" : "password"}

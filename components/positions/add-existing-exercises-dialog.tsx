@@ -311,7 +311,7 @@ function AddExistingExercisesContent({
                     id={checkboxId}
                     checked={filters.questionTypes.includes(type)}
                     onCheckedChange={(checked) =>
-                      toggleQuestionType(type, checked)
+                      toggleQuestionType(type, checked === true)
                     }
                   />
                   <Label htmlFor={checkboxId} className="font-normal">

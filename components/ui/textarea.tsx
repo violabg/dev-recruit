@@ -1,18 +1,19 @@
-import * as React from "react";
-
-import { cn } from "cn";
+import * as React from "react"
+import { cn } from "cn"
+import { textareaCustomClass } from "@/components/ui/ui-customizations"
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
       data-slot="textarea"
       className={cn(
-        "flex bg-card dark:bg-input/30 hover:bg-muted/40 disabled:opacity-50 shadow-xs px-3 py-2 border border-input aria-invalid:border-destructive aria-invalid:focus-visible:border-destructive hover:border-ring/30 focus-visible:border-ring/50 focus-within:border-ring/30 rounded-lg outline-none aria-invalid:focus-visible:ring-3 aria-invalid:focus-visible:ring-destructive/20 focus-visible:ring-4 focus-visible:ring-ring/20 w-full min-h-16 placeholder:text-muted-foreground md:text-sm text-base transition-all min-w-0 disabled:pointer-events-none field-sizing-content disabled:cursor-not-allowed",
+        "flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        textareaCustomClass,
         className
       )}
       {...props}
     />
-  );
+  )
 }
 
-export { Textarea };
+export { Textarea }

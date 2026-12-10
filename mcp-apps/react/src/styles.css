@@ -5,6 +5,7 @@
  * sandbox allows no external origin.
  */
 
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -12,6 +13,7 @@
 
 @source "./";
 @source "../../../components/ui/{button,combobox,field,input,input-group,label,multi-select,select,separator,slider,switch,textarea}.tsx";
+@source "../../../components/ui/ui-customizations.ts";
 @source "../../../components/ui/rhf-inputs";
 @source "../../../components/positions/position-fields.tsx";
 @source "../../../components/exercises/exercise-generation-fields.tsx";

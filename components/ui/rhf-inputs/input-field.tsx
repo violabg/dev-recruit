@@ -1,11 +1,11 @@
-import { InputHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import { FieldValues } from "react-hook-form";
 import { Input } from "../input";
 import { BaseController, BaseControllerProps } from "./base-controller";
 
 type FieldInputProps<T extends FieldValues> = Omit<
-  InputHTMLAttributes<HTMLInputElement>,
-  "name" | "id"
+  ComponentProps<typeof Input>,
+  "name" | "id" | "value" | "defaultValue"
 > & {
   maxLength?: number;
 } & Omit<BaseControllerProps<T>, "children">;
@@ -39,7 +39,7 @@ export function InputField<T extends FieldValues>({
               fieldState.error ? `${field.name}-error` : undefined
             }
             {...field}
-            value={field.value ?? ""}
+            value={field.value == null ? "" : String(field.value)}
             {...inputProps}
             className={`${maxLength ? "pr-16" : ""} ${
               inputProps.className || ""

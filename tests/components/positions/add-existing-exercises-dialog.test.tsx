@@ -85,9 +85,11 @@ const renderDialog = () =>
 /** Opens the dialog and waits for the promise to resolve */
 const openDialog = async () => {
   renderDialog();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Copia un esercizio esistente" }),
-  );
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copia un esercizio esistente" }),
+    );
+  });
   expect(await screen.findByText("3 esercizi")).toBeTruthy();
 };
 

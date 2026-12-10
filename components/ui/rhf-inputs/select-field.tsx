@@ -1,3 +1,4 @@
+import { type ListData } from "@ui-sdk/react/select";
 import {
   Fragment,
   isValidElement,
@@ -23,38 +24,42 @@ type SelectOption = {
   leading?: ReactNode;
 };
 
-type SelectItems = NonNullable<ComponentProps<typeof Select>["items"]>;
+type SelectItems = ListData<string>;
 
 /**
- * Base UI renders the raw value unless the items map is provided. With
- * `options` the map is built from the list; with `children` it is read back
- * from the `SelectItem` elements, so the trigger shows their label too.
- * Children that are not plain items (a Suspense boundary, another component)
- * are skipped: their labels are not known until they render.
+ * UI SDK renders labels before the popup opens when `items` is provided on
+ * `Select`. With `options` the list is built directly; with `children` it is
+ * read back from the `SelectItem` elements so the trigger shows their label
+ * immediately on initial render.
  */
 function itemsFromChildren(children: ReactNode): SelectItems | undefined {
-  const items: { value: unknown; label: ReactNode }[] = [];
+  const items: { value: string; label: string }[] = [];
 
   const visit = (node: ReactNode) => {
     if (Array.isArray(node)) {
       node.forEach(visit);
       return;
     }
-    if (!isValidElement<{ value?: unknown; children?: ReactNode }>(node)) {
+    if (!isValidElement<{ value?: unknown; label?: string; children?: ReactNode }>(node)) {
       return;
     }
     if (node.type === Fragment) {
       visit(node.props.children);
       return;
     }
-    if (node.type === SelectItem) {
-      items.push({ value: node.props.value, label: node.props.children });
+    if (node.type === SelectItem && typeof node.props.value === "string") {
+      const label =
+        node.props.label ??
+        (typeof node.props.children === "string"
+          ? node.props.children
+          : node.props.value);
+      items.push({ value: node.props.value, label });
     }
   };
 
   visit(children);
 
-  return items.length > 0 ? (items as SelectItems) : undefined;
+  return items.length > 0 ? items : undefined;
 }
 
 type FieldSelectProps<T extends FieldValues> = {
@@ -101,8 +106,6 @@ export function SelectField<T extends FieldValues>({
       disableFieldError={disableFieldError}
     >
       {({ field, fieldState }) => {
-        // Base UI renders the raw value unless the items map is provided:
-        // without it the trigger shows the option id instead of its label
         const items = options
           ? options.map((option) => ({
               value: option.value,
@@ -110,13 +113,22 @@ export function SelectField<T extends FieldValues>({
             }))
           : itemsFromChildren(children);
 
+        const currentValue =
+          field.value === EMPTY_SELECT_VALUE ||
+          field.value === undefined ||
+          field.value === null
+            ? null
+            : String(field.value);
+
         return (
           <Select
             items={items}
-            value={field.value ?? EMPTY_SELECT_VALUE}
+            placeholder={placeholder}
+            value={currentValue}
             onValueChange={(value) => {
-              field.onChange(value);
-              onValueChange?.(value);
+              const next = value === EMPTY_SELECT_VALUE ? null : value;
+              field.onChange(next);
+              onValueChange?.(next);
             }}
             {...selectProps}
           >
@@ -126,25 +138,26 @@ export function SelectField<T extends FieldValues>({
               data-invalid={!!fieldState.error}
               {...triggerProps}
             >
-              {placeholder &&
-              (field.value === EMPTY_SELECT_VALUE ||
-                field.value === undefined ||
-                field.value === null) ? (
-                <SelectValue>{placeholder}</SelectValue>
-              ) : (
-                <SelectValue />
-              )}
+              <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>
               {placeholder && (
-                <SelectItem value={null} key="placeholder">
+                <SelectItem
+                  value={EMPTY_SELECT_VALUE}
+                  label={placeholder}
+                  key="placeholder"
+                >
                   {placeholder}
                 </SelectItem>
               )}
               {options
                 ? options.map((option) => {
                     return (
-                      <SelectItem key={option.value} value={option.value}>
+                      <SelectItem
+                        key={option.value}
+                        value={option.value}
+                        label={option.label}
+                      >
                         {option.leading ? (
                           <span className="flex items-center gap-2">
                             {option.leading}

@@ -110,6 +110,7 @@ export function DeleteWithConfirm({
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isPending}
+            data-agent-confirm={destructive ? `${title} — ${label}` : undefined}
             className={
               destructive
                 ? "bg-destructive hover:bg-destructive/90 text-primary-foreground"

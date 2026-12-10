@@ -60,7 +60,7 @@ export const QuestionsHeader = ({
           </div>
           <div className="flex items-center gap-2">
             <Select
-              items={questionTypes}
+              items={[...questionTypes]}
               value={questionTypeFilter}
               onValueChange={(value) => {
                 if (value !== null) {

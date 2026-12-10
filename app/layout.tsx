@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { ThemeProvider } from "@/components/theme-provider";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TopLayerToaster } from "@/components/top-layer-toaster";
+import { UiSdkAgent } from "@/components/ui-sdk-agent";
 import type { Metadata, Viewport } from "next";
 import {
   Geist_Mono,
@@ -8,7 +9,6 @@ import {
   Schibsted_Grotesk,
 } from "next/font/google";
 import type React from "react";
-import { Toaster } from "sonner";
 import "./globals.css";
 
 /** UI + body text: engineered, highly legible, tabular figures available */
@@ -74,11 +74,9 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {/* shadcn: a single app-wide provider shares tooltip delay state */}
-          <TooltipProvider>
-            <div className="relative min-h-dvh">{children}</div>
-          </TooltipProvider>
-          <Toaster richColors position="top-right" />
+          <UiSdkAgent />
+          <div className="relative min-h-dvh">{children}</div>
+          <TopLayerToaster richColors position="top-right" />
         </ThemeProvider>
       </body>
     </html>

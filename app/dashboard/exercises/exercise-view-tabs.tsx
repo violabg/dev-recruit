@@ -20,8 +20,10 @@ export function ExerciseViewTabs({
 }: ViewTabsProps) {
   const { setParams } = useUrlParams();
 
-  const handleViewChange = (value: string) =>
+  const handleViewChange = (value: string | null) => {
+    if (!value) return;
     setParams({ view: value }, { keepPage: true, defaults: { view: "table" } });
+  };
 
   return (
     <Tabs

@@ -1,11 +1,11 @@
-import { InputHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import { FieldValues } from "react-hook-form";
 import PasswordInput from "../password-input";
 import { BaseController, BaseControllerProps } from "./base-controller";
 
 type FieldInputProps<T extends FieldValues> = Omit<
-  InputHTMLAttributes<HTMLInputElement>,
-  "name" | "id"
+  ComponentProps<typeof PasswordInput>,
+  "name" | "id" | "value" | "defaultValue"
 > &
   Omit<BaseControllerProps<T>, "children">;
 
@@ -36,6 +36,7 @@ export function PasswordField<T extends FieldValues>({
             fieldState.error ? `${field.name}-error` : undefined
           }
           {...field}
+          value={field.value == null ? "" : String(field.value)}
           {...inputProps}
           className={`${inputProps.className || ""}`}
         />

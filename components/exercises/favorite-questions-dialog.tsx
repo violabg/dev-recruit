@@ -222,7 +222,7 @@ function FavoriteQuestionsContent({
           />
         </div>
         <Select
-          items={questionTypes}
+          items={[...questionTypes]}
           value={typeFilter}
           onValueChange={setTypeFilter}
         >

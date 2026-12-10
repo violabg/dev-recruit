@@ -269,3 +269,12 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer components {
+  /* Display font for modal/sheet/alert-dialog headings, kept outside
+     components/ui/* so upstream shadcn updates stay conflict-free. */
+  [data-slot="dialog-title"],
+  [data-slot="alert-dialog-title"] {
+    font-family: var(--font-heading);
+  }
+}

@@ -65,27 +65,17 @@ export function MultiSelect({
 
   const categories = groupedOptions ? Object.keys(groupedOptions) : [];
 
-  // Convert string[] selected to OptionType[] for Combobox
   const selectedOptions = React.useMemo(
     () => options.filter((o) => selected.includes(o.value)),
     [options, selected],
   );
 
-  // Handle value change from Combobox (converts OptionType[] back to string[])
-  const handleValueChange = React.useCallback(
-    (newValue: OptionType[]) => {
-      onChange(newValue.map((item) => item.value));
-    },
-    [onChange],
-  );
-
   return (
     <Combobox
       items={options}
-      itemToStringValue={(item) => item.label}
       multiple
-      value={selectedOptions}
-      onValueChange={handleValueChange}
+      value={selected}
+      onValueChange={onChange}
       disabled={disabled}
     >
       <ComboboxChips
@@ -95,7 +85,9 @@ export function MultiSelect({
       >
         <ComboboxValue>
           {selectedOptions.map((option) => (
-            <ComboboxChip key={option.value}>{option.label}</ComboboxChip>
+            <ComboboxChip key={option.value} value={option.value}>
+              {option.label}
+            </ComboboxChip>
           ))}
         </ComboboxValue>
         <ComboboxChipsInput placeholder={placeholder} />
@@ -112,7 +104,11 @@ export function MultiSelect({
                   <ComboboxGroup>
                     <ComboboxLabel>{category}</ComboboxLabel>
                     {groupedOptions[category].map((option) => (
-                      <ComboboxItem key={option.value} value={option}>
+                      <ComboboxItem
+                        key={option.value}
+                        value={option.value}
+                        label={option.label}
+                      >
                         {option.label}
                       </ComboboxItem>
                     ))}
@@ -120,11 +116,15 @@ export function MultiSelect({
                   {index < categories.length - 1 && <ComboboxSeparator />}
                 </React.Fragment>
               ))
-            : (item) => (
-                <ComboboxItem key={item.value} value={item}>
-                  {item.label}
+            : options.map((option) => (
+                <ComboboxItem
+                  key={option.value}
+                  value={option.value}
+                  label={option.label}
+                >
+                  {option.label}
                 </ComboboxItem>
-              )}
+              ))}
         </ComboboxList>
       </ComboboxContent>
     </Combobox>

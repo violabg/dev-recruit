@@ -150,7 +150,6 @@ export function UrlResetButton({ active }: { active: boolean }) {
       variant="ghostDestructive"
       render={<Link href={resetHref} />}
       disabled={isPending}
-      nativeButton={false}
     >
       <X className="mr-1 size-4" />
       Reset

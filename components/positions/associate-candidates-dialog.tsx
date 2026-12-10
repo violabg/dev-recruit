@@ -356,17 +356,17 @@ function AssociateCandidatesContent({
         <Combobox<string, true>
           items={visibleIds}
           multiple
-          filter={null}
+          filter={false}
           value={selected}
           onValueChange={(next) => setSelected(next.filter(isSelectable))}
-          inputValue={filters.search}
-          onInputValueChange={(value) => updateFilters({ search: value })}
-          itemToStringLabel={candidateName}
+          query={filters.search}
+          onQueryChange={(value) => updateFilters({ search: value })}
+          itemToLabel={candidateName}
         >
           <ComboboxChips ref={anchor} className="w-full">
             <ComboboxValue>
               {selected.map((id) => (
-                <ComboboxChip key={id} aria-label={candidateName(id)}>
+                <ComboboxChip key={id} value={id} aria-label={candidateName(id)}>
                   {candidateName(id)}
                 </ComboboxChip>
               ))}
