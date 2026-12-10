@@ -40,3 +40,4 @@ What Bootstrap verified for this client:
 - 5 role skill refuses inside a role: unverified (needs a VS Code session)
 - 7 runtime-only delegate refused outside its role: verified-fallback (runtime refusal tested; Copilot has no per-command limit)
 - knowledge guard (role-scoped): unverified (no role-scoped guard in this client; the runtime refuses the next workflow step after a direct knowledge edit (not exercised))
+- role text after 2026-12-10 role edits: unverified (render updated on 2026-12-10; not exercised in a VS Code session)

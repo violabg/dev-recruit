@@ -71,4 +71,4 @@ Validate every change with `pnpm lint && pnpm test:run && pnpm build` before han
 - The guide is Italian, but established technical terms stay in English (`breadcrumbs`, `badge`, `tab`, `stepper`, `sidebar`, `dropdown`, `tooltip`): do not translate them into Italian.
 - `docs/guida-poc.md` holds the material that does not belong to the app (demo script, improvement list, first-admin procedure).
 - Docs, code comments and knowledge describe the current state only: no references to past phases or to how things used to be.
-- Open work lives in `next-steps/` (`FASE6_PLAN.md`).
+- Open work lives in `next-steps/`.

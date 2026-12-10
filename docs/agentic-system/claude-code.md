@@ -39,3 +39,4 @@ What Bootstrap verified for this client:
 - 6 shared workflow skills discovered once: unverified (symlinks in .claude/skills created; discovery not exercised)
 - 7 runtime-only delegate refused outside its role: verified-fallback (runtime refuses session-list for design-verifier; the role-guard PreToolUse hook blocks `ls` and allows its runtime command (tested directly; the hook runs only once the folder is trusted))
 - knowledge guard (role-scoped): verified-fallback (2026-12-08: knowledge-guard.mjs tested directly (knowledge path exit 2, README.md exit 0); the hook firing inside the client is not exercised: the dr-code-implementor probe refused to write by its own rule)
+- role text after 2026-12-10 role edits: unverified (verify.mjs passes and files match the render on 2026-12-10; /dr-orchestrator and a dr-explorer delegate not yet run in a session)

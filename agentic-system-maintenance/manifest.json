@@ -4,8 +4,8 @@
     "skill": "bootstrap-orchestrator-system",
     "version": "9.1.0"
   },
-  "appliedOn": "2026-12-08",
-  "answersSha256": "a52529ffc008faffd877c051e121032582a8c2c7e29e7d91e760a260edae4dd8",
+  "appliedOn": "2026-12-10",
+  "answersSha256": "63e8d878df3e3a180aa89c77ed1ed5633b1a32c5052e69235e95de7a397f701b",
   "files": {
     ".agents/skills/author-repo-skill/SKILL.md": {
       "sha256": "0eeec2da4a2287cf4ef55d50d03fd08801bf8228c4b56fe74c061f10a2f4b66e",
@@ -65,7 +65,7 @@
       "customizable": true
     },
     ".claude/agents/dr-code-implementor.md": {
-      "sha256": "73b3af36fa3f8460df1b0546958f920afbd7c7dd836c6959c729ffb1ee4ac52f",
+      "sha256": "9924e8fe1204d6567fd2566dd053dd7443e83b9105f36577d19392bd964e7e3c",
       "kind": "delegate",
       "mode": "file",
       "envs": [
@@ -92,13 +92,14 @@
       "customizable": false
     },
     ".claude/agents/dr-explorer.md": {
-      "sha256": "c20a57c66f6aa30ef551c431ee968de59160b0cc43da14853bf6d84d263866d5",
+      "sha256": "80852fd5410e494ccb285d507b8ba38dd65ac4ae50bb3f97e9d2ae8638f1c606",
       "kind": "delegate",
       "mode": "file",
       "envs": [
         "claude-code"
       ],
-      "customizable": false
+      "customizable": false,
+      "keptSha256": "8ce419c7c952ba49e9872f3ba2e7b20cf7f74e13feed1ab5b20893c3813b83cc"
     },
     ".claude/agents/dr-implementation-verifier.md": {
       "sha256": "992dea4c8a6cf776fee1a64ea8ff73dfef5c6cc831f5e8779b74bd59427b75bc",
@@ -153,7 +154,7 @@
       "customizable": false
     },
     ".claude/skills/dr-orchestrator/SKILL.md": {
-      "sha256": "7dede3767e787d00f6f53db942bdf7d8f8f85dbaba7081375663dc71cf2a2753",
+      "sha256": "c5ab552c85d918daa213128a602dfde8e15fdc5a4cb292dd2c31fe8040393094",
       "kind": "role-skill",
       "mode": "file",
       "envs": [
@@ -198,7 +199,7 @@
       "customizable": false
     },
     ".github/agents/dr-code-implementor.agent.md": {
-      "sha256": "aa40ad970ece2d4a8d0184d7124973141b379218f6de8b9b0214ca79e16f1fd3",
+      "sha256": "a4d1c040cd2e2c96d2952b7ff5f961e943f2345896175fb8704ecc57cea2afe6",
       "kind": "delegate",
       "mode": "file",
       "envs": [
@@ -225,7 +226,7 @@
       "customizable": false
     },
     ".github/agents/dr-explorer.agent.md": {
-      "sha256": "c4fcde6415f07756459daacc8c1c0f4035fe98e7f3a1e1b97e4308ebac0afa4b",
+      "sha256": "e118d4b7114e859df5bea58e76acba3955accfdd5221ae5a892e9c158a45f226",
       "kind": "delegate",
       "mode": "file",
       "envs": [
@@ -279,7 +280,7 @@
       "customizable": false
     },
     ".github/skills/dr-orchestrator/SKILL.md": {
-      "sha256": "105841fb7ee51febd6cd7ed0cd3c18b459ed8d249bbab6c29117760918376b44",
+      "sha256": "e95d8b28240f8e248113c3ba6167750cd783defcbac465a344917f945f717d91",
       "kind": "role-skill",
       "mode": "file",
       "envs": [
@@ -332,7 +333,7 @@
       "syntax": "hash"
     },
     ".opencode/agents/dr-code-implementor.md": {
-      "sha256": "2c5b8c849a785b4cfae43c1692726722119519e605f6101a43cf8ad3c40bcddd",
+      "sha256": "c22c27faec7a01ff170f5d6840a7273f5da5fe57fe0414b1453db3f2351e500b",
       "kind": "delegate",
       "mode": "file",
       "envs": [
@@ -359,7 +360,7 @@
       "customizable": false
     },
     ".opencode/agents/dr-explorer.md": {
-      "sha256": "0d16a6c8ae971df895bbc2e0a28a4945186cc9251806f0674a34a259dd0de241",
+      "sha256": "1dae6cb61ee3817b226a15ae9630307dd1ab07454079fabe2ad83848998f3cf2",
       "kind": "delegate",
       "mode": "file",
       "envs": [
@@ -395,7 +396,7 @@
       "customizable": false
     },
     ".opencode/skills/dr-orchestrator/SKILL.md": {
-      "sha256": "5d194a8e343296c1f5d63bdf3eb1425d0a645d22063ce77b0e081feb5e41ce72",
+      "sha256": "a704ca4665f953037a4e847b5e5e8dbc91cd8cf178e26b03c356b9362aea4d21",
       "kind": "role-skill",
       "mode": "file",
       "envs": [
@@ -836,7 +837,8 @@
       "mode": "block",
       "envs": [],
       "customizable": true,
-      "syntax": "html"
+      "syntax": "html",
+      "keptSha256": "f68e7c3e042186f3911786c86c3221a1b63b79507061437e76e18d4dfa050c67"
     },
     "CLAUDE.md": {
       "sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
@@ -849,21 +851,21 @@
       "syntax": "html"
     },
     "docs/agentic-system/claude-code.md": {
-      "sha256": "510ab251a9b9610629c4fa2a5d6529f29aaa36702723999e5c50cc9ee22aec87",
+      "sha256": "e9756076d2657fa84435a4c906fa6f9662a9b4de61dd68b072185b3725e5a5f7",
       "kind": "guide",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "docs/agentic-system/github-copilot-vscode.md": {
-      "sha256": "c46349adc24725713542c06fd066e2676f3bfc61352dfb94c49c2a3dcd8d5e1f",
+      "sha256": "6f0821bdfd93d6b23265d81610d75ceea1d8c28ea0c0c84954566f510baf7880",
       "kind": "guide",
       "mode": "file",
       "envs": [],
       "customizable": false
     },
     "docs/agentic-system/opencode.md": {
-      "sha256": "478eec6460776c33d9b01effc9377d59892f2a0141ae6e2a119f282d6f5e9cdc",
+      "sha256": "d8c25c64a5f0c21583460e3b64325a2a8077f8b561e9cdc77c930ab81e5ab672",
       "kind": "guide",
       "mode": "file",
       "envs": [],

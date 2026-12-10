@@ -107,6 +107,10 @@
         "knowledge guard (role-scoped)": {
           "status": "verified-fallback",
           "note": "2026-12-08: knowledge-guard.mjs tested directly (knowledge path exit 2, README.md exit 0); the hook firing inside the client is not exercised: the dr-code-implementor probe refused to write by its own rule"
+        },
+        "role text after 2026-12-10 role edits": {
+          "status": "unverified",
+          "note": "verify.mjs passes and files match the render on 2026-12-10; /dr-orchestrator and a dr-explorer delegate not yet run in a session"
         }
       }
     },
@@ -212,6 +216,10 @@
         "knowledge guard (role-scoped)": {
           "status": "verified-native",
           "note": "2026-12-08: `opencode debug agents --standalone` (v2.4.6): edit deny on knowledge/** for dr-code-implementor, dr-documentation-reviewer, dr-orchestrator, dr-knowledge-builder; none on the default build agent; no edit exercised; skill-route roles carry no guard"
+        },
+        "role text after 2026-12-10 role edits": {
+          "status": "verified-native",
+          "note": "`opencode debug agents --standalone` on 2026-12-10 loads dr-code-implementor with the new Bash and knowledge-vs-conventions text; delegates not exercised in a session"
         }
       }
     },
@@ -285,6 +293,10 @@
         "knowledge guard (role-scoped)": {
           "status": "unverified",
           "note": "no role-scoped guard in this client; the runtime refuses the next workflow step after a direct knowledge edit (not exercised)"
+        },
+        "role text after 2026-12-10 role edits": {
+          "status": "unverified",
+          "note": "render updated on 2026-12-10; not exercised in a VS Code session"
         }
       }
     }

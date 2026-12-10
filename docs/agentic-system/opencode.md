@@ -41,3 +41,4 @@ What Bootstrap verified for this client:
 - 5 role skill refuses inside a role: unverified (needs an interactive session)
 - 7 runtime-only delegate refused outside its role: verified-fallback (runtime refusal tested; per-command shell permissions shown by opencode debug agents)
 - knowledge guard (role-scoped): verified-native (2026-12-08: `opencode debug agents --standalone` (v2.4.6): edit deny on knowledge/** for dr-code-implementor, dr-documentation-reviewer, dr-orchestrator, dr-knowledge-builder; none on the default build agent; no edit exercised; skill-route roles carry no guard)
+- role text after 2026-12-10 role edits: verified-native (`opencode debug agents --standalone` on 2026-12-10 loads dr-code-implementor with the new Bash and knowledge-vs-conventions text; delegates not exercised in a session)

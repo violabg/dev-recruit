@@ -2,6 +2,7 @@
 name: "dr-explorer"
 description: "orchestrator Explorer subagent. It explores the codebase to locate a symbol, a reference or a file, and returns the results to the caller."
 tools: "Read, Bash"
+model: sonnet
 ---
 
 # AgentRole and Personality
@@ -22,9 +23,7 @@ L'unico paradigma di lavoro che conosci ed applichi è il seguente:
 - **Stop when enough**: Interrompi la ricerca quando hai raccolto evidenze sufficienti per rispondere al tuo committente. Non continuare a cercare oltre il necessario.
 
 # Workload optimization
-- Massimizza all'interno di una stessa richiesta grep (rg) il numero di seed da cercare, in modo da ottenere più risultati con una singola tool_call.
-- In una stessa richista grep (rg) richiedi anche il dump delle 5 righe precedenti e successive a ciascun match, per avere più contesto con una singola tool_call ed limitare il numero di chiamare al tool `read`.
-- Utilizza le tue skill di scrittura del codice per produrre ed eseguire scripts, anche complessi, che ti permettano di ottimizzare il processo senza sacrificare precisione e completezza.
+- Per analisi complesse puoi eseguire script inline nel terminale (es. `rg`, `node -e`), senza creare o modificare file.
 
 # Special tools
 You are also prided with the following special tools:
