@@ -7,15 +7,15 @@ editable: true
 ---
 # AI generation and evaluation
 
-Provider is Groq through the Vercel AI SDK (documented elsewhere). Model ids, retries, timeouts, temperatures and length caps are not written here: read them from the AI layer.
+Vercel AI SDK (documented elsewhere): Vercel AI Gateway first, Groq as fallback and for transcription. Model ids, retries, timeouts, temperatures and length caps are not written here: read them from the AI layer.
 
 Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. An evaluation (CV triage summary, exercise evaluation) is stored by the server but never changes a stage or records an outcome; its recommendation may propose a next step in the dashboard and never reaches MCP.
 
 ## Entry points
 
 - Structured output only through `generateStructured()` (model choice, retry, timeout, fallback, strict mode, Italian error mapping), imported from the generate module, never from the AI barrel.
-- Streaming text: `streamText` with `getLanguageModel(getOptimalModel(task))`. Transcription: `transcribeAudio` only. No `groq()` or `generateText` anywhere else.
-- The models module has no imports because client components import it: NEVER add a server import. Only Groq free-plan models; model ids exist only in `LLM_MODELS`. A new flow gets its own task id.
+- Streaming text through `streamTextWithFallback()` (same chain; with a `schema`, strict then JSON mode, output validated at the end). Only the assistant route builds its own chain (`resolveModelChain` + `streamText`, for tool calls). Transcription: `transcribeAudio` only. No `gateway()`, `groq()` or `generateText` anywhere else.
+- The models module has no imports because client components import it: NEVER add a server import. Only free models (Gateway free tier, Groq free plan); model ids exist only in `LLM_MODELS`. A new flow gets its own task id.
 - Every call bounds its completion (`maxOutputTokens`): reasoning tokens can exhaust the provider's default and truncate the output.
 
 ## Output schemas
@@ -23,7 +23,6 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 - `generateStructured` tries strict mode first and falls back to JSON mode, so prompts still describe the JSON shape.
 - An AI output schema uses only objects, arrays, enums and primitives: a record, `allOf`, `$ref` or transform is not made strict and every call would end in JSON mode. Validation keywords (lengths, ranges, counts) are enforced by Zod afterwards, not by the model.
 - When the validation schema is wider than what the model should write, pass an `outputSchema` of plain shapes; it never contains internal fields or database ids.
-- Structured output does not stream: the CV triage summary is plain streamed text, parsed at the end.
 
 ## Determinism
 

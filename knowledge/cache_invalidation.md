@@ -56,7 +56,7 @@ NEVER fetch lists in a client component (`useEffect`, or an action on mount). Fe
 
 ## Route handlers
 
-- They exist only for authentication and OAuth, MCP, email confirmation and the two AI text streams. Every dashboard write is a server action.
+- They exist only for authentication and OAuth, MCP, email confirmation and the three AI streams (assistant, CV triage summary, position description). Every dashboard write is a server action.
 - The email confirmation route redirects only to a same-origin URL.
 
 ## Prohibitions

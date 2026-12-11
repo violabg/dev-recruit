@@ -15,6 +15,7 @@ Vitest is the runner; its API is in the official docs. Only this project's conve
 - The Vitest config and setup file are the authority on environment, aliases and global mocks: read them before assuming a mock exists.
 - Validate with `pnpm lint && pnpm test:run && pnpm build`. No coverage threshold.
 - Only question fixtures have shared factories (`@/tests/mocks`); build every other entity inline.
+- Oracle tests (`*.oracle.test.ts(x)`) follow the `Oracle tests` block of `CLAUDE.md`: run them only through the `oracle-gaps` gap check, never Vitest alone; a database-backed oracle uses the in-memory Prisma of `tests/mocks/memory-prisma.ts`, never the global Prisma mock.
 
 ## Global setup
 
@@ -28,7 +29,7 @@ Vitest is the runner; its API is in the official docs. Only this project's conve
 - Action tests mock the service and assert parsing, delegation with the actor, the invalidation helper call and the returned result (`{ success: false, error }`). Mock `next/navigation` when the action redirects.
 - Data-layer tests provide read delegates only.
 - MCP tool tests mock services and data layer and assert the returned invalidation requests; the tool wrapper has its own tests.
-- AI: mock `generateStructured` in service and action tests. A test reaching `generateStructured` mocks `ai` keeping the real exports (`importOriginal`), because strict mode uses them. Every AI output schema is in the strict-schema test list. Pass a zero retry delay.
+- AI: mock `generateStructured` in service and action tests. A test reaching `generateStructured` mocks `ai` keeping the real exports (`importOriginal`), because strict mode uses them. Pass a zero retry delay.
 - Time: no fake timers; time-dependent rules take a `now` argument; build dates relative to `Date.now()`.
 - Network: stub `fetch`; never call a real database, network or AI provider.
 
