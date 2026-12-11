@@ -134,10 +134,26 @@ export function describeToolOutput(
   if (error) return { text: shorten(error), failed: true };
 
   switch (name) {
-    case "snapshot":
-      return Array.isArray(output)
-        ? { text: `${plural(output.length, "controllo letto", "controlli letti")} nella pagina`, failed: false }
-        : null;
+    case "snapshot": {
+      if (Array.isArray(output)) {
+        return {
+          text: `${plural(output.length, "controllo letto", "controlli letti")} nella pagina`,
+          failed: false,
+        };
+      }
+      const controls = Array.isArray(result.controls) ? result.controls : null;
+      const links = Array.isArray(result.links) ? result.links : [];
+      if (controls) {
+        const parts = [
+          plural(controls.length, "controllo letto", "controlli letti"),
+        ];
+        if (links.length > 0) {
+          parts.push(`${links.length} link`);
+        }
+        return { text: `${parts.join(" e ")} nella pagina`, failed: false };
+      }
+      return null;
+    }
     case "query":
       return Array.isArray(output)
         ? { text: plural(output.length, "risultato", "risultati"), failed: false }

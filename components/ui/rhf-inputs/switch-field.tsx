@@ -40,7 +40,7 @@ export function SwitchField<T extends FieldValues>({
         >
           <div className="flex flex-col gap-0.5">
             {label && (
-              <FieldLabel className="text-base">
+              <FieldLabel htmlFor={field.name} className="text-base">
                 {label}
                 {required && (
                   <span aria-hidden className="ps-1 text-destructive">
@@ -53,6 +53,8 @@ export function SwitchField<T extends FieldValues>({
           </div>
           <FieldContent className="flex justify-end items-end">
             <Switch
+              id={field.name}
+              aria-label={label}
               checked={field.value}
               onCheckedChange={field.onChange}
               {...switchProps}

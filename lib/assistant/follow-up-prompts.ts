@@ -1,5 +1,14 @@
 import type { AssistantUIMessage } from "@/lib/assistant/message-metadata";
 
+export type PromptSuggestionMode = "send" | "draft";
+
+export interface PromptSuggestion {
+  /** Text sent directly (mode="send") or prefilled into the input (mode="draft"). */
+  prompt: string;
+  /** "send" executes immediately on click; "draft" prefills the composer for editing. */
+  mode: PromptSuggestionMode;
+}
+
 export interface PageLinkInfo {
   label: string;
   href: string;
@@ -18,6 +27,8 @@ export interface PageControlsSnapshot {
   hasFormFields: boolean;
   /** Label of the primary enabled non-destructive submit button, if any. */
   submitLabel?: string;
+  /** Non-empty title/name currently entered in a form on the page, if any. */
+  formTitle?: string;
 }
 
 export const EMPTY_PAGE_CONTROLS: PageControlsSnapshot = {
@@ -29,7 +40,7 @@ export const EMPTY_PAGE_CONTROLS: PageControlsSnapshot = {
 
 export interface FollowUpResult {
   heading: string;
-  prompts: string[];
+  prompts: PromptSuggestion[];
 }
 
 export interface BuildFollowUpParams {
@@ -42,7 +53,16 @@ export interface BuildFollowUpParams {
 }
 
 const MAX_PROMPTS = 3;
+const MAX_FORM_TITLE_LENGTH = 80;
 const DESTRUCTIVE_LABEL_RE = /\b(elimina|rimuovi|cancella|scarta|annulla)\b/i;
+
+function sendPrompt(prompt: string): PromptSuggestion {
+  return { prompt, mode: "send" };
+}
+
+function draftPrompt(prompt: string): PromptSuggestion {
+  return { prompt, mode: "draft" };
+}
 
 function normalizeText(value: string | null | undefined): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
@@ -82,6 +102,74 @@ function labelOfElement(el: Element): string {
   return normalizeText(el.textContent);
 }
 
+function cleanFormTitle(value: string | null | undefined): string | undefined {
+  const clean = normalizeText(value);
+  if (clean.length < 2) return undefined;
+  return clean.length > MAX_FORM_TITLE_LENGTH
+    ? `${clean.slice(0, MAX_FORM_TITLE_LENGTH - 1)}…`
+    : clean;
+}
+
+function readFormTitle(
+  root: Element,
+  agentSnapshot?: ReadonlyArray<{
+    component?: string;
+    label?: string;
+    value?: unknown;
+    disabled?: boolean;
+    offPage?: boolean;
+  }>,
+): string | undefined {
+  const directTitle = root.querySelector<HTMLInputElement>(
+    'form input[name="title"], form input[name="name"]',
+  );
+  if (directTitle && !isHiddenOrAgentExcluded(directTitle)) {
+    const found = cleanFormTitle(directTitle.value);
+    if (found) return found;
+  }
+
+  const firstName = root.querySelector<HTMLInputElement>(
+    'form input[name="firstName"]',
+  );
+  const lastName = root.querySelector<HTMLInputElement>(
+    'form input[name="lastName"]',
+  );
+  if (firstName && !isHiddenOrAgentExcluded(firstName)) {
+    const combined = cleanFormTitle(
+      `${firstName.value} ${lastName && !isHiddenOrAgentExcluded(lastName) ? lastName.value : ""}`,
+    );
+    if (combined) return combined;
+  }
+
+  if (agentSnapshot) {
+    for (const item of agentSnapshot) {
+      if (item.disabled || item.offPage || !item.label) continue;
+      if (
+        (item.component === "input" || item.component === "text-field") &&
+        /^(titolo|nome)\b/i.test(normalizeText(item.label)) &&
+        typeof item.value === "string"
+      ) {
+        const found = cleanFormTitle(item.value);
+        if (found) return found;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Finds the character range of the first `[placeholder]` token inside a draft
+ * prompt so the UI can select it immediately for fast manual editing.
+ */
+export function findFirstPlaceholderRange(
+  text: string,
+): { start: number; end: number } | null {
+  const match = /\[[^\]\n]+\]/.exec(text);
+  if (!match || match.index === undefined) return null;
+  return { start: match.index, end: match.index + match[0].length };
+}
+
 /**
  * Reads the currently mounted, enabled interactive controls on the active
  * dashboard page so follow-up suggestions only reference actions that are
@@ -91,6 +179,7 @@ export function readPageControls(
   agentSnapshot?: ReadonlyArray<{
     component?: string;
     label?: string;
+    value?: unknown;
     disabled?: boolean;
     offPage?: boolean;
   }>,
@@ -104,8 +193,6 @@ export function readPageControls(
 
   const buttonSet = new Map<string, string>();
   const tabSet = new Map<string, string>();
-  const links: PageLinkInfo[] = [];
-  const seenLinks = new Set<string>();
   let activeTab: string | undefined;
   let submitLabel: string | undefined;
 
@@ -155,16 +242,40 @@ export function readPageControls(
     }
   }
 
-  for (const anchor of root.querySelectorAll("a[href]")) {
-    if (isHiddenOrAgentExcluded(anchor) || isDisabledControl(anchor)) continue;
-    const rawHref = anchor.getAttribute("href") ?? "";
-    if (!rawHref.startsWith("/dashboard")) continue;
-    const label = labelOfElement(anchor);
-    const linkKey = `${rawHref}|${normalizeKey(label)}`;
-    if (seenLinks.has(linkKey)) continue;
-    seenLinks.add(linkKey);
-    links.push({ label, href: rawHref });
+  const priorityLinks: PageLinkInfo[] = [];
+  const secondaryLinks: PageLinkInfo[] = [];
+  const seenLinks = new Set<string>();
+  const collectLinksFrom = (container: Element, forcePriority = false) => {
+    for (const anchor of container.querySelectorAll("a[href]")) {
+      if (isHiddenOrAgentExcluded(anchor) || isDisabledControl(anchor)) continue;
+      const rawHref = anchor.getAttribute("href") ?? "";
+      if (!rawHref.startsWith("/dashboard")) continue;
+      const label = labelOfElement(anchor);
+      const linkKey = `${rawHref}|${normalizeKey(label)}`;
+      if (seenLinks.has(linkKey)) continue;
+      seenLinks.add(linkKey);
+
+      const isSecondary =
+        !forcePriority &&
+        Boolean(
+          anchor.closest(
+            'td, nav[aria-label="Percorso"], nav[aria-label="breadcrumb"], nav[aria-label="Paginazione"]',
+          ),
+        );
+      if (isSecondary) {
+        secondaryLinks.push({ label, href: rawHref });
+      } else {
+        priorityLinks.push({ label, href: rawHref });
+      }
+    }
+  };
+
+  for (const dialog of document.querySelectorAll('[role="dialog"]')) {
+    if (isHiddenOrAgentExcluded(dialog)) continue;
+    collectLinksFrom(dialog, true);
   }
+  collectLinksFrom(root, false);
+  const links = [...priorityLinks, ...secondaryLinks];
 
   let hasFormFields = false;
   for (const field of root.querySelectorAll(
@@ -182,6 +293,10 @@ export function readPageControls(
     break;
   }
 
+  const formTitle = hasFormFields
+    ? readFormTitle(root, agentSnapshot)
+    : undefined;
+
   return {
     buttons: Array.from(buttonSet.values()),
     tabs: Array.from(tabSet.values()),
@@ -189,6 +304,7 @@ export function readPageControls(
     links,
     hasFormFields,
     submitLabel,
+    formTitle,
   };
 }
 
@@ -235,60 +351,81 @@ function hasAnyControls(controls: PageControlsSnapshot): boolean {
 
 /**
  * Returns contextual prompts for the given route, strictly gated against the
- * live controls mounted on the page so unavailable or unauthorized actions are
- * never suggested.
+ * live controls mounted on the page. Self-contained actions use mode="send",
+ * while parametric prompts use mode="draft" with editable [placeholders] so no
+ * hardcoded dummy content is ever sent automatically.
  */
 export function getVerifiedQuickPrompts(
   pathname: string,
   controls: PageControlsSnapshot,
-): string[] {
-  const prompts: string[] = [];
+): PromptSuggestion[] {
+  const prompts: PromptSuggestion[] = [];
   const controlsLoaded = hasAnyControls(controls);
 
   if (pathname.includes("/sessions/") && pathname.endsWith("/feedback")) {
     if (controls.hasFormFields || !controlsLoaded) {
       prompts.push(
-        "Compila il riscontro in anteprima: buon livello React, da approfondire SQL, valutazione positiva",
+        draftPrompt(
+          "Compila il riscontro in anteprima: [note principali, punti di forza e aspetti da approfondire]",
+        ),
       );
     }
     prompts.push(
-      "Riassumi la preparazione della sessione prima di scrivere il riscontro",
+      sendPrompt(
+        "Riassumi la preparazione della sessione prima di scrivere il riscontro",
+      ),
     );
     if (hasButton(controls, /salva bozza/i)) {
-      prompts.push("Salva il riscontro come bozza");
+      prompts.push(sendPrompt("Salva il riscontro come bozza"));
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/sessions/") && pathname.endsWith("/live")) {
-    prompts.push("Riassumi checklist, domande e dettagli di questa sessione");
+    prompts.push(
+      sendPrompt("Riassumi checklist, domande e dettagli di questa sessione"),
+    );
     if (hasLink(controls, { href: /\/feedback$/ })) {
-      prompts.push("Apri il modulo di riscontro per questa sessione");
+      prompts.push(
+        sendPrompt("Apri il modulo di riscontro per questa sessione"),
+      );
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/sessions/")) {
-    prompts.push("Riassumi checklist, domande e dettagli di questa sessione");
+    prompts.push(
+      sendPrompt("Riassumi checklist, domande e dettagli di questa sessione"),
+    );
     if (hasButton(controls, /aggiungi domanda/i)) {
-      prompts.push("Proponi una domanda personalizzata dal CV del candidato");
+      prompts.push(
+        sendPrompt("Proponi una domanda personalizzata dal CV del candidato"),
+      );
     }
     if (hasButton(controls, /copia riepilogo/i)) {
-      prompts.push("Copia il riepilogo della sessione negli appunti");
+      prompts.push(
+        sendPrompt("Copia il riepilogo della sessione negli appunti"),
+      );
     }
     if (hasLink(controls, { href: /\/feedback$/ })) {
-      prompts.push("Apri il modulo di riscontro per questa sessione");
+      prompts.push(
+        sendPrompt("Apri il modulo di riscontro per questa sessione"),
+      );
     } else if (hasLink(controls, { href: /\/live$/ })) {
-      prompts.push("Apri la modalità live della sessione");
+      prompts.push(sendPrompt("Apri la modalità live della sessione"));
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/applications/") && pathname.endsWith("/decision")) {
-    prompts.push("Riassumi i riscontri della candidatura prima della decisione");
+    prompts.push(
+      sendPrompt("Riassumi i riscontri della candidatura prima della decisione"),
+    );
     if (controls.hasFormFields || !controlsLoaded) {
       prompts.push(
-        "Proponi una motivazione per la decisione finale in anteprima",
+        draftPrompt(
+          "Compila la decisione finale in anteprima: esito [assunto / ingaggiato / scartato] e [dettagli o motivo]",
+        ),
       );
     }
     return prompts.slice(0, MAX_PROMPTS);
@@ -300,102 +437,186 @@ export function getVerifiedQuickPrompts(
   ) {
     if (controls.hasFormFields || !controlsLoaded) {
       prompts.push(
-        "Imposta data, durata e intervistatori per questa sessione in anteprima",
+        draftPrompt(
+          "Imposta la sessione in anteprima: [giorno e ora], [durata], [intervistatori]",
+        ),
       );
     }
-    prompts.push("Verifica i dettagli della candidatura prima di pianificare");
+    prompts.push(
+      sendPrompt("Verifica i dettagli della candidatura prima di pianificare"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/applications/")) {
-    prompts.push("Riassumi il percorso e i riscontri di questa candidatura");
-    prompts.push("Cosa manca per avanzare questo candidato?");
+    prompts.push(
+      sendPrompt("Riassumi il percorso e i riscontri di questa candidatura"),
+    );
+    prompts.push(sendPrompt("Cosa manca per avanzare questo candidato?"));
     if (hasButtonOrLink(controls, /pianifica sessione/i)) {
-      prompts.push("Apri la pianificazione della sessione");
+      prompts.push(sendPrompt("Apri la pianificazione della sessione"));
     } else if (
       hasLink(controls, { href: /\/decision$/ }) ||
       hasInactiveTab(controls, "Decisione")
     ) {
-      prompts.push("Apri la sezione Decisione");
+      prompts.push(sendPrompt("Apri la sezione Decisione"));
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.endsWith("/positions/new")) {
-    if (controls.hasFormFields || !controlsLoaded) {
+    if (controls.formTitle) {
       prompts.push(
-        "Compila in anteprima: Senior Frontend React/Next.js, assunzione interna, con una breve Job Description",
+        sendPrompt(
+          `Completa descrizione e competenze in anteprima per «${controls.formTitle}»`,
+        ),
       );
+      if (hasButton(controls, /genera con ai/i)) {
+        prompts.push(
+          sendPrompt(
+            `Genera la Job Description con AI per «${controls.formTitle}»`,
+          ),
+        );
+      }
       prompts.push(
-        "Suggerisci titolo e descrizione per un profilo Backend Node/PostgreSQL",
+        draftPrompt(
+          `Aggiungi dettagli in anteprima per «${controls.formTitle}»: [tipo di ingaggio, competenze o note]`,
+        ),
       );
-    }
-    if (hasButton(controls, /genera con ai/i)) {
-      prompts.push("Genera la Job Description con AI dai campi inseriti");
+    } else {
+      if (controls.hasFormFields || !controlsLoaded) {
+        prompts.push(
+          draftPrompt(
+            "Compila in anteprima la posizione: [ruolo e stack], [assunzione interna / consulenza], con una breve Job Description",
+          ),
+        );
+      }
+      if (hasButton(controls, /genera con ai/i)) {
+        prompts.push(
+          sendPrompt("Genera la Job Description con AI dai campi inseriti"),
+        );
+      }
+      prompts.push(
+        sendPrompt("Mostrami le posizioni aperte per evitare duplicati"),
+      );
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/positions/") && pathname.endsWith("/edit")) {
-    if (controls.hasFormFields || !controlsLoaded) {
+    if (controls.formTitle) {
       prompts.push(
-        "Migliora la Job Description rendendola più chiara e sintetica",
+        sendPrompt(
+          `Migliora la Job Description di «${controls.formTitle}» rendendola più chiara e sintetica`,
+        ),
       );
-      prompts.push("Aggiorna competenze e livello di esperienza in anteprima");
-    }
-    if (hasButton(controls, /genera con ai/i)) {
-      prompts.push("Rigenera la Job Description con AI");
+      if (hasButton(controls, /genera con ai/i)) {
+        prompts.push(
+          sendPrompt(
+            `Rigenera la Job Description con AI per «${controls.formTitle}»`,
+          ),
+        );
+      }
+      prompts.push(
+        draftPrompt(
+          `Aggiorna in anteprima i campi di «${controls.formTitle}»: [cosa modificare]`,
+        ),
+      );
+    } else {
+      if (controls.hasFormFields || !controlsLoaded) {
+        prompts.push(
+          sendPrompt(
+            "Migliora la Job Description rendendola più chiara e sintetica",
+          ),
+        );
+        prompts.push(
+          draftPrompt("Aggiorna in anteprima i campi: [cosa modificare]"),
+        );
+      }
+      if (hasButton(controls, /genera con ai/i)) {
+        prompts.push(sendPrompt("Rigenera la Job Description con AI"));
+      }
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/positions/") && pathname.includes("/phases/")) {
     if (controls.hasFormFields || !controlsLoaded) {
-      prompts.push("Suggerisci checklist e domande per questa fase in anteprima");
+      prompts.push(
+        sendPrompt(
+          "Suggerisci checklist e domande per questa fase in anteprima",
+        ),
+      );
     }
     prompts.push(
-      "Verifica cosa manca per completare la preparazione della fase",
+      sendPrompt(
+        "Verifica cosa manca per completare la preparazione della fase",
+      ),
     );
     if (hasButton(controls, /crea un esercizio/i)) {
-      prompts.push("Apri la creazione di un nuovo esercizio per questa fase");
+      prompts.push(
+        sendPrompt("Apri la creazione di un nuovo esercizio per questa fase"),
+      );
     } else if (hasLink(controls, { label: /modifica l['’]esercizio/i })) {
-      prompts.push("Apri la modifica dell'esercizio di questa fase");
+      prompts.push(
+        sendPrompt("Apri la modifica dell'esercizio di questa fase"),
+      );
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/positions/")) {
     prompts.push(
-      "Riassumi lo stato di questa posizione, delle fasi e delle candidature",
+      sendPrompt(
+        "Riassumi lo stato di questa posizione, delle fasi e delle candidature",
+      ),
     );
     if (hasInactiveTab(controls, "Percorso")) {
-      prompts.push("Apri il tab Percorso");
-    } else if (hasInactiveTab(controls, "Candidature")) {
-      prompts.push("Apri il tab Candidature");
+      prompts.push(sendPrompt("Apri il tab Percorso"));
+    } else if (hasInactiveTab(controls, "Candidati")) {
+      prompts.push(sendPrompt("Apri il tab Candidati"));
     }
     if (hasButton(controls, /^pubblica$/i)) {
-      prompts.push("Pubblica la posizione");
+      prompts.push(sendPrompt("Pubblica la posizione"));
     } else if (hasLink(controls, { href: /\/edit$/ })) {
-      prompts.push("Apri la modifica della posizione");
+      prompts.push(sendPrompt("Apri la modifica della posizione"));
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.endsWith("/positions")) {
-    prompts.push("Mostrami le posizioni aperte e quanti candidati hanno");
+    prompts.push(
+      sendPrompt("Mostrami le posizioni aperte e quanti candidati hanno"),
+    );
     if (hasButtonOrLink(controls, /nuova posizione/i)) {
-      prompts.push("Vai a creare una nuova posizione");
+      prompts.push(sendPrompt("Vai a creare una nuova posizione"));
     }
-    prompts.push("Cosa devo fare oggi? Riassumi le attività in sospeso");
+    prompts.push(
+      sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/exercises/") && pathname.endsWith("/edit")) {
     if (hasButton(controls, /genera.*ai/i)) {
-      prompts.push("Genera con AI una domanda snippet di codice su TypeScript");
+      prompts.push(
+        draftPrompt(
+          "Genera con AI una domanda [snippet di codice / aperta] su [argomento]",
+        ),
+      );
     }
-    if (controls.hasFormFields || !controlsLoaded) {
-      prompts.push("Migliora titolo e descrizione dell'esercizio in anteprima");
+    if (controls.formTitle) {
+      prompts.push(
+        sendPrompt(
+          `Migliora titolo e descrizione di «${controls.formTitle}» in anteprima`,
+        ),
+      );
+    } else if (controls.hasFormFields || !controlsLoaded) {
+      prompts.push(
+        draftPrompt(
+          "Migliora questo esercizio in anteprima: [cosa modificare]",
+        ),
+      );
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
@@ -405,34 +626,52 @@ export function getVerifiedQuickPrompts(
       hasLink(controls, { href: /\/edit$/ }) ||
       hasButton(controls, /^modifica$/i)
     ) {
-      prompts.push("Vai a modificare questo esercizio");
+      prompts.push(sendPrompt("Vai a modificare questo esercizio"));
     }
-    prompts.push("Riassumi le domande e la struttura di questo esercizio");
+    prompts.push(
+      sendPrompt("Riassumi le domande e la struttura di questo esercizio"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.endsWith("/exercises")) {
     prompts.push(
-      "Quali fasi devo ancora preparare? Aprine una per creare l'esercizio",
+      sendPrompt(
+        "Quali fasi devo ancora preparare? Aprine una per creare l'esercizio",
+      ),
     );
-    prompts.push("Cosa devo fare oggi? Riassumi le attività in sospeso");
+    prompts.push(
+      sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.endsWith("/candidates/new")) {
-    if (controls.hasFormFields || !controlsLoaded) {
+    if (controls.formTitle) {
       prompts.push(
-        "Compila in anteprima i campi visibili di questa scheda candidato",
+        draftPrompt(
+          `Completa in anteprima i campi per ${controls.formTitle}: [email, ruolo o note]`,
+        ),
+      );
+    } else if (controls.hasFormFields || !controlsLoaded) {
+      prompts.push(
+        draftPrompt(
+          "Compila in anteprima i campi del candidato: [nome, cognome, email]",
+        ),
       );
     }
-    prompts.push("Cosa devo fare oggi? Riassumi le attività in sospeso");
+    prompts.push(
+      sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/candidates/") && pathname.endsWith("/edit")) {
     if (controls.hasFormFields || !controlsLoaded) {
       prompts.push(
-        "Aggiorna in anteprima i campi visibili di questo candidato",
+        draftPrompt(
+          "Aggiorna in anteprima i campi del candidato: [cosa modificare]",
+        ),
       );
     }
     return prompts.slice(0, MAX_PROMPTS);
@@ -443,18 +682,24 @@ export function getVerifiedQuickPrompts(
       hasLink(controls, { href: /\/edit$/ }) ||
       hasButton(controls, /^modifica$/i)
     ) {
-      prompts.push("Apri la modifica di questo candidato");
+      prompts.push(sendPrompt("Apri la modifica di questo candidato"));
     }
-    prompts.push("Cosa devo fare oggi? Riassumi le attività in sospeso");
+    prompts.push(
+      sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.endsWith("/candidates")) {
     if (hasButtonOrLink(controls, /nuovo candidato/i)) {
-      prompts.push("Vai a creare un nuovo candidato");
+      prompts.push(sendPrompt("Vai a creare un nuovo candidato"));
     }
-    prompts.push("Mostrami le candidature in attesa nelle mie azioni");
-    prompts.push("Mostrami le posizioni aperte e quanti candidati hanno");
+    prompts.push(
+      sendPrompt("Mostrami le candidature in attesa nelle mie azioni"),
+    );
+    prompts.push(
+      sendPrompt("Mostrami le posizioni aperte e quanti candidati hanno"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
@@ -462,32 +707,52 @@ export function getVerifiedQuickPrompts(
     pathname.endsWith("/presets/new") ||
     (pathname.includes("/presets/") && pathname.endsWith("/edit"))
   ) {
-    if (controls.hasFormFields || !controlsLoaded) {
-      prompts.push("Compila in anteprima un preset per colloquio tecnico Senior");
+    if (controls.formTitle) {
+      prompts.push(
+        sendPrompt(
+          `Completa in anteprima i campi del preset «${controls.formTitle}»`,
+        ),
+      );
+    } else if (controls.hasFormFields || !controlsLoaded) {
+      prompts.push(
+        draftPrompt("Compila in anteprima un preset per [ruolo e livello]"),
+      );
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.includes("/presets")) {
     if (hasButtonOrLink(controls, /nuovo preset/i)) {
-      prompts.push("Vai a creare un nuovo preset");
+      prompts.push(sendPrompt("Vai a creare un nuovo preset"));
     }
-    prompts.push("Cosa devo fare oggi? Riassumi le attività in sospeso");
+    prompts.push(
+      sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
   if (pathname.endsWith("/agenda")) {
-    prompts.push("Quali colloqui ho in programma questa settimana?");
-    prompts.push("Cosa devo fare oggi? Riassumi le attività in sospeso");
+    prompts.push(
+      sendPrompt("Quali colloqui ho in programma questa settimana?"),
+    );
+    prompts.push(
+      sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
+    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
-  prompts.push("Cosa devo fare oggi? Riassumi le attività in sospeso");
-  prompts.push("Mostrami le posizioni aperte e quanti candidati hanno");
+  prompts.push(
+    sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
+  );
+  prompts.push(
+    sendPrompt("Mostrami le posizioni aperte e quanti candidati hanno"),
+  );
   if (hasButtonOrLink(controls, /nuova posizione/i)) {
-    prompts.push("Vai a creare una nuova posizione");
+    prompts.push(sendPrompt("Vai a creare una nuova posizione"));
   } else {
-    prompts.push("Quali colloqui ho in programma questa settimana?");
+    prompts.push(
+      sendPrompt("Quali colloqui ho in programma questa settimana?"),
+    );
   }
   return prompts.slice(0, MAX_PROMPTS);
 }
@@ -585,8 +850,8 @@ function buildToolDrivenPrompts(
   tools: CompletedToolPart[],
   pathname: string,
   controls: PageControlsSnapshot,
-): string[] {
-  const candidates: string[] = [];
+): PromptSuggestion[] {
+  const candidates: PromptSuggestion[] = [];
 
   for (let i = tools.length - 1; i >= 0; i--) {
     const { name, output } = tools[i];
@@ -610,9 +875,11 @@ function buildToolDrivenPrompts(
         const path = asString(primary.path);
         if (title) {
           if (!pathMatchesCurrent(path, pathname)) {
-            candidates.push(`Apri la posizione «${title}»`);
+            candidates.push(sendPrompt(`Apri la posizione «${title}»`));
           }
-          candidates.push(`Mostrami fasi e candidature di «${title}»`);
+          candidates.push(
+            sendPrompt(`Mostrami fasi e candidature di «${title}»`),
+          );
         }
       }
 
@@ -621,7 +888,7 @@ function buildToolDrivenPrompts(
         const title = asString(second.title);
         const path = asString(second.path);
         if (title && !pathMatchesCurrent(path, pathname)) {
-          candidates.push(`Apri la posizione «${title}»`);
+          candidates.push(sendPrompt(`Apri la posizione «${title}»`));
         }
       }
       continue;
@@ -646,9 +913,11 @@ function buildToolDrivenPrompts(
           const itemPath = asString(item.path);
           if (!itemTitle || pathMatchesCurrent(itemPath, pathname)) continue;
           candidates.push(
-            queueTitle
-              ? `Apri «${itemTitle}» (${queueTitle})`
-              : `Apri «${itemTitle}»`,
+            sendPrompt(
+              queueTitle
+                ? `Apri «${itemTitle}» (${queueTitle})`
+                : `Apri «${itemTitle}»`,
+            ),
           );
           addedItems++;
         }
@@ -656,11 +925,15 @@ function buildToolDrivenPrompts(
       }
 
       if (actor === "interviewer") {
-        candidates.push("Quali colloqui ho in programma questa settimana?");
+        candidates.push(
+          sendPrompt("Quali colloqui ho in programma questa settimana?"),
+        );
       } else if (hasButtonOrLink(controls, /nuova posizione/i)) {
-        candidates.push("Vai a creare una nuova posizione");
+        candidates.push(sendPrompt("Vai a creare una nuova posizione"));
       } else {
-        candidates.push("Mostrami le posizioni aperte e quanti candidati hanno");
+        candidates.push(
+          sendPrompt("Mostrami le posizioni aperte e quanti candidati hanno"),
+        );
       }
       continue;
     }
@@ -679,7 +952,9 @@ function buildToolDrivenPrompts(
       if (unpreparedPhase) {
         const phaseName = asString(unpreparedPhase.name);
         if (phaseName) {
-          candidates.push(`Apri la fase «${phaseName}» da preparare`);
+          candidates.push(
+            sendPrompt(`Apri la fase «${phaseName}» da preparare`),
+          );
         }
       }
 
@@ -689,15 +964,17 @@ function buildToolDrivenPrompts(
         const candidateName = asString(priorityApp.candidateName);
         if (candidateName) {
           candidates.push(
-            `Mostrami il dettaglio della candidatura di ${candidateName}`,
+            sendPrompt(
+              `Mostrami il dettaglio della candidatura di ${candidateName}`,
+            ),
           );
         }
       }
 
       if (position?.status === "draft" && hasButton(controls, /^pubblica$/i)) {
-        candidates.push("Pubblica la posizione");
+        candidates.push(sendPrompt("Pubblica la posizione"));
       } else if (hasInactiveTab(controls, "Percorso")) {
-        candidates.push("Apri il tab Percorso");
+        candidates.push(sendPrompt("Apri il tab Percorso"));
       }
       continue;
     }
@@ -716,13 +993,17 @@ function buildToolDrivenPrompts(
         if (candidateName) {
           if (!pathMatchesCurrent(path, pathname)) {
             candidates.push(
-              phaseName
-                ? `Apri la sessione di ${candidateName} (${phaseName})`
-                : `Apri la sessione di ${candidateName}`,
+              sendPrompt(
+                phaseName
+                  ? `Apri la sessione di ${candidateName} (${phaseName})`
+                  : `Apri la sessione di ${candidateName}`,
+              ),
             );
           }
           candidates.push(
-            `Mostrami la preparazione della sessione di ${candidateName}`,
+            sendPrompt(
+              `Mostrami la preparazione della sessione di ${candidateName}`,
+            ),
           );
         }
       }
@@ -734,9 +1015,11 @@ function buildToolDrivenPrompts(
         const path = asString(second.path);
         if (candidateName && !pathMatchesCurrent(path, pathname)) {
           candidates.push(
-            phaseName
-              ? `Apri la sessione di ${candidateName} (${phaseName})`
-              : `Apri la sessione di ${candidateName}`,
+            sendPrompt(
+              phaseName
+                ? `Apri la sessione di ${candidateName} (${phaseName})`
+                : `Apri la sessione di ${candidateName}`,
+            ),
           );
         }
       }
@@ -759,9 +1042,11 @@ function buildToolDrivenPrompts(
       if (firstMySession) {
         const phaseName = asString(firstMySession.phaseName);
         candidates.push(
-          phaseName
-            ? `Apri la mia sessione (${phaseName})`
-            : "Apri la mia sessione",
+          sendPrompt(
+            phaseName
+              ? `Apri la mia sessione (${phaseName})`
+              : "Apri la mia sessione",
+          ),
         );
       }
 
@@ -774,7 +1059,9 @@ function buildToolDrivenPrompts(
           (s) => !pathMatchesCurrent(asString(s.path), pathname),
         );
         if (openSession && phaseName) {
-          candidates.push(`Apri la sessione della fase «${phaseName}»`);
+          candidates.push(
+            sendPrompt(`Apri la sessione della fase «${phaseName}»`),
+          );
           break;
         }
       }
@@ -783,18 +1070,20 @@ function buildToolDrivenPrompts(
       if (unpreparedPhase) {
         const phaseName = asString(unpreparedPhase.name);
         if (phaseName) {
-          candidates.push(`Apri la fase «${phaseName}» da preparare`);
+          candidates.push(
+            sendPrompt(`Apri la fase «${phaseName}» da preparare`),
+          );
         }
       }
 
       if (hasButtonOrLink(controls, /pianifica sessione/i)) {
-        candidates.push("Apri la pianificazione della sessione");
+        candidates.push(sendPrompt("Apri la pianificazione della sessione"));
       } else if (
         application?.decisionRecorded === false &&
         (hasLink(controls, { href: /\/decision$/ }) ||
           hasInactiveTab(controls, "Decisione"))
       ) {
-        candidates.push("Apri la sezione Decisione");
+        candidates.push(sendPrompt("Apri la sezione Decisione"));
       }
       continue;
     }
@@ -806,15 +1095,21 @@ function buildToolDrivenPrompts(
         session?.editableQuestions === true &&
         hasButton(controls, /aggiungi domanda/i)
       ) {
-        candidates.push("Proponi una domanda personalizzata dal CV del candidato");
+        candidates.push(
+          sendPrompt("Proponi una domanda personalizzata dal CV del candidato"),
+        );
       }
       if (hasButton(controls, /copia riepilogo/i)) {
-        candidates.push("Copia il riepilogo della sessione negli appunti");
+        candidates.push(
+          sendPrompt("Copia il riepilogo della sessione negli appunti"),
+        );
       }
       if (hasLink(controls, { href: /\/feedback$/ })) {
-        candidates.push("Apri il modulo di riscontro per questa sessione");
+        candidates.push(
+          sendPrompt("Apri il modulo di riscontro per questa sessione"),
+        );
       } else if (hasLink(controls, { href: /\/live$/ })) {
-        candidates.push("Apri la modalità live della sessione");
+        candidates.push(sendPrompt("Apri la modalità live della sessione"));
       }
       continue;
     }
@@ -824,18 +1119,18 @@ function buildToolDrivenPrompts(
 }
 
 function finalizePrompts(
-  candidates: string[],
+  candidates: PromptSuggestion[],
   askedPrompts: Set<string>,
-): string[] {
-  const unique: string[] = [];
+): PromptSuggestion[] {
+  const unique: PromptSuggestion[] = [];
   const seen = new Set<string>();
   for (const raw of candidates) {
-    const prompt = normalizeText(raw);
+    const prompt = normalizeText(raw.prompt);
     if (!prompt) continue;
     const key = normalizeKey(prompt);
     if (seen.has(key) || askedPrompts.has(key)) continue;
     seen.add(key);
-    unique.push(prompt);
+    unique.push({ prompt, mode: raw.mode });
     if (unique.length >= MAX_PROMPTS) break;
   }
   return unique;
@@ -868,15 +1163,18 @@ export function buildFollowUpPrompts({
     navigatedSinceLastTurn || didTurnNavigate(completedTools);
 
   if (staged && !landedOnNewPage) {
-    const stagedCandidates: string[] = [];
+    const stagedCandidates: PromptSuggestion[] = [];
     if (pageControls.hasFormFields) {
       stagedCandidates.push(
-        "Rendi i testi compilati più sintetici in anteprima",
+        sendPrompt("Rendi i testi compilati più sintetici in anteprima"),
+      );
+      stagedCandidates.push(
+        draftPrompt("Modifica l'anteprima: [cosa cambiare]"),
       );
     }
     if (pageControls.submitLabel) {
       stagedCandidates.push(
-        `Conferma i valori e premi «${pageControls.submitLabel}»`,
+        sendPrompt(`Conferma i valori e premi «${pageControls.submitLabel}»`),
       );
     }
     stagedCandidates.push(...getVerifiedQuickPrompts(pathname, pageControls));

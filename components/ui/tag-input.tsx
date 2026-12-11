@@ -19,6 +19,10 @@ export type TagInputProps = Omit<React.ComponentProps<"div">, "onChange"> & {
 };
 
 export function TagInput({
+  id,
+  "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
   value,
   onValueChange,
   placeholder = "Aggiungi un tag…",
@@ -79,6 +83,7 @@ export function TagInput({
   return (
     <div
       data-slot="tag-input"
+      aria-invalid={ariaInvalid}
       className={cn(
         "flex flex-wrap items-center gap-2 bg-transparent dark:bg-input/30 px-2.5 py-2 border border-input aria-invalid:border-destructive aria-invalid:focus-within:border-destructive focus-within:border-ring dark:aria-invalid:border-destructive/50 rounded-md aria-invalid:focus-within:ring-destructive/50 focus-within:ring-[3px] focus-within:ring-ring/50 w-full min-h-10 text-foreground",
         disabled && "opacity-50",
@@ -107,6 +112,10 @@ export function TagInput({
         </Badge>
       ))}
       <Input
+        id={id}
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid}
         value={inputValue}
         onChange={(event) => setInputValue(event.target.value)}
         onKeyDown={(event) => {

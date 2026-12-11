@@ -1,6 +1,7 @@
 import {
   buildFollowUpPrompts,
   EMPTY_PAGE_CONTROLS,
+  findFirstPlaceholderRange,
   getVerifiedQuickPrompts,
   readPageControls,
   type PageControlsSnapshot,
@@ -41,6 +42,20 @@ function toolPart(
   } as unknown as AssistantUIMessage["parts"][number];
 }
 
+describe("findFirstPlaceholderRange", () => {
+  it("finds the first [placeholder] token range", () => {
+    const text =
+      "Compila in anteprima la posizione: [ruolo e stack], [assunzione interna / consulenza]";
+    const range = findFirstPlaceholderRange(text);
+    expect(range).not.toBeNull();
+    expect(text.slice(range!.start, range!.end)).toBe("[ruolo e stack]");
+  });
+
+  it("returns null when there are no placeholders", () => {
+    expect(findFirstPlaceholderRange("Pubblica la posizione")).toBeNull();
+  });
+});
+
 describe("getVerifiedQuickPrompts", () => {
   it("hides 'Vai a creare una nuova posizione' on /dashboard when the button is absent (interviewer)", () => {
     const interviewerControls: PageControlsSnapshot = {
@@ -51,10 +66,10 @@ describe("getVerifiedQuickPrompts", () => {
     };
 
     const prompts = getVerifiedQuickPrompts("/dashboard", interviewerControls);
-    expect(prompts).not.toContain("Vai a creare una nuova posizione");
-    expect(prompts).toContain(
-      "Quali colloqui ho in programma questa settimana?",
-    );
+    const texts = prompts.map((p) => p.prompt);
+    expect(texts).not.toContain("Vai a creare una nuova posizione");
+    expect(texts).toContain("Quali colloqui ho in programma questa settimana?");
+    expect(prompts.every((p) => p.mode === "send")).toBe(true);
   });
 
   it("includes 'Vai a creare una nuova posizione' on /dashboard when Nuova posizione exists", () => {
@@ -66,40 +81,118 @@ describe("getVerifiedQuickPrompts", () => {
     };
 
     const prompts = getVerifiedQuickPrompts("/dashboard", ownerControls);
-    expect(prompts).toContain("Vai a creare una nuova posizione");
+    expect(prompts).toContainEqual({
+      prompt: "Vai a creare una nuova posizione",
+      mode: "send",
+    });
+  });
+
+  it("uses editable draft templates on empty /positions/new and upgrades to real send prompts once formTitle is entered", () => {
+    const emptyFormControls: PageControlsSnapshot = {
+      buttons: ["Genera con AI", "Crea posizione"],
+      tabs: [],
+      links: [],
+      hasFormFields: true,
+      submitLabel: "Crea posizione",
+    };
+
+    const emptyPrompts = getVerifiedQuickPrompts(
+      "/dashboard/positions/new",
+      emptyFormControls,
+    );
+    expect(emptyPrompts[0].mode).toBe("draft");
+    expect(emptyPrompts[0].prompt).toContain("[ruolo e stack]");
+    expect(emptyPrompts[0].prompt).not.toContain("Senior Frontend");
+    expect(emptyPrompts[1]).toEqual({
+      prompt: "Genera la Job Description con AI dai campi inseriti",
+      mode: "send",
+    });
+
+    const filledFormControls: PageControlsSnapshot = {
+      ...emptyFormControls,
+      formTitle: "Data Engineer",
+    };
+    const filledPrompts = getVerifiedQuickPrompts(
+      "/dashboard/positions/new",
+      filledFormControls,
+    );
+    expect(filledPrompts[0]).toEqual({
+      prompt: "Completa descrizione e competenze in anteprima per «Data Engineer»",
+      mode: "send",
+    });
+    expect(filledPrompts[1]).toEqual({
+      prompt: "Genera la Job Description con AI per «Data Engineer»",
+      mode: "send",
+    });
+    expect(filledPrompts[2].mode).toBe("draft");
+    expect(filledPrompts[2].prompt).toContain("«Data Engineer»");
+  });
+
+  it("uses draft mode for parametric feedback and exercise AI prompts so no dummy data is auto-sent", () => {
+    const feedbackPrompts = getVerifiedQuickPrompts(
+      "/dashboard/sessions/s1/feedback",
+      {
+        buttons: ["Salva bozza"],
+        tabs: [],
+        links: [],
+        hasFormFields: true,
+      },
+    );
+    expect(feedbackPrompts[0].mode).toBe("draft");
+    expect(feedbackPrompts[0].prompt).toContain("[note principali");
+    expect(feedbackPrompts[0].prompt).not.toContain("React");
+    expect(feedbackPrompts[0].prompt).not.toContain("valutazione");
+    expect(feedbackPrompts[1].mode).toBe("send");
+    expect(feedbackPrompts[2]).toEqual({
+      prompt: "Salva il riscontro come bozza",
+      mode: "send",
+    });
+
+    const exercisePrompts = getVerifiedQuickPrompts(
+      "/dashboard/exercises/ex1/edit",
+      {
+        buttons: ["Genera domanda con AI"],
+        tabs: [],
+        links: [],
+        hasFormFields: true,
+      },
+    );
+    expect(exercisePrompts[0].mode).toBe("draft");
+    expect(exercisePrompts[0].prompt).toContain("[argomento]");
+    expect(exercisePrompts[0].prompt).not.toContain("TypeScript");
   });
 
   it("gates position detail actions strictly on mounted controls and active tab", () => {
     const openPositionOnPercorso: PageControlsSnapshot = {
       buttons: ["Chiudi"],
-      tabs: ["Dettaglio", "Percorso", "Candidature"],
+      tabs: ["Dettagli", "Percorso", "Candidati"],
       activeTab: "Percorso",
       links: [{ label: "Modifica", href: "/dashboard/positions/p1/edit" }],
       hasFormFields: false,
     };
 
-    const prompts = getVerifiedQuickPrompts(
+    const texts = getVerifiedQuickPrompts(
       "/dashboard/positions/p1",
       openPositionOnPercorso,
-    );
-    expect(prompts).not.toContain("Pubblica la posizione");
-    expect(prompts).not.toContain("Apri il tab Percorso");
-    expect(prompts).toContain("Apri il tab Candidature");
-    expect(prompts).toContain("Apri la modifica della posizione");
+    ).map((p) => p.prompt);
+    expect(texts).not.toContain("Pubblica la posizione");
+    expect(texts).not.toContain("Apri il tab Percorso");
+    expect(texts).toContain("Apri il tab Candidati");
+    expect(texts).toContain("Apri la modifica della posizione");
 
-    const draftPositionOnDettaglio: PageControlsSnapshot = {
+    const draftPositionOnDettagli: PageControlsSnapshot = {
       buttons: ["Pubblica"],
-      tabs: ["Dettaglio", "Percorso", "Candidature"],
-      activeTab: "Dettaglio",
+      tabs: ["Dettagli", "Percorso", "Candidati"],
+      activeTab: "Dettagli",
       links: [],
       hasFormFields: false,
     };
-    const draftPrompts = getVerifiedQuickPrompts(
+    const draftTexts = getVerifiedQuickPrompts(
       "/dashboard/positions/p1",
-      draftPositionOnDettaglio,
-    );
-    expect(draftPrompts).toContain("Apri il tab Percorso");
-    expect(draftPrompts).toContain("Pubblica la posizione");
+      draftPositionOnDettagli,
+    ).map((p) => p.prompt);
+    expect(draftTexts).toContain("Apri il tab Percorso");
+    expect(draftTexts).toContain("Pubblica la posizione");
   });
 
   it("gates session actions strictly on scheduled vs completed controls", () => {
@@ -109,17 +202,17 @@ describe("getVerifiedQuickPrompts", () => {
       links: [],
       hasFormFields: true,
     };
-    const scheduledPrompts = getVerifiedQuickPrompts(
+    const scheduledTexts = getVerifiedQuickPrompts(
       "/dashboard/sessions/s1",
       scheduledSession,
-    );
-    expect(scheduledPrompts).toContain(
+    ).map((p) => p.prompt);
+    expect(scheduledTexts).toContain(
       "Proponi una domanda personalizzata dal CV del candidato",
     );
-    expect(scheduledPrompts).toContain(
+    expect(scheduledTexts).toContain(
       "Copia il riepilogo della sessione negli appunti",
     );
-    expect(scheduledPrompts).not.toContain(
+    expect(scheduledTexts).not.toContain(
       "Apri il modulo di riscontro per questa sessione",
     );
 
@@ -129,14 +222,14 @@ describe("getVerifiedQuickPrompts", () => {
       links: [{ label: "Riscontri", href: "/dashboard/sessions/s1/feedback" }],
       hasFormFields: false,
     };
-    const completedPrompts = getVerifiedQuickPrompts(
+    const completedTexts = getVerifiedQuickPrompts(
       "/dashboard/sessions/s1",
       completedSession,
-    );
-    expect(completedPrompts).not.toContain(
+    ).map((p) => p.prompt);
+    expect(completedTexts).not.toContain(
       "Proponi una domanda personalizzata dal CV del candidato",
     );
-    expect(completedPrompts).toContain(
+    expect(completedTexts).toContain(
       "Apri il modulo di riscontro per questa sessione",
     );
   });
@@ -153,7 +246,7 @@ describe("getVerifiedQuickPrompts", () => {
       getVerifiedQuickPrompts(
         "/dashboard/positions/p1/phases/ph1",
         withoutExercise,
-      ),
+      ).map((p) => p.prompt),
     ).toContain("Apri la creazione di un nuovo esercizio per questa fase");
 
     const withExercise: PageControlsSnapshot = {
@@ -169,7 +262,7 @@ describe("getVerifiedQuickPrompts", () => {
       getVerifiedQuickPrompts(
         "/dashboard/positions/p1/phases/ph1",
         withExercise,
-      ),
+      ).map((p) => p.prompt),
     ).toContain("Apri la modifica dell'esercizio di questa fase");
   });
 });
@@ -226,10 +319,12 @@ describe("buildFollowUpPrompts", () => {
 
     expect(result.heading).toBe("Prossimi passi su questa pagina");
     expect(result.prompts).toHaveLength(3);
-    expect(result.prompts[0]).toContain("Compila in anteprima");
-    expect(result.prompts).toContain(
-      "Genera la Job Description con AI dai campi inseriti",
-    );
+    expect(result.prompts[0].mode).toBe("draft");
+    expect(result.prompts[0].prompt).toContain("[ruolo e stack]");
+    expect(result.prompts).toContainEqual({
+      prompt: "Genera la Job Description con AI dai campi inseriti",
+      mode: "send",
+    });
   });
 
   it("refreshes prompts for the new page when the user manually navigates after a turn", () => {
@@ -268,13 +363,17 @@ describe("buildFollowUpPrompts", () => {
 
     expect(result.heading).toBe("Prossimi passi su questa pagina");
     expect(result.prompts).toEqual([
-      "Riassumi lo stato di questa posizione, delle fasi e delle candidature",
-      "Apri il tab Percorso",
-      "Pubblica la posizione",
+      {
+        prompt:
+          "Riassumi lo stato di questa posizione, delle fasi e delle candidature",
+        mode: "send",
+      },
+      { prompt: "Apri il tab Percorso", mode: "send" },
+      { prompt: "Pubblica la posizione", mode: "send" },
     ]);
   });
 
-  it("offers preview refinement and submit confirmation when staged changes are active", () => {
+  it("offers preview refinement, custom edit draft, and submit confirmation when staged changes are active", () => {
     const formControls: PageControlsSnapshot = {
       buttons: ["Genera con AI", "Crea posizione"],
       tabs: [],
@@ -286,7 +385,7 @@ describe("buildFollowUpPrompts", () => {
     const result = buildFollowUpPrompts({
       pathname: "/dashboard/positions/new",
       messages: [
-        userMessage("Compila una bozza per Senior React"),
+        userMessage("Compila una bozza per Data Engineer"),
         assistantMessage([
           toolPart("stageSuggestions", { ok: true, appliedCount: 3 }),
           { type: "text", text: "Ho compilato i campi in anteprima." },
@@ -298,10 +397,14 @@ describe("buildFollowUpPrompts", () => {
     });
 
     expect(result.heading).toBe("Prossimi passi sull'anteprima");
-    expect(result.prompts[0]).toBe(
-      "Rendi i testi compilati più sintetici in anteprima",
-    );
-    expect(result.prompts[1]).toBe("Conferma i valori e premi «Crea posizione»");
+    expect(result.prompts).toEqual([
+      {
+        prompt: "Rendi i testi compilati più sintetici in anteprima",
+        mode: "send",
+      },
+      { prompt: "Modifica l'anteprima: [cosa cambiare]", mode: "draft" },
+      { prompt: "Conferma i valori e premi «Crea posizione»", mode: "send" },
+    ]);
   });
 
   it("proposes real positions from list_positions, prioritizing the user's own open positions", () => {
@@ -340,9 +443,9 @@ describe("buildFollowUpPrompts", () => {
 
     expect(result.heading).toBe("Prossimi passi");
     expect(result.prompts).toEqual([
-      "Apri la posizione «Backend Node»",
-      "Mostrami fasi e candidature di «Backend Node»",
-      "Apri la posizione «QA Engineer»",
+      { prompt: "Apri la posizione «Backend Node»", mode: "send" },
+      { prompt: "Mostrami fasi e candidature di «Backend Node»", mode: "send" },
+      { prompt: "Apri la posizione «QA Engineer»", mode: "send" },
     ]);
   });
 
@@ -372,22 +475,20 @@ describe("buildFollowUpPrompts", () => {
         ]),
       ],
       staged: false,
-      pageControls: {
-        buttons: [],
-        tabs: [],
-        links: [],
-        hasFormFields: false,
-      },
+      pageControls: EMPTY_PAGE_CONTROLS,
       navigatedSinceLastTurn: false,
     });
 
-    expect(result.prompts[0]).toBe(
-      "Apri «Giulia Bianchi» (Riscontri da scrivere)",
-    );
-    expect(result.prompts).toContain(
+    expect(result.prompts[0]).toEqual({
+      prompt: "Apri «Giulia Bianchi» (Riscontri da scrivere)",
+      mode: "send",
+    });
+    expect(result.prompts.map((p) => p.prompt)).toContain(
       "Quali colloqui ho in programma questa settimana?",
     );
-    expect(result.prompts).not.toContain("Vai a creare una nuova posizione");
+    expect(result.prompts.map((p) => p.prompt)).not.toContain(
+      "Vai a creare una nuova posizione",
+    );
   });
 
   it("proposes unprepared phases and priority candidates from get_position", () => {
@@ -435,9 +536,12 @@ describe("buildFollowUpPrompts", () => {
     });
 
     expect(result.prompts).toEqual([
-      "Apri la fase «Colloquio tecnico» da preparare",
-      "Mostrami il dettaglio della candidatura di Elena Neri",
-      "Apri il tab Percorso",
+      { prompt: "Apri la fase «Colloquio tecnico» da preparare", mode: "send" },
+      {
+        prompt: "Mostrami il dettaglio della candidatura di Elena Neri",
+        mode: "send",
+      },
+      { prompt: "Apri il tab Percorso", mode: "send" },
     ]);
   });
 
@@ -458,17 +562,18 @@ describe("buildFollowUpPrompts", () => {
       navigatedSinceLastTurn: false,
     });
 
-    expect(result.prompts).not.toContain(
+    const texts = result.prompts.map((p) => p.prompt);
+    expect(texts).not.toContain(
       "Quali colloqui ho in programma questa settimana?",
     );
-    expect(result.prompts).toContain(
+    expect(texts).toContain(
       "Cosa devo fare oggi? Riassumi le attività in sospeso",
     );
   });
 });
 
 describe("readPageControls", () => {
-  it("reads enabled buttons, active tabs, dashboard links and ignores agent-hidden or destructive controls", () => {
+  it("reads enabled buttons, active tabs, dashboard links, formTitle, and ignores agent-hidden or destructive controls", () => {
     document.body.innerHTML = `
       <main>
         <div role="tablist">
@@ -478,7 +583,7 @@ describe("readPageControls", () => {
         <a href="/dashboard/positions/p1/edit">Modifica</a>
         <a href="https://example.com">Esterno</a>
         <form>
-          <input type="text" name="title" />
+          <input type="text" name="title" value="Platform Engineer" />
           <button type="submit">Elimina</button>
           <button type="submit">Salva posizione</button>
           <button type="button" disabled>Disabilitato</button>
@@ -500,11 +605,55 @@ describe("readPageControls", () => {
       { label: "Modifica", href: "/dashboard/positions/p1/edit" },
     ]);
     expect(snapshot.hasFormFields).toBe(true);
+    expect(snapshot.formTitle).toBe("Platform Engineer");
     expect(snapshot.submitLabel).toBe("Salva posizione");
     expect(snapshot.buttons).toContain("Salva posizione");
     expect(snapshot.buttons).toContain("Pubblica");
     expect(snapshot.buttons).not.toContain("Disabilitato");
     expect(snapshot.buttons).not.toContain("Archivia");
     expect(snapshot.buttons).not.toContain("Pulsante assistente");
+  });
+
+  it("combines firstName and lastName into formTitle on candidate forms", () => {
+    document.body.innerHTML = `
+      <main>
+        <form>
+          <input type="text" name="firstName" value="Sara" />
+          <input type="text" name="lastName" value="Conti" />
+        </form>
+      </main>
+    `;
+
+    const snapshot = readPageControls();
+    expect(snapshot.formTitle).toBe("Sara Conti");
+  });
+
+  it("prioritizes dialog and action links ahead of breadcrumb and table-row links", () => {
+    document.body.innerHTML = `
+      <main>
+        <nav aria-label="Percorso">
+          <a href="/dashboard/positions">Posizioni</a>
+        </nav>
+        <table>
+          <tbody>
+            <tr><td><a href="/dashboard/positions/row-1">Posizione 1</a></td></tr>
+            <tr><td><a href="/dashboard/positions/row-2">Posizione 2</a></td></tr>
+          </tbody>
+        </table>
+        <a href="/dashboard/positions/new">Nuova posizione</a>
+      </main>
+      <div role="dialog">
+        <a href="/dashboard/exercises/ex-1/edit">Modifica l'esercizio</a>
+      </div>
+    `;
+
+    const snapshot = readPageControls();
+    expect(snapshot.links.map((l) => l.label)).toEqual([
+      "Modifica l'esercizio",
+      "Nuova posizione",
+      "Posizioni",
+      "Posizione 1",
+      "Posizione 2",
+    ]);
   });
 });

@@ -153,6 +153,7 @@ export function SessionFeedbackForm({
             control={form.control}
             name={`items.${index}.note`}
             label="Nota"
+            aria-label={`Nota: ${text}`}
             maxLength={4000}
           />
           <DictationButton

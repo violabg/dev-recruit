@@ -33,13 +33,15 @@ export function AssistenteSection() {
         <GuideText>
           Quando la conversazione è vuota il pannello propone{" "}
           <strong>suggerimenti rapidi contestuali</strong> calibrati sui
-          controlli disponibili nella pagina aperta: basta un clic per avviare
-          la richiesta. Anche dopo ogni risposta (e subito quando cambi pagina,
-          per esempio seguendo un link o dopo una navigazione eseguita
-          dall&apos;assistente) compaiono fino a tre{" "}
+          controlli disponibili nella pagina aperta; lo stesso avviene dopo ogni
+          risposta e subito quando cambi pagina (per esempio seguendo un link o
+          dopo una navigazione eseguita dall&apos;assistente), con fino a tre{" "}
           <strong>prossimi passi</strong> basati sui dati appena letti e sulle
-          azioni effettivamente disponibili in quella pagina. In alternativa
-          puoi scrivere nel riquadro in basso oppure premere{" "}
+          azioni disponibili in quel punto. I suggerimenti con bordo continuo si
+          avviano subito al clic; quelli con bordo tratteggiato e icona matita
+          contengono segnaposto tra parentesi quadre e vengono inseriti nel
+          campo messaggio già pronti da personalizzare prima dell&apos;invio. In
+          alternativa puoi scrivere nel riquadro in basso oppure premere{" "}
           <strong>Dettatura</strong> per parlare al microfono: la voce viene
           trascritta in testo, così puoi controllarla prima di spedirla con{" "}
           <strong>Invio</strong> o <strong>Invia</strong>. Durante
@@ -88,13 +90,13 @@ export function AssistenteSection() {
             ],
             [
               <strong key="feedback">Riscontro sessione</strong>,
-              '"Compila il riscontro: solido su React, da verificare SQL, valutazione positiva"',
-              "Popola i campi di valutazione e le note del riscontro (anche partendo da dettatura vocale) o riassume prima la preparazione della sessione",
+              '"Compila il riscontro: solido su React, da verificare SQL; preavviso 1 mese, modalità ibrida"',
+              "Popola le note, le voci della checklist e le informazioni pratiche del riscontro (anche partendo da dettatura vocale) o riassume prima la preparazione della sessione",
             ],
             [
               <strong key="decisione">Decisione finale</strong>,
-              '"Riassumi i riscontri della candidatura" oppure "Precompila la motivazione in anteprima"',
-              "Riepiloga la candidatura e imposta i campi del modulo; la conferma definitiva richiede comunque la tua approvazione esplicita",
+              '"Riassumi i riscontri della candidatura" oppure "Precompila la decisione finale in anteprima"',
+              "Riepiloga la candidatura e imposta esito e dettagli del modulo; la conferma definitiva richiede comunque la tua approvazione esplicita",
             ],
             [
               <strong key="dettaglio">Pagine di dettaglio e liste</strong>,

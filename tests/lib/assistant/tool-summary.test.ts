@@ -56,6 +56,15 @@ describe("describeToolOutput", () => {
       describeToolOutput("snapshot", "output-available", [{}, {}, {}]),
     ).toEqual({ text: "3 controlli letti nella pagina", failed: false });
     expect(
+      describeToolOutput("snapshot", "output-available", {
+        controls: [{}, {}],
+        links: [{ label: "Modifica", href: "/dashboard/positions/1/edit" }],
+      }),
+    ).toEqual({
+      text: "2 controlli letti e 1 link nella pagina",
+      failed: false,
+    });
+    expect(
       describeToolOutput("act", "output-available", {
         steps: [{ ref: "a", changes: [{}] }, { ref: "b", changes: [] }],
         navigatedTo: "/dashboard/positions/1",

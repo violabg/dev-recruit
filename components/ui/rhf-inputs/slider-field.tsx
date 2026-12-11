@@ -40,6 +40,8 @@ export function SliderField<T extends FieldValues>({
         return (
           <div className="flex flex-col gap-2">
             <Slider
+              aria-label={label}
+              aria-labelledby={label ? `${field.name}-label` : undefined}
               {...sliderProps}
               value={[sliderValue]}
               onValueChange={(newValue) => {

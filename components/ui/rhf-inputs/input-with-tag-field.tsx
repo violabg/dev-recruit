@@ -29,6 +29,7 @@ export function InputWithTagField<T extends FieldValues>({
       {({ field, fieldState, ariaDescribedBy }) => (
         <TagInput
           id={field.name}
+          aria-label={label}
           // The TagInput component expects an array of tags
           // Ensure we always pass an array, defaulting to empty if undefined
           placeholder={placeholder}

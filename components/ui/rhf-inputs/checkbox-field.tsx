@@ -36,13 +36,15 @@ export function CheckboxField<T extends FieldValues>({
           <FieldContent>
             <div className="flex items-center gap-3">
               <Checkbox
+                id={field.name}
+                aria-label={label}
                 checked={field.value}
                 onCheckedChange={field.onChange}
                 {...checkboxProps}
               />
               <div className="flex flex-col gap-1 leading-none">
                 {label && (
-                  <FieldLabel>
+                  <FieldLabel htmlFor={field.name}>
                     {label}
                     {required && (
                       <span aria-hidden className="ps-1 text-destructive">

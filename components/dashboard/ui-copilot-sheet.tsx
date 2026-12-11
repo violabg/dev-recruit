@@ -7,9 +7,11 @@ import { AssistantToolStep } from "@/components/dashboard/assistant-tool-step";
 import {
   buildFollowUpPrompts,
   EMPTY_PAGE_CONTROLS,
+  findFirstPlaceholderRange,
   getVerifiedQuickPrompts,
   readPageControls,
   type PageControlsSnapshot,
+  type PromptSuggestion,
 } from "@/lib/assistant/follow-up-prompts";
 import {
   assistantModelLabel,
@@ -47,8 +49,10 @@ import {
   lastAssistantMessageIsCompleteWithToolCalls,
 } from "ai";
 import {
+  ArrowUpRight,
   Check,
   Loader2,
+  PenLine,
   Redo2,
   RotateCcw,
   Send,
@@ -81,6 +85,7 @@ function samePageControls(
     a.hasFormFields !== b.hasFormFields ||
     a.activeTab !== b.activeTab ||
     a.submitLabel !== b.submitLabel ||
+    a.formTitle !== b.formTitle ||
     a.buttons.length !== b.buttons.length ||
     a.tabs.length !== b.tabs.length ||
     a.links.length !== b.links.length
@@ -237,6 +242,7 @@ export function UiCopilotSheet() {
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [pageControls, setPageControls] =
     useState<PageControlsSnapshot>(EMPTY_PAGE_CONTROLS);
@@ -381,7 +387,12 @@ export function UiCopilotSheet() {
 
         try {
           if (name === "snapshot") {
-            emitOutput(compactSnapshot(agent.snapshot()));
+            const rawSnapshot = agent.snapshot();
+            const controls = compactSnapshot(rawSnapshot);
+            const links = readPageControls(rawSnapshot)
+              .links.filter((link) => link.label.length > 0)
+              .slice(0, 25);
+            emitOutput({ controls, links });
             return;
           }
 
@@ -515,9 +526,9 @@ export function UiCopilotSheet() {
 
   const isBusy = status === "submitted" || status === "streaming" || isNavigating;
 
-  // Refresh the snapshot of mounted, enabled controls on the active page when
-  // the panel opens, the route changes, staged previews change, or an assistant
-  // turn completes (with short delayed scans to catch streamed Suspense content).
+  // Refresh the snapshot of mounted, enabled controls and form titles on the
+  // active page when the panel opens, the route changes, staged previews change,
+  // an assistant turn completes, or the user edits a form input in <main>.
   useEffect(() => {
     if (!open) return;
 
@@ -530,10 +541,24 @@ export function UiCopilotSheet() {
     const t0 = window.setTimeout(scan, 0);
     const t1 = window.setTimeout(scan, 250);
     const t2 = window.setTimeout(scan, 900);
+
+    let inputTimer: number | null = null;
+    const onFormChange = () => {
+      if (inputTimer !== null) window.clearTimeout(inputTimer);
+      inputTimer = window.setTimeout(scan, 250);
+    };
+
+    const mainEl = document.querySelector("main");
+    mainEl?.addEventListener("input", onFormChange, true);
+    mainEl?.addEventListener("change", onFormChange, true);
+
     return () => {
       window.clearTimeout(t0);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      if (inputTimer !== null) window.clearTimeout(inputTimer);
+      mainEl?.removeEventListener("input", onFormChange, true);
+      mainEl?.removeEventListener("change", onFormChange, true);
     };
   }, [open, pathname, isBusy, staged]);
 
@@ -547,7 +572,7 @@ export function UiCopilotSheet() {
 
   const followUps = useMemo(() => {
     if (isBusy || error || messages.length === 0) {
-      return { heading: "", prompts: [] as string[] };
+      return { heading: "", prompts: [] as PromptSuggestion[] };
     }
     return buildFollowUpPrompts({
       pathname,
@@ -633,6 +658,28 @@ export function UiCopilotSheet() {
 
     setInput("");
     void sendMessage({ text: payload });
+  };
+
+  const handleSuggestionClick = (suggestion: PromptSuggestion) => {
+    if (isBusy) return;
+    if (suggestion.mode === "send") {
+      handleSend(suggestion.prompt);
+      return;
+    }
+
+    setInput(suggestion.prompt);
+    window.requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const range = findFirstPlaceholderRange(suggestion.prompt);
+      if (range) {
+        el.setSelectionRange(range.start, range.end);
+      } else {
+        const end = suggestion.prompt.length;
+        el.setSelectionRange(end, end);
+      }
+    });
   };
 
   const handleStop = () => {
@@ -930,16 +977,41 @@ export function UiCopilotSheet() {
                   sempre la tua conferma.
                 </p>
                 <div className="flex flex-col gap-1.5">
-                  {quickPrompts.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      onClick={() => handleSend(prompt)}
-                      className="rounded-lg border bg-card px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
+                  {quickPrompts.map((suggestion) => {
+                    const isDraft = suggestion.mode === "draft";
+                    return (
+                      <button
+                        key={suggestion.prompt}
+                        type="button"
+                        onClick={() => handleSuggestionClick(suggestion)}
+                        title={
+                          isDraft
+                            ? "Inserisce nel campo messaggio da personalizzare prima dell'invio"
+                            : "Avvia subito questa richiesta"
+                        }
+                        className={
+                          isDraft
+                            ? "flex items-start justify-between gap-2 rounded-lg border border-dashed bg-card/60 px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted"
+                            : "flex items-start justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted"
+                        }
+                      >
+                        <span className="min-w-0 flex-1">
+                          {suggestion.prompt}
+                        </span>
+                        {isDraft ? (
+                          <PenLine
+                            aria-hidden="true"
+                            className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                          />
+                        ) : (
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : (
@@ -1039,16 +1111,41 @@ export function UiCopilotSheet() {
                   {followUps.heading}
                 </span>
                 <div className="flex flex-col gap-1.5">
-                  {followUps.prompts.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      onClick={() => handleSend(prompt)}
-                      className="rounded-lg border bg-card/80 px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-muted"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
+                  {followUps.prompts.map((suggestion) => {
+                    const isDraft = suggestion.mode === "draft";
+                    return (
+                      <button
+                        key={suggestion.prompt}
+                        type="button"
+                        onClick={() => handleSuggestionClick(suggestion)}
+                        title={
+                          isDraft
+                            ? "Inserisce nel campo messaggio da personalizzare prima dell'invio"
+                            : "Avvia subito questa richiesta"
+                        }
+                        className={
+                          isDraft
+                            ? "flex items-start justify-between gap-2 rounded-lg border border-dashed bg-card/50 px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-muted"
+                            : "flex items-start justify-between gap-2 rounded-lg border bg-card/80 px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-muted"
+                        }
+                      >
+                        <span className="min-w-0 flex-1">
+                          {suggestion.prompt}
+                        </span>
+                        {isDraft ? (
+                          <PenLine
+                            aria-hidden="true"
+                            className="mt-0.5 size-3 shrink-0 text-muted-foreground"
+                          />
+                        ) : (
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="mt-0.5 size-3 shrink-0 text-muted-foreground"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1094,6 +1191,7 @@ export function UiCopilotSheet() {
             className="shrink-0 border-t bg-popover p-3 flex flex-col gap-2"
           >
             <Textarea
+              ref={textareaRef}
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {

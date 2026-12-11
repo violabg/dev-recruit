@@ -16,6 +16,7 @@ import {
 } from "@/lib/presentation/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import {
   completeExerciseAttemptEvaluationAction,
   evaluateExerciseAttemptAnswerAction,
@@ -69,14 +70,16 @@ function ItemRow({
     <li className="flex flex-col gap-2 rounded-lg border p-3">
       <label className="flex items-start gap-2 text-sm">
         <Checkbox
+          aria-label={item.text}
           checked={item.checked}
           disabled={!editable}
           onCheckedChange={(checked) => onChange({ checked: checked === true })}
         />
         <span>{item.text}</span>
       </label>
-      <textarea
-        className="min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm"
+      <Textarea
+        aria-label={`Nota: ${item.text}`}
+        className="min-h-16"
         placeholder="Note"
         value={item.note ?? ""}
         disabled={!editable}
@@ -343,8 +346,9 @@ export function SessionLiveMode({
       {(isInterviewer || notes.trim().length > 0) && (
         <section className="flex flex-col gap-2">
           <h2 className="font-display font-semibold text-heading">Note libere</h2>
-          <textarea
-            className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
+          <Textarea
+            aria-label="Note libere"
+            className="min-h-24"
             value={notes}
             disabled={!editable}
             onChange={(event) => persist(items, event.target.value)}
