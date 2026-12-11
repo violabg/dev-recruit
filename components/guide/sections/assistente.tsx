@@ -32,8 +32,13 @@ export function AssistenteSection() {
       >
         <GuideText>
           Quando la conversazione è vuota il pannello propone{" "}
-          <strong>suggerimenti rapidi contestuali</strong> calibrati sulla
-          pagina aperta: basta un clic per avviare la richiesta. In alternativa
+          <strong>suggerimenti rapidi contestuali</strong> calibrati sui
+          controlli disponibili nella pagina aperta: basta un clic per avviare
+          la richiesta. Anche dopo ogni risposta (e subito quando cambi pagina,
+          per esempio seguendo un link o dopo una navigazione eseguita
+          dall&apos;assistente) compaiono fino a tre{" "}
+          <strong>prossimi passi</strong> basati sui dati appena letti e sulle
+          azioni effettivamente disponibili in quella pagina. In alternativa
           puoi scrivere nel riquadro in basso oppure premere{" "}
           <strong>Dettatura</strong> per parlare al microfono: la voce viene
           trascritta in testo, così puoi controllarla prima di spedirla con{" "}
@@ -43,7 +48,7 @@ export function AssistenteSection() {
           o navigazione) con accanto cosa ha chiesto (per esempio i filtri
           della ricerca o i campi da compilare): un clic sul <strong>badge</strong>{" "}
           mostra il risultato, e un <strong>badge</strong> rosso segnala un
-          passaggio non riuscito con il motivo. <strong>Stop</strong>{" "}
+          passaggio non riuscito con il motivo. <strong>Ferma</strong>{" "}
           interrompe la richiesta in qualsiasi momento. Sotto ogni risposta
           compare il modello AI che l&apos;ha prodotta; se è un modello di
           riserva, la riga è evidenziata e dice perché il modello principale

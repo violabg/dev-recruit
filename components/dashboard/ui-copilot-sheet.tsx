@@ -5,6 +5,13 @@ import { AssistantReasoning } from "@/components/dashboard/assistant-reasoning";
 import { DictationButton } from "@/components/sessions/dictation-button";
 import { AssistantToolStep } from "@/components/dashboard/assistant-tool-step";
 import {
+  buildFollowUpPrompts,
+  EMPTY_PAGE_CONTROLS,
+  getVerifiedQuickPrompts,
+  readPageControls,
+  type PageControlsSnapshot,
+} from "@/lib/assistant/follow-up-prompts";
+import {
   assistantModelLabel,
   type AssistantUIMessage,
 } from "@/lib/assistant/message-metadata";
@@ -66,124 +73,35 @@ const SERVER_DB_TOOLS = new Set([
   "get_session",
 ]);
 
-function getQuickPrompts(pathname: string): string[] {
-  if (pathname.includes("/sessions/") && pathname.endsWith("/feedback")) {
-    return [
-      "Compila il riscontro in anteprima: buon livello React, da approfondire SQL, valutazione positiva",
-      "Riassumi la preparazione della sessione prima di scrivere il riscontro",
-      "Imposta la valutazione su positiva e aggiungi note di sintesi",
-    ];
-  }
-  if (pathname.includes("/sessions/")) {
-    return [
-      "Riassumi checklist, domande e dettagli di questa sessione",
-      "Proponi una domanda personalizzata dal CV del candidato",
-      "Copia il riepilogo della sessione negli appunti",
-    ];
-  }
-  if (pathname.includes("/applications/") && pathname.endsWith("/decision")) {
-    return [
-      "Riassumi i riscontri della candidatura prima della decisione",
-      "Proponi una motivazione per la decisione finale in anteprima",
-    ];
-  }
+function samePageControls(
+  a: PageControlsSnapshot,
+  b: PageControlsSnapshot,
+): boolean {
   if (
-    pathname.includes("/applications/") &&
-    pathname.endsWith("/sessions/new")
+    a.hasFormFields !== b.hasFormFields ||
+    a.activeTab !== b.activeTab ||
+    a.submitLabel !== b.submitLabel ||
+    a.buttons.length !== b.buttons.length ||
+    a.tabs.length !== b.tabs.length ||
+    a.links.length !== b.links.length
   ) {
-    return [
-      "Imposta data, durata e intervistatori per questa sessione in anteprima",
-      "Verifica i dettagli della candidatura prima di pianificare",
-    ];
+    return false;
   }
-  if (pathname.includes("/applications/")) {
-    return [
-      "Riassumi il percorso e i riscontri di questa candidatura",
-      "Cosa manca per avanzare questo candidato?",
-    ];
+  for (let i = 0; i < a.buttons.length; i++) {
+    if (a.buttons[i] !== b.buttons[i]) return false;
   }
-  if (pathname.endsWith("/positions/new")) {
-    return [
-      "Compila in anteprima: Senior Frontend React/Next.js, assunzione interna, con una breve Job Description",
-      "Suggerisci titolo e descrizione per un profilo Backend Node/PostgreSQL",
-      "Compila una bozza completa e salva la posizione",
-    ];
+  for (let i = 0; i < a.tabs.length; i++) {
+    if (a.tabs[i] !== b.tabs[i]) return false;
   }
-  if (pathname.includes("/positions/") && pathname.endsWith("/edit")) {
-    return [
-      "Migliora la Job Description rendendola più chiara e sintetica",
-      "Aggiorna competenze e livello di esperienza in anteprima",
-    ];
+  for (let i = 0; i < a.links.length; i++) {
+    if (
+      a.links[i].href !== b.links[i].href ||
+      a.links[i].label !== b.links[i].label
+    ) {
+      return false;
+    }
   }
-  if (pathname.includes("/positions/") && pathname.includes("/phases/")) {
-    return [
-      "Suggerisci checklist e domande per questa fase in anteprima",
-      "Verifica cosa manca per completare la preparazione della fase",
-    ];
-  }
-  if (pathname.includes("/positions/")) {
-    return [
-      "Riassumi lo stato di questa posizione, delle fasi e delle candidature",
-      "Apri la scheda Percorso",
-      "Pubblica la posizione",
-    ];
-  }
-  if (pathname.endsWith("/positions")) {
-    return [
-      "Mostrami le posizioni aperte e quanti candidati hanno",
-      "Filtra le posizioni visibili su questa pagina",
-      "Vai a creare una nuova posizione",
-    ];
-  }
-  if (pathname.includes("/exercises/") && pathname.endsWith("/edit")) {
-    return [
-      "Genera con AI una domanda snippet di codice su TypeScript",
-      "Migliora titolo e descrizione dell'esercizio in anteprima",
-      "Rigenera con AI la prima domanda dell'esercizio",
-    ];
-  }
-  if (pathname.includes("/exercises/")) {
-    return [
-      "Vai a modificare questo esercizio",
-      "Riassumi le domande e la struttura di questo esercizio",
-    ];
-  }
-  if (pathname.includes("/exercises")) {
-    return [
-      "Filtra gli esercizi visibili su questa pagina",
-      "Quali fasi devo ancora preparare? Aprine una per creare l'esercizio",
-    ];
-  }
-  if (pathname.endsWith("/candidates/new") || pathname.includes("/candidates/")) {
-    return [
-      "Compila in anteprima i campi visibili di questa scheda candidato",
-      "Cosa devo fare oggi? Riassumi le attività in sospeso",
-    ];
-  }
-  if (pathname.endsWith("/candidates")) {
-    return [
-      "Cerca un candidato nell'elenco visibile",
-      "Vai a creare un nuovo candidato",
-      "Mostrami le candidature in attesa nelle mie azioni",
-    ];
-  }
-  if (pathname.includes("/presets")) {
-    return [
-      "Compila in anteprima un preset per colloquio tecnico Senior",
-      "Vai a creare un nuovo preset",
-    ];
-  }
-  if (pathname.endsWith("/agenda")) {
-    return [
-      "Quali colloqui ho in programma questa settimana?",
-      "Cosa devo fare oggi? Riassumi le attività in sospeso",
-    ];
-  }
-  return [
-    "Cosa devo fare oggi? Riassumi le attività in sospeso",
-    "Mostrami le posizioni aperte e quanti candidati hanno",
-    "Vai a creare una nuova posizione",
-  ];
+  return true;
 }
 
 function toolLabel(name: string): string {
@@ -280,9 +198,11 @@ async function waitForTargetRoute(
 const persistedCopilotState: {
   open: boolean;
   messages: AssistantUIMessage[];
+  lastTurnPathname: string | null;
 } = {
   open: false,
   messages: [],
+  lastTurnPathname: null,
 };
 
 const assistantTransport = new DefaultChatTransport({
@@ -318,6 +238,11 @@ export function UiCopilotSheet() {
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLDivElement>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [pageControls, setPageControls] =
+    useState<PageControlsSnapshot>(EMPTY_PAGE_CONTROLS);
+  const [lastTurnPathname, setLastTurnPathname] = useState<string | null>(
+    () => persistedCopilotState.lastTurnPathname,
+  );
 
   const { sessions, staged, stage, accept, revertLast, revertAll } =
     useAgentStagedChanges();
@@ -403,6 +328,13 @@ export function UiCopilotSheet() {
       id: "ui-copilot",
       messages: persistedCopilotState.messages,
       transport: assistantTransport,
+      onFinish: () => {
+        const currentPath =
+          typeof window !== "undefined" ? window.location.pathname : "";
+        if (currentPath) {
+          setLastTurnPathname(currentPath);
+        }
+      },
       sendAutomaticallyWhen: ({ messages: currentMessages }) => {
         if (stoppedRef.current) return false;
         if (
@@ -582,7 +514,57 @@ export function UiCopilotSheet() {
     });
 
   const isBusy = status === "submitted" || status === "streaming" || isNavigating;
-  const quickPrompts = useMemo(() => getQuickPrompts(pathname), [pathname]);
+
+  // Refresh the snapshot of mounted, enabled controls on the active page when
+  // the panel opens, the route changes, staged previews change, or an assistant
+  // turn completes (with short delayed scans to catch streamed Suspense content).
+  useEffect(() => {
+    if (!open) return;
+
+    const scan = () => {
+      const agent = getUiSdkAgent();
+      const next = readPageControls(agent?.snapshot());
+      setPageControls((prev) => (samePageControls(prev, next) ? prev : next));
+    };
+
+    const t0 = window.setTimeout(scan, 0);
+    const t1 = window.setTimeout(scan, 250);
+    const t2 = window.setTimeout(scan, 900);
+    return () => {
+      window.clearTimeout(t0);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [open, pathname, isBusy, staged]);
+
+  const quickPrompts = useMemo(
+    () => getVerifiedQuickPrompts(pathname, pageControls),
+    [pathname, pageControls],
+  );
+
+  const navigatedSinceLastTurn =
+    lastTurnPathname !== null && lastTurnPathname !== pathname;
+
+  const followUps = useMemo(() => {
+    if (isBusy || error || messages.length === 0) {
+      return { heading: "", prompts: [] as string[] };
+    }
+    return buildFollowUpPrompts({
+      pathname,
+      messages,
+      staged: Boolean(staged),
+      pageControls,
+      navigatedSinceLastTurn,
+    });
+  }, [
+    isBusy,
+    error,
+    messages,
+    pathname,
+    staged,
+    pageControls,
+    navigatedSinceLastTurn,
+  ]);
 
   const busyLabel = useMemo(() => {
     if (isNavigating) return "Apertura pagina in corso...";
@@ -626,10 +608,14 @@ export function UiCopilotSheet() {
   }, [messages]);
 
   useEffect(() => {
+    persistedCopilotState.lastTurnPathname = lastTurnPathname;
+  }, [lastTurnPathname]);
+
+  useEffect(() => {
     if (open) {
       scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages, open]);
+  }, [messages, open, pathname]);
 
   const handleSend = (text: string) => {
     const trimmed = text.trim();
@@ -666,7 +652,9 @@ export function UiCopilotSheet() {
     accept();
     clearError();
     persistedCopilotState.messages = [];
+    persistedCopilotState.lastTurnPathname = null;
     setMessages([]);
+    setLastTurnPathname(null);
     setUndoCheckpoints([]);
     setRedoCheckpoints([]);
     getUiSdkHistory()?.clear();
@@ -1040,6 +1028,29 @@ export function UiCopilotSheet() {
                   </div>
                 );
               })
+            )}
+
+            {!isBusy && !error && followUps.prompts.length > 0 && (
+              <div
+                aria-label={followUps.heading || "Prossimi passi"}
+                className="mt-1 flex flex-col gap-1.5 border-t border-border/60 pt-2.5"
+              >
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {followUps.heading}
+                </span>
+                <div className="flex flex-col gap-1.5">
+                  {followUps.prompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => handleSend(prompt)}
+                      className="rounded-lg border bg-card/80 px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-muted"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
             {isBusy && busyLabel && (
