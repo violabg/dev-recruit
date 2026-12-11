@@ -167,6 +167,48 @@ describe("list_positions", () => {
       currentPage: 1,
     });
   });
+
+  it("filters by ownerId and exposes ownerName/isMine when mineOnly is true", async () => {
+    data.getPositions.mockResolvedValue({
+      positions: [
+        {
+          id: "pos-2",
+          title: "Frontend",
+          status: "open",
+          experienceLevel: "senior",
+          owner: { id: "user-owner", name: "Paolo Bernardini" },
+          applicationsCount: 2,
+        },
+      ],
+      totalCount: 1,
+      currentPage: 1,
+      totalPages: 1,
+    });
+
+    const result = await listPositionsTool.handler(owner, {
+      search: undefined,
+      status: "open",
+      mineOnly: true,
+      page: 1,
+    });
+
+    expect(data.getPositions).toHaveBeenCalledWith({
+      search: undefined,
+      status: "open",
+      ownerId: "user-owner",
+      page: 1,
+      pageSize: 20,
+    });
+    expect(result.structured).toMatchObject({
+      positions: [
+        expect.objectContaining({
+          id: "pos-2",
+          ownerName: "Paolo Bernardini",
+          isMine: true,
+        }),
+      ],
+    });
+  });
 });
 
 describe("get_position", () => {

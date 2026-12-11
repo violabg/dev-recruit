@@ -1,14 +1,25 @@
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
+function isSafeInternalPath(href: string): boolean {
+  return (
+    (href.startsWith("/dashboard") || href.startsWith("/guida")) &&
+    !href.startsWith("//")
+  );
+}
+
 /**
- * Renders inline Markdown tokens (`**bold**`, `*italic*`, `` `code` ``) into
- * safe React nodes without external dependencies or raw HTML injection.
+ * Renders inline Markdown tokens (`[label](/dashboard/...)`, bare
+ * `/dashboard/...` paths, `**bold**`, `*italic*`, `` `code` ``) into safe
+ * React nodes without external dependencies or raw HTML injection.
  */
 function renderInline(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g;
+  const pattern =
+    /(\[[^\]\n]+\]\(\/(?:dashboard|guida)[^\s)\]]*\)|(?<![\w/`])\/dashboard(?:\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=-]*)?|\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -18,7 +29,37 @@ function renderInline(text: string): ReactNode[] {
       nodes.push(text.slice(lastIndex, match.index));
     }
     const token = match[0];
-    if (token.startsWith("**") && token.endsWith("**")) {
+    if (token.startsWith("[")) {
+      const linkMatch = /^\[([^\]\n]+)\]\(([^)\s]+)\)$/.exec(token);
+      if (linkMatch && isSafeInternalPath(linkMatch[2])) {
+        nodes.push(
+          <Link
+            key={key++}
+            href={linkMatch[2] as Route}
+            className="font-medium text-primary underline underline-offset-2 hover:text-primary/80"
+          >
+            {linkMatch[1]}
+          </Link>,
+        );
+      } else {
+        nodes.push(token);
+      }
+    } else if (token.startsWith("/dashboard")) {
+      const cleanPath = token.replace(/[.,;:!?)]+$/, "");
+      const trailing = token.slice(cleanPath.length);
+      nodes.push(
+        <Link
+          key={key++}
+          href={cleanPath as Route}
+          className="font-medium text-primary underline underline-offset-2 hover:text-primary/80 break-all"
+        >
+          {cleanPath}
+        </Link>,
+      );
+      if (trailing) {
+        nodes.push(trailing);
+      }
+    } else if (token.startsWith("**") && token.endsWith("**")) {
       nodes.push(
         <strong key={key++} className="font-semibold">
           {token.slice(2, -2)}

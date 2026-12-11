@@ -4,6 +4,7 @@ import { BaseController, BaseControllerProps } from "./base-controller";
 
 type FieldSelectProps<T extends FieldValues> = {
   placeholder?: string;
+  ariaLabel?: string;
   options: OptionType[];
   grouped?: boolean;
   disabled?: boolean;
@@ -15,6 +16,7 @@ export function MultiSelectField<T extends FieldValues>({
   control,
   name,
   label,
+  ariaLabel,
   description,
   disableFieldError = false,
   required,
@@ -36,6 +38,7 @@ export function MultiSelectField<T extends FieldValues>({
     >
       {({ field, fieldState, ariaDescribedBy }) => (
         <MultiSelect
+          id={field.name}
           options={options}
           selected={field.value || []}
           onChange={(values) => {
@@ -43,6 +46,8 @@ export function MultiSelectField<T extends FieldValues>({
             onChange?.(values);
           }}
           placeholder={placeholder}
+          ariaLabel={ariaLabel}
+          ariaLabelledBy={label ? `${field.name}-label` : undefined}
           invalid={!!fieldState.error}
           grouped={grouped}
           disabled={disabled}

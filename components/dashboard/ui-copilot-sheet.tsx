@@ -77,7 +77,7 @@ function getQuickPrompts(pathname: string): string[] {
   if (pathname.includes("/sessions/")) {
     return [
       "Riassumi checklist, domande e dettagli di questa sessione",
-      "Apri il modulo di riscontro per questa sessione",
+      "Proponi una domanda personalizzata dal CV del candidato",
       "Copia il riepilogo della sessione negli appunti",
     ];
   }
@@ -92,7 +92,7 @@ function getQuickPrompts(pathname: string): string[] {
     pathname.endsWith("/sessions/new")
   ) {
     return [
-      "Proponi titolo e durata per questo colloquio in anteprima",
+      "Imposta data, durata e intervistatori per questa sessione in anteprima",
       "Verifica i dettagli della candidatura prima di pianificare",
     ];
   }
@@ -106,7 +106,7 @@ function getQuickPrompts(pathname: string): string[] {
     return [
       "Compila in anteprima: Senior Frontend React/Next.js, assunzione interna, con una breve Job Description",
       "Suggerisci titolo e descrizione per un profilo Backend Node/PostgreSQL",
-      "Compila una bozza completa, salva e pubblica la posizione",
+      "Compila una bozza completa e salva la posizione",
     ];
   }
   if (pathname.includes("/positions/") && pathname.endsWith("/edit")) {
@@ -710,6 +710,9 @@ export function UiCopilotSheet() {
     isSeekingRef.current = true;
     try {
       await history.seek(targetPos);
+      if (staged) {
+        accept();
+      }
       setUndoCheckpoints((prev) => prev.slice(0, -1));
       setRedoCheckpoints((prev) => [...prev, currentPos]);
       toast.success("Ultima richiesta dell'assistente annullata");
@@ -822,7 +825,7 @@ export function UiCopilotSheet() {
                   Assistente UI
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground truncate">
-                  Legge e compila i controlli su questa pagina
+                  Interagisce con la pagina e consulta i dati della dashboard
                 </p>
               </div>
             </div>
@@ -1117,7 +1120,7 @@ export function UiCopilotSheet() {
                   onClick={handleStop}
                 >
                   <Square className="size-3" />
-                  Stop
+                  Ferma
                 </Button>
               ) : (
                 <Button type="submit" size="sm" disabled={!input.trim()}>

@@ -134,12 +134,13 @@ export function UrlPagination({
         <PaginationContent>
           <PaginationItem>
             <PaginationPrevious
-              href={createPageUrl(currentPage - 1)}
+              href={hasPrevPage ? createPageUrl(currentPage - 1) : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 if (hasPrevPage) navigateToPage(currentPage - 1);
               }}
               aria-disabled={!hasPrevPage}
+              tabIndex={hasPrevPage ? undefined : -1}
               className={cn(!hasPrevPage && "pointer-events-none opacity-50")}
             />
           </PaginationItem>
@@ -165,12 +166,13 @@ export function UrlPagination({
 
           <PaginationItem>
             <PaginationNext
-              href={createPageUrl(currentPage + 1)}
+              href={hasNextPage ? createPageUrl(currentPage + 1) : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 if (hasNextPage) navigateToPage(currentPage + 1);
               }}
               aria-disabled={!hasNextPage}
+              tabIndex={hasNextPage ? undefined : -1}
               className={cn(!hasNextPage && "pointer-events-none opacity-50")}
             />
           </PaginationItem>

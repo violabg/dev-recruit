@@ -81,24 +81,27 @@ export const listPositionsTool = defineTool({
   name: "list_positions",
   title: "Elenco posizioni",
   description:
-    "Le posizioni con numero di candidature, filtrabili per titolo e stato (draft, open, closed, all), 20 per pagina.",
+    "Le posizioni con responsabile e numero di candidature, filtrabili per titolo, stato (draft, open, closed, all) e solo le proprie (mineOnly), 20 per pagina.",
   scope: "recruit:read",
   group: "read",
   inputSchema: listPositionsInputSchema,
   readOnly: true,
-  async handler(_actor, input) {
+  async handler(actor, input) {
     const page = await getPositions({
       search: input.search,
       status: input.status,
+      ...(input.mineOnly ? { ownerId: actor.userId } : {}),
       page: input.page,
       pageSize: POSITIONS_PAGE_SIZE,
     });
     return {
       text: page.positions
-        .map(
-          (position) =>
-            `${position.title} (${position.status}, ${position.applicationsCount ?? 0} candidati)`,
-        )
+        .map((position) => {
+          const ownerPart = position.owner?.name
+            ? `, responsabile: ${position.owner.name}`
+            : "";
+          return `${position.title} (${position.status}, ${position.applicationsCount ?? 0} candidati${ownerPart})`;
+        })
         .join("\n"),
       structured: {
         positions: page.positions.map((position) => ({
@@ -106,6 +109,8 @@ export const listPositionsTool = defineTool({
           title: position.title,
           status: position.status,
           experienceLevel: position.experienceLevel,
+          ownerName: position.owner?.name ?? null,
+          isMine: position.owner?.id === actor.userId,
           applicationsCount: position.applicationsCount ?? 0,
           url: links.position(position.id),
         })),

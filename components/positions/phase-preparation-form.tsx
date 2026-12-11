@@ -229,6 +229,7 @@ export function PhasePreparationForm({
           <MultiSelectField<PhasePreparationFormData>
             control={control}
             name="interviewerIds"
+            ariaLabel="Intervistatori predefiniti"
             options={users.map((user) => ({
               value: user.id,
               label: user.name,

@@ -4,6 +4,7 @@ import {
 } from "@/lib/assistant/db-tools";
 import type { AssistantMessageMetadata } from "@/lib/assistant/message-metadata";
 import { requireUser } from "@/lib/auth-server";
+import { ACTOR_TYPE_LABEL } from "@/lib/presentation/user";
 import {
   describeAIError,
   getLanguageModel,
@@ -41,7 +42,9 @@ const SYSTEM_PROMPT = `Sei l'assistente AI integrato in DevRecruit AI. Hai due c
 2. Dati dell'app in sola lettura (DB): \`action_center\`, \`list_positions\`, \`get_position\`, \`get_application\`, \`list_sessions\`, \`get_session\` (rispettano automaticamente il ruolo e la regola di indipendenza dell'utente).
 
 Regole operative:
-- Per domande su dati non visibili in pagina (attività in sospeso, elenco posizioni/sessioni, dettagli di una candidatura o sessione, o trovare l'ID per navigare verso una pagina per nome), usa gli strumenti DB in sola lettura.
+- Per domande su dati non visibili in pagina (attività in sospeso, elenco posizioni/sessioni, dettagli di una candidatura o sessione, o trovare l'ID per navigare verso una pagina per nome), usa gli strumenti DB in sola lettura. Per posizioni di responsabilità dell'utente corrente passa \`mineOnly: true\` a \`list_positions\`.
+- Quando citi posizioni, candidature, fasi o sessioni che hanno un \`path\` (\`/dashboard/...\`), formatta sempre il nome come link Markdown cliccabile (\`[Titolo](/dashboard/...)\`), mai come percorso grezzo in testo semplice.
+- Usa sempre i termini dell'interfaccia italiana: "Le mie azioni" (mai "Action Center"), "In selezione" / "Scarta" per il triage, "Avanti" / "Stop" per le fasi, "Riscontri" per l'intervistatore.
 - Per leggere, filtrare o compilare i campi della pagina aperta, chiama \`snapshot\` una volta prima di proporre o applicare modifiche.
 - Usa \`query\` (con \`within\`) solo per scoprire opzioni di Select o Combobox che esistono nello snapshot. Non chiamare mai \`query\` più di 2 volte nello stesso turno: se un campo o valore richiesto dall'utente non esiste nel form, non cercarlo ancora — applica i campi esistenti e segnala brevemente cosa manca nel form.
 - Preferisci \`stageSuggestions\` per proporre valori su uno o più campi di un form (così l'utente li vede in anteprima sui controlli reali e può ripristinarli con un clic).
@@ -334,9 +337,13 @@ export async function POST(request: NextRequest) {
           >)
         : undefined;
 
-    const contextNote = body.pathname
-      ? `\n\nPagina corrente: ${body.pathname}`
-      : "";
+    const actorLabel = ACTOR_TYPE_LABEL[user.actor] ?? user.actor;
+    const userLabel = user.name || user.email;
+    const contextParts = [
+      `Utente attivo: ${userLabel} (${actorLabel})`,
+      body.pathname ? `Pagina corrente: ${body.pathname}` : null,
+    ].filter(Boolean);
+    const contextNote = `\n\n${contextParts.join("\n")}`;
 
     const sanitized = sanitizeMessagesForModel(body.messages);
     const modelMessages = ensureAssistantReasoning(

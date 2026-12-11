@@ -36,8 +36,9 @@ export function PositionsTableClient({
         return (
         <TableRow key={position.id} className="group">
           <TableCell className="relative font-medium">
-            <TableRowLink href={routes.position(position.id)} />
-            {position.title}
+            <TableRowLink href={routes.position(position.id)}>
+              {position.title}
+            </TableRowLink>
           </TableCell>
           <TableCell>
             <Badge className={cn("w-fit", status.badge)}>{status.label}</Badge>

@@ -41,25 +41,33 @@ export const SearchAndFilterCandidates = ({
     <div className="@container">
       <div className="flex @[800px]:flex-row flex-col gap-4">
         <UrlSearchInput placeholder="Cerca candidati..." />
-        <UrlSelectFilter
-          param="stage"
-          defaultValue="all"
-          icon={ClockFading}
-          options={stageOptions}
-        />
-        <UrlSelectFilter
-          param="position"
-          defaultValue="all"
-          icon={Briefcase}
-          options={[{ value: "all", label: "Tutte le posizioni" }, ...positionItems]}
-        />
-        <UrlSelectFilter
-          param="sort"
-          defaultValue="newest"
-          icon={ArrowUpDown}
-          options={sortOptions}
-        />
-        <UrlResetButton active={hasActiveFilters} />
+        <div className="flex flex-wrap gap-2">
+          <UrlSelectFilter
+            param="stage"
+            defaultValue="all"
+            icon={ClockFading}
+            ariaLabel="Stato della candidatura"
+            options={stageOptions}
+          />
+          <UrlSelectFilter
+            param="position"
+            defaultValue="all"
+            icon={Briefcase}
+            ariaLabel="Posizione"
+            options={[
+              { value: "all", label: "Tutte le posizioni" },
+              ...positionItems,
+            ]}
+          />
+          <UrlSelectFilter
+            param="sort"
+            defaultValue="newest"
+            icon={ArrowUpDown}
+            ariaLabel="Ordina candidati"
+            options={sortOptions}
+          />
+          <UrlResetButton active={hasActiveFilters} />
+        </div>
       </div>
     </div>
   );

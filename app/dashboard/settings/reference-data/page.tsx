@@ -35,7 +35,10 @@ export default async function ReferenceDataPage() {
       />
 
       <Tabs defaultValue="programmingLanguage" className="flex flex-col gap-6">
-        <TabsList variant="line">
+        <TabsList
+          variant="line"
+          className="max-w-full overflow-x-auto overflow-y-hidden"
+        >
           {categories.map((cat) => (
             <TabsTrigger key={cat.value} value={cat.value}>
               {cat.label}
@@ -49,7 +52,10 @@ export default async function ReferenceDataPage() {
               <Dialog>
                 <DialogTrigger
                   render={
-                    <Button aria-label={`Aggiungi voce in ${cat.label}`} />
+                    <Button
+                      className="self-start"
+                      aria-label={`Aggiungi voce in ${cat.label}`}
+                    />
                   }
                 >
                   <Plus className="mr-2 w-4 h-4" />

@@ -40,12 +40,14 @@ export const SearchAndFilterExercises = ({
           param="sort"
           defaultValue="newest"
           icon={ArrowUpDown}
+          ariaLabel="Ordina esercizi"
           options={sortOptions}
         />
         <UrlSelectFilter
           param="filter"
           defaultValue={ALL_LEVELS}
           icon={Briefcase}
+          ariaLabel="Livello di esperienza"
           options={[{ value: ALL_LEVELS, label: ALL_LEVELS }]}
         >
           <Suspense fallback={null}>{levelsOptions}</Suspense>
@@ -54,7 +56,11 @@ export const SearchAndFilterExercises = ({
           param="positionId"
           defaultValue="all"
           icon={Briefcase}
-          options={[{ value: "all", label: "Tutte le posizioni" }, ...positionItems]}
+          ariaLabel="Posizione"
+          options={[
+            { value: "all", label: "Tutte le posizioni" },
+            ...positionItems,
+          ]}
         />
         <UrlResetButton active={hasActiveFilters} />
       </div>

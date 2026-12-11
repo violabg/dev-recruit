@@ -26,6 +26,7 @@ export type OptionType = {
 };
 
 interface MultiSelectProps {
+  id?: string;
   options: OptionType[];
   selected: string[];
   onChange: (selected: string[]) => void;
@@ -35,9 +36,13 @@ interface MultiSelectProps {
   invalid?: boolean;
   disabled?: boolean;
   showClear?: boolean;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
+  "aria-describedby"?: string;
 }
 
 export function MultiSelect({
+  id,
   options,
   selected,
   onChange,
@@ -47,6 +52,9 @@ export function MultiSelect({
   invalid = false,
   disabled = false,
   showClear = false,
+  ariaLabel,
+  ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
 }: MultiSelectProps) {
   const anchor = useComboboxAnchor();
 
@@ -90,7 +98,13 @@ export function MultiSelect({
             </ComboboxChip>
           ))}
         </ComboboxValue>
-        <ComboboxChipsInput placeholder={placeholder} />
+        <ComboboxChipsInput
+          id={id}
+          placeholder={placeholder}
+          aria-label={ariaLabelledBy ? undefined : (ariaLabel ?? placeholder)}
+          aria-labelledby={ariaLabelledBy}
+          aria-describedby={ariaDescribedBy}
+        />
         {showClear && selected.length > 0 && (
           <ComboboxClear disabled={disabled} className="ms-auto" />
         )}

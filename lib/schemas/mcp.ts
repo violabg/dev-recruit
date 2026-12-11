@@ -15,6 +15,10 @@ export const actionCenterInputSchema = z.object({});
 export const listPositionsInputSchema = z.object({
   search: z.string().max(100, "Ricerca di al massimo 100 caratteri").optional(),
   status: z.enum(["draft", "open", "closed", "all"]).default("all"),
+  mineOnly: z
+    .boolean()
+    .optional()
+    .describe("true: solo le posizioni di cui l'utente è responsabile."),
   page: z.number().int().min(1, "La pagina parte da 1").default(1),
 });
 

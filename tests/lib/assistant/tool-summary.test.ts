@@ -9,6 +9,9 @@ describe("describeToolInput", () => {
     expect(
       describeToolInput("list_positions", { status: "open", search: "Backend" }),
     ).toBe('aperte · "Backend"');
+    expect(
+      describeToolInput("list_positions", { status: "open", mineOnly: true }),
+    ).toBe("solo le mie · aperte");
   });
 
   it("groups UI actions by verb", () => {

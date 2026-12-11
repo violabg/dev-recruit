@@ -63,6 +63,7 @@ export function describeToolInput(name: string, input: unknown): string | null {
   switch (name) {
     case "list_positions": {
       const parts: string[] = [];
+      if (args.mineOnly === true) parts.push("solo le mie");
       const status = text(args.status);
       if (status) parts.push(POSITION_STATUS[status] ?? status);
       const search = text(args.search);

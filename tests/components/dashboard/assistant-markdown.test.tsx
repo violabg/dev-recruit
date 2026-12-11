@@ -44,4 +44,26 @@ describe("AssistantMarkdown", () => {
     expect(screen.getByText("Prima voce").closest("ul")).not.toBeNull();
     expect(screen.getByText("Passo uno").closest("ol")).not.toBeNull();
   });
+
+  it("renders safe internal Markdown links and bare dashboard paths as clickable links", () => {
+    render(
+      <AssistantMarkdown content="Apri [React Senior](/dashboard/positions/p1) oppure /dashboard/sessions/s1." />,
+    );
+
+    const mdLink = screen.getByRole("link", { name: "React Senior" });
+    expect(mdLink).toHaveAttribute("href", "/dashboard/positions/p1");
+
+    const bareLink = screen.getByRole("link", {
+      name: "/dashboard/sessions/s1",
+    });
+    expect(bareLink).toHaveAttribute("href", "/dashboard/sessions/s1");
+  });
+
+  it("does not turn external URLs into links", () => {
+    render(
+      <AssistantMarkdown content="Vedi [esterno](https://example.com) per dettagli." />,
+    );
+
+    expect(screen.queryByRole("link")).toBeNull();
+  });
 });

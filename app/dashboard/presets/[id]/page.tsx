@@ -15,6 +15,7 @@ import { deletePresetAction } from "@/lib/actions/presets";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { getPresetData } from "@/lib/data/presets";
 import { getRecentPresetIds } from "@/lib/data/presets";
+import { questionTypes } from "@/lib/utils/exercise-form-utils";
 import { sectionTrail } from "@/components/breadcrumbs";
 import { Edit, Gauge, Hash, ListChecks, Star } from "lucide-react";
 import type { Route } from "next";
@@ -165,8 +166,9 @@ async function PresetDetailContent({
       />
       <FactStrip>
         <Fact icon={ListChecks} label="Tipo di domanda">
-          <span className="capitalize">
-            {preset.questionType.replace(/_/g, " ")}
+          <span>
+            {questionTypes.find((item) => item.value === preset.questionType)
+              ?.label ?? preset.questionType.replace(/_/g, " ")}
           </span>
         </Fact>
         <Fact icon={Gauge} label="Livello">

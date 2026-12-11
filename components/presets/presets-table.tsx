@@ -20,8 +20,15 @@ import {
 import { TableRowLink } from "@/components/ui/table-row-link";
 import { deletePresetAction } from "@/lib/actions/presets";
 import { type Preset } from "@/lib/data/presets";
+import { questionTypes } from "@/lib/utils/exercise-form-utils";
 import { getPresetIcon } from "@/lib/utils/preset-icons";
 import { Settings2 } from "lucide-react";
+
+const QUESTION_TYPE_LABELS: Record<string, string> = Object.fromEntries(
+  questionTypes
+    .filter((item) => item.value !== "all")
+    .map((item) => [item.value, item.label]),
+);
 
 type PresetsTableProps = {
   presets: Preset[];
@@ -64,14 +71,17 @@ export function PresetsTable({ presets }: PresetsTableProps) {
                 return (
                   <TableRow key={preset.id} className="group">
                     <TableCell className="relative">
-                      <TableRowLink href={routes.preset(preset.id)} />
                       <div className="flex items-center gap-3">
                         <Icon
-                          className="size-5 text-primary"
+                          className="size-5 text-primary shrink-0"
                           aria-hidden="true"
                         />
                         <div>
-                          <p className="font-medium">{preset.label}</p>
+                          <p className="font-medium">
+                            <TableRowLink href={routes.preset(preset.id)}>
+                              {preset.label}
+                            </TableRowLink>
+                          </p>
                           <p className="text-muted-foreground text-sm">
                             {preset.name}
                           </p>
@@ -79,8 +89,9 @@ export function PresetsTable({ presets }: PresetsTableProps) {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="capitalize">
-                        {preset.questionType.replace(/_/g, " ")}
+                      <Badge variant="outline">
+                        {QUESTION_TYPE_LABELS[preset.questionType] ??
+                          preset.questionType.replace(/_/g, " ")}
                       </Badge>
                     </TableCell>
                     <TableCell>

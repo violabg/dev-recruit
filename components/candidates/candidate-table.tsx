@@ -54,9 +54,10 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
             return (
             <TableRow key={candidate.id} className="group">
               <TableCell className="relative font-medium">
-                <TableRowLink href={routes.candidate(candidate.id)} />
                 <div className="flex flex-wrap items-center gap-2">
-                  {fullName(candidate)}
+                  <TableRowLink href={routes.candidate(candidate.id)}>
+                    {fullName(candidate)}
+                  </TableRowLink>
                   {candidate.doNotContact && (
                     <Badge className="bg-destructive/10 text-destructive">
                       Non ricontattare

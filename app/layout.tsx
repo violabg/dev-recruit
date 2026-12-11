@@ -58,6 +58,7 @@ export default function RootLayout({
   return (
     <html
       lang="it"
+      data-scroll-behavior="smooth"
       className={cn(
         plexSans.variable,
         schibsted.variable,
@@ -76,7 +77,7 @@ export default function RootLayout({
         >
           <UiSdkAgent />
           <div className="relative min-h-dvh">{children}</div>
-          <TopLayerToaster richColors position="top-right" />
+          <TopLayerToaster richColors position="bottom-center" />
         </ThemeProvider>
       </body>
     </html>

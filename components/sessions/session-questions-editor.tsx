@@ -115,7 +115,7 @@ export function SessionQuestionsEditor({
                 <TextareaField
                   control={form.control}
                   name={`questions.${index}.text`}
-                  label="Domanda"
+                  label={`Domanda ${index + 1}`}
                   maxLength={500}
                 />
               </div>
@@ -127,7 +127,7 @@ export function SessionQuestionsEditor({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Rimuovi domanda"
+                aria-label={`Rimuovi domanda ${index + 1}`}
                 onClick={() => remove(index)}
               >
                 <Trash2 className="size-4" />

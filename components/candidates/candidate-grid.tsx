@@ -48,16 +48,16 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
         const furthest = furthestApplication(candidate.applications);
 
         return (
-        <Card key={candidate.id} className="overflow-hidden">
+        <Card key={candidate.id} className="min-w-0 overflow-hidden">
           <CardHeader className="p-4">
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-3">
-                <Avatar className="w-10 h-10">
+            <div className="flex justify-between items-start gap-2 min-w-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <Avatar className="w-10 h-10 shrink-0">
                   <AvatarFallback>
                     {getInitials(candidate.firstName, candidate.lastName)}
                   </AvatarFallback>
                 </Avatar>
-                <div>
+                <div className="min-w-0 flex-1">
                   <h3 className="flex flex-wrap items-center gap-2 font-semibold">
                     {fullName(candidate)}
                     {candidate.doNotContact && (
@@ -66,9 +66,11 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
                       </Badge>
                     )}
                   </h3>
-                  <div className="flex items-center text-muted-foreground text-sm">
-                    <Mail className="mr-1 w-3 h-3" />
-                    {candidate.email}
+                  <div className="flex items-center text-muted-foreground text-sm min-w-0">
+                    <Mail className="mr-1 w-3 h-3 shrink-0" />
+                    <span className="truncate" title={candidate.email}>
+                      {candidate.email}
+                    </span>
                   </div>
                 </div>
               </div>

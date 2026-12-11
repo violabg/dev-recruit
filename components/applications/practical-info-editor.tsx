@@ -15,6 +15,7 @@ import {
 } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -39,13 +40,30 @@ export function PracticalInfoEditor({
 }) {
   const router = useRouter();
   const { run, isPending } = useAction();
+  const formValues = useMemo<z.input<typeof practicalInfoSchema>>(
+    () => ({
+      expectedCompensation: initial?.expectedCompensation,
+      noticePeriod: initial?.noticePeriod,
+      availableFrom: initial?.availableFrom,
+      workMode: initial?.workMode,
+      location: initial?.location,
+    }),
+    [
+      initial?.expectedCompensation,
+      initial?.noticePeriod,
+      initial?.availableFrom,
+      initial?.workMode,
+      initial?.location,
+    ],
+  );
   const form = useForm<
     z.input<typeof practicalInfoSchema>,
     unknown,
     PracticalInfo
   >({
     resolver: zodResolver(practicalInfoSchema),
-    values: initial ?? {},
+    defaultValues: formValues,
+    values: formValues,
   });
 
   const onSubmit = form.handleSubmit((values) => {

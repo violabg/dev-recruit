@@ -101,6 +101,7 @@ export function ReferenceDataTable({
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`Modifica ${item.label}`}
                     onClick={() => setEditItem(item)}
                   />
                 }
@@ -134,7 +135,11 @@ export function ReferenceDataTable({
               size="sm"
               successMessage="Elemento eliminato"
             >
-              <Button variant="ghost" size="sm">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Elimina ${item.label}`}
+              >
                 <Trash2 className="w-4 h-4" />
               </Button>
             </DeleteWithConfirm>
@@ -221,6 +226,7 @@ export function ReferenceDataTable({
                           <Button
                             variant="ghost"
                             size="sm"
+                            aria-label={`Modifica ${item.label}`}
                             onClick={() => setEditItem(item)}
                           />
                         }
@@ -254,7 +260,11 @@ export function ReferenceDataTable({
                       size="sm"
                       successMessage="Elemento eliminato"
                     >
-                      <Button variant="ghost" size="sm">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Elimina ${item.label}`}
+                      >
                         <Trash2 className="w-4 h-4" />
                       </Button>
                     </DeleteWithConfirm>
