@@ -28,7 +28,6 @@ vi.mock("@/lib/services/r2-storage", () => ({
 }));
 
 import {
-  cleanJsonResponse,
   extractTextFromPDF,
   prepareResumeEvaluation,
   ResumeEvaluationError,
@@ -63,14 +62,6 @@ beforeEach(() => {
   prismaMock.position.findUnique.mockResolvedValue(position);
   prismaMock.application.findUnique.mockResolvedValue({ id: "app-1" });
   prismaMock.evaluation.findFirst.mockResolvedValue(null);
-});
-
-describe("cleanJsonResponse", () => {
-  it("removes the markdown fences", () => {
-    expect(cleanJsonResponse('```json\n{"a":1}\n```')).toBe('{"a":1}');
-    expect(cleanJsonResponse('```\n{"a":1}\n```')).toBe('{"a":1}');
-    expect(cleanJsonResponse('  {"a":1}  ')).toBe('{"a":1}');
-  });
 });
 
 describe("extractTextFromPDF", () => {
@@ -166,13 +157,13 @@ describe("prepareResumeEvaluation", () => {
 });
 
 describe("saveResumeEvaluation", () => {
-  const responseText = JSON.stringify({
+  const evaluationResult = {
     evaluation: "Valutazione",
     strengths: ["Forza"],
     weaknesses: ["Debolezza"],
     recommendation: "Avanti",
     fitScore: 75,
-  });
+  };
 
   it("stores the CV summary without touching the stage", async () => {
     prismaMock.evaluation.create.mockResolvedValue({ id: "eval-1" });
@@ -181,7 +172,7 @@ describe("saveResumeEvaluation", () => {
       candidateId: "cand-1",
       positionId: "pos-1",
       title: "Backend",
-      responseText,
+      result: evaluationResult,
       userId: "user-1",
     });
 
@@ -200,18 +191,5 @@ describe("saveResumeEvaluation", () => {
       },
       select: { id: true },
     });
-  });
-
-  it("refuses an invalid model response", async () => {
-    await expect(
-      saveResumeEvaluation({
-        candidateId: "cand-1",
-        positionId: "pos-1",
-        title: "Backend",
-        responseText: "non json",
-        userId: "user-1",
-      }),
-    ).rejects.toThrow();
-    expect(prismaMock.evaluation.create).not.toHaveBeenCalled();
   });
 });

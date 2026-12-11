@@ -430,10 +430,18 @@ export async function generateStructured<TSchema extends z.ZodType>(
   );
 }
 
-export type StreamTextWithFallbackParams = {
+export type StreamTextWithFallbackParams<
+  TSchema extends z.ZodType | undefined = undefined,
+> = {
   task: LLMTaskType;
   prompt: string;
   system?: string;
+  /**
+   * Constrains the streamed text to this schema (strict structured output,
+   * JSON mode when the provider rejects strict). The text stream still
+   * carries the raw JSON as it is written; `output` is the validated object.
+   */
+  schema?: TSchema;
   specificModel?: string;
   temperature?: number;
   maxOutputTokens?: number;
@@ -442,121 +450,184 @@ export type StreamTextWithFallbackParams = {
   fallbackModels?: readonly string[];
 };
 
-export type StreamTextFallbackResult = {
+export type StreamTextFallbackResult<
+  TSchema extends z.ZodType | undefined = undefined,
+> = {
   textStream: AsyncIterable<string>;
   toTextStreamResponse: (init?: ResponseInit) => Response;
-};
+} & (TSchema extends z.ZodType
+  ? {
+      /** The streamed output validated against the schema; rejects if it does not match */
+      output: Promise<z.infer<TSchema>>;
+    }
+  : unknown);
+
+function streamOutput(
+  schema: z.ZodType | undefined,
+  mode: OutputMode,
+  isGroq: boolean,
+) {
+  if (!schema) return {};
+  return {
+    output:
+      mode === "strict"
+        ? Output.object({ schema: strictOutputSchema(schema) })
+        : Output.object({ schema }),
+    ...(isGroq && {
+      providerOptions: {
+        groq:
+          mode === "strict"
+            ? { structuredOutputs: true, strictJsonSchema: true }
+            : { structuredOutputs: false },
+      },
+    }),
+  };
+}
 
 /**
- * Stream plain text with automatic provider/model fallback.
+ * Stream text with automatic provider/model fallback.
  *
  * Waits for the first chunk before returning so provider failures (such as
  * exhausted Vercel AI Gateway credits or rate limits) switch to the Groq
- * fallback chain before any bytes are sent to the client.
+ * fallback chain before any bytes are sent to the client. With a `schema`, a
+ * model that rejects strict structured output (HTTP 400) is asked once more
+ * in JSON mode before moving to the next model.
  */
-export async function streamTextWithFallback(
-  params: StreamTextWithFallbackParams,
-): Promise<StreamTextFallbackResult> {
+export async function streamTextWithFallback<
+  TSchema extends z.ZodType | undefined = undefined,
+>(
+  params: StreamTextWithFallbackParams<TSchema>,
+): Promise<StreamTextFallbackResult<TSchema>> {
   const primary = getOptimalModel(params.task, params.specificModel);
   const modelIds = resolveModelChain(
     primary,
     params.fallbackModels ?? FALLBACK_MODELS,
   );
+  const modes: OutputMode[] = params.schema ? ["strict", "json"] : ["strict"];
 
   let lastError: unknown;
 
   for (const [index, modelId] of modelIds.entries()) {
-    let streamError: unknown = null;
-    try {
-      const model = await getLanguageModel(modelId);
-      const result = streamText({
-        model,
-        prompt: params.prompt,
-        ...(params.system !== undefined && { system: params.system }),
-        ...(params.temperature !== undefined && {
-          temperature: params.temperature,
-        }),
-        ...(params.maxOutputTokens !== undefined && {
-          maxOutputTokens: params.maxOutputTokens,
-        }),
-        ...(params.seed !== undefined && { seed: params.seed }),
-        ...(params.abortSignal !== undefined && {
-          abortSignal: params.abortSignal,
-        }),
-        maxRetries: index === 0 ? 1 : 0,
-        onError: ({ error }) => {
-          streamError = error;
-        },
-      });
+    const isGroq = getModelProvider(modelId) === "groq";
 
-      const iterator = result.textStream[Symbol.asyncIterator]();
-      const first = await iterator.next();
-
-      if (streamError) {
-        throw streamError;
-      }
-
-      const textStream: AsyncIterable<string> = {
-        async *[Symbol.asyncIterator]() {
-          if (!first.done) {
-            yield first.value;
-            while (true) {
-              const next = await iterator.next();
-              if (next.done) break;
-              yield next.value;
-            }
-          }
-          if (streamError) {
-            throw streamError;
-          }
-        },
-      };
-
-      const toTextStreamResponse = (init?: ResponseInit) => {
-        const encoder = new TextEncoder();
-        const body = new ReadableStream<Uint8Array>({
-          async start(controller) {
-            try {
-              for await (const chunk of textStream) {
-                controller.enqueue(encoder.encode(chunk));
-              }
-              controller.close();
-            } catch (err) {
-              controller.error(err);
-            }
-          },
-          async cancel() {
-            await iterator.return?.();
+    for (const mode of modes) {
+      let streamError: unknown = null;
+      try {
+        const model = await getLanguageModel(modelId);
+        const result = streamText({
+          model,
+          prompt: params.prompt,
+          ...(params.system !== undefined && { system: params.system }),
+          ...streamOutput(params.schema, mode, isGroq),
+          ...(params.temperature !== undefined && {
+            temperature: params.temperature,
+          }),
+          ...(params.maxOutputTokens !== undefined && {
+            maxOutputTokens: params.maxOutputTokens,
+          }),
+          ...(params.seed !== undefined && { seed: params.seed }),
+          ...(params.abortSignal !== undefined && {
+            abortSignal: params.abortSignal,
+          }),
+          maxRetries: index === 0 ? 1 : 0,
+          onError: ({ error }) => {
+            streamError = error;
           },
         });
-        const headers = new Headers(init?.headers);
-        if (!headers.has("Content-Type")) {
-          headers.set("Content-Type", "text/plain; charset=utf-8");
+
+        const iterator = result.textStream[Symbol.asyncIterator]();
+        const first = await iterator.next();
+
+        if (streamError) {
+          throw streamError;
         }
-        return new Response(body, { ...init, headers });
-      };
 
-      return { textStream, toTextStreamResponse };
-    } catch (error) {
-      lastError = error;
+        const textStream: AsyncIterable<string> = {
+          async *[Symbol.asyncIterator]() {
+            if (!first.done) {
+              yield first.value;
+              while (true) {
+                const next = await iterator.next();
+                if (next.done) break;
+                yield next.value;
+              }
+            }
+            if (streamError) {
+              throw streamError;
+            }
+          },
+        };
 
-      if (params.abortSignal?.aborted) {
-        throw error;
+        const toTextStreamResponse = (init?: ResponseInit) => {
+          const encoder = new TextEncoder();
+          const body = new ReadableStream<Uint8Array>({
+            async start(controller) {
+              try {
+                for await (const chunk of textStream) {
+                  controller.enqueue(encoder.encode(chunk));
+                }
+                controller.close();
+              } catch (err) {
+                controller.error(err);
+              }
+            },
+            async cancel() {
+              await iterator.return?.();
+            },
+          });
+          const headers = new Headers(init?.headers);
+          if (!headers.has("Content-Type")) {
+            headers.set("Content-Type", "text/plain; charset=utf-8");
+          }
+          return new Response(body, { ...init, headers });
+        };
+
+        if (!params.schema) {
+          return {
+            textStream,
+            toTextStreamResponse,
+          } as StreamTextFallbackResult<TSchema>;
+        }
+
+        const output = Promise.resolve(result.output as PromiseLike<unknown>);
+        // A caller that never reads the output must not leave an unhandled rejection
+        output.catch(() => {});
+        return {
+          textStream,
+          toTextStreamResponse,
+          output,
+        } as unknown as StreamTextFallbackResult<TSchema>;
+      } catch (error) {
+        lastError = error;
+
+        if (params.abortSignal?.aborted) {
+          throw error;
+        }
+
+        if (mode === "strict" && params.schema && isBadRequestError(error)) {
+          aiLogger.warn("Strict structured stream refused, retrying in JSON mode", {
+            task: params.task,
+            modelId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          continue;
+        }
+
+        if (
+          getModelProvider(modelId) === "gateway" &&
+          isGatewayCreditOrAuthError(error)
+        ) {
+          markGatewayUnavailable(error);
+        }
+
+        aiLogger.warn("AI stream failed before output, trying next model", {
+          task: params.task,
+          modelId,
+          hasFallback: index < modelIds.length - 1,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        break;
       }
-
-      if (
-        getModelProvider(modelId) === "gateway" &&
-        isGatewayCreditOrAuthError(error)
-      ) {
-        markGatewayUnavailable(error);
-      }
-
-      aiLogger.warn("AI stream failed before output, trying next model", {
-        task: params.task,
-        modelId,
-        hasFallback: index < modelIds.length - 1,
-        error: error instanceof Error ? error.message : String(error),
-      });
     }
   }
 

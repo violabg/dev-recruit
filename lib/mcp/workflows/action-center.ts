@@ -16,7 +16,7 @@ export const actionCenterWorkflow: McpWorkflow = {
     "   - candidato senza sessione: procedura `schedule-session`;",
     "   - sessione in arrivo: procedura `session-prep`;",
     "   - CV da valutare, avanti/stop, riscontri e decisione finale: si fanno dalla dashboard, con il link della voce.",
-    "   Chiedi sempre conferma prima di usare uno strumento che prepara una bozza.",
+    "   Senza riquadri, riassumi la bozza e chiedi se procedere prima di crearla.",
     "5. Se tutte le code sono vuote, dillo in una riga e indica il link a \"Le mie azioni\".",
     "",
     "Non decidere al posto del responsabile: triage, avanti/stop e decisione finale li registra una persona dalla dashboard.",

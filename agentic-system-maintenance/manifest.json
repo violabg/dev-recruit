@@ -4,7 +4,7 @@
     "skill": "bootstrap-orchestrator-system",
     "version": "9.1.0"
   },
-  "appliedOn": "2026-12-10",
+  "appliedOn": "2026-12-11",
   "answersSha256": "63e8d878df3e3a180aa89c77ed1ed5633b1a32c5052e69235e95de7a397f701b",
   "files": {
     ".agents/skills/author-repo-skill/SKILL.md": {
@@ -142,7 +142,8 @@
       "envs": [
         "claude-code"
       ],
-      "customizable": false
+      "customizable": false,
+      "keptSha256": "ebc1dc74db829774fa9c39b008b974ee33ba3c989b4776b06d715e34ec5cf714"
     },
     ".claude/skills/dr-knowledge-builder/SKILL.md": {
       "sha256": "b9b31cc357d7da89456f183d50eb6811fb58b9b60514fd0c2c3b4b3505818de5",
@@ -160,7 +161,8 @@
       "envs": [
         "claude-code"
       ],
-      "customizable": false
+      "customizable": false,
+      "keptSha256": "0b3716f9f0eecb92b09d1749062165b44d28b31ff23c6a6121582f1d3ded6e58"
     },
     ".claude/skills/manage-work-item": {
       "sha256": "eb996aba8bc107ab769f1e43449ce59466ffc610fc15815b43058d8d6aa0402b",
@@ -268,7 +270,8 @@
       "envs": [
         "github-copilot-vscode"
       ],
-      "customizable": false
+      "customizable": false,
+      "keptSha256": "246215470478d0fba65cdf015840790ad0681748dc0be36b3a381943b80f6d62"
     },
     ".github/skills/dr-knowledge-builder/SKILL.md": {
       "sha256": "13e48349e7e115b1a21bec09e63aaee8ac93ab6de91be6e2bef668d3ed34fae2",
@@ -286,7 +289,8 @@
       "envs": [
         "github-copilot-vscode"
       ],
-      "customizable": false
+      "customizable": false,
+      "keptSha256": "44c6393c35459f413836b5ec66366a724b24c1b4733176d431cf359e716e2e6b"
     },
     ".github/skills/manage-work-item": {
       "sha256": "eb996aba8bc107ab769f1e43449ce59466ffc610fc15815b43058d8d6aa0402b",
@@ -384,7 +388,8 @@
       "envs": [
         "opencode"
       ],
-      "customizable": false
+      "customizable": false,
+      "keptSha256": "def75cb5038fef0b466bd6dcb988e6f9b24ea8e1915dea2b33d5b6ebab84f758"
     },
     ".opencode/skills/dr-knowledge-builder/SKILL.md": {
       "sha256": "8dd20dff4f27ac979aff069cd71ce052a34f21f75946baf568d941965aabd22c",
@@ -402,7 +407,8 @@
       "envs": [
         "opencode"
       ],
-      "customizable": false
+      "customizable": false,
+      "keptSha256": "781ffd8b82f398fddd8f3faa53dee6247f3d0da1d2069226d3a9010299c63a48"
     },
     ".vscode/settings.json": {
       "sha256": "c8e6c7e235f42a57b7b51ddf90287ef14590685777c3a5dd1faf0b80f6595a7f",

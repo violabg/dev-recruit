@@ -8,7 +8,7 @@
 
 import { fullName } from "@/lib/presentation/person";
 import prisma from "../prisma";
-import { resumeEvaluationResultSchema } from "../schemas";
+import type { ResumeEvaluationResult } from "../schemas";
 import {
   buildResumeEvaluationPrompt,
   RESUME_EVALUATION_SYSTEM_PROMPT,
@@ -50,20 +50,6 @@ export async function extractTextFromPDF(pdfUrl: string): Promise<string> {
       }`,
     );
   }
-}
-
-/** Remove markdown code fences from a model response, if present */
-export function cleanJsonResponse(text: string): string {
-  let jsonText = text.trim();
-  if (jsonText.startsWith("```json")) {
-    jsonText = jsonText.slice(7);
-  } else if (jsonText.startsWith("```")) {
-    jsonText = jsonText.slice(3);
-  }
-  if (jsonText.endsWith("```")) {
-    jsonText = jsonText.slice(0, -3);
-  }
-  return jsonText.trim();
 }
 
 /**
@@ -173,20 +159,17 @@ export async function prepareResumeEvaluation(
 }
 
 /**
- * Parse the model's full text response and store it as the CV triage summary.
- * It never changes the application stage: the application already waits at
- * triage. Throws when the response is not a valid evaluation.
+ * Store the model's evaluation as the CV triage summary. It never changes
+ * the application stage: the application already waits at triage.
  */
 export async function saveResumeEvaluation(params: {
   candidateId: string;
   positionId: string;
   title: string;
-  responseText: string;
+  result: ResumeEvaluationResult;
   userId: string;
 }): Promise<{ id: string }> {
-  const parsed = resumeEvaluationResultSchema.parse(
-    JSON.parse(cleanJsonResponse(params.responseText)),
-  );
+  const parsed = params.result;
 
   const evaluation = await prisma.evaluation.create({
     data: {

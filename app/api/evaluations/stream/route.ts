@@ -1,5 +1,8 @@
 import { requireUser } from "@/lib/auth-server";
-import { resumeEvaluationRequestSchema } from "@/lib/schemas";
+import {
+  resumeEvaluationRequestSchema,
+  resumeEvaluationResultSchema,
+} from "@/lib/schemas";
 import { streamTextWithFallback } from "@/lib/services/ai/generate";
 import { aiLogger } from "@/lib/services/logger";
 import {
@@ -36,41 +39,40 @@ export async function POST(request: Request) {
       task: "resume_evaluation",
       prompt: prepared.prompt,
       system: prepared.systemPrompt,
+      schema: resumeEvaluationResultSchema,
       temperature: 0,
       seed: 42,
       // Reasoning plus the evaluation JSON: the provider default budget cuts
-      // the answer short and the parse would fail after a full stream.
+      // the answer short and the output would not validate after a full stream.
       maxOutputTokens: 8000,
     });
 
-    // Stream the text response directly
+    // The browser reads the JSON text as it is written; the server stores
+    // the validated output once the stream ends.
     const encoder = new TextEncoder();
-    let fullText = "";
 
     const stream = new ReadableStream({
       async start(controller) {
         try {
           for await (const chunk of result.textStream) {
-            fullText += chunk;
-            // Send the accumulated text so far
             controller.enqueue(encoder.encode(chunk));
           }
 
-          // After streaming completes, parse and save to database BEFORE closing
+          // After streaming completes, validate and save BEFORE closing
           try {
             // Stores the CV triage summary; it never changes the stage
             await saveResumeEvaluation({
               candidateId: body.data.candidateId,
               positionId: body.data.positionId,
               title: prepared.title,
-              responseText: fullText,
+              result: await result.output,
               userId: user.id,
             });
             // No cache invalidation here: this runs after the Response was
             // returned, so revalidations would be lost. The client calls
             // syncResumeEvaluationAction once the stream ends.
           } catch (parseError) {
-            aiLogger.error("Error parsing/saving evaluation", {
+            aiLogger.error("Error validating/saving evaluation", {
               error: parseError,
             });
             // The evaluation was generated but not stored: fail the stream so

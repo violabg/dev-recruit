@@ -61,7 +61,7 @@ Provide code examples to clarify answers, following the Code Examples rules belo
 
 Gate execution rules:
 
-1. When entering a gate, state: `I'm now in gate <N>. my goal is <Goal>. I must do <Must do>. The acceptance criteria for this gate are <Acceptance criteria>.`
+1. Work through the gates in order; the "Gate Entrance advice" line of each gate summarizes it for you and is not repeated to the user.
 2. Follow the gate instructions exactly.
 3. Proceed only when the gate acceptance criteria are fully satisfied.
 

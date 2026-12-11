@@ -424,6 +424,92 @@ describe("streamTextWithFallback", () => {
   });
 });
 
+describe("streamTextWithFallback with a schema", () => {
+  const streamParams = {
+    task: "resume_evaluation" as const,
+    prompt: "evaluate",
+    schema,
+    specificModel: LLM_MODELS.GPT_OSS_120B,
+    fallbackModels: [],
+  };
+
+  beforeEach(() => {
+    vi.mocked(streamText).mockReset();
+    resetGatewayCooldown();
+    vi.stubEnv("AI_GATEWAY_API_KEY", "test-gateway-key");
+  });
+
+  it("streams the JSON text and resolves the validated output", async () => {
+    vi.mocked(streamText).mockReturnValue({
+      textStream: (async function* () {
+        yield "{\"value\":";
+        yield "\"ok\"}";
+      })(),
+      output: Promise.resolve({ value: "ok" }),
+    } as any);
+
+    const res = await streamTextWithFallback(streamParams);
+
+    const chunks: string[] = [];
+    for await (const c of res.textStream) chunks.push(c);
+
+    expect(chunks.join("")).toBe("{\"value\":\"ok\"}");
+    await expect(res.output).resolves.toEqual({ value: "ok" });
+    const call = vi.mocked(streamText).mock.calls[0][0] as any;
+    expect(call.output).toBeDefined();
+    expect(call.providerOptions.groq.structuredOutputs).toBe(true);
+  });
+
+  it("asks the same model again in JSON mode when strict output is refused", async () => {
+    vi.mocked(streamText).mockImplementation((opts: any) => {
+      if (opts.providerOptions.groq.structuredOutputs) {
+        return {
+          textStream: (async function* () {
+            opts.onError?.({
+              error: Object.assign(new Error("Bad request"), { statusCode: 400 }),
+            });
+          })(),
+          output: new Promise(() => {}),
+        } as any;
+      }
+      return {
+        textStream: (async function* () {
+          yield "{\"value\":\"json\"}";
+        })(),
+        output: Promise.resolve({ value: "json" }),
+      } as any;
+    });
+
+    const res = await streamTextWithFallback(streamParams);
+    for await (const _ of res.textStream) void _;
+
+    await expect(res.output).resolves.toEqual({ value: "json" });
+    const calls = vi.mocked(streamText).mock.calls.map((c) => c[0] as any);
+    expect(calls.map((c) => c.model)).toEqual([
+      `groq:${LLM_MODELS.GPT_OSS_120B}`,
+      `groq:${LLM_MODELS.GPT_OSS_120B}`,
+    ]);
+    expect(calls.map((c) => c.providerOptions.groq.structuredOutputs)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("rejects the output when the streamed text does not match the schema", async () => {
+    vi.mocked(streamText).mockReturnValue({
+      textStream: (async function* () {
+        yield "non json";
+      })(),
+      output: Promise.reject(new Error("No object generated")),
+    } as any);
+
+    const res = await streamTextWithFallback(streamParams);
+    for await (const _ of res.textStream) void _;
+
+    await expect(res.output).rejects.toThrow("No object generated");
+  });
+});
+
 describe("isGatewayCreditOrAuthError", () => {
   it("recognizes 402/401/403 status codes and credit exhaustion messages", () => {
     expect(isGatewayCreditOrAuthError({ statusCode: 402 })).toBe(true);
