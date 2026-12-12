@@ -1,7 +1,17 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import {
+  createTriggerMenuController,
+  textFieldAdapter,
+  TriggerMenu,
+  TriggerMenuContent,
+  TriggerMenuItem,
+  TriggerMenuList,
+  type TextEditorAdapter,
+  type TriggerMenuDataItem,
+} from "@ui-sdk/react/trigger-menu";
 import {
   ChatLog,
   ChatLogJump,
@@ -81,5 +91,87 @@ describe("Copilot primitives", () => {
     );
     expect(html).toContain('role="log"');
     expect(html).toContain("Ciao");
+  });
+
+  it("defers Enter to TriggerMenu while slash suggestions are open", async () => {
+    const onSend = vi.fn();
+    const menu = createTriggerMenuController();
+    const triggers = [
+      {
+        char: "/",
+        boundary: "start" as const,
+        items: [{ value: "riassumi", label: "riassumi" }],
+        insert: () => "Riassumi questa pagina",
+      },
+    ];
+
+    function TriggerComposerHarness() {
+      const [value, setValue] = useState("");
+      const [editor, setEditor] = useState<TextEditorAdapter>();
+      const [menuOpen, setMenuOpen] = useState(false);
+      return (
+        <PromptComposer
+          value={value}
+          onValueChange={setValue}
+          onSend={onSend}
+          menuOpen={menuOpen}
+        >
+          <TriggerMenu
+            controller={menu}
+            editor={editor}
+            onOpenChange={setMenuOpen}
+            triggers={triggers}
+          >
+            <PromptComposerInput
+              aria-label="Prompt con comandi"
+              ref={(el) => {
+                if (el && editor?.element !== el) {
+                  setEditor(textFieldAdapter(el));
+                }
+              }}
+            />
+            <TriggerMenuContent>
+              <TriggerMenuList>
+                {(state) =>
+                  (state.items as TriggerMenuDataItem<string>[]).map((item) => (
+                    <TriggerMenuItem
+                      key={item.value}
+                      value={item.value}
+                      label={item.label}
+                    >
+                      /{item.label}
+                    </TriggerMenuItem>
+                  ))
+                }
+              </TriggerMenuList>
+            </TriggerMenuContent>
+          </TriggerMenu>
+        </PromptComposer>
+      );
+    }
+
+    render(<TriggerComposerHarness />);
+    const textarea = screen.getByLabelText(
+      "Prompt con comandi",
+    ) as HTMLTextAreaElement;
+    textarea.focus();
+
+    await act(async () => {
+      void menu.open({ trigger: "/" });
+    });
+
+    expect(await screen.findByText("/riassumi")).toBeInTheDocument();
+    expect(textarea.value).toBe("/");
+
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: "Enter" });
+    });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(textarea.value).toBe("Riassumi questa pagina");
+
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: "Enter" });
+    });
+    expect(onSend).toHaveBeenCalledWith("Riassumi questa pagina");
   });
 });

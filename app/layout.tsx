@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { AppToaster } from "@/components/ui/toast";
 import { UiSdkAgent } from "@/components/ui-sdk-agent";
 import type { Metadata, Viewport } from "next";
@@ -76,6 +77,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <UiSdkAgent />
+          <ConfirmDialogHost />
           <div className="relative min-h-dvh">{children}</div>
           <AppToaster />
         </ThemeProvider>

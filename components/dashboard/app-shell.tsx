@@ -1,4 +1,5 @@
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
+import { CommandPalette } from "@/components/dashboard/command-palette";
 import { ContextualGuideLink } from "@/components/dashboard/contextual-guide-link";
 import { SessionRefreshProvider } from "@/components/dashboard/session-refresh-provider";
 import { UiCopilotSheet } from "@/components/dashboard/ui-copilot-sheet";
@@ -50,6 +51,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarInset className="page-shell overflow-clip min-w-0">
         <header className="top-0 z-30 sticky flex items-center gap-3 bg-band/90 supports-backdrop-filter:bg-band/75 backdrop-blur px-4 @3xl/page:px-8 border-b h-12 shrink-0">
           <SidebarTrigger className="-ml-1.5 text-muted-foreground" />
+          <Suspense fallback={<Skeleton className="h-8 w-24" />}>
+            <HeaderCommandPalette />
+          </Suspense>
           <div className="flex items-center gap-1 ml-auto">
             {poc && (
               <Suspense fallback={<Skeleton className="h-8 w-48" />}>
@@ -81,6 +85,13 @@ async function ActorSidebar() {
   const user = await getCurrentUser();
 
   return <AppSidebar actor={user?.actor ?? "interviewer"} />;
+}
+
+async function HeaderCommandPalette() {
+  await connection();
+  const user = await getCurrentUser();
+
+  return <CommandPalette actor={user?.actor ?? "interviewer"} />;
 }
 
 async function HeaderUserSelector() {

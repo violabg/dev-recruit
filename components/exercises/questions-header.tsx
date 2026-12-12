@@ -118,13 +118,39 @@ export const QuestionsHeader = ({
             {questionTypes.map((type) => {
               if (type.value === "all") return null;
               const disabled = type.value === "codebase" && hasCodebase;
-              const button = (
+
+              if (disabled) {
+                return (
+                  <Tooltip key={type.value}>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled
+                          focusableWhenDisabled
+                          onClick={() => onAddQuestion(type.value as QuestionType)}
+                          className="gap-2"
+                        />
+                      }
+                    >
+                      <Plus className="mr-1 size-4 text-primary" />
+                      {getQuestionTypeLabel(type.value as QuestionType)}
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      Un esercizio può contenere al massimo una domanda Codebase
+                    </TooltipContent>
+                  </Tooltip>
+                );
+              }
+
+              return (
                 <Button
                   key={type.value}
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={disabled}
                   onClick={() => onAddQuestion(type.value as QuestionType)}
                   className="gap-2"
                 >
@@ -132,18 +158,6 @@ export const QuestionsHeader = ({
                   {getQuestionTypeLabel(type.value as QuestionType)}
                 </Button>
               );
-
-              if (disabled) {
-                return (
-                  <Tooltip key={type.value}>
-                    <TooltipTrigger render={<span>{button}</span>} />
-                    <TooltipContent>
-                      Un esercizio può contenere al massimo una domanda Codebase
-                    </TooltipContent>
-                  </Tooltip>
-                );
-              }
-              return button;
             })}
             {onGenerateQuestion && (
               <DropdownMenu>

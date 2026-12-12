@@ -82,6 +82,15 @@ export function MappaSection() {
           pulsante blu, le future sono tratteggiate con la condizione che le
           sblocca.
         </GuideText>
+        <GuideText>
+          Nella barra in alto, accanto al pulsante della <strong>sidebar</strong>{" "}
+          (scorciatoia <strong>⌘B</strong> / <strong>Ctrl+B</strong>), trovi{" "}
+          <strong>Cerca…</strong> (scorciatoia <strong>⌘K</strong> /{" "}
+          <strong>Ctrl+K</strong>): apre la ricerca rapida per raggiungere
+          direttamente posizioni, candidati, sessioni in programma, voci di
+          menu, azioni rapide, cambio tema ed elenco delle scorciatoie da
+          tastiera attive.
+        </GuideText>
       </GuideSubsection>
     </GuideSection>
   );

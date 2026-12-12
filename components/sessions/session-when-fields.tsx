@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  DateTimeField,
   InputField,
   MultiSelectField,
   NumberField,
@@ -76,11 +77,9 @@ export function SessionWhenFields<T extends WhenValues>({
     <>
       <div className="@container">
         <div className="grid gap-4 @md:grid-cols-[1fr_10rem]">
-          <InputField
+          <DateTimeField
             control={control}
             name={"scheduledAt" as Path<T>}
-            label="Data e ora"
-            type="datetime-local"
             required
             disabled={disabled}
           />

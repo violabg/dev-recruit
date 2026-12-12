@@ -90,12 +90,14 @@ export type PromptComposerOptions = {
   history?: PromptHistoryEntry[];
   onSend?: (value: string) => void;
   disabled?: boolean;
+  menuOpen?: boolean;
   debug?: boolean;
 };
 
 type PromptComposerState = {
   value: string;
   disabled: boolean;
+  menuOpen: boolean;
 };
 
 export const promptComposer = definePrimitive({
@@ -107,15 +109,18 @@ export const promptComposer = definePrimitive({
     history: "list",
     onSend: "callback",
     disabled: "boolean",
+    menuOpen: "boolean",
   },
   controlled: ["value"],
   state: (options: PromptComposerOptions): PromptComposerState => ({
     value: options.value ?? options.defaultValue ?? "",
     disabled: options.disabled ?? false,
+    menuOpen: options.menuOpen ?? false,
   }),
   sync: (options: PromptComposerOptions) => ({
     ...(options.value !== undefined ? { value: options.value } : {}),
     disabled: options.disabled ?? false,
+    menuOpen: options.menuOpen ?? false,
   }),
   api: (context) => {
     const { store, options } = context;
@@ -155,12 +160,30 @@ export const promptComposer = definePrimitive({
         value: state.value,
         disabled: state.disabled ? "" : undefined,
       }),
+      bind: (el, { api, store }) => {
+        // Sync programmatic DOM edits (e.g. TriggerMenu textFieldAdapter.replace)
+        // that dispatch a native input event without tripping React's value tracker.
+        const onNativeInput = (event: Event) => {
+          const next = (el as HTMLTextAreaElement).value;
+          if (next !== store.get().value) {
+            api.setValue(next, event);
+          }
+        };
+        el.addEventListener("input", onNativeInput);
+        return () => el.removeEventListener("input", onNativeInput);
+      },
       on: {
-        input: (event, { api }) => {
-          api.setValue((event.target as HTMLTextAreaElement).value, event);
+        input: (event, { api, store }) => {
+          const next = (event.target as HTMLTextAreaElement).value;
+          if (next !== store.get().value) {
+            api.setValue(next, event);
+          }
         },
         keydown: (event, { api, store }) => {
-          if (store.get().disabled) return;
+          const state = store.get();
+          if (state.disabled || state.menuOpen || event.defaultPrevented) {
+            return;
+          }
           if (api.history.keydown(event)) return;
           if (event.key === "Enter" && !event.shiftKey && !isComposing(event)) {
             event.preventDefault();

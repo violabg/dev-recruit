@@ -14,6 +14,7 @@ import {
   type ReferenceDataFormInput,
 } from "@/lib/schemas/reference-data";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 
 interface ReferenceDataFormProps {
@@ -22,12 +23,14 @@ interface ReferenceDataFormProps {
     | (Partial<ReferenceDataFormData> & { id?: string })
     | undefined;
   onSuccess?: () => void;
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 export function ReferenceDataForm({
   category,
   defaultValues,
   onSuccess,
+  onDirtyChange,
 }: ReferenceDataFormProps) {
   const { run, isPending } = useAction();
   const itemId = defaultValues?.id;
@@ -41,6 +44,13 @@ export function ReferenceDataForm({
       order: defaultValues?.order ?? 0,
     },
   });
+
+  const { isDirty } = form.formState;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [isDirty, onDirtyChange]);
 
   const onSubmit = (data: ReferenceDataFormData) => {
     run(() => (itemId
@@ -65,7 +75,7 @@ export function ReferenceDataForm({
         required
       />
 
-      <Button type="submit" disabled={isPending}>
+      <Button type="submit" loading={isPending}>
         {itemId ? "Aggiorna" : "Crea"}
       </Button>
     </form>

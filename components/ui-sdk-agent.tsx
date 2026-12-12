@@ -9,6 +9,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  createConfirm,
 } from "@/components/ui/alert-dialog";
 import {
   getUiSdkAgent,
@@ -20,95 +21,59 @@ import type { AgentAction } from "@ui-sdk/react/agent";
 import { ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
-// Initialize bridge + history eagerly on the client so components are captured
-// as soon as they mount.
+// Initialize bridge + history eagerly so mounted controls are captured immediately.
 getUiSdkAgent();
 getUiSdkHistory();
 
-type PendingApproval = {
+type ApprovalPayload = {
   step: AgentAction;
-  resolve: (approved: boolean) => void;
 };
 
-/**
- * Connects the UI SDK agent bridge, registers WebMCP browser tools
- * (`document.modelContext`), and renders an in-app approval dialog for
- * consequential actions annotated with `data-agent-confirm`.
- */
 export function UiSdkAgent() {
-  const [pending, setPending] = useState<PendingApproval | null>(null);
+  const [askApproval] = useState(() => createConfirm<ApprovalPayload>());
 
   useEffect(() => {
     const unregisterWebMcp = registerUiSdkWebMcpTools();
-    const unregisterApproval = setAgentApprovalHandler(
-      (step, { signal }) =>
-        new Promise<boolean>((resolve) => {
-          if (signal.aborted) {
-            resolve(false);
-            return;
-          }
-
-          let settled = false;
-          const finish = (approved: boolean) => {
-            if (settled) return;
-            settled = true;
-            signal.removeEventListener("abort", onAbort);
-            setPending((current) =>
-              current?.resolve === finish ? null : current,
-            );
-            resolve(approved);
-          };
-
-          const onAbort = () => finish(false);
-          signal.addEventListener("abort", onAbort, { once: true });
-
-          setPending({ step, resolve: finish });
-        }),
+    const unregisterApproval = setAgentApprovalHandler((step, { signal }) =>
+      askApproval({ step }, { signal }),
     );
 
     return () => {
       unregisterApproval();
       unregisterWebMcp();
     };
-  }, []);
+  }, [askApproval]);
 
   return (
     <div data-agent-hidden="">
-      <AlertDialog
-        open={pending !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            pending?.resolve(false);
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <ShieldAlert className="size-4 text-warning" />
-              Conferma azione dell&apos;assistente
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending?.step.confirm ??
-                "L'assistente AI richiede la tua conferma prima di procedere."}
-            </AlertDialogDescription>
-            {pending?.step.label && (
-              <p className="text-xs text-muted-foreground">
-                Controllo:{" "}
-                <span className="font-medium text-foreground">
-                  {pending.step.label}
-                </span>
-              </p>
-            )}
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => pending?.resolve(false)}>
-              Rifiuta
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={() => pending?.resolve(true)}>
-              Conferma
-            </AlertDialogAction>
-          </AlertDialogFooter>
+      <AlertDialog controller={askApproval.controller}>
+        <AlertDialogContent<ApprovalPayload>>
+          {({ payload }) => (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                  <ShieldAlert className="size-4 text-warning" />
+                  Conferma azione dell&apos;assistente
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {payload?.step.confirm ??
+                    "L'assistente AI richiede la tua conferma prima di procedere."}
+                </AlertDialogDescription>
+                {payload?.step.label && (
+                  <p className="text-xs text-muted-foreground">
+                    Controllo:{" "}
+                    <span className="font-medium text-foreground">
+                      {payload.step.label}
+                    </span>
+                  </p>
+                )}
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Rifiuta</AlertDialogCancel>
+                <AlertDialogAction>Conferma</AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
         </AlertDialogContent>
       </AlertDialog>
     </div>

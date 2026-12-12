@@ -1,5 +1,6 @@
 export { CheckboxField } from "./checkbox-field";
 export { DateField } from "./date-field";
+export { DateTimeField } from "./date-time-field";
 export { InputField } from "./input-field";
 export { InputWithTagField } from "./input-with-tag-field";
 export { MultiSelectField } from "./multi-select-field";

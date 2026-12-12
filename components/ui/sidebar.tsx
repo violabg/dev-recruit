@@ -6,7 +6,7 @@ import {
   renderElement,
   type RenderProp,
 } from "@ui-sdk/react/primitive"
-import { useShortcut } from "@ui-sdk/react/shortcuts"
+import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
@@ -248,23 +248,37 @@ function SidebarTrigger({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { toggleSidebar } = useSidebar()
+  const hint = useShortcutHint(SIDEBAR_SHORTCUT)
 
   return (
-    <Button
-      data-sidebar="trigger"
-      data-slot="sidebar-trigger"
-      variant="ghost"
-      size="icon-sm"
-      className={cn(className)}
-      onClick={(event, details) => {
-        onClick?.(event, details)
-        toggleSidebar()
-      }}
-      {...props}
-    >
-      <PanelLeftIcon />
-      <span className="sr-only">Apri o chiudi la barra laterale</span>
-    </Button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            data-sidebar="trigger"
+            data-slot="sidebar-trigger"
+            variant="ghost"
+            size="icon-sm"
+            aria-keyshortcuts={hint.ariaKeyshortcuts}
+            className={cn(className)}
+            onClick={(event, details) => {
+              onClick?.(event, details)
+              toggleSidebar()
+            }}
+            {...props}
+          />
+        }
+      >
+        <PanelLeftIcon />
+        <span className="sr-only">Apri o chiudi la barra laterale</span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        Barra laterale{" "}
+        <kbd className="ml-1 font-sans text-[11px] opacity-80" aria-hidden="true">
+          {hint.text}
+        </kbd>
+      </TooltipContent>
+    </Tooltip>
   )
 }
 

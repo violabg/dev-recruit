@@ -11,7 +11,7 @@ import {
   type ScheduleSessionInput,
 } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarPlus, Loader2 } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { SessionWhenFields, withLocalScheduledAt } from "./session-when-fields";
@@ -60,12 +60,8 @@ export function ScheduleSessionForm({ data }: { data: SchedulingData }) {
         mano.
       </p>
 
-      <Button type="submit" disabled={isPending} className="w-fit">
-        {isPending ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <CalendarPlus className="size-4" />
-        )}
+      <Button type="submit" loading={isPending} className="w-fit">
+        {!isPending && <CalendarPlus className="size-4" />}
         Pianifica
       </Button>
     </form>

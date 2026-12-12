@@ -19,7 +19,6 @@ import {
 } from "@/lib/schemas/position-phase";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -61,7 +60,20 @@ export function PhaseEditDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen, details) => {
+        if (
+          !nextOpen &&
+          (isPending ||
+            (details.reason === "outside-press" && form.formState.isDirty))
+        ) {
+          details.cancel();
+          return;
+        }
+        setOpen(nextOpen);
+      }}
+    >
       <DialogTrigger
         render={<Button type="button" variant="outline" size="sm" />}
       >
@@ -97,8 +109,7 @@ export function PhaseEditDialog({
             ))}
           </SelectField>
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
-              {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+            <Button type="submit" loading={isPending}>
               Salva
             </Button>
           </div>

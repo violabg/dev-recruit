@@ -31,7 +31,7 @@ import {
 } from "@/lib/actions/reference-data";
 import { type ReferenceCategory } from "@/lib/constants/reference-categories";
 import { GripVertical, Pencil, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ReferenceDataForm } from "./reference-data-form";
 
 interface Item {
@@ -52,6 +52,10 @@ export function ReferenceDataTable({
   category,
 }: ReferenceDataTableProps) {
   const [editor] = useState(() => createDialogController<Item>());
+  const editorDirtyRef = useRef(false);
+  const handleEditorDirtyChange = useCallback((dirty: boolean) => {
+    editorDirtyRef.current = dirty;
+  }, []);
   const [items, setItems] = useState<Item[]>(data);
   const { run, isPending } = useAction();
   const [prevData, setPrevData] = useState<Item[]>(data);
@@ -169,7 +173,22 @@ export function ReferenceDataTable({
         </SortableList>
       </Table>
 
-      <Dialog controller={editor}>
+      <Dialog
+        controller={editor}
+        onOpenChange={(nextOpen, details) => {
+          if (
+            !nextOpen &&
+            details.reason === "outside-press" &&
+            editorDirtyRef.current
+          ) {
+            details.cancel();
+            return;
+          }
+          if (!nextOpen) {
+            editorDirtyRef.current = false;
+          }
+        }}
+      >
         <DialogContent<Item>>
           {({ payload }) => (
             <>
@@ -186,7 +205,11 @@ export function ReferenceDataTable({
                     isActive: payload.isActive,
                     order: payload.order,
                   }}
-                  onSuccess={() => editor.close()}
+                  onDirtyChange={handleEditorDirtyChange}
+                  onSuccess={() => {
+                    editorDirtyRef.current = false;
+                    editor.close();
+                  }}
                 />
               )}
             </>

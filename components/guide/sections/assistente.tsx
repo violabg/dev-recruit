@@ -41,7 +41,10 @@ export function AssistenteSection() {
           avviano subito al clic; quelli con bordo tratteggiato e icona matita
           contengono segnaposto tra parentesi quadre e vengono inseriti nel
           campo messaggio già pronti da personalizzare prima dell&apos;invio. In
-          alternativa puoi scrivere nel riquadro in basso oppure premere{" "}
+          alternativa puoi scrivere nel riquadro in basso — digitando{" "}
+          <strong>/</strong> all&apos;inizio per i comandi rapidi o{" "}
+          <strong>@</strong> per citare un controllo visibile nella pagina —
+          oppure premere{" "}
           <strong>Dettatura</strong> per parlare al microfono: la voce viene
           trascritta in testo, così puoi controllarla prima di spedirla con{" "}
           <strong>Invio</strong> o <strong>Invia</strong>. Durante
@@ -122,9 +125,11 @@ export function AssistenteSection() {
         </GuideText>
         <GuideText>
           Nell&apos;intestazione del pannello il pulsante{" "}
-          <strong>Annulla (N)</strong> torna indietro di una richiesta alla
-          volta, mentre il pulsante <strong>Ripeti</strong> riapplica il passo
-          appena annullato. Le modifiche che fai tu a mano restano tue.
+          <strong>Annulla (N)</strong> (scorciatoia <strong>⌘Z</strong> /{" "}
+          <strong>Ctrl+Z</strong> fuori dai campi di testo) torna indietro di
+          una richiesta alla volta, mentre il pulsante <strong>Ripeti</strong> (
+          <strong>⌘⇧Z</strong> / <strong>Ctrl+Shift+Z</strong>) riapplica il
+          passo appena annullato. Le modifiche che fai tu a mano restano tue.
         </GuideText>
 
         <GuideCallout title="Azioni protette da conferma">

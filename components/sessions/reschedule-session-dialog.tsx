@@ -16,7 +16,6 @@ import {
   type RescheduleSessionInput,
 } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import {
@@ -68,7 +67,20 @@ export function RescheduleSessionDialog({
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen, details) => {
+        if (
+          !nextOpen &&
+          (isPending ||
+            (details.reason === "outside-press" && form.formState.isDirty))
+        ) {
+          details.cancel();
+          return;
+        }
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-[640px]">
         <DialogHeader>
           <DialogTitle>Riprogramma la sessione</DialogTitle>
@@ -96,8 +108,7 @@ export function RescheduleSessionDialog({
             >
               Annulla
             </Button>
-            <Button type="submit" size="sm" disabled={isPending}>
-              {isPending && <Loader2 className="size-4 animate-spin" />}
+            <Button type="submit" size="sm" loading={isPending}>
               Salva modifiche
             </Button>
           </div>

@@ -49,6 +49,7 @@ export function SaveFavoriteButton({ question }: SaveFavoriteButtonProps) {
             pressed={isFavorite}
             onPressedChange={handlePressedChange}
             disabled={isPending || !hasDbId}
+            focusableWhenDisabled
             aria-label={hasDbId ? "Preferito" : "Domanda non salvata"}
             className="data-pressed:text-destructive"
           />

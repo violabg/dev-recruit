@@ -4,6 +4,7 @@ import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  DateTimeField,
   InputField,
   NumberField,
   SelectField,
@@ -17,7 +18,6 @@ import {
   type AdminSessionFormData,
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import {
@@ -78,13 +78,12 @@ export function SessionAdminForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-          <div className="grid grid-cols-1 gap-4 @3xl/page:grid-cols-2">
-            <InputField
+          <div className="grid grid-cols-1 gap-4 @3xl/page:grid-cols-[1fr_12rem]">
+            <DateTimeField
               control={form.control}
               name="scheduledAt"
-              label="Data e ora"
-              type="datetime-local"
               required
+              disabled={isPending}
             />
             <NumberField
               control={form.control}
@@ -109,8 +108,7 @@ export function SessionAdminForm({
             required
           />
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
-              {isPending && <Loader2 className="size-4 animate-spin" />}
+            <Button type="submit" loading={isPending}>
               Salva
             </Button>
           </div>

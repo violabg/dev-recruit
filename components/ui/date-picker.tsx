@@ -34,11 +34,15 @@ export function DatePicker({
   "aria-required": ariaRequired,
   "aria-describedby": ariaDescribedBy,
   onBlur,
+  presentation = "auto",
+  locale = "it-IT",
   ...props
 }: SingleDatePickerProps) {
   return (
     <DatePickerPrimitive.DatePicker
       mode="single"
+      presentation={presentation}
+      locale={locale}
       value={value}
       defaultValue={defaultValue}
       onValueChange={(next) => {
@@ -69,7 +73,7 @@ export function DatePicker({
           <CalendarIcon className="size-4" aria-hidden="true" />
         </DatePickerPrimitive.DatePickerTrigger>
       </div>
-      <DatePickerPrimitive.DatePickerContent className="z-50 rounded-xl bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0">
+      <DatePickerPrimitive.DatePickerContent className="z-50 max-h-(--available-height) overflow-y-auto rounded-xl bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 data-[presentation=sheet]:w-full data-[presentation=sheet]:rounded-t-2xl data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:p-4 data-[presentation=sheet]:pb-[max(1rem,env(safe-area-inset-bottom))] data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0">
         <div className="mb-2 flex items-center justify-between gap-2">
           <DatePickerPrimitive.CalendarPrevious
             aria-label="Mese precedente"

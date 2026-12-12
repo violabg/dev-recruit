@@ -9,6 +9,7 @@ import {
   PromptComposer,
   PromptComposerInput,
 } from "@/components/dashboard/copilot-parts";
+import { subscribeCopilotToggle } from "@/components/dashboard/copilot-events";
 import { type PromptHistoryEntry } from "@/components/dashboard/copilot-primitives";
 import { DictationButton } from "@/components/sessions/dictation-button";
 import { AssistantToolStep } from "@/components/dashboard/assistant-tool-step";
@@ -50,7 +51,19 @@ import {
 import { useChat } from "@ai-sdk/react";
 import { elementOf } from "@ui-sdk/core/observe";
 import type { StagedChange } from "@ui-sdk/react/history";
-import { useShortcut } from "@ui-sdk/react/shortcuts";
+import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts";
+import {
+  textFieldAdapter,
+  TriggerMenu,
+  TriggerMenuContent,
+  TriggerMenuEmpty,
+  TriggerMenuItem,
+  TriggerMenuList,
+  TriggerMenuStatus,
+  type TextEditorAdapter,
+  type TriggerDefinition,
+  type TriggerMenuDataItem,
+} from "@ui-sdk/react/trigger-menu";
 import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithToolCalls,
@@ -84,6 +97,45 @@ const SERVER_DB_TOOLS = new Set([
   "list_sessions",
   "get_session",
 ]);
+
+const SLASH_COMMANDS = [
+  {
+    value: "azioni",
+    label: "azioni",
+    description: "Mostra le tue attività in sospeso di oggi",
+    prompt: "Cosa devo fare oggi? Mostrami le mie attività in sospeso",
+  },
+  {
+    value: "riassumi",
+    label: "riassumi",
+    description: "Riassume la pagina corrente e i prossimi passi",
+    prompt: "Riassumi lo stato di questa pagina e i prossimi passi",
+  },
+  {
+    value: "posizioni",
+    label: "posizioni",
+    description: "Elenca le posizioni aperte",
+    prompt: "Mostrami le posizioni aperte",
+  },
+  {
+    value: "sessioni",
+    label: "sessioni",
+    description: "Mostra i colloqui in programma",
+    prompt: "Quali colloqui ho in programma?",
+  },
+  {
+    value: "compila",
+    label: "compila",
+    description: "Compila in anteprima i campi del modulo visibile",
+    prompt: "Compila in anteprima i campi visibili su questa pagina: ",
+  },
+  {
+    value: "filtra",
+    label: "filtra",
+    description: "Applica un filtro agli elementi visibili",
+    prompt: "Filtra gli elementi visibili per ",
+  },
+] as const;
 
 function samePageControls(
   a: PageControlsSnapshot,
@@ -250,12 +302,18 @@ export function UiCopilotSheet() {
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [composerEditor, setComposerEditor] = useState<TextEditorAdapter>();
+  const [triggerMenuOpen, setTriggerMenuOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [pageControls, setPageControls] =
     useState<PageControlsSnapshot>(EMPTY_PAGE_CONTROLS);
+  const [mentionableControls, setMentionableControls] = useState<string[]>([]);
   const [lastTurnPathname, setLastTurnPathname] = useState<string | null>(
     () => persistedCopilotState.lastTurnPathname,
   );
+  const copilotHint = useShortcutHint("mod+j");
+  const undoHint = useShortcutHint("mod+z");
+  const redoHint = useShortcutHint("mod+shift+z mod+y");
 
   const { sessions, staged, stage, accept, revertLast, revertAll } =
     useAgentStagedChanges();
@@ -281,6 +339,10 @@ export function UiCopilotSheet() {
   useShortcut("mod+j", () => setOpen((prev) => !prev), {
     description: "Apri o chiudi l'assistente AI",
   });
+
+  useEffect(() => {
+    return subscribeCopilotToggle(() => setOpen((prev) => !prev));
+  }, []);
 
   // Record one undo checkpoint per assistant request whenever the agent
   // mutates controls, so Annulla / Ripeti step one request at a time.
@@ -541,8 +603,32 @@ export function UiCopilotSheet() {
 
     const scan = () => {
       const agent = getUiSdkAgent();
-      const next = readPageControls(agent?.snapshot());
+      const rawSnapshot = agent?.snapshot();
+      const next = readPageControls(rawSnapshot);
       setPageControls((prev) => (samePageControls(prev, next) ? prev : next));
+
+      const labels: string[] = [];
+      const seen = new Set<string>();
+      for (const entry of rawSnapshot ?? []) {
+        if (
+          entry.offPage ||
+          entry.component === "tooltip" ||
+          entry.component === "more"
+        ) {
+          continue;
+        }
+        const label = entry.label?.trim();
+        if (!label || seen.has(label)) continue;
+        seen.add(label);
+        labels.push(label);
+        if (labels.length >= 25) break;
+      }
+      setMentionableControls((prev) =>
+        prev.length === labels.length &&
+        prev.every((value, idx) => value === labels[idx])
+          ? prev
+          : labels,
+      );
     };
 
     const t0 = window.setTimeout(scan, 0);
@@ -573,6 +659,67 @@ export function UiCopilotSheet() {
     () => getVerifiedQuickPrompts(pathname, pageControls),
     [pathname, pageControls],
   );
+
+  const slashPromptMeta = useMemo(() => {
+    const map = new Map<string, { description: string; prompt: string }>();
+    for (const cmd of SLASH_COMMANDS) {
+      map.set(cmd.value, { description: cmd.description, prompt: cmd.prompt });
+    }
+    quickPrompts.forEach((suggestion, idx) => {
+      const key = `pagina-${idx + 1}`;
+      map.set(key, {
+        description: suggestion.prompt,
+        prompt: suggestion.prompt,
+      });
+    });
+    return map;
+  }, [quickPrompts]);
+
+  const composerTriggers = useMemo<TriggerDefinition<string>[]>(() => {
+    const slashItems: TriggerMenuDataItem<string>[] = [
+      ...SLASH_COMMANDS.map((cmd) => ({
+        value: cmd.value,
+        label: cmd.label,
+        keywords: [cmd.description],
+      })),
+      ...quickPrompts.map((suggestion, idx) => ({
+        value: `pagina-${idx + 1}`,
+        label: `suggerimento-${idx + 1}`,
+        keywords: [suggestion.prompt],
+      })),
+    ];
+
+    const controlItems: TriggerMenuDataItem<string>[] = mentionableControls.map(
+      (label) => ({
+        value: label,
+        label,
+      }),
+    );
+
+    const triggers: TriggerDefinition<string>[] = [
+      {
+        char: "/",
+        boundary: "start",
+        type: "command",
+        items: slashItems,
+        insert: (item) =>
+          slashPromptMeta.get(item.value)?.prompt ?? `/${item.label} `,
+      },
+    ];
+
+    if (controlItems.length > 0) {
+      triggers.push({
+        char: "@",
+        type: "mention",
+        spaces: 2,
+        maxVisible: 12,
+        items: controlItems,
+        insert: (item) => `"${item.label}" `,
+      });
+    }
+
+    return triggers;
+  }, [mentionableControls, quickPrompts, slashPromptMeta]);
 
   const navigatedSinceLastTurn =
     lastTurnPathname !== null && lastTurnPathname !== pathname;
@@ -738,7 +885,7 @@ export function UiCopilotSheet() {
         panelRef.current?.contains(target) ||
         toggleRef.current?.contains(target) ||
         target.closest(
-          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="toast-region"]',
+          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="toast-region"], [data-slot="trigger-menu-content"]',
         ) ||
         document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')
       ) {
@@ -791,6 +938,18 @@ export function UiCopilotSheet() {
       setIsUndoing(false);
     }
   };
+
+  useShortcut("mod+z", () => void handleUndoStep(), {
+    allowInInput: false,
+    when: () => open && !isUndoing && undoCheckpoints.length > 0,
+    description: "Annulla ultima richiesta dell'assistente",
+  });
+
+  useShortcut("mod+shift+z mod+y", () => void handleRedoStep(), {
+    allowInInput: false,
+    when: () => open && !isUndoing && redoCheckpoints.length > 0,
+    description: "Ripeti richiesta dell'assistente",
+  });
 
   const handleRevertLastStaged = async () => {
     isSeekingRef.current = true;
@@ -847,6 +1006,7 @@ export function UiCopilotSheet() {
               className="gap-1.5 text-muted-foreground hover:text-foreground"
               aria-label="Assistente AI"
               aria-expanded={open}
+              aria-keyshortcuts={copilotHint.ariaKeyshortcuts}
               onClick={() => setOpen((prev) => !prev)}
             />
           }
@@ -855,7 +1015,13 @@ export function UiCopilotSheet() {
           <span className="hidden sm:inline">Assistente</span>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          Assistente AI pagina (⌘J)
+          Assistente AI pagina{" "}
+          <kbd
+            className="ml-1 font-sans text-[11px] opacity-80"
+            aria-hidden="true"
+          >
+            {copilotHint.text}
+          </kbd>
         </TooltipContent>
       </Tooltip>
 
@@ -888,8 +1054,9 @@ export function UiCopilotSheet() {
                   variant="outline"
                   size="xs"
                   disabled={isUndoing}
+                  aria-keyshortcuts={undoHint.ariaKeyshortcuts}
                   onClick={handleUndoStep}
-                  title="Annulla l'ultima richiesta dell'assistente"
+                  title={`Annulla l'ultima richiesta dell'assistente (${undoHint.text})`}
                 >
                   <Undo2 className="size-3" />
                   Annulla ({undoCheckpoints.length})
@@ -902,7 +1069,8 @@ export function UiCopilotSheet() {
                   size="icon-xs"
                   disabled={isUndoing}
                   aria-label="Ripeti modifica annullata"
-                  title="Ripeti modifica annullata"
+                  aria-keyshortcuts={redoHint.ariaKeyshortcuts}
+                  title={`Ripeti modifica annullata (${redoHint.text})`}
                   onClick={handleRedoStep}
                 >
                   <Redo2 className="size-3" />
@@ -1231,13 +1399,67 @@ export function UiCopilotSheet() {
               history={promptHistory}
               onSend={handleSend}
               disabled={isBusy}
+              menuOpen={triggerMenuOpen}
             >
-              <PromptComposerInput
-                ref={textareaRef}
-                placeholder="Es. Proponi titolo e competenze per un Senior React..."
-                aria-label="Messaggio per l'assistente AI"
-                className="flex field-sizing-content min-h-14 max-h-32 w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 dark:bg-input/30 dark:disabled:bg-input/80"
-              />
+              <TriggerMenu
+                editor={composerEditor}
+                triggers={composerTriggers}
+                onOpenChange={setTriggerMenuOpen}
+              >
+                <PromptComposerInput
+                  ref={(el) => {
+                    textareaRef.current = el;
+                    if (el && composerEditor?.element !== el) {
+                      setComposerEditor(textFieldAdapter(el));
+                    }
+                  }}
+                  placeholder="Scrivi o digita / per comandi e @ per controlli…"
+                  aria-label="Messaggio per l'assistente AI"
+                  className="flex field-sizing-content min-h-14 max-h-32 w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 dark:bg-input/30 dark:disabled:bg-input/80"
+                />
+                <TriggerMenuStatus className="sr-only" />
+                <TriggerMenuContent
+                  side="top"
+                  align="start"
+                  sideOffset={6}
+                  className="z-50 max-h-56 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none"
+                >
+                  <TriggerMenuEmpty className="px-2.5 py-2 text-xs text-muted-foreground">
+                    Nessun suggerimento
+                  </TriggerMenuEmpty>
+                  <TriggerMenuList>
+                    {(state) =>
+                      (state.items as TriggerMenuDataItem<string>[]).map(
+                        (item) => {
+                          const meta =
+                            state.trigger === "/"
+                              ? slashPromptMeta.get(item.value)
+                              : undefined;
+                          return (
+                            <TriggerMenuItem
+                              key={item.value}
+                              value={item.value}
+                              label={item.label}
+                              className="flex cursor-default flex-col gap-0.5 rounded-md px-2 py-1.5 text-xs outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                            >
+                              <span className="font-medium">
+                                {state.trigger === "/"
+                                  ? `/${item.label}`
+                                  : `@${item.label}`}
+                              </span>
+                              {meta?.description && (
+                                <span className="line-clamp-1 text-[11px] text-muted-foreground">
+                                  {meta.description}
+                                </span>
+                              )}
+                            </TriggerMenuItem>
+                          );
+                        },
+                      )
+                    }
+                  </TriggerMenuList>
+                </TriggerMenuContent>
+              </TriggerMenu>
             </PromptComposer>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -1252,7 +1474,7 @@ export function UiCopilotSheet() {
                   }}
                 />
                 <span className="hidden sm:inline text-[11px] text-muted-foreground truncate">
-                  Invio spedisce · ⌘J chiude
+                  Invio spedisce · / comandi · {copilotHint.text} chiude
                 </span>
               </div>
               {isBusy ? (
