@@ -22,7 +22,6 @@ import { getSelectableUsers } from "@/lib/data/users";
 import { isPocMode } from "@/lib/poc";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ViewTransition } from "react";
 
 /**
  * Shared shell of the work area and the admin area: navy rail on the left
@@ -43,20 +42,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <SidebarProvider>
       <SessionRefreshProvider />
       <Suspense fallback={<SidebarSkeleton />}>
-        <ActorSidebar />
+        <ActorSidebar poc={poc} />
       </Suspense>
       {/* min-w-0: as a flex item the inset defaults to min-width:auto, so the
           nowrap content of a wide table would push the whole page instead of
           scrolling inside the table container. */}
       <SidebarInset className="page-shell overflow-clip min-w-0">
-        <header className="top-0 z-30 sticky flex items-center gap-3 bg-band/90 supports-backdrop-filter:bg-band/75 backdrop-blur px-4 @3xl/page:px-8 border-b h-12 shrink-0">
-          <SidebarTrigger className="-ml-1.5 text-muted-foreground" />
+        <header className="top-0 z-30 sticky flex items-center gap-2 @3xl/page:gap-3 bg-band/90 supports-backdrop-filter:bg-band/75 backdrop-blur px-4 @3xl/page:px-8 border-b h-12 shrink-0">
+          <SidebarTrigger className="-ml-1.5 text-muted-foreground shrink-0" />
           <Suspense fallback={<Skeleton className="h-8 w-24" />}>
             <HeaderCommandPalette />
           </Suspense>
-          <div className="flex items-center gap-1 ml-auto">
+          <div className="flex items-center gap-1 ml-auto min-w-0">
             {poc && (
-              <Suspense fallback={<Skeleton className="h-8 w-48" />}>
+              <Suspense fallback={<Skeleton className="h-8 w-32 @4xl/page:w-60" />}>
                 <HeaderUserSelector />
               </Suspense>
             )}
@@ -69,22 +68,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <ThemeToggle />
           </div>
         </header>
-        {/* React 19.3 View Transition: route navigations are Transitions, so the
-            content area cross-fades between pages (header/sidebar stay put). */}
-        <ViewTransition default="none" update="page-fade">
-          <div className="page-frame pb-12 w-full h-full">{children}</div>
-        </ViewTransition>
+        <div className="page-frame pb-12 w-full h-full">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );
 }
 
 /** The current actor is a request value: the request is awaited first. */
-async function ActorSidebar() {
+async function ActorSidebar({ poc }: { poc: boolean }) {
   await connection();
   const user = await getCurrentUser();
 
-  return <AppSidebar actor={user?.actor ?? "interviewer"} />;
+  return <AppSidebar actor={user?.actor ?? "interviewer"} poc={poc} />;
 }
 
 async function HeaderCommandPalette() {

@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { DemoGuideButton } from "@/components/dashboard/demo-guide-button";
 import { NavMain, NavMainFallback } from "@/components/dashboard/nav-main";
 import { NavUser } from "@/components/dashboard/nav-user";
 import {
@@ -85,8 +86,9 @@ function ActorNavMain({ actor }: { actor: ActorType }) {
  */
 export function AppSidebar({
   actor,
+  poc = false,
   ...props
-}: { actor: ActorType } & React.ComponentProps<typeof Sidebar>) {
+}: { actor: ActorType; poc?: boolean } & React.ComponentProps<typeof Sidebar>) {
   const groups = navGroupsFor(actor);
   const isAdmin = actor === "admin";
   const home = isAdmin ? routes.admin.home() : routes.home();
@@ -127,7 +129,12 @@ export function AppSidebar({
           {isAdmin ? <ActorNavMain actor={actor} /> : <NavMain groups={groups} />}
         </Suspense>
       </SidebarContent>
-      <SidebarFooter className="ink gap-1 p-0 pb-3">
+      <SidebarFooter className="ink gap-1.5 p-0 pb-3">
+        {poc && (
+          <div className="px-2">
+            <DemoGuideButton />
+          </div>
+        )}
         <div className="mx-4 border-sidebar-border border-t" />
         <div className="px-2">
           <NavUser />

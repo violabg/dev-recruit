@@ -1,15 +1,17 @@
 import { cn } from "cn";
+import { DemoBridgeListener } from "@/components/demo/demo-bridge-listener";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { AppToaster } from "@/components/ui/toast";
 import { UiSdkAgent } from "@/components/ui-sdk-agent";
+import { isPocMode } from "@/lib/poc";
 import type { Metadata, Viewport } from "next";
 import {
   Geist_Mono,
   IBM_Plex_Sans,
   Schibsted_Grotesk,
 } from "next/font/google";
-import type React from "react";
+import { Suspense, type ReactNode } from "react";
 import "./globals.css";
 
 /** UI + body text: engineered, highly legible, tabular figures available */
@@ -54,8 +56,9 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode;
+  children: ReactNode;
 }>) {
+  const poc = isPocMode();
   return (
     <html
       lang="it"
@@ -77,6 +80,11 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <UiSdkAgent />
+          {poc && (
+            <Suspense fallback={null}>
+              <DemoBridgeListener />
+            </Suspense>
+          )}
           <ConfirmDialogHost />
           <div className="relative min-h-dvh">{children}</div>
           <AppToaster />

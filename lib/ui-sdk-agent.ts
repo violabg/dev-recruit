@@ -26,6 +26,31 @@ declare global {
 let agentInstance: UiSdkAgentInstance | null = null;
 let historyInstance: UiSdkHistoryInstance | null = null;
 let approvalHandler: AgentApprovalHandler | null = null;
+let approvalPendingCount = 0;
+const approvalListeners = new Set<(pending: boolean) => void>();
+
+function setApprovalPendingDelta(delta: 1 | -1) {
+  const prev = approvalPendingCount > 0;
+  approvalPendingCount = Math.max(0, approvalPendingCount + delta);
+  const next = approvalPendingCount > 0;
+  if (prev !== next) {
+    for (const listener of approvalListeners) {
+      listener(next);
+    }
+  }
+}
+
+export function subscribeAgentApprovalPending(
+  listener: (pending: boolean) => void,
+): () => void {
+  approvalListeners.add(listener);
+  if (approvalPendingCount > 0) {
+    listener(true);
+  }
+  return () => {
+    approvalListeners.delete(listener);
+  };
+}
 
 /**
  * Registers an in-app approval UI (e.g. an AlertDialog) for steps marked with
@@ -50,7 +75,20 @@ function allowAgentStep(
     return true;
   }
   if (approvalHandler) {
-    return approvalHandler(step, context);
+    setApprovalPendingDelta(1);
+    try {
+      const decision = approvalHandler(step, context);
+      if (decision && typeof (decision as Promise<boolean>).finally === "function") {
+        return (decision as Promise<boolean>).finally(() => {
+          setApprovalPendingDelta(-1);
+        });
+      }
+      setApprovalPendingDelta(-1);
+      return decision;
+    } catch (error) {
+      setApprovalPendingDelta(-1);
+      throw error;
+    }
   }
   return typeof window !== "undefined" && typeof window.confirm === "function"
     ? window.confirm(step.confirm)

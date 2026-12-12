@@ -20,7 +20,9 @@ Gli altri amministratori si nominano dall'app, in Impostazioni → Utenti.
 
 ## 2. Demo HR in dieci minuti
 
-Usa solo dati di fantasia. Le due posizioni **Demo HR** sono aperte e visibili anche in /recruiting. Apri direttamente la [posizione pubblica](/recruiting/positions/hr-demo-backend) per evitare di mostrare altri annunci. Gli esempi sono candidature distinte, predisposte in momenti diversi. Le modifiche confermate restano nel database. Per una prova ripetibile, fermati alle anteprime e annulla la conferma finale.
+In modalità POC (`POC_MODE=true`), usa il pulsante **Guida Demo HR** in basso nella sidebar (sopra il menu utente) per aprire la guida interattiva `/demo` in una finestra affiancata: controlla automaticamente se i dati dimostrativi sono puliti o rimasti modificati da una prova precedente, offre i CV sintetici scaricabili, guida la finestra principale dell’app sui singoli passaggi cambiando profilo POC quando serve e include il pulsante **Ripristina demo** per riportare allo stato iniziale solo lo scenario Demo HR (senza toccare gli altri dati).
+
+Usa solo dati di fantasia. Le due posizioni **Demo HR** sono aperte e visibili anche in /recruiting. Apri direttamente la [posizione pubblica](/recruiting/positions/hr-demo-backend) per evitare di mostrare altri annunci. Gli esempi sono candidature distinte, predisposte in momenti diversi. Le modifiche confermate restano nel database finché non usi **Ripristina demo** dalla finestra `/demo`.
 
 1. **Ingresso, 2 minuti.** Mostra il form pubblico. Aggiungi una seconda posizione e torna al form mantenendo dati e allegato. Nell’area team seleziona Anna Conti e mostra Nuovo candidato per i CV ricevuti via email. Il selettore simula le persone del POC.
 2. **Triage, 2 minuti.** Apri [Backend Engineer](/dashboard/positions/hr-demo-backend) da Le mie azioni o Posizioni. [Sofia Riva](/dashboard/applications/hr-demo-app-sofia) ha un PDF di esempio. Verifica le informazioni sul documento. Con o senza AI, la decisione è di Anna. [Pietro Villa](/dashboard/applications/hr-demo-app-pietro) attende la pianificazione.
@@ -31,7 +33,7 @@ Per provare una bozza con l’assistente apri Nuova posizione e chiedi «Precomp
 
 ## 3. Preparazione dei dati
 
-Lo script dedicato richiede POC_MODE=true, gli utenti di esempio attivi, il ramo Neon atteso e, facoltativamente, un PDF sintetico con testo selezionabile. Verifica il database configurato prima di usarlo. Non ripristina le candidature già modificate. Se la posizione principale esiste, termina senza scrivere. Per lo scenario già caricato non serve eseguirlo.
+Lo script dedicato richiede POC_MODE=true, gli utenti di esempio attivi, il ramo Neon atteso e, facoltativamente, un PDF sintetico con testo selezionabile (in alternativa usa quello incluso in `public/demo/DevRecruit-CV-Sofia-Riva-demo.pdf`). Verifica il database configurato prima di usarlo. Non ripristina le candidature già modificate: per azzerare una prova già eseguita usa **Ripristina demo** nella finestra `/demo`. Se la posizione principale esiste, lo script termina senza scrivere.
 
 ```sh
 pnpm exec tsx prisma/seed-hr-demo.ts <id-ramo-neon> <percorso-pdf-sintetico>

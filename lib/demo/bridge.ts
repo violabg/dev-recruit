@@ -1,0 +1,31 @@
+export const DEMO_BRIDGE_CHANNEL = "devrecruit-demo-bridge";
+export const DEMO_APP_WINDOW_NAME = "devrecruit-demo-app";
+export const DEMO_GUIDE_WINDOW_NAME = "devrecruit-demo-guide";
+
+export type DemoBridgeMessage =
+  | { type: "ping"; id: string }
+  | { type: "pong"; id: string; pathname: string }
+  | { type: "location"; pathname: string }
+  | { type: "navigate"; href: string; hardReload?: boolean }
+  | { type: "refresh"; fallbackHref?: string };
+
+export function createDemoBridgeChannel(): BroadcastChannel | null {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    return null;
+  }
+  try {
+    return new BroadcastChannel(DEMO_BRIDGE_CHANNEL);
+  } catch {
+    return null;
+  }
+}
+
+export function openDemoCompanionWindow(): void {
+  if (typeof window === "undefined") return;
+  const width = Math.min(500, Math.max(400, Math.round(window.screen.availWidth * 0.34)));
+  const height = Math.max(680, window.screen.availHeight - 60);
+  const left = Math.max(0, window.screen.availWidth - width);
+  const features = `popup=yes,width=${width},height=${height},left=${left},top=24,resizable=yes,scrollbars=yes`;
+  const popup = window.open("/demo", DEMO_GUIDE_WINDOW_NAME, features);
+  popup?.focus();
+}

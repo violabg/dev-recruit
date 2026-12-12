@@ -47,8 +47,10 @@ import {
   getUiSdkAgent,
   getUiSdkHistory,
   highlightAgentRefs,
+  subscribeAgentApprovalPending,
 } from "@/lib/ui-sdk-agent";
 import { useChat } from "@ai-sdk/react";
+import { bindPersistentLayer } from "@ui-sdk/core";
 import { elementOf } from "@ui-sdk/core/observe";
 import type { StagedChange } from "@ui-sdk/react/history";
 import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts";
@@ -265,6 +267,58 @@ async function waitForTargetRoute(
  * Marked with `data-agent-hidden` so the agent operates exclusively on the
  * underlying dashboard page and never inspects or drives its own chat UI.
  */
+// Keep the assistant in the browser top layer above modal dialogs without
+// making it inert, while yielding to blocking agent approval AlertDialogs.
+function PersistentOverlayLayer({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const wrapper = ref.current;
+    if (!wrapper) return;
+    if (typeof wrapper.showPopover === "function") {
+      try {
+        wrapper.showPopover();
+      } catch {
+        // Ignore if already open or unsupported in the current environment.
+      }
+    }
+
+    let release: (() => void) | null = bindPersistentLayer(wrapper);
+    const unsubApproval = subscribeAgentApprovalPending((pending) => {
+      if (pending) {
+        release?.();
+        release = null;
+      } else if (!release) {
+        release = bindPersistentLayer(wrapper);
+      }
+    });
+
+    return () => {
+      unsubApproval();
+      release?.();
+      release = null;
+      if (typeof wrapper.hidePopover === "function") {
+        try {
+          wrapper.hidePopover();
+        } catch {
+          // Ignore if already hidden.
+        }
+      }
+    };
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      popover="manual"
+      data-agent-hidden=""
+      className="inset-auto m-0 size-0 overflow-visible border-0 bg-transparent p-0"
+    >
+      {children}
+    </div>
+  );
+}
+
 export function UiCopilotSheet({ viewer }: { viewer: string }) {
   const assistantTransport = useMemo(() => new DefaultChatTransport({
     api: "/api/assistant",
@@ -894,12 +948,14 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
 
   useShortcut("mod+z", () => void handleUndoStep(), {
     allowInInput: false,
+    layer: () => panelRef.current,
     when: () => open && !isUndoing && undoCheckpoints.length > 0,
     description: "Annulla ultima richiesta dell'assistente",
   });
 
   useShortcut("mod+shift+z mod+y", () => void handleRedoStep(), {
     allowInInput: false,
+    layer: () => panelRef.current,
     when: () => open && !isUndoing && redoCheckpoints.length > 0,
     description: "Ripeti richiesta dell'assistente",
   });
@@ -929,26 +985,6 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
 
   return (
     <div data-agent-hidden="" ref={toggleRef}>
-      <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
-        <AlertDialogContent data-agent-hidden="">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Svuotare la conversazione?</AlertDialogTitle>
-            <AlertDialogDescription>
-              L&apos;assistente sta ancora lavorando: la richiesta in corso
-              verrà annullata e la conversazione cancellata.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Continua</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => void clearConversation()}
-            >
-              Annulla richiesta e svuota
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -981,13 +1017,38 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
       {open &&
         typeof document !== "undefined" &&
         createPortal(
-          <aside
-            ref={panelRef}
-            data-agent-hidden=""
-            aria-label="Assistente AI"
-            style={{ viewTransitionName: "assistant-panel" }}
-            className="fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col border-l bg-popover text-popover-foreground shadow-xl"
-          >
+          <PersistentOverlayLayer>
+            <AlertDialog
+              open={confirmClearOpen}
+              onOpenChange={setConfirmClearOpen}
+            >
+              <AlertDialogContent data-agent-hidden="">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    Svuotare la conversazione?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    L&apos;assistente sta ancora lavorando: la richiesta in
+                    corso verrà annullata e la conversazione cancellata.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Continua</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    onClick={() => void clearConversation()}
+                  >
+                    Annulla richiesta e svuota
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <aside
+              ref={panelRef}
+              data-agent-hidden=""
+              aria-label="Assistente AI"
+              className="fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col border-l bg-popover text-popover-foreground shadow-xl"
+            >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-popover px-4 py-3">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="size-4 shrink-0 text-primary" />
@@ -1445,8 +1506,9 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                 </Button>
               )}
             </div>
-          </form>
-        </aside>,
+            </form>
+            </aside>
+          </PersistentOverlayLayer>,
           document.body,
         )}
     </div>
