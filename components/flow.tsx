@@ -155,11 +155,6 @@ export function StationLine({ children }: { children: ReactNode }) {
   );
 }
 
-/** Break in a StationLine before stops that are outside the flow. */
-export function StationDivider() {
-  return <li aria-hidden className="ml-[-1px] border-t" />;
-}
-
 /**
  * One stop on a StationLine: ringed blue when it holds work, filled green
  * when clear, ringed amber for a warning. A clear stop shows only its title

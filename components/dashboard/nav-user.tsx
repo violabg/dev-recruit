@@ -38,7 +38,7 @@ export function NavUser() {
               <SidebarMenuButton
                 size="lg"
                 aria-label={user?.name ?? user?.email ?? "Menu utente"}
-                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
               />
             }
           >
@@ -64,7 +64,7 @@ export function NavUser() {
             <ChevronsUpDown className="ml-auto size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="rounded-lg w-(--radix-dropdown-menu-trigger-width) min-w-56"
+            className="rounded-lg w-(--anchor-width) min-w-56"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}

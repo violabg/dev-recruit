@@ -7,7 +7,7 @@ import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { parsePartialEvaluation } from "./streaming-utils";
 
 /**

@@ -84,6 +84,7 @@ export function ExerciseTable({ exercises }: ExerciseTableProps) {
               <TableCell className="z-10 relative text-right">
                 <EntityActionsMenu
                   entityId={exercise.id}
+                  entityLabel={exercise.title}
                   editHref={routes.exerciseEdit(exercise.id)}
                   deleteAction={deleteExerciseAction.bind(null, exercise.id)}
                   deleteTitle="Elimina esercizio"

@@ -1,12 +1,12 @@
 import type { OverallEvaluation } from "@/lib/schemas";
 
 /** Unescape JSON string values */
-export function unescapeJsonString(value: string): string {
+function unescapeJsonString(value: string): string {
   return value.replace(/\\n/g, "\n").replace(/\\"/g, '"');
 }
 
 /** Extract array items from partial JSON using regex */
-export function extractArrayItems(content: string): string[] {
+function extractArrayItems(content: string): string[] {
   return [...content.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) =>
     unescapeJsonString(match[1]),
   );

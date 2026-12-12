@@ -100,6 +100,7 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
               <TableCell className="z-10 relative text-right">
                 <EntityActionsMenu
                   entityId={candidate.id}
+                  entityLabel={fullName(candidate)}
                   editHref={routes.candidateEdit(candidate.id)}
                   deleteAction={deleteCandidateAction.bind(null, candidate.id)}
                   deleteTitle="Elimina candidato"

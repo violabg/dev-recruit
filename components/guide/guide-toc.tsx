@@ -1,6 +1,12 @@
 "use client";
 
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { cn } from "cn";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { GUIDE_SECTIONS } from "./sections";
@@ -88,18 +94,18 @@ export function GuideToc() {
         <ol className="border-border border-l">{items}</ol>
       </nav>
 
-      <details className="group bg-card rounded-xl ring-1 ring-border lg:hidden">
-        <summary className="flex items-center justify-between gap-2 px-4 py-3 font-medium text-sm cursor-pointer select-none">
+      <Collapsible className="bg-card rounded-xl ring-1 ring-border lg:hidden">
+        <CollapsibleTrigger className="group/toc flex w-full items-center justify-between gap-2 px-4 py-3 font-medium text-sm cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">
           Indice della guida
-          <span
-            aria-hidden
-            className="text-muted-foreground text-xs transition-transform group-open:rotate-180"
-          >
-            ▾
-          </span>
-        </summary>
-        <ol className="pb-3 px-2 border-border border-t">{items}</ol>
-      </details>
+          <ChevronDown
+            aria-hidden="true"
+            className="size-4 text-muted-foreground transition-transform group-data-open/toc:rotate-180"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <ol className="pb-3 px-2 border-border border-t">{items}</ol>
+        </CollapsibleContent>
+      </Collapsible>
     </>
   );
 }

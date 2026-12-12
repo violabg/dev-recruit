@@ -39,19 +39,13 @@ export function AssistantToolStep({
     <Collapsible open={open} onOpenChange={setOpen} className="max-w-full">
       <CollapsibleTrigger
         disabled={!outcome}
-        render={
-          <button
-            type="button"
-            aria-expanded={open}
-            className={cn(
-              "flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-left text-[11px] transition-colors",
-              failed
-                ? "bg-destructive/10 text-destructive hover:bg-destructive/15"
-                : "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-              !outcome && "cursor-default",
-            )}
-          />
-        }
+        className={cn(
+          "flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-left text-[11px] transition-colors",
+          failed
+            ? "bg-destructive/10 text-destructive hover:bg-destructive/15"
+            : "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          !outcome && "cursor-default",
+        )}
       >
         {running ? (
           <Loader2 className="size-3 shrink-0 animate-spin" />

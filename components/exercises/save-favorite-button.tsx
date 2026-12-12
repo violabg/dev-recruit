@@ -1,18 +1,18 @@
 "use client";
 
-import { useAction } from "@/hooks/use-action";
-import { cn } from "cn";
-import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
+import { Toggle, ToggleIcon } from "@/components/ui/toggle";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useAction } from "@/hooks/use-action";
 import { toggleQuestionFavoriteAction } from "@/lib/actions/questions";
 import { FlexibleQuestion } from "@/lib/schemas";
+import { cn } from "cn";
 import { Heart } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 type SaveFavoriteButtonProps = {
   question: FlexibleQuestion;
@@ -22,21 +22,20 @@ export function SaveFavoriteButton({ question }: SaveFavoriteButtonProps) {
   const [isFavorite, setIsFavorite] = useState(question.isFavorite ?? false);
   const { run, isPending } = useAction();
 
-  // Check if this question has a database ID (is linked to Question entity)
   const hasDbId = !!question.dbId;
 
-  const handleToggleFavorite = () => {
+  const handlePressedChange = () => {
     if (!hasDbId) {
       toast.error("Questa domanda non può essere aggiunta ai preferiti");
       return;
     }
 
     run(() => toggleQuestionFavoriteAction(question.dbId!), {
-      success: ({ isFavorite }) =>
-        isFavorite
+      success: ({ isFavorite: next }) =>
+        next
           ? "Domanda aggiunta ai preferiti"
           : "Domanda rimossa dai preferiti",
-      onSuccess: ({ isFavorite }) => setIsFavorite(isFavorite),
+      onSuccess: ({ isFavorite: next }) => setIsFavorite(next),
     });
   };
 
@@ -44,29 +43,32 @@ export function SaveFavoriteButton({ question }: SaveFavoriteButtonProps) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
-            type="button"
+          <Toggle
             variant="ghost"
-            size="sm"
-            onClick={handleToggleFavorite}
+            size="icon-sm"
+            pressed={isFavorite}
+            onPressedChange={handlePressedChange}
             disabled={isPending || !hasDbId}
-            className={isFavorite ? "text-destructive" : ""}
+            aria-label={hasDbId ? "Preferito" : "Domanda non salvata"}
+            className="data-pressed:text-destructive"
           />
         }
       >
-        <Heart
-          className={cn(
-            "size-4",
-            isFavorite && "fill-destructive text-destructive",
-          )}
-        />
+        <ToggleIcon>
+          <Heart
+            className={cn(
+              "size-4",
+              isFavorite && "fill-destructive text-destructive",
+            )}
+          />
+        </ToggleIcon>
       </TooltipTrigger>
       <TooltipContent>
         {!hasDbId
           ? "Domanda non salvata"
           : isFavorite
-          ? "Rimuovi dai preferiti"
-          : "Aggiungi ai preferiti"}
+            ? "Rimuovi dai preferiti"
+            : "Aggiungi ai preferiti"}
       </TooltipContent>
     </Tooltip>
   );

@@ -76,6 +76,7 @@ export function CandidateGrid({ candidates }: CandidateGridProps) {
               </div>
               <EntityActionsMenu
                 entityId={candidate.id}
+                entityLabel={fullName(candidate)}
                 editHref={routes.candidateEdit(candidate.id)}
                 deleteAction={deleteCandidateAction.bind(null, candidate.id)}
                 deleteTitle="Elimina candidato"

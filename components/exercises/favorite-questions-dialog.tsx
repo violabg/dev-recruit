@@ -12,6 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+  Listbox,
+  ListboxItem,
+  ListboxItemIndicator,
+} from "@/components/ui/listbox";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -118,7 +123,7 @@ function FavoriteQuestionsContent({
   hasCodebase,
 }: FavoriteQuestionsContentProps) {
   const questions = use(favoriteQuestionsPromise);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string | null>("all");
   const [tagFilter, setTagFilter] = useState<string | null>("all");
@@ -156,25 +161,30 @@ function FavoriteQuestionsContent({
     return matchesSearch && matchesType && matchesTag;
   });
 
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectedHasCodebase = questions.some(
-    (q) => selectedIds.has(q.id) && q.type === "codebase",
+    (q) => selectedSet.has(q.id) && q.type === "codebase",
   );
 
   const isDisabledQuestion = (q: QuestionWithMetadata) => {
     if (q.type !== "codebase") return false;
-    if (selectedIds.has(q.id)) return false;
+    if (selectedSet.has(q.id)) return false;
     return hasCodebase || selectedHasCodebase;
   };
 
-  const toggleQuestion = (question: QuestionWithMetadata) => {
-    if (isDisabledQuestion(question)) return;
-    const newSelected = new Set(selectedIds);
-    if (newSelected.has(question.id)) {
-      newSelected.delete(question.id);
-    } else {
-      newSelected.add(question.id);
+  const handleSelectionChange = (next: string[]) => {
+    let addedCodebase = hasCodebase;
+    const allowed: string[] = [];
+    for (const id of next) {
+      const q = questions.find((item) => item.id === id);
+      if (!q) continue;
+      if (q.type === "codebase") {
+        if (addedCodebase) continue;
+        addedCodebase = true;
+      }
+      allowed.push(id);
     }
-    setSelectedIds(newSelected);
+    setSelectedIds(allowed);
   };
 
   const selectableFiltered = filteredQuestions.filter(
@@ -182,30 +192,30 @@ function FavoriteQuestionsContent({
   );
 
   const toggleAll = () => {
-    if (selectedIds.size > 0 && selectedIds.size >= selectableFiltered.length) {
-      setSelectedIds(new Set());
+    if (selectedIds.length > 0 && selectedIds.length >= selectableFiltered.length) {
+      setSelectedIds([]);
     } else {
-      const next = new Set<string>();
+      const next: string[] = [];
       let addedCodebase = hasCodebase;
       for (const q of selectableFiltered) {
         if (q.type === "codebase") {
           if (addedCodebase) continue;
           addedCodebase = true;
         }
-        next.add(q.id);
+        next.push(q.id);
       }
       setSelectedIds(next);
     }
   };
 
   const handleAddQuestions = () => {
-    const selectedQuestions = questions.filter((q) => selectedIds.has(q.id));
+    const selectedQuestions = questions.filter((q) => selectedSet.has(q.id));
     const flexibleQuestions = selectedQuestions.map((q) =>
       convertToFlexibleQuestion(q),
     );
     onAddQuestions(flexibleQuestions);
     onOpenChange(false);
-    setSelectedIds(new Set());
+    setSelectedIds([]);
   };
 
   return (
@@ -215,6 +225,7 @@ function FavoriteQuestionsContent({
         <div className="relative flex-1 min-w-44">
           <Search className="top-1/2 left-3 absolute size-4 text-muted-foreground -translate-y-1/2 transform" />
           <Input
+            aria-label="Cerca domande preferite"
             placeholder="Cerca domande o tag..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -226,7 +237,10 @@ function FavoriteQuestionsContent({
           value={typeFilter}
           onValueChange={setTypeFilter}
         >
-          <SelectTrigger className="w-[170px]">
+          <SelectTrigger
+            aria-label="Filtra domande preferite per tipo"
+            className="w-[170px]"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -243,7 +257,10 @@ function FavoriteQuestionsContent({
             value={tagFilter}
             onValueChange={setTagFilter}
           >
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger
+              aria-label="Filtra domande preferite per tag"
+              className="w-[160px]"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -267,12 +284,11 @@ function FavoriteQuestionsContent({
           </div>
         ) : (
           <>
-            {/* Select All */}
             <div className="flex items-center gap-2 py-2 border-b">
               <Checkbox
                 id="select-all"
                 checked={
-                  selectedIds.size === filteredQuestions.length &&
+                  selectedIds.length === filteredQuestions.length &&
                   filteredQuestions.length > 0
                 }
                 onCheckedChange={toggleAll}
@@ -285,70 +301,76 @@ function FavoriteQuestionsContent({
               </label>
             </div>
 
-            {/* Questions */}
-            {filteredQuestions.map((question) => {
-              const disabled = isDisabledQuestion(question);
-              return (
-                <div
-                  key={question.id}
-                  className={`flex items-start gap-3 p-3 border rounded-lg transition-colors ${
-                    disabled
-                      ? "opacity-50 cursor-not-allowed"
-                      : "hover:bg-muted/50 cursor-pointer"
-                  }`}
-                  onClick={() => toggleQuestion(question)}
-                >
-                  <Checkbox
-                    checked={selectedIds.has(question.id)}
+            <Listbox
+              multiple
+              aria-label="Elenco domande preferite"
+              value={selectedIds}
+              className="flex flex-col gap-2 outline-none"
+              onValueChange={(value) => handleSelectionChange(value)}
+            >
+              {filteredQuestions.map((question) => {
+                const disabled = isDisabledQuestion(question);
+                const selected = selectedSet.has(question.id);
+                return (
+                  <ListboxItem
+                    key={question.id}
+                    value={question.id}
                     disabled={disabled}
-                    onCheckedChange={() => toggleQuestion(question)}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                      <span className="inline-flex items-center bg-muted px-2 py-0.5 rounded-full font-medium text-xs">
-                        {getQuestionTypeLabel(question.type)}
-                      </span>
-                      {question.type === "codebase" && (
-                        <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground text-xs">
-                          {question.archiveUrl ? (
-                            <>
-                              <FileArchive className="size-3" />
-                              ZIP
-                            </>
-                          ) : (
-                            <>
-                              <GitBranch className="size-3" />
-                              Git
-                            </>
-                          )}
-                        </span>
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input"
+                    >
+                      {selected && (
+                        <ListboxItemIndicator className="mt-0 border-0" />
                       )}
-                      {question.type === "codebase" && question.timeLimit && (
-                        <span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
-                          <Clock className="size-3" />
-                          {question.timeLimit} min
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        <span className="inline-flex items-center bg-muted px-2 py-0.5 rounded-full font-medium text-xs">
+                          {getQuestionTypeLabel(question.type)}
                         </span>
+                        {question.type === "codebase" && (
+                          <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground text-xs">
+                            {question.archiveUrl ? (
+                              <>
+                                <FileArchive className="size-3" />
+                                ZIP
+                              </>
+                            ) : (
+                              <>
+                                <GitBranch className="size-3" />
+                                Git
+                              </>
+                            )}
+                          </span>
+                        )}
+                        {question.type === "codebase" && question.timeLimit && (
+                          <span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
+                            <Clock className="size-3" />
+                            {question.timeLimit} min
+                          </span>
+                        )}
+                        {question.keywords.slice(0, 4).map((keyword) => (
+                          <span
+                            key={keyword}
+                            className="px-1.5 py-0.5 border rounded text-muted-foreground text-xs"
+                          >
+                            {keyword}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-sm line-clamp-2">{question.question}</p>
+                      {disabled && (
+                        <p className="mt-1 text-muted-foreground text-xs">
+                          È già presente una domanda Codebase nell&apos;esercizio
+                        </p>
                       )}
-                      {question.keywords.slice(0, 4).map((keyword) => (
-                        <span
-                          key={keyword}
-                          className="px-1.5 py-0.5 border rounded text-muted-foreground text-xs"
-                        >
-                          {keyword}
-                        </span>
-                      ))}
                     </div>
-                    <p className="text-sm line-clamp-2">{question.question}</p>
-                    {disabled && (
-                      <p className="mt-1 text-muted-foreground text-xs">
-                        È già presente una domanda Codebase nell&apos;esercizio
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                  </ListboxItem>
+                );
+              })}
+            </Listbox>
           </>
         )}
       </div>
@@ -357,8 +379,8 @@ function FavoriteQuestionsContent({
         <Button variant="outline" onClick={() => onOpenChange(false)}>
           Annulla
         </Button>
-        <Button onClick={handleAddQuestions} disabled={selectedIds.size === 0}>
-          Aggiungi {selectedIds.size > 0 ? `(${selectedIds.size})` : ""}
+        <Button onClick={handleAddQuestions} disabled={selectedIds.length === 0}>
+          Aggiungi {selectedIds.length > 0 ? `(${selectedIds.length})` : ""}
         </Button>
       </DialogFooter>
     </>

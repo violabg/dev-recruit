@@ -5,6 +5,7 @@ import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  DateField,
   InputField,
   MultiSelectField,
   SwitchField,
@@ -26,7 +27,7 @@ import { Briefcase, Loader2, User } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { FileUpload } from "../ui/file-upload";
 
 type CandidateFormProps =
@@ -264,11 +265,10 @@ export const CandidateForm = (props: CandidateFormProps) => {
                 placeholder="Email candidato"
                 type="email"
               />
-              <InputField
+              <DateField
                 control={form.control}
                 name="dateOfBirth"
                 label="Data di nascita"
-                type="date"
                 className="w-full"
               />
             </CardContent>

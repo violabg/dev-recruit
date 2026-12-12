@@ -24,15 +24,7 @@ export function AssistantReasoning({
 
   return (
     <Collapsible open={open} onOpenChange={setUserOpen}>
-      <CollapsibleTrigger
-        render={
-          <button
-            type="button"
-            aria-expanded={open}
-            className="flex w-fit items-center gap-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
-          />
-        }
-      >
+      <CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground">
         {streaming ? (
           <Loader2 className="size-3 animate-spin" />
         ) : (

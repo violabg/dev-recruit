@@ -10,6 +10,11 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Resizable,
+  ResizableHandle,
+  ResizablePanel,
+} from "@/components/ui/resizable";
 import { FlexibleQuestion } from "@/lib/schemas";
 import Editor from "@monaco-editor/react";
 import { useTheme } from "next-themes";
@@ -106,13 +111,14 @@ export function ExerciseAttemptQuestion({
       <CardContent className="flex flex-col gap-4">
         {question.type === "multiple_choice" && (
           <RadioGroup
-            value={answer?.toString() ?? ""}
-            onValueChange={(value) => setAnswer(value as string)}
+            aria-label={question.question}
+            value={answer?.toString() ?? null}
+            onValueChange={(value) => setAnswer(value)}
             className="flex flex-col gap-3"
           >
             {question.options?.map((option: string, index: number) => (
               <div
-                key={index}
+                key={`${question.dbId ?? questionNumber}-${index}-${option}`}
                 className="flex items-center gap-2 p-3 border rounded-md"
               >
                 <RadioGroupItem
@@ -137,16 +143,50 @@ export function ExerciseAttemptQuestion({
         )}
 
         {question.type === "code_snippet" && (
-          <div className="flex flex-col gap-4">
-            {question.codeSnippet && (
-              <div>
-                <h3 className="mb-2 font-medium">Codice:</h3>
+          question.codeSnippet ? (
+            <Resizable
+              orientation="vertical"
+              className="h-[540px] rounded-md border"
+            >
+              <ResizablePanel defaultSize={42} minSize={20} className="p-3">
+                <h3 className="mb-2 font-medium text-sm">Codice:</h3>
                 <CodeHighlight
                   code={question.codeSnippet}
                   language={question.language || "javascript"}
                 />
-              </div>
-            )}
+              </ResizablePanel>
+              <ResizableHandle aria-label="Ridimensiona area codice e soluzione" />
+              <ResizablePanel defaultSize={58} minSize={30} className="flex flex-col p-3">
+                <h3 className="mb-2 font-medium text-sm">La tua soluzione:</h3>
+                <div className="min-h-0 flex-1 overflow-hidden rounded-md border">
+                  <Editor
+                    height="100%"
+                    language={question.language || "javascript"}
+                    theme={monacoTheme}
+                    value={code}
+                    onChange={(value) => setCode(value || "")}
+                    options={{
+                      minimap: { enabled: false },
+                      fontSize: 14,
+                      lineNumbers: "on",
+                      roundedSelection: false,
+                      scrollBeyondLastLine: false,
+                      automaticLayout: true,
+                      tabSize: 2,
+                      wordWrap: "on",
+                      folding: true,
+                      contextmenu: true,
+                      selectOnLineNumbers: true,
+                      scrollbar: {
+                        vertical: "visible",
+                        horizontal: "visible",
+                      },
+                    }}
+                  />
+                </div>
+              </ResizablePanel>
+            </Resizable>
+          ) : (
             <div>
               <h3 className="mb-2 font-medium">La tua soluzione:</h3>
               <div className="border rounded-md overflow-hidden">
@@ -176,7 +216,7 @@ export function ExerciseAttemptQuestion({
                 />
               </div>
             </div>
-          </div>
+          )
         )}
       </CardContent>
     </Card>

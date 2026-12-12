@@ -3,7 +3,7 @@
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InputField } from "@/components/ui/rhf-inputs";
+import { InputField, NumberField } from "@/components/ui/rhf-inputs";
 import { adminUpdateExerciseAction } from "@/lib/actions/admin/entities";
 import {
   adminExerciseFormSchema,
@@ -68,24 +68,15 @@ export function ExerciseAdminForm({
             disabled={isPending}
             required
           />
-          <InputField
+          <NumberField
             control={form.control}
             name="timeLimit"
             label="Limite di tempo (minuti)"
-            type="number"
             min={1}
             max={480}
             placeholder="Lascia vuoto per nessun limite"
             disabled={isPending}
-            onChange={(event) =>
-              form.setValue(
-                "timeLimit",
-                Number.isNaN(event.currentTarget.valueAsNumber)
-                  ? null
-                  : event.currentTarget.valueAsNumber,
-                { shouldDirty: true },
-              )
-            }
+            emptyValue={null}
           />
           <div className="flex justify-end">
             <Button type="submit" disabled={isPending}>

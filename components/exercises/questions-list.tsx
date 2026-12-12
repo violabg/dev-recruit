@@ -1,5 +1,6 @@
 "use client";
 
+import { Accordion } from "@/components/ui/accordion";
 import { questionSchemas } from "@/lib/schemas";
 import { UseFormReturn, useWatch } from "react-hook-form";
 import * as z from "zod";
@@ -53,8 +54,23 @@ export const QuestionsList = ({
     );
   }
 
+  const expandedValues = Array.from(expandedQuestions);
+
   return (
-    <div className="flex flex-col gap-4">
+    <Accordion
+      multiple
+      value={expandedValues}
+      onValueChange={(next) => {
+        const nextSet = new Set(next);
+        for (const id of expandedValues) {
+          if (!nextSet.has(id)) onToggleExpansion(id);
+        }
+        for (const id of next) {
+          if (!expandedQuestions.has(id)) onToggleExpansion(id);
+        }
+      }}
+      className="gap-4"
+    >
       {filteredQuestions.map((field) => {
         const actualIndex = fields.findIndex((f) => f.id === field.id);
         const isExpanded = expandedQuestions.has(field.id);
@@ -67,7 +83,6 @@ export const QuestionsList = ({
             actualIndex={actualIndex}
             isExpanded={isExpanded}
             form={form}
-            onToggleExpansion={onToggleExpansion}
             onRegenerate={onRegenerate}
             onRemove={onRemove}
             aiLoading={aiLoading}
@@ -77,6 +92,6 @@ export const QuestionsList = ({
           />
         );
       })}
-    </div>
+    </Accordion>
   );
 };

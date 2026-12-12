@@ -2,7 +2,7 @@
 
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox, CheckboxGroup } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -43,7 +43,6 @@ import {
   useId,
   useMemo,
   useState,
-  useTransition,
 } from "react";
 
 /** Question types in enum order */
@@ -177,16 +176,11 @@ function AddExistingExercisesContent({
   const updateFilters = (patch: Partial<ExercisePickerFilters>) =>
     setFilters((current) => ({ ...current, ...patch }));
 
-  const toggleQuestionType = (type: QuestionType, checked: boolean) =>
-    setFilters((current) => {
-      const chosen = new Set(current.questionTypes);
-      if (checked) chosen.add(type);
-      else chosen.delete(type);
-      return {
-        ...current,
-        questionTypes: QUESTION_TYPES.filter((t) => chosen.has(t)),
-      };
-    });
+  const setQuestionTypes = (next: string[]) =>
+    setFilters((current) => ({
+      ...current,
+      questionTypes: QUESTION_TYPES.filter((type) => next.includes(type)),
+    }));
 
   const copyInput = (option: ExerciseCopyOption): SaveExerciseInput => ({
     title: option.title,
@@ -297,8 +291,9 @@ function AddExistingExercisesContent({
 
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label id={ids.questionTypes}>Tipi di domanda</Label>
-          <div
-            role="group"
+          <CheckboxGroup
+            value={filters.questionTypes}
+            onValueChange={setQuestionTypes}
             aria-labelledby={ids.questionTypes}
             aria-describedby={ids.questionTypesHint}
             className="flex flex-wrap items-center gap-x-4 gap-y-2"
@@ -307,20 +302,14 @@ function AddExistingExercisesContent({
               const checkboxId = `${typeIdPrefix}-${type}`;
               return (
                 <div key={type} className="flex items-center gap-2">
-                  <Checkbox
-                    id={checkboxId}
-                    checked={filters.questionTypes.includes(type)}
-                    onCheckedChange={(checked) =>
-                      toggleQuestionType(type, checked === true)
-                    }
-                  />
+                  <Checkbox id={checkboxId} value={type} />
                   <Label htmlFor={checkboxId} className="font-normal">
                     {getQuestionTypeLabel(type)}
                   </Label>
                 </div>
               );
             })}
-          </div>
+          </CheckboxGroup>
           <p
             id={ids.questionTypesHint}
             className="text-muted-foreground text-xs"

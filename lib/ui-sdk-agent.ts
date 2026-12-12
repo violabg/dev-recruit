@@ -97,7 +97,8 @@ export function getUiSdkHistory(): UiSdkHistoryInstance | null {
 export function registerUiSdkWebMcpTools(): () => void {
   const agent = getUiSdkAgent();
   if (!agent) return () => {};
-  return registerTools(agent, { allow: allowAgentStep });
+  // Bridge's own allow handler already prompts for data-agent-confirm steps.
+  return registerTools(agent, { allow: () => true });
 }
 
 /**

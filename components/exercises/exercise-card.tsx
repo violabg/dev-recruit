@@ -30,6 +30,7 @@ export function ExerciseCard({
           <CardTitle className="text-lg line-clamp-1">{title}</CardTitle>
           <EntityActionsMenu
             entityId={id}
+            entityLabel={title}
             editHref={routes.exerciseEdit(id)}
             deleteAction={deleteExerciseAction.bind(null, id)}
             deleteTitle="Elimina esercizio"

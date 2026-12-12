@@ -92,28 +92,3 @@ export function filterCandidatePickerOptions(
       a.firstName.localeCompare(b.firstName, "it")
   );
 }
-
-/** Toast text after a successful association. */
-export function formatAssociationSummary(
-  createdCount: number,
-  reopenedCount: number
-): string {
-  if (createdCount === 0 && reopenedCount === 0) {
-    return "Nessun nuovo candidato: erano già in selezione";
-  }
-
-  const created =
-    createdCount === 1
-      ? "1 candidato associato"
-      : `${createdCount} candidati associati`;
-
-  if (reopenedCount > 0) {
-    const reopened =
-      reopenedCount === 1
-        ? "1 candidatura riaperta"
-        : `${reopenedCount} candidature riaperte`;
-    return `${created}, ${reopened}`;
-  }
-
-  return created;
-}

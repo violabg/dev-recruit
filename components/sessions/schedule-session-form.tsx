@@ -50,7 +50,6 @@ export function ScheduleSessionForm({ data }: { data: SchedulingData }) {
 
       <SessionWhenFields
         control={form.control}
-        setValue={form.setValue}
         errors={form.formState.errors}
         users={data.interviewerOptions}
         disabled={isPending}

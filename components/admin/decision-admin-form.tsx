@@ -4,7 +4,11 @@ import { useAction } from "@/hooks/use-action";
 import { DECISION_OUTCOME_OPTIONS } from "@/lib/presentation/decision";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InputField, SelectField, TextareaField } from "@/components/ui/rhf-inputs";
+import {
+  NumberField,
+  SelectField,
+  TextareaField,
+} from "@/components/ui/rhf-inputs";
 import { adminUpdateDecisionAction } from "@/lib/actions/admin/entities";
 import {
   adminDecisionFormSchema,
@@ -58,19 +62,6 @@ export function DecisionAdminForm({
     });
   });
 
-  const setNumber = (
-    name:
-      | "decisionSalary"
-      | "decisionDailyRate"
-      | "decisionDurationMonths",
-    raw: string,
-  ) => {
-    form.setValue(name, raw === "" ? null : Number(raw), {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-  };
-
   return (
     <Card>
       <CardHeader>
@@ -115,15 +106,12 @@ export function DecisionAdminForm({
             label="Nota"
             maxLength={2000}
           />
-          <InputField
+          <NumberField
             control={form.control}
             name="decisionSalary"
             label="RAL (€)"
-            type="number"
             min={0}
-            onChange={(event) =>
-              setNumber("decisionSalary", event.target.value)
-            }
+            emptyValue={null}
           />
           <SelectField
             control={form.control}
@@ -139,25 +127,19 @@ export function DecisionAdminForm({
               })
             }
           />
-          <InputField
+          <NumberField
             control={form.control}
             name="decisionDailyRate"
             label="Tariffa giornaliera (€)"
-            type="number"
             min={0}
-            onChange={(event) =>
-              setNumber("decisionDailyRate", event.target.value)
-            }
+            emptyValue={null}
           />
-          <InputField
+          <NumberField
             control={form.control}
             name="decisionDurationMonths"
             label="Durata (mesi)"
-            type="number"
             min={1}
-            onChange={(event) =>
-              setNumber("decisionDurationMonths", event.target.value)
-            }
+            emptyValue={null}
           />
 
           <div className="flex justify-end">

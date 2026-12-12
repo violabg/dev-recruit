@@ -4,7 +4,7 @@ import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InputField, SwitchField } from "@/components/ui/rhf-inputs";
+import { InputField, NumberField, SwitchField } from "@/components/ui/rhf-inputs";
 import {
   createReasonAction,
   updateReasonAction,
@@ -66,18 +66,12 @@ export function ReasonForm({
             disabled={isPending}
             required
           />
-          <InputField
+          <NumberField
             control={form.control}
             name="order"
             label="Ordine"
-            type="number"
             min={0}
             disabled={isPending}
-            onChange={(event) =>
-              form.setValue("order", event.currentTarget.valueAsNumber, {
-                shouldDirty: true,
-              })
-            }
           />
           <SwitchField
             control={form.control}

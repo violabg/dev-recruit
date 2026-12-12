@@ -2,7 +2,12 @@
 
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
-import { InputField, SelectField } from "@/components/ui/rhf-inputs";
+import {
+  DateField,
+  InputField,
+  NumberField,
+  SelectField,
+} from "@/components/ui/rhf-inputs";
 import {
   WORK_MODE_LABEL,
   compensationLabel,
@@ -83,31 +88,22 @@ export function PracticalInfoEditor({
   return (
     <div className="flex flex-col gap-4">
       <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
-        <InputField
+        <NumberField
           control={form.control}
           name="expectedCompensation"
           label={compensationLabel(engagementType)}
-          type="number"
           min={0}
-          onChange={(event) => {
-            const value = event.target.value;
-            form.setValue(
-              "expectedCompensation",
-              value === "" ? undefined : Number(value),
-              { shouldValidate: true, shouldDirty: true },
-            );
-          }}
         />
         <InputField
           control={form.control}
           name="noticePeriod"
           label="Preavviso"
         />
-        <InputField
+        <DateField
           control={form.control}
           name="availableFrom"
           label="Disponibile dal"
-          type="date"
+          emptyValue={undefined}
         />
         <SelectField
           control={form.control}

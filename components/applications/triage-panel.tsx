@@ -6,6 +6,13 @@ import { ReasonDialog } from "@/components/applications/reason-dialog";
 import { StreamingSummary } from "@/components/applications/triage/streaming-summary";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Meter,
+  MeterIndicator,
+  MeterLabel,
+  MeterTrack,
+  MeterValue,
+} from "@/components/ui/meter";
 import { triageApplicationAction } from "@/lib/actions/applications";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -86,6 +93,15 @@ export function TriagePanel({
           ? "text-warning"
           : "text-destructive";
 
+  const fitIndicatorTone =
+    fitScore == null
+      ? "bg-muted-foreground"
+      : fitScore * 10 >= 70
+        ? "bg-success"
+        : fitScore * 10 >= 40
+          ? "bg-warning"
+          : "bg-destructive";
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -115,9 +131,28 @@ export function TriagePanel({
 
       {resumeEvaluation ? (
         <div className="flex flex-col gap-2 bg-card p-4 border rounded-xl">
-          <p className={`font-display font-bold text-lg ${fitTone}`}>
-            {fitScore != null ? `${fitScore}/10` : "Sintesi del CV"}
-          </p>
+          {fitScore != null ? (
+            <Meter
+              value={fitScore}
+              min={0}
+              max={10}
+              format={(value) => `${value}/10`}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <MeterLabel className="text-muted-foreground text-xs">
+                  Affinità CV
+                </MeterLabel>
+                <MeterValue className={`font-display font-bold text-lg ${fitTone}`} />
+              </div>
+              <MeterTrack>
+                <MeterIndicator className={fitIndicatorTone} />
+              </MeterTrack>
+            </Meter>
+          ) : (
+            <p className={`font-display font-bold text-lg ${fitTone}`}>
+              Sintesi del CV
+            </p>
+          )}
           {resumeEvaluation.evaluation && (
             <p className="text-sm whitespace-pre-wrap">
               {resumeEvaluation.evaluation}
@@ -186,7 +221,7 @@ export function TriagePanel({
         )}
         <ReasonDialog
           title="Scarta la candidatura"
-          confirmLabel="Scarta"
+          confirmLabel="Conferma scarto"
           reasons={reasons}
           onConfirm={(values) =>
             submitTriage({

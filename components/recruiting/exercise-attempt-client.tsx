@@ -38,7 +38,7 @@ import { splitExerciseQuestions } from "@/lib/utils/question-utils";
 import { AlertTriangle, BrainCircuit } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useExerciseAnswers, type ExerciseAnswers } from "@/hooks/use-exercise-answers";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { ThemeToggle } from "../theme-toggle";
 
 type ExerciseAttemptRecord = {
@@ -352,6 +352,7 @@ export function ExerciseAttemptClient({
               <div className="font-medium text-sm">{candidate.name}</div>
             </div>
             <Progress
+              aria-label="Avanzamento esercizio"
               value={((currentQuestionIndex + 1) / regularQuestions.length) * 100}
               className="h-2"
             />

@@ -6,6 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { TimelineItem, TimelineMarker } from "@/components/ui/timeline";
 import type { StoryStop } from "@/lib/utils/application-story";
 import { cn } from "cn";
 import { useState, type ReactNode } from "react";
@@ -27,9 +28,8 @@ export function StoryStop({
   const [open, setOpen] = useState(defaultOpen ?? false);
 
   return (
-    <li id={stop.key} className="relative pl-10 scroll-mt-16">
-      <span
-        aria-hidden
+    <TimelineItem id={stop.key} className="pl-10 scroll-mt-16">
+      <TimelineMarker
         className={cn(
           "absolute left-0 top-3 rounded-full size-[22px]",
           stop.state === "done" && "bg-success",
@@ -50,15 +50,7 @@ export function StoryStop({
 
       {stop.state === "done" && (
         <Collapsible open={open} onOpenChange={setOpen}>
-          <CollapsibleTrigger
-            render={
-              <button
-                type="button"
-                aria-expanded={open}
-                className="items-center gap-4 grid grid-cols-[9rem_minmax(0,1fr)_auto] bg-card hover:bg-muted/60 px-4 py-3 border rounded-xl w-full text-left transition-colors"
-              />
-            }
-          >
+          <CollapsibleTrigger className="items-center gap-4 grid grid-cols-[9rem_minmax(0,1fr)_auto] bg-card hover:bg-muted/60 px-4 py-3 border rounded-xl w-full text-left transition-colors">
             <span className="font-display font-semibold text-heading">
               {stop.title}
             </span>
@@ -85,6 +77,6 @@ export function StoryStop({
           )}
         </div>
       )}
-    </li>
+    </TimelineItem>
   );
 }

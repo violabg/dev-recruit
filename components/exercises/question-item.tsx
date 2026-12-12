@@ -7,11 +7,19 @@ import {
   MultipleChoiceForm,
   OpenQuestionForm,
 } from "@/components/exercises/question-types";
+import {
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import { InputField } from "@/components/ui/rhf-inputs";
+import { Toggle, ToggleIcon } from "@/components/ui/toggle";
+import { Toolbar, ToolbarButton } from "@/components/ui/toolbar";
 import {
   Tooltip,
   TooltipContent,
@@ -24,10 +32,10 @@ import {
 import { CodeSnippetQuestion, questionSchemas } from "@/lib/schemas";
 import { cn } from "cn";
 import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
-import { ChevronDown, ChevronUp, Heart, Sparkles, Trash2 } from "lucide-react";
+import { ChevronDown, Heart, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { UseFormReturn } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import * as z from "zod";
 import { EditExerciseFormData } from "../../hooks/use-edit-exercise-form";
 
@@ -39,7 +47,6 @@ type QuestionItemProps = {
   actualIndex: number;
   isExpanded: boolean;
   form: UseFormReturn<EditExerciseFormData>;
-  onToggleExpansion: (questionId: string) => void;
   onRegenerate: (index: number) => void;
   onRemove: (index: number) => void;
   aiLoading: boolean;
@@ -54,7 +61,6 @@ export const QuestionItem = ({
   actualIndex,
   isExpanded,
   form,
-  onToggleExpansion,
   onRegenerate,
   onRemove,
   aiLoading,
@@ -95,18 +101,22 @@ export const QuestionItem = ({
   };
 
   return (
-    <Card
-      key={field.id}
-      className={cn(
-        "relative pt-0 overflow-hidden transition-all duration-200",
-        isExpanded ? "shadow-md" : "shadow-sm",
-        hasQuestionChanges
-          ? "border-warning border shadow-lg shadow-warning/15"
-          : cn(
-              "border border-transparent hover:border-primary/50",
-              isExpanded && "border-primary/20",
-            ),
-      )}
+    <AccordionItem
+      value={field.id}
+      render={
+        <Card
+          className={cn(
+            "relative pt-0 overflow-hidden transition-all duration-200",
+            isExpanded ? "shadow-md" : "shadow-sm",
+            hasQuestionChanges
+              ? "border-warning border shadow-lg shadow-warning/15"
+              : cn(
+                  "border border-transparent hover:border-primary/50",
+                  isExpanded && "border-primary/20",
+                ),
+          )}
+        />
+      }
     >
       <CardHeader
         className={cn(
@@ -134,30 +144,36 @@ export const QuestionItem = ({
                 Fase 2 · al termine
               </Badge>
             )}
-
           </div>
-          <div className="flex items-center gap-1">
+          <Toolbar aria-label={`Azioni domanda ${actualIndex + 1}`}>
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <Button
-                    type="button"
+                  <Toggle
                     variant="ghost"
                     size="icon"
-                    className="w-8 h-8"
-                    onClick={handleToggleFavorite}
+                    className="size-8 data-pressed:text-destructive"
+                    pressed={isFavorite}
+                    onPressedChange={handleToggleFavorite}
                     disabled={isPending || !hasDbId}
+                    aria-label={
+                      hasDbId
+                        ? `Preferito domanda ${actualIndex + 1}`
+                        : `Salva l'esercizio per aggiungere la domanda ${actualIndex + 1} ai preferiti`
+                    }
                   />
                 }
               >
-                <Heart
-                  className={cn(
-                    "size-4 transition-colors",
-                    isFavorite
-                      ? "fill-destructive text-destructive"
-                      : "text-muted-foreground",
-                  )}
-                />
+                <ToggleIcon>
+                  <Heart
+                    className={cn(
+                      "size-4 transition-colors",
+                      isFavorite
+                        ? "fill-destructive text-destructive"
+                        : "text-muted-foreground",
+                    )}
+                  />
+                </ToggleIcon>
               </TooltipTrigger>
               <TooltipContent>
                 {!hasDbId
@@ -172,13 +188,18 @@ export const QuestionItem = ({
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="w-8 h-8"
-                      onClick={() => onRegenerate(actualIndex)}
-                      disabled={aiLoading}
+                    <ToolbarButton
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="w-8 h-8"
+                          aria-label={`Rigenera domanda ${actualIndex + 1} con AI`}
+                          onClick={() => onRegenerate(actualIndex)}
+                          disabled={aiLoading}
+                        />
+                      }
                     />
                   }
                 >
@@ -196,10 +217,7 @@ export const QuestionItem = ({
                     field.dbId!,
                   );
                   if (result.success) {
-                    // Remove from form state after successful deletion
                     onRemove(actualIndex);
-                    // Reset form with current values (after removal) to clear dirty state
-                    // Use setTimeout to ensure the removal has been processed
                     setTimeout(() => {
                       const currentValues = form.getValues();
                       form.reset(currentValues);
@@ -213,7 +231,7 @@ export const QuestionItem = ({
                     ? "Questa domanda è nei preferiti. Verrà rimossa dall'esercizio ma rimarrà disponibile nei preferiti."
                     : "Questa azione non può essere annullata. La domanda verrà eliminata permanentemente."
                 }
-                label="Elimina"
+                label={`Elimina domanda ${actualIndex + 1}`}
                 iconOnly
                 variant="ghost"
                 successMessage={
@@ -224,12 +242,17 @@ export const QuestionItem = ({
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="w-8 h-8 text-muted-foreground hover:text-destructive"
-                      onClick={() => onRemove(actualIndex)}
+                    <ToolbarButton
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="w-8 h-8 text-muted-foreground hover:text-destructive"
+                          aria-label={`Rimuovi domanda ${actualIndex + 1}`}
+                          onClick={() => onRemove(actualIndex)}
+                        />
+                      }
                     />
                   }
                 >
@@ -239,20 +262,29 @@ export const QuestionItem = ({
               </Tooltip>
             )}
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="w-8 h-8"
-              onClick={() => onToggleExpansion(field.id)}
-            >
-              {isExpanded ? (
-                <ChevronUp className="size-4" />
-              ) : (
-                <ChevronDown className="size-4" />
-              )}
-            </Button>
-          </div>
+            <AccordionHeader className="inline-flex">
+              <AccordionTrigger
+                aria-label={
+                  isExpanded
+                    ? `Comprimi domanda ${actualIndex + 1}`
+                    : `Espandi domanda ${actualIndex + 1}`
+                }
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="group/expand w-8 h-8"
+                  />
+                }
+              >
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 transition-transform group-data-open/expand:rotate-180"
+                />
+              </AccordionTrigger>
+            </AccordionHeader>
+          </Toolbar>
         </div>
         {!isExpanded && field.question && (
           <p className="mt-2 pl-1 border-muted border-l-2 text-muted-foreground text-sm line-clamp-2">
@@ -261,7 +293,7 @@ export const QuestionItem = ({
         )}
       </CardHeader>
 
-      {isExpanded && (
+      <AccordionPanel>
         <CardContent className="pt-0 pb-4">
           <div className="flex flex-col gap-6">
             <div className="bg-muted/30 p-4 border border-border/50 rounded-lg">
@@ -310,7 +342,7 @@ export const QuestionItem = ({
             </div>
           </div>
         </CardContent>
-      )}
-    </Card>
+      </AccordionPanel>
+    </AccordionItem>
   );
 };

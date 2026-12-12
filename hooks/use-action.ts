@@ -3,7 +3,7 @@
 import { errorMessage, type ActionResult } from "@/lib/utils/action-result";
 import { unstable_rethrow } from "next/navigation";
 import { useTransition } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 type SuccessOf<R> = Extract<R, { success: true }>;
 

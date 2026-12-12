@@ -55,7 +55,7 @@ export function ScheduleFormWidgetView({
       interviewerIds: model.prefill.interviewerIds,
     },
   });
-  const { control, handleSubmit, formState, setValue } = form;
+  const { control, handleSubmit, formState } = form;
   const title = `${model.phase.name} · ${model.application.candidateName}`;
 
   async function schedule(values: ScheduleSessionInput) {
@@ -149,7 +149,6 @@ export function ScheduleFormWidgetView({
 
         <SessionWhenFields
           control={control}
-          setValue={setValue}
           errors={formState.errors}
           users={model.interviewerOptions}
           disabled={saving}

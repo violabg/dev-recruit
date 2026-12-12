@@ -3,7 +3,7 @@
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { FileUpload } from "@/components/ui/file-upload";
-import { InputField } from "@/components/ui/rhf-inputs";
+import { DateField, InputField } from "@/components/ui/rhf-inputs";
 import { applyAsCandidateAction } from "@/lib/actions/candidates";
 import { candidateFormSchema } from "@/lib/schemas/candidate";
 import { validateResumeFile } from "@/lib/services/r2-storage";
@@ -105,12 +105,10 @@ export function ApplyForm({ positionIds, header }: ApplyFormProps) {
             required
             autoComplete="email"
           />
-          <InputField
+          <DateField
             control={form.control}
             name="dateOfBirth"
             label="Data di nascita"
-            type="date"
-            autoComplete="bday"
             className="w-full"
           />
         </div>

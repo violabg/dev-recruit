@@ -2,6 +2,14 @@
 
 import { AssistantMarkdown } from "@/components/dashboard/assistant-markdown";
 import { AssistantReasoning } from "@/components/dashboard/assistant-reasoning";
+import {
+  ChatLog,
+  ChatLogJump,
+  ChatLogViewport,
+  PromptComposer,
+  PromptComposerInput,
+} from "@/components/dashboard/copilot-parts";
+import { type PromptHistoryEntry } from "@/components/dashboard/copilot-primitives";
 import { DictationButton } from "@/components/sessions/dictation-button";
 import { AssistantToolStep } from "@/components/dashboard/assistant-tool-step";
 import {
@@ -28,7 +36,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
@@ -49,6 +56,7 @@ import {
   lastAssistantMessageIsCompleteWithToolCalls,
 } from "ai";
 import {
+  ArrowDown,
   ArrowUpRight,
   Check,
   Loader2,
@@ -66,7 +74,7 @@ import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 const SERVER_DB_TOOLS = new Set([
   "action_center",
@@ -239,7 +247,6 @@ export function UiCopilotSheet() {
   const recentUserEditsRef = useRef<string[]>([]);
   const abortControllerRef = useRef<AbortController | null>(null);
   const stoppedRef = useRef(false);
-  const scrollEndRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -636,11 +643,21 @@ export function UiCopilotSheet() {
     persistedCopilotState.lastTurnPathname = lastTurnPathname;
   }, [lastTurnPathname]);
 
-  useEffect(() => {
-    if (open) {
-      scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  const promptHistory = useMemo<PromptHistoryEntry[]>(() => {
+    const entries: PromptHistoryEntry[] = [];
+    for (const message of messages) {
+      if (message.role !== "user") continue;
+      const text = message.parts
+        .filter((part): part is { type: "text"; text: string } => part.type === "text")
+        .map((part) => part.text.split("\n\n[Modifiche manuali recenti")[0])
+        .join("\n")
+        .trim();
+      if (text) {
+        entries.push({ id: message.id, text });
+      }
     }
-  }, [messages, open, pathname]);
+    return entries;
+  }, [messages]);
 
   const handleSend = (text: string) => {
     const trimmed = text.trim();
@@ -721,7 +738,7 @@ export function UiCopilotSheet() {
         panelRef.current?.contains(target) ||
         toggleRef.current?.contains(target) ||
         target.closest(
-          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-sonner-toaster]',
+          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="toast-region"]',
         ) ||
         document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')
       ) {
@@ -968,7 +985,11 @@ export function UiCopilotSheet() {
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-3">
+          <ChatLog className="relative flex min-h-0 flex-1 flex-col">
+            <ChatLogViewport
+              aria-label="Cronologia conversazione assistente"
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-3 outline-none"
+            >
             {messages.length === 0 ? (
               <div className="flex flex-col gap-3 py-4">
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -1180,8 +1201,22 @@ export function UiCopilotSheet() {
                 )}
               </div>
             )}
-            <div ref={scrollEndRef} />
-          </div>
+            </ChatLogViewport>
+            <ChatLogJump
+              aria-label="Vai all'ultimo messaggio"
+              render={
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="secondary"
+                  className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md border data-unseen:bg-primary data-unseen:text-primary-foreground"
+                />
+              }
+            >
+              <ArrowDown className="size-3" aria-hidden="true" />
+              Ultimo messaggio
+            </ChatLogJump>
+          </ChatLog>
 
           <form
             onSubmit={(event) => {
@@ -1190,21 +1225,20 @@ export function UiCopilotSheet() {
             }}
             className="shrink-0 border-t bg-popover p-3 flex flex-col gap-2"
           >
-            <Textarea
-              ref={textareaRef}
+            <PromptComposer
               value={input}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  handleSend(input);
-                }
-              }}
-              placeholder="Es. Proponi titolo e competenze per un Senior React..."
-              aria-label="Messaggio per l'assistente AI"
-              className="min-h-14 max-h-32 resize-none text-xs"
+              onValueChange={setInput}
+              history={promptHistory}
+              onSend={handleSend}
               disabled={isBusy}
-            />
+            >
+              <PromptComposerInput
+                ref={textareaRef}
+                placeholder="Es. Proponi titolo e competenze per un Senior React..."
+                aria-label="Messaggio per l'assistente AI"
+                className="flex field-sizing-content min-h-14 max-h-32 w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 dark:bg-input/30 dark:disabled:bg-input/80"
+              />
+            </PromptComposer>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <DictationButton

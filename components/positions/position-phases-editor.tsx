@@ -20,9 +20,15 @@ import {
   type PositionPhaseFormData,
 } from "@/lib/schemas/position-phase";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
+import {
+  SortableHandle,
+  SortableItem,
+  SortableList,
+} from "@/components/ui/sortable-list-parts";
+import { ArrowDown, ArrowUp, GripVertical, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { PhaseEditDialog } from "./phase-edit-dialog";
 import {
@@ -72,7 +78,21 @@ export function PositionPhasesEditor({
   readOnly = false,
 }: PositionPhasesEditorProps) {
   const router = useRouter();
-  const firstUnpreparedId = phases.find((phase) => !phase.isPrepared)?.id;
+  const [orderedPhases, setOrderedPhases] = useState(phases);
+  const [prevPhases, setPrevPhases] = useState(phases);
+  if (phases !== prevPhases) {
+    setPrevPhases(phases);
+    setOrderedPhases(phases);
+  }
+  const byId = useMemo(
+    () => new Map(orderedPhases.map((phase) => [phase.id, phase])),
+    [orderedPhases],
+  );
+  const phaseIds = useMemo(
+    () => orderedPhases.map((phase) => phase.id),
+    [orderedPhases],
+  );
+  const firstUnpreparedId = orderedPhases.find((phase) => !phase.isPrepared)?.id;
   const { run, isPending } = useAction();
 
   const form = useForm<PositionPhaseFormData>({
@@ -80,21 +100,27 @@ export function PositionPhasesEditor({
     defaultValues: { name: "", type: "screening" },
   });
 
+  const commitOrder = (nextIds: string[]) => {
+    const previous = orderedPhases;
+    const next = nextIds
+      .map((id) => byId.get(id))
+      .filter((phase): phase is PositionPhaseRow => phase !== undefined);
+    if (next.length !== previous.length) return;
+
+    setOrderedPhases(next);
+    run(() => reorderPositionPhasesAction(positionId, nextIds), {
+      onSuccess: () => router.refresh(),
+      onError: () => setOrderedPhases(previous),
+    });
+  };
+
   const move = (index: number, direction: -1 | 1) => {
     const target = index + direction;
-    if (target < 0 || target >= phases.length) return;
+    if (target < 0 || target >= orderedPhases.length) return;
 
-    const ordered = [...phases];
-    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
-
-    run(
-      () =>
-        reorderPositionPhasesAction(
-          positionId,
-          ordered.map((phase) => phase.id),
-        ),
-      { onSuccess: () => router.refresh() },
-    );
+    const nextIds = [...phaseIds];
+    [nextIds[index], nextIds[target]] = [nextIds[target], nextIds[index]];
+    commitOrder(nextIds);
   };
 
   const onSubmit = (values: PositionPhaseFormData) => {
@@ -122,93 +148,117 @@ export function PositionPhasesEditor({
         </p>
       ) : null}
 
-      {phases.length > 0 ? (
-        <ol className="bg-card border rounded-xl divide-y">
-          {phases.map((phase, index) => {
-            const href = routes.positionPhase(positionId, phase.id);
-            const primary = phase.id === firstUnpreparedId;
+      {orderedPhases.length > 0 ? (
+        <SortableList
+          value={phaseIds}
+          onValueChange={commitOrder}
+          disabled={readOnly || isPending}
+          render={<ol className="bg-card border rounded-xl divide-y" />}
+        >
+          {({ order }) =>
+            order.map((phaseId, index) => {
+              const phase = byId.get(phaseId);
+              if (!phase) return null;
+              const href = routes.positionPhase(positionId, phase.id);
+              const primary = phase.id === firstUnpreparedId;
 
-            return (
-              <li
-                key={phase.id}
-                className="items-start gap-x-4 gap-y-3 grid grid-cols-[1.5rem_minmax(0,1fr)] @2xl/page:grid-cols-[1.5rem_minmax(0,1fr)_auto] p-4"
-              >
-                <span className="pt-0.5 font-display font-bold text-muted-foreground tabular-nums">
-                  {index + 1}
-                </span>
-                <div className="flex flex-col gap-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              return (
+                <SortableItem
+                  key={phase.id}
+                  value={phase.id}
+                  disabled={readOnly}
+                  render={
+                    <li className="items-start gap-x-4 gap-y-3 grid grid-cols-[auto_minmax(0,1fr)] @2xl/page:grid-cols-[auto_minmax(0,1fr)_auto] p-4 data-dragging:relative data-dragging:z-10 data-dragging:bg-card data-dragging:shadow-md data-moving:ring-2 data-moving:ring-ring data-dragging:[translate:var(--drag-x,0)_var(--drag-y,0)]" />
+                  }
+                >
+                  <div className="flex items-center gap-1 pt-0.5">
+                    {!readOnly && (
+                      <SortableHandle
+                        value={phase.id}
+                        aria-label={`Riordina ${phase.name}`}
+                        className="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-moving:bg-accent data-moving:text-accent-foreground"
+                      >
+                        <GripVertical className="size-4" aria-hidden="true" />
+                      </SortableHandle>
+                    )}
+                    <span className="w-5 font-display font-bold text-muted-foreground tabular-nums">
+                      {index + 1}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <Link
+                        href={href}
+                        className="font-display font-semibold text-heading hover:underline"
+                      >
+                        {phase.name}
+                      </Link>
+                      <span className="text-muted-foreground text-sm">
+                        {PHASE_TYPE_LABEL[phase.type]}
+                      </span>
+                      {phase.isPrepared ? (
+                        <Badge className="bg-success/10 text-success">pronta</Badge>
+                      ) : (
+                        <Badge className="bg-warning/10 text-warning">
+                          {UNPREPARED_PHASE_LABEL}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-muted-foreground text-sm">
+                      {preparationSummary(phase)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1 @2xl/page:justify-end col-start-2 @2xl/page:col-start-3">
                     <Link
                       href={href}
-                      className="font-display font-semibold text-heading hover:underline"
+                      className={buttonVariants({
+                        variant: primary ? "default" : "outline",
+                        size: "sm",
+                      })}
                     >
-                      {phase.name}
+                      {phase.isPrepared ? PHASE_PREPARATION_LINK.edit : PHASE_PREPARATION_LINK.prepare}
                     </Link>
-                    <span className="text-muted-foreground text-sm">
-                      {PHASE_TYPE_LABEL[phase.type]}
-                    </span>
-                    {phase.isPrepared ? (
-                      <Badge className="bg-success/10 text-success">pronta</Badge>
-                    ) : (
-                      <Badge className="bg-warning/10 text-warning">
-                        {UNPREPARED_PHASE_LABEL}
-                      </Badge>
+                    {!readOnly && (
+                      <>
+                        <PhaseEditDialog phase={phase} save={updatePositionPhaseAction} />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => move(index, -1)}
+                          disabled={index === 0 || isPending}
+                          aria-label={`Sposta ${phase.name} prima`}
+                        >
+                          <ArrowUp className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => move(index, 1)}
+                          disabled={index === orderedPhases.length - 1 || isPending}
+                          aria-label={`Sposta ${phase.name} dopo`}
+                        >
+                          <ArrowDown className="size-4" />
+                        </Button>
+                        <DeleteWithConfirm
+                          deleteAction={() => removePositionPhaseAction(phase.id)}
+                          title="Eliminare la fase?"
+                          description="La preparazione e l'esercizio della fase vengono eliminati con essa. Una fase già raggiunta da una candidatura non si elimina."
+                          label={`Elimina ${phase.name}`}
+                          iconOnly
+                          variant="outline"
+                          successMessage="Fase eliminata"
+                          onSuccess={() => router.refresh()}
+                        />
+                      </>
                     )}
                   </div>
-                  <p className="text-muted-foreground text-sm">
-                    {preparationSummary(phase)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1 @2xl/page:justify-end col-start-2 @2xl/page:col-start-3">
-                  <Link
-                    href={href}
-                    className={buttonVariants({
-                      variant: primary ? "default" : "outline",
-                      size: "sm",
-                    })}
-                  >
-                    {phase.isPrepared ? PHASE_PREPARATION_LINK.edit : PHASE_PREPARATION_LINK.prepare}
-                  </Link>
-                  {!readOnly && (
-                    <>
-                      <PhaseEditDialog phase={phase} save={updatePositionPhaseAction} />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => move(index, -1)}
-                        disabled={index === 0 || isPending}
-                        aria-label={`Sposta ${phase.name} prima`}
-                      >
-                        <ArrowUp className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => move(index, 1)}
-                        disabled={index === phases.length - 1 || isPending}
-                        aria-label={`Sposta ${phase.name} dopo`}
-                      >
-                        <ArrowDown className="size-4" />
-                      </Button>
-                      <DeleteWithConfirm
-                        deleteAction={() => removePositionPhaseAction(phase.id)}
-                        title="Eliminare la fase?"
-                        description="La preparazione e l'esercizio della fase vengono eliminati con essa. Una fase già raggiunta da una candidatura non si elimina."
-                        label={`Elimina ${phase.name}`}
-                        iconOnly
-                        variant="outline"
-                        successMessage="Fase eliminata"
-                        onSuccess={() => router.refresh()}
-                      />
-                    </>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                </SortableItem>
+              );
+            })
+          }
+        </SortableList>
       ) : (
         <p className="text-muted-foreground text-sm">
           {readOnly

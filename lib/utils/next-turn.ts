@@ -54,7 +54,7 @@ export function missingFeedback(session: TurnSession): TurnPerson[] {
 }
 
 /** Interviewers who owe feedback on any completed session of the phase, once each */
-export function phaseMissingFeedback(sessions: TurnSession[]): TurnPerson[] {
+function phaseMissingFeedback(sessions: TurnSession[]): TurnPerson[] {
   const owed = new Map<string, TurnPerson>();
   for (const session of sessions) {
     if (session.status !== "completed") continue;

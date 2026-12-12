@@ -1,7 +1,12 @@
 "use client";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control";
 import { useUrlParams } from "@/hooks/use-url-params";
+import { useState } from "react";
 
 type ViewTabsProps = {
   defaultValue: "table" | "grid";
@@ -9,40 +14,43 @@ type ViewTabsProps = {
   gridContent: React.ReactNode;
 };
 
-/**
- * URL-controlled tabs component for exercise view switching
- * Syncs tab state with URL search params for shareable links
- */
 export function ExerciseViewTabs({
   defaultValue,
   tableContent,
   gridContent,
 }: ViewTabsProps) {
   const { setParams } = useUrlParams();
+  const [value, setValue] = useState<"table" | "grid">(defaultValue);
+  const [lastDefaultValue, setLastDefaultValue] = useState(defaultValue);
+  if (defaultValue !== lastDefaultValue) {
+    setLastDefaultValue(defaultValue);
+    setValue(defaultValue);
+  }
 
-  const handleViewChange = (value: string | null) => {
-    if (!value) return;
-    setParams({ view: value }, { keepPage: true, defaults: { view: "table" } });
+  const handleViewChange = (next: string | null) => {
+    if (!next) return;
+    setValue(next as "table" | "grid");
+    setParams({ view: next }, { keepPage: true, defaults: { view: "table" } });
   };
 
   return (
-    <Tabs
-      value={defaultValue}
-      className="w-full"
-      onValueChange={handleViewChange}
-    >
+    <div className="w-full">
       <div className="flex justify-between items-center">
-        <TabsList>
-          <TabsTrigger value="table">Tabella</TabsTrigger>
-          <TabsTrigger value="grid">Griglia</TabsTrigger>
-        </TabsList>
+        <SegmentedControl
+          aria-label="Vista esercizi"
+          value={value}
+          onValueChange={handleViewChange}
+        >
+          <SegmentedControlIndicator />
+          <SegmentedControlItem value="table">Tabella</SegmentedControlItem>
+          <SegmentedControlItem value="grid">Griglia</SegmentedControlItem>
+        </SegmentedControl>
       </div>
-      <TabsContent value="table" className="pt-4">
-        {tableContent}
-      </TabsContent>
-      <TabsContent value="grid" className="@container pt-4">
-        {gridContent}
-      </TabsContent>
-    </Tabs>
+      {value === "table" ? (
+        <div className="pt-4">{tableContent}</div>
+      ) : (
+        <div className="@container pt-4">{gridContent}</div>
+      )}
+    </div>
   );
 }

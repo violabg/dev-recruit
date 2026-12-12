@@ -32,7 +32,11 @@ export function CheckboxField<T extends FieldValues>({
       control={control}
       name={name}
       render={({ field, fieldState }) => (
-        <Field orientation={orientation}>
+        <Field
+          name={field.name}
+          invalid={fieldState.invalid || undefined}
+          orientation={orientation}
+        >
           <FieldContent>
             <div className="flex items-center gap-3">
               <Checkbox

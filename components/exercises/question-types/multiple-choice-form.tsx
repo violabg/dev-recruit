@@ -1,6 +1,10 @@
 "use client";
 import { Button } from "@/components/ui/button";
-import { InputField, TextareaField } from "@/components/ui/rhf-inputs";
+import {
+  InputField,
+  NumberField,
+  TextareaField,
+} from "@/components/ui/rhf-inputs";
 import { useEffect } from "react";
 import { useFieldArray, useFormContext } from "react-hook-form";
 
@@ -74,12 +78,11 @@ export const MultipleChoiceForm = ({ index }: MultipleChoiceFormProps) => {
           </Button>
         </div>
       </div>
-      <InputField
+      <NumberField
         control={form.control}
         name={`questions.${index}.correctAnswer`}
         label="Risposta corretta (indice)"
         required
-        type="number"
         placeholder="0, 1, 2..."
         min={0}
         max={Math.max(0, fields.length - 1)}

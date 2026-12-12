@@ -3,6 +3,7 @@ import { TriagePanel } from "@/components/applications/triage-panel";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Timeline } from "@/components/ui/timeline";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getApplicationDetail } from "@/lib/data/applications";
 import { getActiveReasons } from "@/lib/data/reasons";
@@ -128,9 +129,9 @@ export async function ApplicationStory({ params, searchParams }: Props) {
   const open = new Set(resolveOpenStops(tab, stops));
 
   return (
-    <ol
+    <Timeline
       aria-label="Storia della candidatura"
-      className="relative flex flex-col gap-3 before:absolute before:left-[11px] before:top-4 before:bottom-4 before:w-0.5 before:bg-border"
+      className="before:absolute before:left-[11px] before:top-4 before:bottom-4 before:w-0.5 before:bg-border"
     >
       {stops.map((stop) => {
         const phase =
@@ -188,6 +189,6 @@ export async function ApplicationStory({ params, searchParams }: Props) {
           </StoryStop>
         );
       })}
-    </ol>
+    </Timeline>
   );
 }

@@ -6,12 +6,14 @@ import {
   PositionDetails,
   positionMeta,
 } from "@/components/recruiting/position-details";
-import { Button } from "@/components/ui/button";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 import type { PublicPosition } from "@/lib/data/positions";
 import { cn } from "cn";
 import { Check, ChevronDown, Plus, X } from "lucide-react";
@@ -76,19 +78,21 @@ export function ApplyFlow({ positions }: { positions: PublicPosition[] }) {
           >
             Posizioni aperte
           </h2>
-          <ul className="flex flex-col gap-3">
-            {positions.map((position, index) => (
-              <li key={position.id}>
-                <PositionRow
-                  position={position}
-                  defaultOpen={index === 0}
-                  isChosen={chosenIds.includes(position.id)}
-                  canAdd={chosenIds.length < MAX_POSITIONS}
-                  onToggle={() => toggle(position.id)}
-                />
-              </li>
+          <Accordion
+            multiple
+            defaultValue={positions[0] ? [positions[0].id] : []}
+            className="gap-3"
+          >
+            {positions.map((position) => (
+              <PositionRow
+                key={position.id}
+                position={position}
+                isChosen={chosenIds.includes(position.id)}
+                canAdd={chosenIds.length < MAX_POSITIONS}
+                onToggle={() => toggle(position.id)}
+              />
             ))}
-          </ul>
+          </Accordion>
 
           {chosen.length > 0 && (
             <div className="bottom-4 sticky flex sm:flex-row flex-col sm:justify-between sm:items-center gap-3 bg-card shadow-lg mt-6 p-4 border rounded-xl">
@@ -157,49 +161,49 @@ export function ApplyFlow({ positions }: { positions: PublicPosition[] }) {
 
 function PositionRow({
   position,
-  defaultOpen,
   isChosen,
   canAdd,
   onToggle,
 }: {
   position: PublicPosition;
-  defaultOpen: boolean;
   isChosen: boolean;
   canAdd: boolean;
   onToggle: () => void;
 }) {
   return (
-    <Collapsible
-      defaultOpen={defaultOpen}
+    <AccordionItem
+      value={position.id}
       className={cn(
         "bg-card border rounded-xl overflow-hidden",
         isChosen && "border-primary shadow-[inset_4px_0_0_var(--primary)]",
       )}
     >
-      <CollapsibleTrigger className="group/trigger flex items-center gap-4 hover:bg-muted/40 px-5 py-4 w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-        <div className="min-w-0">
-          <p className="font-display font-semibold text-heading text-lg">
-            {position.title}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            {positionMeta(position)}
-          </p>
-        </div>
-        {isChosen && (
-          <span className="flex items-center gap-1 ml-auto font-medium text-primary-ink text-xs">
-            <Check className="size-3.5" />
-            Scelta
-          </span>
-        )}
-        <ChevronDown
-          aria-hidden
-          className={cn(
-            "size-5 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-180 shrink-0",
-            !isChosen && "ml-auto",
+      <AccordionHeader>
+        <AccordionTrigger className="group/trigger flex items-center gap-4 hover:bg-muted/40 px-5 py-4 w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+          <div className="min-w-0">
+            <p className="font-display font-semibold text-heading text-lg">
+              {position.title}
+            </p>
+            <p className="text-muted-foreground text-sm">
+              {positionMeta(position)}
+            </p>
+          </div>
+          {isChosen && (
+            <span className="flex items-center gap-1 ml-auto font-medium text-primary-ink text-xs">
+              <Check className="size-3.5" />
+              Scelta
+            </span>
           )}
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="px-5 pt-4 pb-5 border-t">
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              "size-5 text-muted-foreground transition-transform group-data-open/trigger:rotate-180 shrink-0",
+              !isChosen && "ml-auto",
+            )}
+          />
+        </AccordionTrigger>
+      </AccordionHeader>
+      <AccordionPanel className="px-5 pt-4 pb-5 border-t">
         <PositionDetails position={position} />
         <div className="flex justify-end mt-5">
           {isChosen ? (
@@ -214,7 +218,7 @@ function PositionRow({
             </Button>
           )}
         </div>
-      </CollapsibleContent>
-    </Collapsible>
+      </AccordionPanel>
+    </AccordionItem>
   );
 }

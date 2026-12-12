@@ -1,7 +1,9 @@
 export { CheckboxField } from "./checkbox-field";
+export { DateField } from "./date-field";
 export { InputField } from "./input-field";
 export { InputWithTagField } from "./input-with-tag-field";
 export { MultiSelectField } from "./multi-select-field";
+export { NumberField } from "./number-field";
 export { PasswordField } from "./password-field";
 export { SelectField } from "./select-field";
 export { SliderField } from "./slider-field";

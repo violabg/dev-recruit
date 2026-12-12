@@ -24,8 +24,10 @@ type DeleteWithConfirmProps = {
   title?: string;
   /** Optional custom description for the dialog */
   description?: string;
-  /** Optional custom label for the delete button (default: "Elimina") */
+  /** Optional custom label for the trigger button (default: "Elimina") */
   label?: string;
+  /** Optional custom label for the dialog confirm button (distinct from trigger for agent targeting) */
+  confirmLabel?: string;
   /** Whether to show only the icon without text (default: false) */
   iconOnly?: boolean;
   /** Optional success message shown via toast */
@@ -64,6 +66,7 @@ export function DeleteWithConfirm({
   title = "Sei sicuro?",
   description = "Questa azione non può essere annullata. I dati verranno eliminati permanentemente.",
   label = "Elimina",
+  confirmLabel,
   iconOnly = false,
   successMessage,
   errorMessage: fallbackMessage = "Errore durante l'eliminazione",
@@ -85,6 +88,9 @@ export function DeleteWithConfirm({
       onSuccess,
     });
   };
+
+  const resolvedConfirmLabel =
+    confirmLabel ?? (destructive ? "Conferma eliminazione" : "Conferma");
 
   const defaultTrigger = (
     <Button
@@ -111,7 +117,9 @@ export function DeleteWithConfirm({
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isPending}
-            data-agent-confirm={destructive ? `${title} — ${label}` : undefined}
+            data-agent-confirm={
+              destructive ? `${title} — ${resolvedConfirmLabel}` : undefined
+            }
             className={
               destructive
                 ? "bg-destructive hover:bg-destructive/90 text-primary-foreground"
@@ -126,7 +134,7 @@ export function DeleteWithConfirm({
             ) : (
               <>
                 {destructive && <Trash2 className="mr-1 size-4" />}
-                {label}
+                {resolvedConfirmLabel}
               </>
             )}
           </AlertDialogAction>

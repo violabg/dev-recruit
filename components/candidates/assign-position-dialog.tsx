@@ -23,7 +23,7 @@ import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 /**
  * Associates a single candidate with an open position they haven't applied to

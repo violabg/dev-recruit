@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StoryStop } from "@/app/dashboard/applications/[id]/story-stop";
+import { Timeline } from "@/components/ui/timeline";
 import type { StoryStop as StoryStopModel } from "@/lib/utils/application-story";
 
 const current: StoryStopModel = {
@@ -31,11 +32,11 @@ const future: StoryStopModel = {
 describe("StoryStop", () => {
   it("renders the current stop as an open card with its body", () => {
     render(
-      <ol>
+      <Timeline aria-label="Storia">
         <StoryStop stop={current} defaultOpen>
           <p>Corpo della fase</p>
         </StoryStop>
-      </ol>,
+      </Timeline>,
     );
 
     expect(screen.getByText("Tecnico")).toBeInTheDocument();
@@ -45,11 +46,11 @@ describe("StoryStop", () => {
 
   it("renders a done stop as a row that opens on Apri", () => {
     render(
-      <ol>
+      <Timeline aria-label="Storia">
         <StoryStop stop={done}>
           <p>Corpo del triage</p>
         </StoryStop>
-      </ol>,
+      </Timeline>,
     );
 
     const trigger = screen.getByRole("button", { name: /Apri/ });
@@ -66,11 +67,11 @@ describe("StoryStop", () => {
 
   it("opens a done stop by default when asked", () => {
     render(
-      <ol>
+      <Timeline aria-label="Storia">
         <StoryStop stop={done} defaultOpen>
           <p>Corpo del triage</p>
         </StoryStop>
-      </ol>,
+      </Timeline>,
     );
 
     expect(screen.getByText("Corpo del triage")).toBeInTheDocument();
@@ -79,9 +80,9 @@ describe("StoryStop", () => {
 
   it("renders a future stop with the condition that unlocks it", () => {
     render(
-      <ol>
+      <Timeline aria-label="Storia">
         <StoryStop stop={future} />
-      </ol>,
+      </Timeline>,
     );
 
     expect(screen.getByText("Decisione")).toBeInTheDocument();

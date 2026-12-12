@@ -3,7 +3,11 @@
 import { useAction } from "@/hooks/use-action";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { Button } from "@/components/ui/button";
-import { InputField, SelectField, TextareaField } from "@/components/ui/rhf-inputs";
+import {
+  NumberField,
+  SelectField,
+  TextareaField,
+} from "@/components/ui/rhf-inputs";
 import { recordApplicationDecisionAction } from "@/lib/actions/application-decisions";
 import type { EngagementType } from "@/lib/prisma/client";
 import {
@@ -55,16 +59,6 @@ export function FinalDecisionForm({
     label: DECISION_OUTCOME_LABEL[value],
   }));
 
-  const setNumber = (
-    name: "salary" | "dailyRate" | "durationMonths",
-    raw: string,
-  ) => {
-    form.setValue(name, raw === "" ? undefined : Number(raw), {
-      shouldValidate: true,
-      shouldDirty: true,
-    });
-  };
-
   const onSubmit = form.handleSubmit((values) => {
     run(() => recordApplicationDecisionAction(values), {
       success: "Decisione registrata",
@@ -85,13 +79,12 @@ export function FinalDecisionForm({
 
       {outcome === "hired" && (
         <>
-          <InputField
+          <NumberField
             control={form.control}
             name="salary"
             label="RAL (€)"
-            type="number"
             min={0}
-            onChange={(event) => setNumber("salary", event.target.value)}
+            step={500}
           />
           <SelectField
             control={form.control}
@@ -109,23 +102,18 @@ export function FinalDecisionForm({
 
       {outcome === "engaged" && (
         <>
-          <InputField
+          <NumberField
             control={form.control}
             name="dailyRate"
             label="Tariffa giornaliera (€)"
-            type="number"
             min={0}
-            onChange={(event) => setNumber("dailyRate", event.target.value)}
+            step={10}
           />
-          <InputField
+          <NumberField
             control={form.control}
             name="durationMonths"
             label="Durata (mesi)"
-            type="number"
             min={1}
-            onChange={(event) =>
-              setNumber("durationMonths", event.target.value)
-            }
           />
         </>
       )}

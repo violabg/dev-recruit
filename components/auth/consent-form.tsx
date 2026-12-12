@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { useTransition } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 const CONSENT_ERROR = "Impossibile completare l'autorizzazione. Riprova.";
 

@@ -7,14 +7,14 @@ vi.mock("@/lib/actions/exercises", () => ({
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/exercises/edit-exercise-form", () => ({
   EditExerciseForm: () => null,
 }));
 
 import { PhaseExerciseSection } from "@/components/positions/phase-exercise-section";
 import { removeExerciseFromPhaseAction } from "@/lib/actions/exercises";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 const renderSection = (exercise: { id: string; title: string } | null) =>
   render(
@@ -59,7 +59,7 @@ describe("PhaseExerciseSection: exercise of the phase", () => {
     fireEvent.click(screen.getByRole("button", { name: "Rimuovi dalla fase" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Rimuovi dalla fase" }),
+      within(dialog).getByRole("button", { name: "Conferma" }),
     );
 
     await waitFor(() =>
@@ -83,7 +83,7 @@ describe("PhaseExerciseSection: exercise of the phase", () => {
     fireEvent.click(screen.getByRole("button", { name: "Rimuovi dalla fase" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Rimuovi dalla fase" }),
+      within(dialog).getByRole("button", { name: "Conferma" }),
     );
 
     await waitFor(() =>

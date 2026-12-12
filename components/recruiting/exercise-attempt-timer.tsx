@@ -1,4 +1,5 @@
 "use client";
+import { Meter, MeterIndicator, MeterTrack } from "@/components/ui/meter";
 import { cn } from "cn";
 import { Clock } from "lucide-react";
 import {
@@ -104,10 +105,38 @@ export function ExerciseAttemptTimer({
     return null;
   }
 
+  const percentage =
+    displayTime !== null && totalTimeSeconds
+      ? (displayTime / totalTimeSeconds) * 100
+      : null;
+
+  const indicatorColor =
+    percentage === null
+      ? "bg-primary"
+      : percentage <= 10
+        ? "bg-destructive"
+        : percentage <= 30
+          ? "bg-warning"
+          : "bg-primary";
+
   return (
     <div className="flex items-center gap-2">
       <Clock className={cn("size-4", getIconColor())} />
       <span className="font-mono">{formatTimeRemaining(displayTime)}</span>
+      {totalTimeSeconds && totalTimeSeconds > 0 && (
+        <Meter
+          aria-label="Tempo rimanente"
+          value={displayTime}
+          min={0}
+          max={totalTimeSeconds}
+          format={formatTimeRemaining}
+          className="hidden sm:flex w-16"
+        >
+          <MeterTrack className="h-1.5">
+            <MeterIndicator className={indicatorColor} />
+          </MeterTrack>
+        </Meter>
+      )}
     </div>
   );
 }

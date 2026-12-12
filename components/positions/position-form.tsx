@@ -31,7 +31,7 @@ import {
   type Control,
   type Resolver,
 } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { ENGAGEMENT_TYPE_OPTIONS } from "@/lib/presentation/position-status";
 import {
   PositionContractField,

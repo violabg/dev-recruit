@@ -64,6 +64,7 @@ export function PositionsTableClient({
             <TableCell className="z-10 relative text-right">
               <EntityActionsMenu
                 entityId={position.id}
+                entityLabel={position.title}
                 editHref={routes.positionEdit(position.id)}
                 deleteAction={deletePositionAction.bind(null, position.id)}
                 deleteTitle="Elimina posizione"

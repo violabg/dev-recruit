@@ -81,7 +81,6 @@ export function RescheduleSessionDialog({
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
           <SessionWhenFields
             control={form.control}
-            setValue={form.setValue}
             errors={form.formState.errors}
             users={users}
             disabled={isPending}

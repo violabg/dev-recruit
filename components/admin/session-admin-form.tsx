@@ -3,7 +3,11 @@
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InputField, SelectField } from "@/components/ui/rhf-inputs";
+import {
+  InputField,
+  NumberField,
+  SelectField,
+} from "@/components/ui/rhf-inputs";
 import { adminUpdateSessionAction } from "@/lib/actions/admin/entities";
 import {
   SESSION_STATUS_PRESENTATION,
@@ -82,21 +86,14 @@ export function SessionAdminForm({
               type="datetime-local"
               required
             />
-            <InputField
+            <NumberField
               control={form.control}
               name="durationMinutes"
               label="Durata (minuti)"
-              type="number"
               min={10}
               max={480}
+              step={5}
               required
-              onChange={(event) =>
-                form.setValue(
-                  "durationMinutes",
-                  event.target.valueAsNumber,
-                  { shouldDirty: true, shouldValidate: true },
-                )
-              }
             />
           </div>
           <InputField

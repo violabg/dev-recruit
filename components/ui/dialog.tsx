@@ -7,23 +7,10 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
-function Dialog({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Dialog>) {
-  return <DialogPrimitive.Dialog {...props} />
-}
-
-function DialogTrigger({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.DialogTrigger>) {
-  return <DialogPrimitive.DialogTrigger {...props} />
-}
-
-function DialogClose({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.DialogClose>) {
-  return <DialogPrimitive.DialogClose {...props} />
-}
+const Dialog = DialogPrimitive.Dialog
+const DialogTrigger = DialogPrimitive.DialogTrigger
+const DialogClose = DialogPrimitive.DialogClose
+const createDialogController = DialogPrimitive.createDialogController
 
 function DialogOverlay({
   className,
@@ -32,7 +19,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.DialogBackdrop
       className={cn(
-        "fixed inset-0 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards",
+        "fixed inset-0 bg-black/10 transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
         className
       )}
       {...props}
@@ -40,43 +27,48 @@ function DialogOverlay({
   )
 }
 
-function DialogContent({
+function DialogContent<Payload = unknown>({
   className,
   children,
   showCloseButton = true,
   ...props
 }: Omit<
-  React.ComponentProps<typeof DialogPrimitive.DialogContent>,
+  React.ComponentProps<typeof DialogPrimitive.DialogContent<Payload>>,
   "children"
 > & {
-  children?: React.ReactNode
+  children?:
+    | React.ReactNode
+    | ((state: { open: boolean; payload: Payload | undefined }) => React.ReactNode)
   showCloseButton?: boolean
 }) {
   return (
     <>
       <DialogOverlay />
-      <DialogPrimitive.DialogContent
+      <DialogPrimitive.DialogContent<Payload>
         className={cn(
-          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 transition-[opacity,scale] duration-150 outline-none sm:max-w-sm data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none",
           className
         )}
         {...props}
       >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.DialogClose
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-2 right-2"
-                size="icon-sm"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">Chiudi</span>
-          </DialogPrimitive.DialogClose>
+        {(state) => (
+          <>
+            {typeof children === "function" ? children(state) : children}
+            {showCloseButton && (
+              <DialogPrimitive.DialogClose
+                render={
+                  <Button
+                    variant="ghost"
+                    className="absolute top-2 right-2"
+                    size="icon-sm"
+                  />
+                }
+              >
+                <XIcon />
+                <span className="sr-only">Chiudi</span>
+              </DialogPrimitive.DialogClose>
+            )}
+          </>
         )}
       </DialogPrimitive.DialogContent>
     </>
@@ -151,6 +143,7 @@ function DialogDescription({
 }
 
 export {
+  createDialogController,
   Dialog,
   DialogClose,
   DialogContent,

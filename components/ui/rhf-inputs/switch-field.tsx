@@ -35,6 +35,8 @@ export function SwitchField<T extends FieldValues>({
       name={name}
       render={({ field, fieldState }) => (
         <Field
+          name={field.name}
+          invalid={fieldState.invalid || undefined}
           className="flex flex-row justify-between items-center p-3 border rounded-lg"
           orientation="horizontal"
         >

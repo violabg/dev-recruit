@@ -14,11 +14,17 @@ import { Input } from "@/components/ui/input";
 import {
   InputField,
   InputWithTagField,
+  NumberField,
   TextareaField,
 } from "@/components/ui/rhf-inputs";
 import { uploadCodebaseArchiveAction } from "@/lib/actions/questions";
 import { validateCodebaseArchiveFile } from "@/lib/services/r2-storage";
 import { formatArchiveSize } from "@/lib/utils/codebase-url";
+import {
+  FileInput,
+  FileInputDropzone,
+  FileInputTrigger,
+} from "@ui-sdk/react/file-input";
 import {
   FileArchive,
   GitBranch,
@@ -27,9 +33,14 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { toast } from "sonner";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control";
+import { toast } from "@/components/ui/toast";
 
 type CodebaseSource = "git" | "zip";
 
@@ -44,7 +55,6 @@ export function CodebaseForm({
 }: CodebaseFormProps) {
   const form = useFormContext();
   const { run, isPending } = useAction();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const repositoryUrl = useWatch({
     control: form.control,
@@ -97,16 +107,9 @@ export function CodebaseForm({
     }
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  const handleArchiveFiles = (files: File[]) => {
+    const file = files[0];
     if (!file) return;
-
-    const check = validateCodebaseArchiveFile(file);
-    if (!check.valid) {
-      toast.error(check.error ?? "Archivio ZIP non valido");
-      return;
-    }
 
     const formData = new FormData();
     formData.append("file", file);
@@ -154,17 +157,6 @@ export function CodebaseForm({
     form.setValue(`questions.${index}.keywords`, next, { shouldDirty: true });
   };
 
-  const handleTimeLimitChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const raw = event.target.value.trim();
-    form.setValue(
-      `questions.${index}.timeLimit`,
-      raw === "" ? null : Number(raw),
-      { shouldDirty: true, shouldValidate: true },
-    );
-  };
-
   const sizeLabel = formatArchiveSize(archiveSize);
   const availableSuggestions = skillSuggestions.filter(
     (skill) =>
@@ -180,26 +172,24 @@ export function CodebaseForm({
             *
           </span>
         </span>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={source === "git" ? "default" : "outline"}
-            onClick={() => switchSource("git")}
-          >
-            <GitBranch className="mr-1.5 size-4" />
+        <SegmentedControl
+          aria-label="Sorgente codebase"
+          value={source}
+          onValueChange={(next) => {
+            if (next === "git" || next === "zip") switchSource(next);
+          }}
+          className="w-fit"
+        >
+          <SegmentedControlIndicator />
+          <SegmentedControlItem value="git">
+            <GitBranch className="size-4" aria-hidden="true" />
             Repository Git
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={source === "zip" ? "default" : "outline"}
-            onClick={() => switchSource("zip")}
-          >
-            <FileArchive className="mr-1.5 size-4" />
+          </SegmentedControlItem>
+          <SegmentedControlItem value="zip">
+            <FileArchive className="size-4" aria-hidden="true" />
             Archivio ZIP
-          </Button>
-        </div>
+          </SegmentedControlItem>
+        </SegmentedControl>
       </div>
 
       {source === "git" ? (
@@ -247,71 +237,98 @@ export function CodebaseForm({
             </span>
           </FieldLabel>
           <FieldContent>
-            <input
-              ref={fileInputRef}
-              type="file"
+            <FileInput
               accept=".zip,application/zip,application/x-zip-compressed"
-              className="hidden"
-              onChange={handleFileChange}
-            />
-            {archiveUrl ? (
-              <div className="flex flex-wrap justify-between items-center gap-3 bg-muted/40 p-3 border rounded-md">
-                <div className="flex items-center gap-2 min-w-0">
-                  <FileArchive className="size-4 shrink-0 text-primary" />
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-medium text-sm truncate">
-                      {archiveName || "Archivio ZIP caricato"}
-                    </span>
-                    {sizeLabel && (
-                      <span className="text-muted-foreground text-xs">
-                        {sizeLabel}
+              value={[]}
+              disabled={isPending}
+              validate={(file) => {
+                const check = validateCodebaseArchiveFile(file);
+                return check.valid
+                  ? undefined
+                  : check.error ?? "Archivio ZIP non valido";
+              }}
+              onValueChange={handleArchiveFiles}
+              onReject={(rejected) => {
+                const reason = rejected[0]?.reasons[0];
+                toast.error(
+                  reason &&
+                    reason !== "file-type" &&
+                    reason !== "file-too-large" &&
+                    reason !== "file-too-small" &&
+                    reason !== "too-many-files"
+                    ? reason
+                    : "Archivio ZIP non valido",
+                );
+              }}
+            >
+              {archiveUrl ? (
+                <FileInputDropzone className="flex flex-wrap justify-between items-center gap-3 bg-muted/40 p-3 border rounded-md data-dragging:border-primary data-dragging:bg-primary/5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileArchive className="size-4 shrink-0 text-primary" />
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-medium text-sm truncate">
+                        {archiveName || "Archivio ZIP caricato"}
                       </span>
-                    )}
+                      {sizeLabel && (
+                        <span className="text-muted-foreground text-xs">
+                          {sizeLabel}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={() => fileInputRef.current?.click()}
+                  <div className="flex items-center gap-2">
+                    <FileInputTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isPending}
+                        />
+                      }
+                    >
+                      {isPending ? (
+                        <Loader2 className="mr-1.5 size-4 animate-spin" />
+                      ) : (
+                        <Upload className="mr-1.5 size-4" />
+                      )}
+                      Sostituisci
+                    </FileInputTrigger>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Rimuovi archivio ZIP"
+                      disabled={isPending}
+                      onClick={handleClearArchive}
+                    >
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  </div>
+                </FileInputDropzone>
+              ) : (
+                <FileInputDropzone className="w-fit rounded-md data-dragging:ring-2 data-dragging:ring-primary">
+                  <FileInputTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-fit"
+                        disabled={isPending}
+                      />
+                    }
                   >
                     {isPending ? (
                       <Loader2 className="mr-1.5 size-4 animate-spin" />
                     ) : (
                       <Upload className="mr-1.5 size-4" />
                     )}
-                    Sostituisci
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={handleClearArchive}
-                  >
-                    <Trash2 className="size-4 text-destructive" />
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-fit"
-                disabled={isPending}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {isPending ? (
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                ) : (
-                  <Upload className="mr-1.5 size-4" />
-                )}
-                {isPending ? "Caricamento..." : "Carica archivio ZIP"}
-              </Button>
-            )}
+                    {isPending ? "Caricamento..." : "Carica archivio ZIP"}
+                  </FileInputTrigger>
+                </FileInputDropzone>
+              )}
+            </FileInput>
           </FieldContent>
           <FieldDescription>
             Formato .zip, dimensione massima 25 MB. Validato lato server prima
@@ -338,16 +355,15 @@ export function CodebaseForm({
         maxLength={4000}
       />
 
-      <InputField
+      <NumberField
         control={form.control}
         name={`questions.${index}.timeLimit`}
         label="Tempo limite fase Codebase (minuti)"
         placeholder="Lascia vuoto per nessun limite"
         description="Timer indipendente dal limite delle altre domande (10–240 minuti)."
-        type="number"
         min={10}
         max={240}
-        onChange={handleTimeLimitChange}
+        emptyValue={null}
       />
 
       <div className="flex flex-col gap-2">

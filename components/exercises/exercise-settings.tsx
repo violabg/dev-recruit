@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InputField } from "@/components/ui/rhf-inputs";
+import { InputField, NumberField } from "@/components/ui/rhf-inputs";
 import { Sparkles } from "lucide-react";
 import { UseFormReturn } from "react-hook-form";
 import { EditExerciseFormData } from "../../hooks/use-edit-exercise-form";
@@ -35,14 +35,14 @@ export const ExerciseSettings = ({
           placeholder="Inserisci il titolo dell'esercizio"
           maxLength={200}
         />
-        <InputField
+        <NumberField
           control={form.control}
           name="timeLimit"
           label="Limite di Tempo (minuti)"
           placeholder="Lascia vuoto per nessun limite"
-          type="number"
           min={1}
           max={180}
+          emptyValue={null}
         />
         <div className="pt-2">
           <Button

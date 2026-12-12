@@ -57,7 +57,7 @@ type Answer = string | { code: string } | null;
 /** The in-memory server the page's actions talk to, and the errors the page shows */
 const server = vi.hoisted(() => ({ answers: {} as Record<string, unknown>, completed: false, errors: [] as string[] }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/components/ui/toast", () => ({
   toast: Object.assign(() => undefined, {
     error: (title: string, options?: { description?: string }) => void server.errors.push(`${title}: ${options?.description ?? ""}`),
     success: () => undefined,

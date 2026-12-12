@@ -120,7 +120,7 @@ export function StopApplicationButton({
   return (
     <ReasonDialog
       title="Ferma la candidatura"
-      confirmLabel="Stop"
+      confirmLabel="Conferma stop"
       reasons={reasons}
       onConfirm={(values) =>
         run(

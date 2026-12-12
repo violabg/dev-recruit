@@ -13,7 +13,7 @@ import { AlertCircle, Settings, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { FormProvider } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { useAIGeneration } from "../../hooks/use-ai-generation";
 import {
   type EditExerciseFormData,

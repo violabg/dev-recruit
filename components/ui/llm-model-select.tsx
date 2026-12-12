@@ -49,6 +49,7 @@ type LLMModelSelectProps = {
   onValueChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  ariaLabel?: string;
 };
 
 export const LLMModelSelect = ({
@@ -56,27 +57,19 @@ export const LLMModelSelect = ({
   onValueChange,
   placeholder,
   className,
+  ariaLabel = "Modello AI",
 }: LLMModelSelectProps) => {
-  const options = placeholder
-    ? [
-        {
-          value: "",
-          label: placeholder,
-        },
-        ...uniqueModelOptions,
-      ]
-    : uniqueModelOptions;
   return (
     <Select
-      items={options}
-      value={value}
-      onValueChange={(value) => onValueChange(value || "")}
+      items={uniqueModelOptions}
+      value={value || null}
+      onValueChange={(next) => onValueChange(next ?? "")}
     >
-      <SelectTrigger className={className}>
-        <SelectValue className="truncate" />
+      <SelectTrigger aria-label={ariaLabel} className={className}>
+        <SelectValue placeholder={placeholder} className="truncate" />
       </SelectTrigger>
       <SelectContent>
-        {options.map((option) => (
+        {uniqueModelOptions.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
           </SelectItem>

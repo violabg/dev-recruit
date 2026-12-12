@@ -96,7 +96,10 @@ export const QuestionsHeader = ({
                 }
               }}
             >
-              <SelectTrigger className="w-45">
+              <SelectTrigger
+                aria-label="Filtra per tipo di domanda"
+                className="w-45"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

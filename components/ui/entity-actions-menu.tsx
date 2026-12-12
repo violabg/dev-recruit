@@ -20,6 +20,8 @@ import type { ActionResult } from "@/lib/utils/action-result";
 export interface EntityActionsMenuProps {
   /** The ID of the entity (used for delete dialog state) */
   entityId: string;
+  /** Human-readable entity name for a unique trigger label */
+  entityLabel?: string;
   /** Link to the edit page */
   editHref?: Route;
   /** Label for the edit action (default: "Modifica") */
@@ -44,6 +46,7 @@ export interface EntityActionsMenuProps {
 
 export function EntityActionsMenu({
   entityId,
+  entityLabel,
   editHref,
   editLabel = "Modifica",
   deleteAction,
@@ -61,10 +64,17 @@ export function EntityActionsMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" className="p-0 w-8 h-8" />}
+          render={
+            <Button
+              variant="ghost"
+              className="p-0 w-8 h-8"
+              aria-label={
+                entityLabel ? `Azioni per ${entityLabel}` : "Apri menu"
+              }
+            />
+          }
         >
-          <span className="sr-only">Apri menu</span>
-          <MoreHorizontal className="size-4" />
+          <MoreHorizontal className="size-4" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuGroup>

@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { ThemeProvider } from "@/components/theme-provider";
-import { TopLayerToaster } from "@/components/top-layer-toaster";
+import { AppToaster } from "@/components/ui/toast";
 import { UiSdkAgent } from "@/components/ui-sdk-agent";
 import type { Metadata, Viewport } from "next";
 import {
@@ -77,7 +77,7 @@ export default function RootLayout({
         >
           <UiSdkAgent />
           <div className="relative min-h-dvh">{children}</div>
-          <TopLayerToaster richColors position="bottom-center" />
+          <AppToaster />
         </ThemeProvider>
       </body>
     </html>

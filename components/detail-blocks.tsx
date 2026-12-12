@@ -1,6 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -50,69 +49,6 @@ export function FactStrip({ children }: { children: ReactNode }) {
         {children}
       </CardContent>
     </Card>
-  );
-}
-
-/** A summary number with its caption; `tone` tints the number. */
-export function Stat({
-  value,
-  label,
-  tone,
-}: {
-  value: ReactNode;
-  label: string;
-  tone?: "warning" | "success" | "destructive";
-}) {
-  return (
-    <div className="flex flex-col">
-      <span
-        className={cn(
-          "font-display font-bold text-heading text-2xl tabular-nums leading-none",
-          tone === "warning" && "text-warning",
-          tone === "success" && "text-success",
-          tone === "destructive" && "text-destructive",
-        )}
-      >
-        {value}
-      </span>
-      <span className="mt-1 text-muted-foreground text-xs">{label}</span>
-    </div>
-  );
-}
-
-export function StatGrid({ children }: { children: ReactNode }) {
-  return (
-    <div className="gap-4 grid grid-cols-2 @2xl/page:grid-cols-4">{children}</div>
-  );
-}
-
-/**
- * Chapter header of a long read-only page: number, title and a meta line,
- * underlined in the brand tint. `id` makes it a jump target.
- */
-export function ChapterHeader({
-  number,
-  title,
-  meta,
-}: {
-  number?: number;
-  title: ReactNode;
-  meta?: ReactNode;
-}) {
-  return (
-    <header className="flex flex-wrap items-end gap-x-3 gap-y-1 pb-2 border-b-2 border-primary/30">
-      {number !== undefined && (
-        <span className="font-display font-bold text-primary text-sm tabular-nums">
-          {String(number).padStart(2, "0")}
-        </span>
-      )}
-      <h2 className="font-display font-bold text-heading text-xl leading-tight tracking-[-0.02em]">
-        {title}
-      </h2>
-      {meta && (
-        <span className="ml-auto text-muted-foreground text-sm">{meta}</span>
-      )}
-    </header>
   );
 }
 

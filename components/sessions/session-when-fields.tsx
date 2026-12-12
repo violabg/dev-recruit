@@ -1,6 +1,10 @@
 "use client";
 
-import { InputField, MultiSelectField } from "@/components/ui/rhf-inputs";
+import {
+  InputField,
+  MultiSelectField,
+  NumberField,
+} from "@/components/ui/rhf-inputs";
 import type { UserOption } from "@/lib/data/users";
 import type {
   Control,
@@ -8,7 +12,6 @@ import type {
   FieldValues,
   Path,
   Resolver,
-  UseFormSetValue,
 } from "react-hook-form";
 
 /** 'YYYY-MM-DDTHH:mm' of a date in the browser's time zone */
@@ -21,7 +24,7 @@ export function toDateTimeLocalValue(date: Date | string): string {
 }
 
 /** ISO string of a datetime-local value, read with the browser's offset */
-export function localDateTimeToIso(value: string): string {
+function localDateTimeToIso(value: string): string {
   if (!value) return value;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toISOString();
@@ -49,13 +52,11 @@ type WhenValues = FieldValues & {
 /** Date and time, duration, meeting link and interviewers of a session. */
 export function SessionWhenFields<T extends WhenValues>({
   control,
-  setValue,
   errors,
   users,
   disabled,
 }: {
   control: Control<T>;
-  setValue: UseFormSetValue<T>;
   errors: FieldErrors<T>;
   users: UserOption[];
   disabled?: boolean;
@@ -83,22 +84,15 @@ export function SessionWhenFields<T extends WhenValues>({
             required
             disabled={disabled}
           />
-          <InputField
+          <NumberField
             control={control}
             name={"durationMinutes" as Path<T>}
             label="Durata (minuti)"
-            type="number"
             min={10}
             max={480}
+            step={5}
             required
             disabled={disabled}
-            onChange={(event) =>
-              setValue(
-                "durationMinutes" as Path<T>,
-                event.currentTarget.valueAsNumber as T[Path<T>],
-                { shouldDirty: true, shouldValidate: true },
-              )
-            }
           />
         </div>
       </div>

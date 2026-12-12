@@ -1,12 +1,12 @@
 "use client";
 
 import { LiveWaveform } from "@/components/ui/live-waveform";
-import { Button } from "@/components/ui/button";
+import { Toggle, ToggleIcon } from "@/components/ui/toggle";
 import { transcribeDictationAction } from "@/lib/actions/session-feedback";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { Loader2, Mic, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 /** Records a dictation and appends the transcribed text to the field. */
 export function DictationButton({
@@ -71,22 +71,31 @@ export function DictationButton({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
+      <Toggle
         variant="outline"
         size="sm"
+        pressed={recording}
         disabled={disabled || pending}
-        onClick={recording ? stop : start}
+        onPressedChange={(next) => {
+          if (next) {
+            start();
+          } else {
+            stop();
+          }
+        }}
+        className="data-pressed:border-destructive/40 data-pressed:bg-destructive/10 data-pressed:text-destructive"
       >
-        {pending ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : recording ? (
-          <Square className="size-4" />
-        ) : (
-          <Mic className="size-4" />
-        )}
+        <ToggleIcon>
+          {pending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : recording ? (
+            <Square className="size-4" />
+          ) : (
+            <Mic className="size-4" />
+          )}
+        </ToggleIcon>
         {recording ? "Ferma" : "Dettatura"}
-      </Button>
+      </Toggle>
       {recording && (
         <div className="h-10 w-40">
           <LiveWaveform

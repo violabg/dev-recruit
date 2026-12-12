@@ -93,7 +93,8 @@ export function BaseController<T extends FieldValues>({
 
         return (
           <Field
-            data-invalid={fieldState.invalid}
+            name={field.name}
+            invalid={fieldState.invalid || undefined}
             orientation={orientation}
             className={containerClassName}
           >

@@ -12,7 +12,7 @@ import {
   FileArchive,
   GitBranch,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 type CodebaseDisplayProps = {
   question: FlexibleQuestion;

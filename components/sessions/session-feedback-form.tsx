@@ -16,7 +16,9 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   CheckboxField,
+  DateField,
   InputField,
+  NumberField,
   SelectField,
   TextareaField,
 } from "@/components/ui/rhf-inputs";
@@ -116,17 +118,6 @@ export function SessionFeedbackForm({
         },
       );
     })();
-
-  const setNumber = (
-    name: "practicalInfo.expectedCompensation",
-    raw: string,
-  ) => {
-    form.setValue(
-      name,
-      raw === "" ? undefined : Number(raw),
-      { shouldDirty: true, shouldValidate: true },
-    );
-  };
 
   const indexedFields = fields.map((field, index) => ({
     field,
@@ -235,26 +226,22 @@ export function SessionFeedbackForm({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="font-medium text-sm">Informazioni pratiche</legend>
-        <InputField
+        <NumberField
           control={form.control}
           name="practicalInfo.expectedCompensation"
           label={compensationLabel(engagementType)}
-          type="number"
           min={0}
-          onChange={(event) =>
-            setNumber("practicalInfo.expectedCompensation", event.target.value)
-          }
         />
         <InputField
           control={form.control}
           name="practicalInfo.noticePeriod"
           label="Preavviso"
         />
-        <InputField
+        <DateField
           control={form.control}
           name="practicalInfo.availableFrom"
           label="Disponibile dal"
-          type="date"
+          emptyValue={undefined}
         />
         <SelectField
           control={form.control}

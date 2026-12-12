@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { announce } from "@ui-sdk/core"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { CheckIcon, CopyIcon } from "lucide-react"
@@ -103,33 +104,31 @@ function CodeBlockCopyButton({
   }, [copied])
 
   return (
-    <>
-      <Button
-        data-slot="code-block-copy-button"
-        data-copied={copied || undefined}
-        variant={variant}
-        size={size}
-        aria-label={copied ? "Copiato" : "Copia"}
-        className={cn(className)}
-        onClick={(event, details) => {
-          onClick?.(event, details)
-          navigator.clipboard
-            .writeText(value)
-            .then(() => setCopied(true))
-            .catch(() => {})
-        }}
-        {...props}
-      >
-        {copied ? (
-          <CheckIcon data-icon="inline-start" />
-        ) : (
-          <CopyIcon data-icon="inline-start" />
-        )}
-      </Button>
-      <span aria-live="polite" className="sr-only">
-        {copied ? "Copiato" : ""}
-      </span>
-    </>
+    <Button
+      data-slot="code-block-copy-button"
+      data-copied={copied || undefined}
+      variant={variant}
+      size={size}
+      aria-label={copied ? "Copiato" : "Copia"}
+      className={cn(className)}
+      onClick={(event, details) => {
+        onClick?.(event, details)
+        navigator.clipboard
+          .writeText(value)
+          .then(() => {
+            setCopied(true)
+            announce("Copiato")
+          })
+          .catch(() => {})
+      }}
+      {...props}
+    >
+      {copied ? (
+        <CheckIcon data-icon="inline-start" />
+      ) : (
+        <CopyIcon data-icon="inline-start" />
+      )}
+    </Button>
   )
 }
 

@@ -120,6 +120,7 @@ export function PresetsTable({ presets }: PresetsTableProps) {
                     <TableCell className="z-10 relative text-right">
                       <EntityActionsMenu
                         entityId={preset.id!}
+                        entityLabel={preset.label}
                         editHref={routes.presetEdit(preset.id)}
                         deleteAction={deletePresetAction.bind(null, preset.id!)}
                         deleteSuccessMessage="Preset eliminato con successo"

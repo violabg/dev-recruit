@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import {
+  CheckboxGroup,
   CheckboxIndicator,
   Checkbox as CheckboxPrimitive,
 } from "@ui-sdk/react/checkbox"
@@ -28,4 +29,4 @@ function Checkbox({
   )
 }
 
-export { Checkbox }
+export { Checkbox, CheckboxGroup }

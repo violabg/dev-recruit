@@ -40,18 +40,6 @@ html {
     margin-inline: calc(var(--page-gutter, 0px) * -1);
     padding-inline: var(--page-gutter, 0px);
   }
-  /* Neutralize browser popover box on the persistent top-layer wrapper used
-     to keep third-party overlays (e.g. sonner Toaster) above UI SDK modals. */
-  .above-modals {
-    inset: auto;
-    width: 0;
-    height: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    overflow: visible;
-    background: transparent;
-  }
 }
 
 @keyframes equalizer-bar-1 {

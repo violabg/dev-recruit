@@ -13,7 +13,7 @@ vi.mock("@/lib/actions/exercises", () => ({
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import {
   AddExistingExercisesDialog,
@@ -21,7 +21,7 @@ import {
 } from "@/components/positions/add-existing-exercises-dialog";
 import { upsertExerciseAction } from "@/lib/actions/exercises";
 import { mockOpenQuestion } from "@/tests/mocks";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 const openQuestion = mockOpenQuestion();
 

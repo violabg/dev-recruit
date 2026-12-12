@@ -13,7 +13,7 @@ import {
 import { generateId } from "ai";
 import { useState } from "react";
 import { UseFormReturn } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { EditExerciseFormData } from "./use-edit-exercise-form";
 
 type Question = FlexibleQuestion;

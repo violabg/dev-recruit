@@ -4,7 +4,13 @@ import { useAction } from "@/hooks/use-action";
 import { APPLICATION_STAGE_PRESENTATION } from "@/lib/presentation/application-stage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InputField, SelectField, TextareaField } from "@/components/ui/rhf-inputs";
+import {
+  DateField,
+  InputField,
+  NumberField,
+  SelectField,
+  TextareaField,
+} from "@/components/ui/rhf-inputs";
 import {
   adminDeleteApplicationPhaseAction,
   adminUpdateApplicationAction,
@@ -72,16 +78,6 @@ export function ApplicationAdminForm({
     });
   });
 
-  const setNumber = (
-    name: "practicalInfo.expectedCompensation",
-    raw: string,
-  ) => {
-    form.setValue(name, raw === "" ? undefined : Number(raw), {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-  };
-
   return (
     <Card>
       <CardHeader>
@@ -124,7 +120,7 @@ export function ApplicationAdminForm({
             <legend className="text-sm font-medium">
               Informazioni pratiche
             </legend>
-            <InputField
+            <NumberField
               control={form.control}
               name="practicalInfo.expectedCompensation"
               label={
@@ -132,25 +128,18 @@ export function ApplicationAdminForm({
                   ? "Tariffa giornaliera"
                   : "RAL attesa"
               }
-              type="number"
               min={0}
-              onChange={(event) =>
-                setNumber(
-                  "practicalInfo.expectedCompensation",
-                  event.target.value,
-                )
-              }
             />
             <InputField
               control={form.control}
               name="practicalInfo.noticePeriod"
               label="Preavviso"
             />
-            <InputField
+            <DateField
               control={form.control}
               name="practicalInfo.availableFrom"
               label="Disponibile dal"
-              type="date"
+              emptyValue={undefined}
             />
             <SelectField
               control={form.control}

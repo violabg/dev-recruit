@@ -1,62 +1,63 @@
+"use client"
+
 import * as React from "react"
+import * as PaginationPrimitive from "@ui-sdk/react/pagination"
 import { cn } from "cn"
 
-import { Button } from "@/components/ui/button"
-import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
+import { buttonVariants } from "@/components/ui/button"
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MoreHorizontalIcon,
+} from "lucide-react"
 
-function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
+function Pagination({
+  className,
+  "aria-label": ariaLabel = "Paginazione",
+  ...props
+}: React.ComponentProps<typeof PaginationPrimitive.Pagination>) {
   return (
-    <nav
-      role="navigation"
-      aria-label="Paginazione"
-      data-slot="pagination"
+    <PaginationPrimitive.Pagination
+      aria-label={ariaLabel}
       className={cn("mx-auto flex w-full justify-center", className)}
       {...props}
     />
   )
 }
 
-function PaginationContent({
+function PaginationList({
   className,
   ...props
-}: React.ComponentProps<"ul">) {
+}: React.ComponentProps<typeof PaginationPrimitive.PaginationList>) {
   return (
-    <ul
-      data-slot="pagination-content"
+    <PaginationPrimitive.PaginationList
       className={cn("flex items-center gap-0.5", className)}
       {...props}
     />
   )
 }
 
-function PaginationItem({ ...props }: React.ComponentProps<"li">) {
-  return <li data-slot="pagination-item" {...props} />
+function PaginationItem({
+  ...props
+}: React.ComponentProps<typeof PaginationPrimitive.PaginationItem>) {
+  return <PaginationPrimitive.PaginationItem {...props} />
 }
-
-type PaginationLinkProps = {
-  isActive?: boolean
-} & Pick<React.ComponentProps<typeof Button>, "size"> &
-  React.ComponentProps<"a">
 
 function PaginationLink({
   className,
-  isActive,
   size = "icon",
   ...props
-}: PaginationLinkProps) {
+}: React.ComponentProps<typeof PaginationPrimitive.PaginationLink> & {
+  size?: "default" | "sm" | "lg" | "icon"
+}) {
   return (
-    <Button
-      variant={isActive ? "outline" : "ghost"}
-      size={size}
-      className={cn(className)}
-      render={
-        <a
-          aria-current={isActive ? "page" : undefined}
-          data-slot="pagination-link"
-          data-active={isActive}
-          {...props}
-        />
-      }
+    <PaginationPrimitive.PaginationLink
+      className={cn(
+        buttonVariants({ variant: "ghost", size }),
+        "data-current:border data-current:border-input data-current:bg-background data-current:hover:bg-accent data-current:hover:text-accent-foreground",
+        className
+      )}
+      {...props}
     />
   )
 }
@@ -65,17 +66,23 @@ function PaginationPrevious({
   className,
   text = "Precedente",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: Omit<
+  React.ComponentProps<typeof PaginationPrimitive.PaginationPrevious>,
+  "children"
+> & { text?: string }) {
   return (
-    <PaginationLink
+    <PaginationPrimitive.PaginationPrevious
       aria-label="Vai alla pagina precedente"
-      size="default"
-      className={cn("pl-1.5!", className)}
+      className={cn(
+        buttonVariants({ variant: "ghost", size: "default" }),
+        "pl-1.5! data-disabled:pointer-events-none data-disabled:opacity-50",
+        className
+      )}
       {...props}
     >
-      <ChevronLeftIcon data-icon="inline-start" />
+      <ChevronLeftIcon data-icon="inline-start" aria-hidden="true" />
       <span className="hidden sm:block">{text}</span>
-    </PaginationLink>
+    </PaginationPrimitive.PaginationPrevious>
   )
 }
 
@@ -83,44 +90,47 @@ function PaginationNext({
   className,
   text = "Successiva",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: Omit<
+  React.ComponentProps<typeof PaginationPrimitive.PaginationNext>,
+  "children"
+> & { text?: string }) {
   return (
-    <PaginationLink
+    <PaginationPrimitive.PaginationNext
       aria-label="Vai alla pagina successiva"
-      size="default"
-      className={cn("pr-1.5!", className)}
+      className={cn(
+        buttonVariants({ variant: "ghost", size: "default" }),
+        "pr-1.5! data-disabled:pointer-events-none data-disabled:opacity-50",
+        className
+      )}
       {...props}
     >
       <span className="hidden sm:block">{text}</span>
-      <ChevronRightIcon data-icon="inline-end" />
-    </PaginationLink>
+      <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
+    </PaginationPrimitive.PaginationNext>
   )
 }
 
 function PaginationEllipsis({
   className,
   ...props
-}: React.ComponentProps<"span">) {
+}: React.ComponentProps<typeof PaginationPrimitive.PaginationEllipsis>) {
   return (
-    <span
-      aria-hidden
-      data-slot="pagination-ellipsis"
+    <PaginationPrimitive.PaginationEllipsis
       className={cn(
         "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
-      <MoreHorizontalIcon
-      />
+      <MoreHorizontalIcon aria-hidden="true" />
       <span className="sr-only">Altre pagine</span>
-    </span>
+    </PaginationPrimitive.PaginationEllipsis>
   )
 }
 
 export {
   Pagination,
-  PaginationContent,
+  PaginationList,
   PaginationEllipsis,
   PaginationItem,
   PaginationLink,

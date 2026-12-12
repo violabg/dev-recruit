@@ -1,7 +1,12 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupClear,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -58,27 +63,32 @@ export function UrlSearchInput({
   const Icon = isPending ? Loader2 : Search;
 
   return (
-    <div className={className}>
-      <Icon
-        className={`top-2.5 left-2.5 absolute size-4 text-muted-foreground${
-          isPending ? " animate-spin" : ""
-        }`}
-      />
-      <Input
+    <InputGroup className={className}>
+      <InputGroupAddon align="inline-start">
+        <Icon
+          className={`size-4 text-muted-foreground${
+            isPending ? " animate-spin" : ""
+          }`}
+          aria-hidden="true"
+        />
+      </InputGroupAddon>
+      <InputGroupInput
         ref={inputRef}
         type="search"
         name={param}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="pl-8"
         value={inputValue}
-        onChange={(event) => {
-          setInputValue(event.target.value);
-          search(event.target.value);
+        onValueChange={(nextValue) => {
+          setInputValue(nextValue);
+          search(nextValue);
         }}
         disabled={isPending}
       />
-    </div>
+      <InputGroupAddon align="inline-end">
+        <InputGroupClear aria-label={`Cancella ${placeholder.toLowerCase()}`} />
+      </InputGroupAddon>
+    </InputGroup>
   );
 }
 
@@ -105,19 +115,26 @@ export function UrlSelectFilter({
 }) {
   const { get, setParams, isPending } = useUrlParams();
   const raw = get(param);
-  const value =
+  const urlValue =
     raw && (children || options.some((option) => option.value === raw))
       ? raw
       : defaultValue;
+  const [value, setValue] = useState(urlValue);
+  const [lastUrlValue, setLastUrlValue] = useState(urlValue);
+  if (urlValue !== lastUrlValue) {
+    setLastUrlValue(urlValue);
+    setValue(urlValue);
+  }
 
   return (
     <Select
       name={param}
       items={options}
       value={value}
-      onValueChange={(next: string | null) =>
-        setParams({ [param]: next }, { defaults: { [param]: defaultValue } })
-      }
+      onValueChange={(next: string | null) => {
+        setValue(next ?? defaultValue);
+        setParams({ [param]: next }, { defaults: { [param]: defaultValue } });
+      }}
       disabled={isPending}
     >
       <SelectTrigger aria-label={ariaLabel}>
