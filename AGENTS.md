@@ -72,3 +72,11 @@ Validate every change with `pnpm lint && pnpm test:run && pnpm build` before han
 - `docs/guida-poc.md` holds the material that does not belong to the app (demo script, improvement list, first-admin procedure).
 - Docs, code comments and knowledge describe the current state only: no references to past phases or to how things used to be.
 - Open work lives in `next-steps/`.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
