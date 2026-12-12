@@ -1,3 +1,4 @@
+import { candidateViewer } from "@/app/dashboard/candidates/access";
 import { routes } from "@/lib/routes";
 import { CandidateGrid } from "@/components/candidates/candidate-grid";
 import { CandidateTable } from "@/components/candidates/candidate-table";
@@ -49,6 +50,7 @@ export const CandidatesRuntimeSection = async ({
   searchParams: CandidatesSearchParams;
 }) => {
   // Await the Promise here - this is the Suspense-wrapped component
+  await candidateViewer();
   const params = await searchParams;
 
   // Normalize all values to primitives AFTER awaiting

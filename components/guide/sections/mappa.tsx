@@ -57,8 +57,7 @@ export function MappaSection() {
         />
         <GuideText>
           Esercizi, Preset e Dati di riferimento stanno nel gruppo{" "}
-          <strong>Libreria</strong> della <strong>sidebar</strong>, uguale per
-          responsabile e intervistatore. Dal form dell&apos;esercizio, il
+          <strong>Libreria</strong> della <strong>sidebar</strong>, per il responsabile. Chi intervista vede solo Esercizi in questo gruppo. Dal form dell&apos;esercizio, il
           pannello dei preset AI ha il link <strong>Gestisci preset</strong>;
           dal form della posizione c&apos;è{" "}
           <strong>Gestisci dati di riferimento</strong>.

@@ -1,5 +1,7 @@
 "use server";
 
+import { requireOpenPosition } from "../services/candidates";
+
 import { requireUser } from "../auth-server";
 import prisma from "../prisma";
 import {
@@ -26,7 +28,7 @@ import {
   invalidateApplicationPhaseCache,
   invalidateCandidateCache,
 } from "../utils/cache-utils";
-import { runAction } from "./run-action";
+import { runAction, UserError } from "./run-action";
 
 /** Triage: in selezione enters the first phase, scartato closes with a reason. */
 export async function triageApplicationAction(
@@ -63,6 +65,7 @@ export async function addApplicationToPositionAction(
 ): Promise<ActionResult<{ applicationId: string; responsibles: string[] }>> {
   return runAction("addApplicationToPositionAction", async () => {
     const user = await requireUser();
+    if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
     const payload = addApplicationToPositionSchema.parse(input);
 
     const result = await addApplicationToPosition(toActor(user), payload);
@@ -100,12 +103,14 @@ export async function addCandidatesToPositionAction(
 > {
   return runAction("addCandidatesToPositionAction", async () => {
     const user = await requireUser();
+    if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
     const { positionId, candidateIds } =
       addCandidatesToPositionSchema.parse(input);
 
-    const result = await prisma.$transaction((tx) =>
-      addCandidatesToPosition(tx, { positionId, candidateIds }),
-    );
+    const result = await prisma.$transaction(async (tx) => {
+      await requireOpenPosition(tx, positionId);
+      return addCandidatesToPosition(tx, { positionId, candidateIds });
+    });
 
     for (const created of result.created) {
       invalidateCandidateCache({

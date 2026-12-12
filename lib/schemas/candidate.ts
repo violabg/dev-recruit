@@ -104,3 +104,5 @@ export const candidateUpdateSchema = z
 
 export type CandidateFormData = z.infer<typeof candidateFormSchema>;
 export type CandidateUpdateData = z.infer<typeof candidateUpdateSchema>;
+
+export const EMAIL_TAKEN_MESSAGE = "Esiste già un candidato con questa email";

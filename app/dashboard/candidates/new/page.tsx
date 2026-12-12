@@ -1,3 +1,4 @@
+import { candidateViewer } from "@/app/dashboard/candidates/access";
 import PageHeader from "@/components/page-header";
 import { CandidateForm } from "@/components/candidates/candidate-form";
 import { SECTIONS } from "@/components/dashboard/sections";
@@ -25,6 +26,7 @@ export default async function NewCandidatePage({
 }
 
 async function CandidateFormContent({ searchParams }: NewCandidatePageProps) {
+  await candidateViewer();
   const params = await searchParams;
   const positionId = params.positionId;
 

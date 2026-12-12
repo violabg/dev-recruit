@@ -28,6 +28,7 @@ import { useRouter } from "next/navigation";
 export function PhaseStopBody({
   applicationId,
   positionId,
+  applicationLabel,
   phase,
   current,
   reasons,
@@ -36,6 +37,7 @@ export function PhaseStopBody({
 }: {
   applicationId: string;
   positionId: string;
+  applicationLabel: string;
   phase: StoryPhase;
   current: boolean;
   reasons: { id: string; label: string }[];
@@ -192,7 +194,7 @@ export function PhaseStopBody({
             Avanti o stop li decide {ownerName}, responsabile della posizione.
           </p>
         ) : current && phase.status === "awaiting_decision" ? (
-          <Button type="button" onClick={advance} disabled={isPending}>
+          <Button type="button" data-agent-confirm={`Confermi il superamento della fase ${phase.name} per ${applicationLabel}?`} onClick={advance} disabled={isPending}>
             Avanti
           </Button>
         ) : current && phase.status === "pending" ? (

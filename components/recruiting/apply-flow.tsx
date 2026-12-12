@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import type { PublicPosition } from "@/lib/data/positions";
 import { cn } from "cn";
 import { Check, ChevronDown, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Same limit as the candidate schema */
 const MAX_POSITIONS = 10;
@@ -35,9 +35,17 @@ export function ApplyFlow({ positions }: { positions: PublicPosition[] }) {
     .map((id) => positions.find((position) => position.id === id))
     .filter((position): position is PublicPosition => !!position);
 
+  const focusStep = useRef(false);
+  useEffect(() => {
+    if (!focusStep.current) return;
+    focusStep.current = false;
+    topRef.current?.querySelector<HTMLElement>("section:not([hidden]) h2")?.focus({ preventScroll: true });
+    topRef.current?.scrollIntoView?.({ block: "start" });
+  }, [step]);
+
   const goTo = (next: "choose" | "details") => {
+    focusStep.current = true;
     setStep(next);
-    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const toggle = (id: string) =>
@@ -70,9 +78,10 @@ export function ApplyFlow({ positions }: { positions: PublicPosition[] }) {
         ]}
       />
 
-      {step === "choose" ? (
+      {step === "choose" && (
         <section aria-labelledby="open-positions" className="pb-24">
           <h2
+            tabIndex={-1}
             id="open-positions"
             className="mb-4 font-display font-bold text-heading text-xl"
           >
@@ -105,13 +114,13 @@ export function ApplyFlow({ positions }: { positions: PublicPosition[] }) {
             </div>
           )}
         </section>
-      ) : (
-        <section className="bg-card p-5 sm:p-6 border rounded-xl">
+      )}
+        <section hidden={step !== "details"} className="bg-card p-5 sm:p-6 border rounded-xl">
           <ApplyForm
             positionIds={chosenIds}
             header={
               <div>
-                <h2 className="mb-3 font-display font-bold text-heading text-xl">
+                <h2 tabIndex={-1} className="mb-3 font-display font-bold text-heading text-xl">
                   Ti candidi per
                 </h2>
                 <ul className="flex flex-col gap-2">
@@ -154,7 +163,6 @@ export function ApplyFlow({ positions }: { positions: PublicPosition[] }) {
             }
           />
         </section>
-      )}
     </div>
   );
 }

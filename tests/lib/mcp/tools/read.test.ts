@@ -271,7 +271,7 @@ describe("get_position", () => {
     expect(widget.phases[0].badge).toEqual({ label: "da preparare", tone: "warning" });
   });
 
-  it("hides the stage of the applications from an interviewer", async () => {
+  it("keeps the position candidate list out of interviewer tools", async () => {
     data.getPositionById.mockResolvedValue({
       id: "pos-1",
       title: "Backend",
@@ -304,13 +304,9 @@ describe("get_position", () => {
       widget: { applications: { badge?: unknown; meta: string }[]; closedCount: number };
     };
 
-    expect(structured.applications[0]).toEqual({
-      applicationId: "app-1",
-      candidateName: "Elena Ricci",
-      doNotContact: false,
-    });
-    expect(structured.widget.applications[0].badge).toBeUndefined();
-    expect(structured.widget.applications[0].meta).not.toContain("Decisione finale");
+    expect(structured.applications).toEqual([]);
+    expect(structured.widget.applications).toEqual([]);
+    expect(data.getApplicationsByPosition).not.toHaveBeenCalled();
     expect(structured.widget.closedCount).toBe(0);
 
     const asOwner = await getPositionTool.handler(owner, { positionId: "pos-1" });
@@ -434,6 +430,13 @@ describe("get_application", () => {
     expect(json).not.toContain("Ottima motivazione");
     expect(json).not.toContain("resumes/cand-1");
     expect(data.loadCandidateCvText).not.toHaveBeenCalled();
+  });
+
+  it("denies an unrelated interviewer before retrieving the CV", async () => {
+    data.getApplicationDetail.mockResolvedValue({ phases: [] });
+    await expect(getApplicationTool.handler(interviewer, {
+      applicationId: "app-1", includeCv: true,
+    })).rejects.toThrow("Candidatura non trovata");
   });
 
   it("gives an interviewer only the path and their own sessions", async () => {

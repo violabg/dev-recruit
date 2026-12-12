@@ -195,9 +195,19 @@ describe("addApplicationToPositionAction", () => {
 });
 
 describe("addCandidatesToPositionAction", () => {
+  it("refuses a position closed since the picker opened", async () => {
+    prismaMock.$transaction.mockImplementation((fn) =>
+      fn({ position: { findFirst: async () => null } }),
+    );
+    expect(await addCandidatesToPositionAction({
+      positionId: "pos-1", candidateIds: ["c1"],
+    })).toMatchObject({ success: false });
+    expect(services.addCandidatesToPosition).not.toHaveBeenCalled();
+  });
+
   it("counts the created and skipped candidates", async () => {
     prismaMock.$transaction.mockImplementation(
-      (fn: (tx: unknown) => unknown) => fn({}),
+      (fn: (tx: unknown) => unknown) => fn({ position: { findFirst: async () => ({ id: "pos-1" }) } }),
     );
     services.addCandidatesToPosition.mockResolvedValue({
       created: [
@@ -228,7 +238,7 @@ describe("addCandidatesToPositionAction", () => {
 
   it("returns the service refusal of an unknown candidate", async () => {
     prismaMock.$transaction.mockImplementation(
-      (fn: (tx: unknown) => unknown) => fn({}),
+      (fn: (tx: unknown) => unknown) => fn({ position: { findFirst: async () => ({ id: "pos-1" }) } }),
     );
     services.addCandidatesToPosition.mockRejectedValue(
       new UserError("Uno o più candidati selezionati non esistono"),

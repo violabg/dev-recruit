@@ -220,7 +220,7 @@ describe("generateSessionQuestionsAction", () => {
     prismaMock.candidate.findUnique.mockResolvedValue({
       resumeUrl: "cand-1/cv.pdf",
     });
-    services.extractTextFromPDF.mockResolvedValue("Testo del CV");
+    services.extractTextFromPDF.mockResolvedValue("Esperienza nello sviluppo di API REST e test di integrazione con TypeScript");
     prismaMock.positionPhase.findUnique.mockResolvedValue(null);
     prismaMock.phasePreparation.findUnique.mockResolvedValue(null);
     const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
@@ -231,10 +231,11 @@ describe("generateSessionQuestionsAction", () => {
     prismaMock.candidate.findUnique.mockResolvedValue({
       resumeUrl: "cand-1/cv.pdf",
     });
-    services.extractTextFromPDF.mockResolvedValue("Testo del CV");
+    services.extractTextFromPDF.mockResolvedValue("Esperienza nello sviluppo di API REST e test di integrazione con TypeScript");
     prismaMock.positionPhase.findUnique.mockResolvedValue({
       name: "Tecnico",
       type: "technical",
+      position: { title: "Backend", skills: ["SQL"], description: null },
     });
     prismaMock.phasePreparation.findUnique.mockResolvedValue({
       items: [{ text: "Verifica il CV" }],
@@ -253,9 +254,10 @@ describe("generateSessionQuestionsAction", () => {
       questions: [{ text: "Domanda", origin: "cv", sourceRef: "CV" }],
     });
     expect(services.generateSessionQuestions).toHaveBeenCalledWith({
-      resumeText: "Testo del CV",
+      resumeText: "Esperienza nello sviluppo di API REST e test di integrazione con TypeScript",
       phaseType: "technical",
       phaseName: "Tecnico",
+      position: { title: "Backend", skills: ["SQL"], description: null },
       existingItems: ["Verifica il CV"],
       specificModel: "model-x",
     });

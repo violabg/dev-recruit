@@ -74,14 +74,13 @@ export function StreamingSummary({
         const { evaluation } = unwrap(
           await syncResumeEvaluationAction({ candidateId, positionId }),
         );
-        if (evaluation) {
-          setStreaming({
-            evaluation: evaluation.evaluation ?? undefined,
-            strengths: evaluation.strengths,
-            weaknesses: evaluation.weaknesses,
-            fitScore: evaluation.fitScore ?? undefined,
-          });
-        }
+        if (!evaluation) throw new Error("Sintesi non salvata. Riprova.");
+        setStreaming({
+          evaluation: evaluation.evaluation ?? undefined,
+          strengths: evaluation.strengths,
+          weaknesses: evaluation.weaknesses,
+          fitScore: evaluation.fitScore ?? undefined,
+        });
         setDone(true);
         toast.success("Sintesi del CV generata");
         router.refresh();
@@ -102,9 +101,14 @@ export function StreamingSummary({
 
   if (!streaming) {
     return (
-      <Button type="button" variant="outline" onClick={generate} disabled={isPending}>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={generate}
+        disabled={isPending}
+      >
         {isPending && <Loader2 className="mr-1 size-4 animate-spin" />}
-        Genera sintesi del CV
+        Genera sintesi AI del CV
       </Button>
     );
   }
@@ -133,7 +137,7 @@ export function StreamingSummary({
       {streaming.weaknesses && streaming.weaknesses.length > 0 && (
         <div className="flex flex-col gap-1">
           <h4 className="font-medium text-warning text-sm">
-            Aree di miglioramento
+            Aspetti da verificare
           </h4>
           <ul className="pl-5 text-sm list-disc">
             {streaming.weaknesses.map((weakness) => (
@@ -142,9 +146,9 @@ export function StreamingSummary({
           </ul>
         </div>
       )}
-      {streaming.fitScore !== undefined && (
+      {done && streaming.fitScore !== undefined && (
         <p className="text-muted-foreground text-sm">
-          Idoneità: {Math.round(streaming.fitScore / 10)}/10
+          Affinità CV: {streaming.fitScore}/10
         </p>
       )}
     </div>

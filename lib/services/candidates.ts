@@ -26,7 +26,7 @@ const INVALID_POSITIONS_MESSAGE =
 // Public form: a position that was closed or unpublished after the page loaded
 const CLOSED_POSITIONS_MESSAGE =
   "Una o più posizioni non accettano più candidature. Ricarica la pagina per vedere quelle aperte.";
-const EMAIL_TAKEN_MESSAGE = "Esiste già un candidato con questa email";
+import { EMAIL_TAKEN_MESSAGE } from "../schemas/candidate";
 
 /** What a write touched, for the caller's cache invalidation */
 export type CandidateChange = { candidateId: string; positionIds: string[] };
@@ -62,23 +62,30 @@ async function assertEmailFree(email: string, exceptId?: string) {
   }
 }
 
-/** Every position exists (and is open, for the public form) */
+/** Both channels accept applications only for open positions */
 async function assertPositions(
   positionIds: string[],
-  { openOnly }: { openOnly: boolean },
+  { publicForm }: { publicForm: boolean },
 ) {
   const positions = await prisma.position.findMany({
     where: {
       id: { in: positionIds },
-      ...(openOnly ? { status: "open" as const } : {}),
+      status: "open",
     },
     select: { id: true },
   });
   if (positions.length !== positionIds.length) {
     throw new UserError(
-      openOnly ? CLOSED_POSITIONS_MESSAGE : INVALID_POSITIONS_MESSAGE,
+      publicForm ? CLOSED_POSITIONS_MESSAGE : INVALID_POSITIONS_MESSAGE,
     );
   }
+}
+
+export async function requireOpenPosition(tx: Prisma.TransactionClient, positionId: string) {
+  const open = await tx.position.findFirst({
+    where: { id: positionId, status: "open" }, select: { id: true },
+  });
+  if (!open) throw new UserError(CLOSED_POSITIONS_MESSAGE);
 }
 
 /** Deletes a stored resume; a failure is logged, never thrown */
@@ -93,31 +100,15 @@ async function discardResume(url: string, candidateId: string, when: string) {
   }
 }
 
-/**
- * Uploads a resume and stores its URL. A failure is logged: the candidate is
- * kept with the previous resume (deleted only after a successful upload).
- */
-async function replaceResume(
-  file: File,
-  candidateId: string,
-  previousUrl: string | null,
-  when: string,
-) {
+/** A failed upload must not undo the applications created with the profile. */
+async function attachInitialResume(file: File, candidateId: string) {
   try {
     const resumeUrl = await uploadResumeToR2(file, candidateId);
-    await prisma.candidate.update({
-      where: { id: candidateId },
-      data: { resumeUrl },
-    });
+    await prisma.candidate.update({ where: { id: candidateId }, data: { resumeUrl } });
+    return true;
   } catch (error) {
-    storageLogger.error(`Failed to upload resume during ${when}`, {
-      error,
-      candidateId,
-    });
-    return;
-  }
-  if (previousUrl) {
-    await discardResume(previousUrl, candidateId, `after ${when}`);
+    storageLogger.error("Failed to upload initial resume", { error, candidateId });
+    return false;
   }
 }
 
@@ -144,7 +135,7 @@ export async function createCandidate(
 ) {
   const positionIds = [...new Set(payload.positionIds)];
   await assertEmailFree(payload.email);
-  await assertPositions(positionIds, { openOnly: false });
+  await assertPositions(positionIds, { publicForm: false });
 
   // Created first: the resume file is named after the candidate id
   const candidate = await prisma.candidate.create({
@@ -152,18 +143,20 @@ export async function createCandidate(
     select: { id: true },
   });
 
+  let uploadFailed = false;
   if (resumeFile) {
     const validation = validateResumeFile(resumeFile);
     if (!validation.valid) {
       await prisma.candidate.delete({ where: { id: candidate.id } });
       throw new UserError(validation.error || "File non valido");
     }
-    await replaceResume(resumeFile, candidate.id, null, "candidate creation");
+    uploadFailed = !(await attachInitialResume(resumeFile, candidate.id));
   }
 
   return {
     candidateId: candidate.id,
     positionIds,
+    uploadFailed,
     responsibles: await otherResponsibleNames(prisma, positionIds, actor.userId),
   };
 }
@@ -179,7 +172,7 @@ export async function applyAsCandidate(
   resumeFile: File | null,
 ): Promise<CandidateChange | null> {
   const positionIds = [...new Set(payload.positionIds)];
-  await assertPositions(positionIds, { openOnly: true });
+  await assertPositions(positionIds, { publicForm: true });
   // Validated before the email lookup: the error never depends on it
   assertValidResume(resumeFile);
 
@@ -187,7 +180,6 @@ export async function applyAsCandidate(
     where: { email: payload.email },
     select: {
       id: true,
-      resumeUrl: true,
       applications: { select: { positionId: true } },
     },
   });
@@ -198,7 +190,7 @@ export async function applyAsCandidate(
       select: { id: true },
     });
     if (resumeFile) {
-      await replaceResume(resumeFile, candidate.id, null, "candidate creation");
+      await attachInitialResume(resumeFile, candidate.id);
     }
     return { candidateId: candidate.id, positionIds };
   }
@@ -216,15 +208,7 @@ export async function applyAsCandidate(
     },
   });
 
-  if (resumeFile) {
-    await replaceResume(
-      resumeFile,
-      existing.id,
-      existing.resumeUrl,
-      "public application",
-    );
-  }
-
+  // An email match does not establish ownership of a shared CV.
   return { candidateId: existing.id, positionIds: newPositionIds };
 }
 
@@ -279,6 +263,15 @@ export async function updateCandidate(
     throw new UserError("Nessun aggiornamento rilevato");
   }
 
+  if (data.resumeUrl !== undefined) {
+    // Preserve historical assessments and notes, including unversioned imports.
+    data.evaluations = {
+      updateMany: {
+        where: { exerciseAttemptId: null, promptVersion: null },
+        data: { promptVersion: "legacy-cv" },
+      },
+    };
+  }
   await prisma.candidate.update({ where: { id }, data });
 
   if (discardPrevious && previousUrl) {
@@ -302,4 +295,14 @@ export async function deleteCandidate(id: string): Promise<CandidateChange> {
     candidateId: id,
     positionIds: candidate.applications.map((a) => a.positionId),
   };
+}
+
+export function findExistingCandidate(email: string) {
+  return prisma.candidate.findUnique({
+    where: { email },
+    select: {
+      id: true, firstName: true, lastName: true, doNotContact: true, doNotContactNote: true,
+      applications: { select: { positionId: true } },
+    },
+  });
 }

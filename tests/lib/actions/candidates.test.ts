@@ -97,6 +97,7 @@ describe("createCandidateAction", () => {
       success: true,
       candidateId: "cand-1",
       responsibles: ["Anna Conti"],
+      uploadFailed: false,
     });
     expect(applications.otherResponsibleNames).toHaveBeenCalledWith(
       prismaMock,
@@ -188,6 +189,16 @@ describe("applyAsCandidateAction", () => {
     });
   });
 
+  it("never replaces a shared CV on an email match", async () => {
+    prismaMock.position.findMany.mockResolvedValue([{ id: "pos-1" }]);
+    prismaMock.candidate.findUnique.mockResolvedValue({ id: "cand-1", resumeUrl: "old.pdf", applications: [] });
+    const form = validForm();
+    form.set("resumeFile", new File(["demo"], "other.pdf", { type: "application/pdf" }));
+    expect(await applyAsCandidateAction(form)).toEqual({ success: true });
+    expect(storage.uploadResumeToR2).not.toHaveBeenCalled();
+    expect(storage.deleteResumeFromR2).not.toHaveBeenCalled();
+  });
+
   it("writes nothing when the candidate already applied everywhere", async () => {
     prismaMock.position.findMany.mockResolvedValue([{ id: "pos-1" }]);
     prismaMock.candidate.findUnique.mockResolvedValue({
@@ -202,6 +213,18 @@ describe("applyAsCandidateAction", () => {
 });
 
 describe("updateCandidateAction", () => {
+  it("keeps the previous file and assessment when a replacement fails", async () => {
+    prismaMock.candidate.findUnique.mockResolvedValue({
+      email: "elena@example.com", resumeUrl: "old.pdf", applications: [],
+    });
+    storage.uploadResumeToR2.mockRejectedValueOnce(new Error("offline"));
+    const form = validForm();
+    form.set("resumeFile", new File(["demo"], "cv.pdf", { type: "application/pdf" }));
+    expect(await updateCandidateAction("cand-1", form)).toMatchObject({ success: false });
+    expect(prismaMock.candidate.update).not.toHaveBeenCalled();
+    expect(storage.deleteResumeFromR2).not.toHaveBeenCalled();
+  });
+
   it("refuses an unknown candidate", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue(null);
     expect(
@@ -264,6 +287,15 @@ describe("updateCandidateAction", () => {
 });
 
 describe("deleteCandidateAction", () => {
+  beforeEach(() => {
+    vi.mocked(requireUser).mockResolvedValue({ id: "user-1", actor: "admin" } as never);
+  });
+
+  it.each(["owner", "interviewer"])("blocks cascade deletion by %s", async (actor) => {
+    vi.mocked(requireUser).mockResolvedValue({ id: "user-1", actor } as never);
+    expect(await deleteCandidateAction("cand-1")).toMatchObject({ success: false });
+    expect(prismaMock.candidate.delete).not.toHaveBeenCalled();
+  });
   it("deletes the candidate, the resume and redirects", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue({
       email: "elena@example.com",

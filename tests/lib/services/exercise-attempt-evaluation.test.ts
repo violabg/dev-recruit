@@ -35,6 +35,7 @@ const question = mockOpenQuestion({ dbId: "q1" });
 
 const exerciseAttemptRow = (overrides: Record<string, unknown> = {}) => ({
   id: "ass-1",
+  status: "completed",
   answers: { q1: "Risposta del candidato" },
   evaluation: null,
   exercise: {
@@ -206,6 +207,17 @@ describe("completeExerciseAttemptEvaluation", () => {
         userId: "user-1",
       }),
     ).rejects.toThrow("Esiste già una valutazione per questo esercizio");
+  });
+
+  it("refuses a partial aggregate even when the submitted answer is valid", async () => {
+    const row = exerciseAttemptRow();
+    const first = row.exercise.exerciseQuestions[0];
+    row.exercise.exerciseQuestions.push({ order: 1, question: { ...first.question, id: "q2" } });
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({ ...row, answers: { q1: "A", q2: "B" } });
+    await expect(completeExerciseAttemptEvaluation({
+      exerciseAttemptId: "ass-1", questionEvaluations: results, userId: "user-1",
+    })).rejects.toThrow("Valuta tutte le risposte");
+    expect(generateStructured).not.toHaveBeenCalled();
   });
 
   it("refuses an empty evaluation", async () => {

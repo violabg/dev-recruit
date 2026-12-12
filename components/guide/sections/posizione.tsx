@@ -161,7 +161,7 @@ export function PosizioneSection() {
       <GuideCallout title="Stato della posizione">
         Una posizione è <strong>Bozza</strong>, <strong>Aperta</strong> o{" "}
         <strong>Chiusa</strong>. Gli unici passaggi sono Bozza → Aperta (
-        <strong>Pubblica</strong>), Aperta → Chiusa (<strong>Chiudi</strong>) e
+        <strong>Pubblica</strong>), Aperta → Chiusa (<strong>Chiudi posizione</strong>) e
         Chiusa → Aperta (<strong>Riapri</strong>): una posizione chiusa non
         torna mai in bozza. Per aprire o riaprire serve almeno una fase nel
         percorso: senza, al posto di Pubblica c&apos;è{" "}

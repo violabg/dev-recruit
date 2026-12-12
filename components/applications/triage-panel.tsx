@@ -1,5 +1,6 @@
 "use client";
 
+import { CV_AI_HINT, isWordResume } from "@/lib/utils/file-validation";
 import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
 import { ReasonDialog } from "@/components/applications/reason-dialog";
@@ -27,6 +28,7 @@ type ResumeEvaluation = {
 export function TriagePanel({
   applicationId,
   positionId,
+  positionTitle,
   candidate,
   triage,
   resumeEvaluation,
@@ -40,6 +42,7 @@ export function TriagePanel({
 }: {
   applicationId: string;
   positionId: string;
+  positionTitle: string;
   candidate: { id: string; firstName: string; lastName: string; email: string };
   triage: {
     reason: string | null;
@@ -131,28 +134,8 @@ export function TriagePanel({
 
       {resumeEvaluation ? (
         <div className="flex flex-col gap-2 bg-card p-4 border rounded-xl">
-          {fitScore != null ? (
-            <Meter
-              value={fitScore}
-              min={0}
-              max={10}
-              format={(value) => `${value}/10`}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <MeterLabel className="text-muted-foreground text-xs">
-                  Affinità CV
-                </MeterLabel>
-                <MeterValue className={`font-display font-bold text-lg ${fitTone}`} />
-              </div>
-              <MeterTrack>
-                <MeterIndicator className={fitIndicatorTone} />
-              </MeterTrack>
-            </Meter>
-          ) : (
-            <p className={`font-display font-bold text-lg ${fitTone}`}>
-              Sintesi del CV
-            </p>
-          )}
+          <p className="font-semibold">Sintesi AI del CV</p>
+          <p className="text-muted-foreground text-xs">Verifica i dati sul CV. Un requisito non documentato può essere approfondito in sessione.</p>
           {resumeEvaluation.evaluation && (
             <p className="text-sm whitespace-pre-wrap">
               {resumeEvaluation.evaluation}
@@ -171,7 +154,7 @@ export function TriagePanel({
           {resumeEvaluation.weaknesses.length > 0 && (
             <div>
               <h4 className="font-medium text-warning text-sm">
-                Aree di miglioramento
+                Aspetti da verificare
               </h4>
               <ul className="pl-5 text-sm list-disc">
                 {resumeEvaluation.weaknesses.map((item) => (
@@ -180,7 +163,27 @@ export function TriagePanel({
               </ul>
             </div>
           )}
+          {fitScore != null && (
+            <Meter
+              value={fitScore}
+              min={0}
+              max={10}
+              format={(value) => `${value}/10`}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <MeterLabel className="text-muted-foreground text-xs">
+                  Affinità CV
+                </MeterLabel>
+                <MeterValue className={`font-display font-bold text-lg ${fitTone}`} />
+              </div>
+              <MeterTrack>
+                <MeterIndicator className={fitIndicatorTone} />
+              </MeterTrack>
+            </Meter>
+          )}
         </div>
+      ) : resumeHref && isWordResume(resumeHref) ? (
+        <p className="text-sm text-muted-foreground">{CV_AI_HINT}</p>
       ) : (
         <StreamingSummary
           candidateId={candidate.id}
@@ -212,6 +215,7 @@ export function TriagePanel({
           <Button
             type="button"
             disabled={isPending}
+            data-agent-confirm={`Confermi il passaggio in selezione di ${candidate.firstName} ${candidate.lastName} per ${positionTitle}?`}
             onClick={() =>
               submitTriage({ applicationId, outcome: "in_selection" })
             }

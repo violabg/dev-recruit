@@ -21,6 +21,7 @@ const params = {
   resumeText: "Data di nascita: 01/01/1990. Sviluppatore backend da 5 anni.",
   phaseType: "technical" as const,
   phaseName: "Tecnico",
+      position: { title: "Backend", skills: ["SQL"], description: null },
   existingItems: ["Descrivi un progetto backend"],
 };
 

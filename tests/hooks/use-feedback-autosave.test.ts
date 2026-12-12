@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
 
@@ -32,6 +32,7 @@ describe("useFeedbackAutosave", () => {
     await waitFor(() => expect(result.current.status).toBe("saving"), {
       timeout: 1000,
     });
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
     resolveSave?.();
     await waitFor(() => expect(result.current.status).toBe("saved"));
   });
@@ -45,6 +46,39 @@ describe("useFeedbackAutosave", () => {
     await waitFor(() => expect(result.current.status).toBe("error"), {
       timeout: 1000,
     });
+  });
+
+  it("serializes the latest edit before handing off to feedback", async () => {
+    let finish!: () => void;
+    const save = vi.fn().mockImplementationOnce(
+      () => new Promise<void>((resolve) => { finish = resolve; }),
+    ).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useFeedbackAutosave<string>(save));
+    act(() => result.current.schedule("prima"));
+    expect(result.current.status).toBe("saving");
+    await act(async () => {
+      const first = result.current.flush();
+      result.current.schedule("seconda");
+      const next = result.current.flush();
+      expect(save).toHaveBeenCalledTimes(1);
+      finish();
+      expect(await next).toBe(true);
+      await first;
+    });
+    expect(save.mock.calls).toEqual([["prima"], ["seconda"]]);
+    expect(result.current.status).toBe("saved");
+  });
+
+  it("keeps a failed draft available for retry", async () => {
+    const save = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useFeedbackAutosave<string>(save));
+    await act(async () => {
+      result.current.schedule("nota");
+      expect(await result.current.flush()).toBe(false);
+    });
+    expect(result.current.status).toBe("error");
+    await act(async () => { expect(await result.current.flush()).toBe(true); });
+    expect(save.mock.calls).toEqual([["nota"], ["nota"]]);
   });
 
   it("does not save when nothing was scheduled", async () => {

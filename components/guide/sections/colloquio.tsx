@@ -95,15 +95,19 @@ export function ColloquioSection() {
                 <strong>Solo per &lt;candidato&gt;</strong>), ogni voce con spunta
                 e nota, fissate all&apos;inizio della sessione, e{" "}
                 <strong>Note libere</strong>, scritte o dettate a voce. Salvano
-                da sole. Se la fase ha un esercizio,{" "}
+                da sole. Prima di aprire i riscontri o terminare la sessione,
+                la pagina aspetta il salvataggio. In caso di errore usa{" "}
+                <strong>Riprova</strong> senza uscire. Se la fase ha un esercizio,{" "}
                 <strong>Apri esercizio</strong> crea il link da incollare nella
                 chat della riunione con{" "}
                 <strong>Copia il link da incollare nella chat</strong>: il
                 candidato risponde online durante la call, anche a voce con la
                 trascrizione, e il link vale solo per quella sessione. Le
                 risposte a scelta multipla si correggono da sole; per le risposte
-                aperte e di codice si può chiedere una valutazione AI, che
-                l&apos;intervistatore corregge a mano. Se l&apos;esercizio
+                aperte e di codice si può chiedere una valutazione AI dopo la consegna.
+                <strong> Completa la valutazione</strong> richiede tutte le risposte
+                valutate. Il punteggio esclude le domande senza risposta. Il giudizio
+                dell&apos;intervistatore si registra nei riscontri. Se l&apos;esercizio
                 include una domanda <strong>Codebase</strong> (repository Git o
                 archivio ZIP), viene sempre presentata al termine delle altre
                 domande come seconda fase pratica con un proprio timer
@@ -114,7 +118,7 @@ export function ColloquioSection() {
                 call (porta direttamente ai Riscontri) sia nella pagina della
                 sessione e nei Riscontri finché la sessione è in corso. Se il
                 candidato non si presenta o la sessione salta,{" "}
-                <strong>Non presentato</strong> e <strong>Annulla</strong>{" "}
+                <strong>Non presentato</strong> e <strong>Annulla sessione</strong>{" "}
                 riportano la fase a Da pianificare: la sessione resta nello
                 storico e si può pianificarne un&apos;altra.
               </>

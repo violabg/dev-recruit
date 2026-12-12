@@ -27,6 +27,7 @@ export async function generatePhasePreparation(input: {
   const sanitizedDescription = sanitizeInput(input.description);
 
   const systemPrompt = prompt`
+    Escludi domande su età, origine, salute, genere, situazione familiare e altre informazioni personali non pertinenti al lavoro.
     Sei un assistente alla selezione del personale. Proponi la preparazione
     di una fase di selezione: una checklist di verifica e domande da porre.
 

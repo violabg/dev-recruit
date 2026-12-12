@@ -19,6 +19,9 @@ import {
 export async function POST(request: Request) {
   try {
     const user = await requireUser();
+    if (user.actor === "interviewer") {
+      return Response.json({ error: "Accesso non disponibile" }, { status: 403 });
+    }
 
     const body = resumeEvaluationRequestSchema.safeParse(
       await request.json().catch(() => null),
@@ -65,6 +68,7 @@ export async function POST(request: Request) {
               candidateId: body.data.candidateId,
               positionId: body.data.positionId,
               title: prepared.title,
+              promptVersion: prepared.promptVersion,
               result: await result.output,
               userId: user.id,
             });

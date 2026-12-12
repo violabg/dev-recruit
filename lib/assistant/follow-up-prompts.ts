@@ -468,7 +468,7 @@ export function getVerifiedQuickPrompts(
     if (controls.formTitle) {
       prompts.push(
         sendPrompt(
-          `Completa descrizione e competenze in anteprima per «${controls.formTitle}»`,
+          `Completa la descrizione in anteprima per «${controls.formTitle}»`,
         ),
       );
       if (hasButton(controls, /genera con ai/i)) {
@@ -480,7 +480,7 @@ export function getVerifiedQuickPrompts(
       }
       prompts.push(
         draftPrompt(
-          `Aggiungi dettagli in anteprima per «${controls.formTitle}»: [tipo di ingaggio, competenze o note]`,
+          `Aggiungi dettagli in anteprima per «${controls.formTitle}»: [tipo di ingaggio o modello di percorso]`,
         ),
       );
     } else {

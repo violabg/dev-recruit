@@ -1,3 +1,4 @@
+import { candidateViewer } from "@/app/dashboard/candidates/access";
 import { formatLongDate } from "@/lib/utils/dates";
 import { Fact, FactStrip } from "@/components/detail-blocks";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
@@ -8,6 +9,7 @@ type Props = {
 };
 
 export async function CandidateDetailsContent({ params }: Props) {
+  await candidateViewer();
   const { id } = await params;
   const candidate = await getCandidateWithDetails(id);
 

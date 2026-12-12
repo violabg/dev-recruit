@@ -28,7 +28,7 @@ export function AiSection() {
           ],
           [
             "Triage",
-            "Sintesi del CV: punteggio di idoneità, punti di forza e aree di miglioramento",
+            "Sintesi AI del CV: punteggio di idoneità, punti di forza e aspetti da verificare",
             "Legge e sceglie In selezione o Scarta",
           ],
           [
@@ -47,7 +47,7 @@ export function AiSection() {
             "Corregge il testo prima di salvarlo",
           ],
           [
-            "Assistente UI (⌘J, in dashboard)",
+            "Assistente DevRecruit (⌘J, in dashboard)",
             "Precompilazione di form, filtri, navigazione e dettatura vocale dei comandi",
             "Mantiene o ripristina l'anteprima, annulla passo passo e conferma le azioni critiche",
           ],

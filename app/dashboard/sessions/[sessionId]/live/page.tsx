@@ -25,7 +25,7 @@ async function SessionLiveContent({ params }: Props) {
   const user = await getCurrentUser();
   const session = await getSessionLive(sessionId, user?.id ?? "");
 
-  if (!session) notFound();
+  if (!session || (user?.actor === "interviewer" && !session.isInterviewer)) notFound();
 
 
   return (

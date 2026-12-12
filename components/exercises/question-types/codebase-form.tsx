@@ -18,7 +18,7 @@ import {
   TextareaField,
 } from "@/components/ui/rhf-inputs";
 import { uploadCodebaseArchiveAction } from "@/lib/actions/questions";
-import { validateCodebaseArchiveFile } from "@/lib/services/r2-storage";
+import { validateCodebaseArchiveFile } from "@/lib/utils/file-validation";
 import { formatArchiveSize } from "@/lib/utils/codebase-url";
 import {
   FileInput,

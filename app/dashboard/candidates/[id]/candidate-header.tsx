@@ -1,3 +1,4 @@
+import { candidateViewer } from "@/app/dashboard/candidates/access";
 import { routes } from "@/lib/routes";
 import { fullName } from "@/lib/presentation/person";
 import { cn } from "cn";
@@ -23,6 +24,7 @@ type Props = {
 };
 
 export async function CandidateHeader({ params }: Props) {
+  const viewer = await candidateViewer();
   const { id } = await params;
   const candidate = await getCandidateWithDetails(id);
 
@@ -78,11 +80,11 @@ export async function CandidateHeader({ params }: Props) {
             <Edit className="mr-1 size-4" />
             Modifica
           </Link>
-          <DeleteWithConfirm
+          {viewer.actor === "admin" && <DeleteWithConfirm
             deleteAction={deleteCandidateAction.bind(null, candidate.id)}
             description="Questa azione non può essere annullata. Il candidato e tutti i dati associati verranno eliminati permanentemente."
             errorMessage="Errore durante l'eliminazione del candidato"
-          />
+          />}
         </>
       }
     />

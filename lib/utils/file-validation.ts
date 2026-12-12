@@ -1,0 +1,107 @@
+export const MAX_CODEBASE_ARCHIVE_BYTES = 25 * 1024 * 1024; // 25MB
+
+const CODEBASE_ALLOWED_TYPES = [
+  "application/zip",
+  "application/x-zip-compressed",
+  "multipart/x-zip",
+  "application/octet-stream",
+  "",
+];
+
+/**
+ * Check ZIP magic bytes (local file header, empty archive, or spanned archive).
+ */
+export function hasZipMagicBytes(bytes: Uint8Array): boolean {
+  if (bytes.length < 4) return false;
+  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return false;
+  const third = bytes[2];
+  const fourth = bytes[3];
+  return (
+    (third === 0x03 && fourth === 0x04) ||
+    (third === 0x05 && fourth === 0x06) ||
+    (third === 0x07 && fourth === 0x08)
+  );
+}
+
+/**
+ * Validate that a file is an acceptable ZIP codebase archive (client-safe).
+ */
+export function validateCodebaseArchiveFile(file: File): {
+  valid: boolean;
+  error?: string;
+} {
+  if (file.size === 0) {
+    return {
+      valid: false,
+      error: "L'archivio ZIP è vuoto",
+    };
+  }
+
+  if (file.size > MAX_CODEBASE_ARCHIVE_BYTES) {
+    return {
+      valid: false,
+      error: "Il file è troppo grande. Dimensione massima: 25MB",
+    };
+  }
+
+  const ext = "." + (file.name.split(".").pop()?.toLowerCase() || "");
+  if (ext !== ".zip") {
+    return {
+      valid: false,
+      error: "Formato file non supportato. Carica un archivio ZIP (.zip)",
+    };
+  }
+
+  if (!CODEBASE_ALLOWED_TYPES.includes(file.type)) {
+    return {
+      valid: false,
+      error: "Formato file non supportato. Carica un archivio ZIP (.zip)",
+    };
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Validate that a file is an acceptable resume format
+ */
+export function validateResumeFile(file: File): {
+  valid: boolean;
+  error?: string;
+} {
+  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+  const ALLOWED_TYPES = [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ];
+  const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx"];
+
+  if (file.size > MAX_FILE_SIZE) {
+    return {
+      valid: false,
+      error: "Il file è troppo grande. Dimensione massima: 10MB",
+    };
+  }
+
+  const fileExtension = "." + (file.name.split(".").pop()?.toLowerCase() || "");
+  const isValidType =
+    ALLOWED_TYPES.includes(file.type) ||
+    ALLOWED_EXTENSIONS.includes(fileExtension);
+
+  if (!isValidType) {
+    return {
+      valid: false,
+      error: "Formato file non supportato. Usa PDF, DOC o DOCX",
+    };
+  }
+
+  return { valid: true };
+}
+
+export const CV_AI_HINT =
+  "Per la sintesi AI e le domande personalizzate serve un PDF con testo selezionabile. I file Word si consultano manualmente.";
+
+export function isWordResume(url: string) {
+  return /\.docx?(?:[?#]|$)/i.test(url);
+}

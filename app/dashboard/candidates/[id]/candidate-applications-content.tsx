@@ -1,3 +1,4 @@
+import { candidateViewer } from "@/app/dashboard/candidates/access";
 import { routes } from "@/lib/routes";
 import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
 import { AssignPositionDialog } from "@/components/candidates/assign-position-dialog";
@@ -17,6 +18,7 @@ type Props = {
 
 /** The candidate's applications, most recent activity first. */
 export async function CandidateApplicationsContent({ params }: Props) {
+  await candidateViewer();
   const { id } = await params;
   // The viewer is a request value: "tu" when the viewer is the responsible
   await connection();

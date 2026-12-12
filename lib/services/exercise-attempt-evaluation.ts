@@ -12,11 +12,12 @@ import {
   overallEvaluationSchema,
   type AnswerEvaluations,
   type EvaluationResult,
-  type FlexibleQuestion,
   type OverallEvaluation,
   type SavedQuestion,
 } from "../schemas";
-import { mapExerciseQuestionsToFlexible } from "../utils/question-utils";
+import { answerToText } from "../utils/exercise-answer";
+export { answerToText } from "../utils/exercise-answer";
+import { mapExerciseQuestionsToFlexible, resolveMultipleChoiceAnswer } from "../utils/question-utils";
 import {
   ANSWER_EVALUATION_SYSTEM_PROMPT,
   buildAnswerEvaluationPrompt,
@@ -33,34 +34,6 @@ export const QUESTION_MAX_SCORE = 10;
 export type QuestionEvaluation = EvaluationResult & { maxScore: number };
 
 type StoredAnswers = Record<string, unknown>;
-
-/**
- * Turn a stored answer into the text handed to the evaluator.
- * Returns null when the question was not answered.
- *
- * - multiple_choice: the index of the selected option, as a string
- * - code_snippet: stored as `{ code }` (older answers may be plain strings)
- * - open_question / behavioral_scenario: plain text
- */
-export function answerToText(
-  question: Pick<FlexibleQuestion, "type">,
-  rawAnswer: unknown,
-): string | null {
-  if (rawAnswer === undefined || rawAnswer === null || rawAnswer === "") {
-    return null;
-  }
-
-  if (
-    question.type === "code_snippet" &&
-    typeof rawAnswer === "object" &&
-    "code" in rawAnswer
-  ) {
-    const code = (rawAnswer as { code: unknown }).code;
-    return code ? String(code) : null;
-  }
-
-  return String(rawAnswer);
-}
 
 /**
  * Exercise score as a 0-100 percentage of the points available on the
@@ -82,6 +55,7 @@ async function loadExerciseAttempt(exerciseAttemptId: string) {
       select: {
         id: true,
         answers: true,
+        status: true,
         evaluation: { select: { id: true } },
         exercise: {
           select: {
@@ -212,7 +186,23 @@ export async function completeExerciseAttemptEvaluation(params: {
     throw new UserError("La valutazione contiene domande non valide");
   }
 
-  const results = evaluated.map(([, result]) => result);
+  if (exerciseAttempt.status !== "completed") {
+    throw new UserError("Attendi la consegna dell’esercizio.");
+  }
+  if (evaluated.length !== answeredIds.size) {
+    throw new UserError("Valuta tutte le risposte prima di completare.");
+  }
+  for (const question of evaluableQuestions) {
+    if (question.type !== "multiple_choice" || !answeredIds.has(question.dbId)) continue;
+    const resolved = resolveMultipleChoiceAnswer(question, answers[question.dbId]);
+    if (resolved?.isCorrect == null) throw new UserError("Risposta a scelta multipla non valida");
+    questionEvaluations[question.dbId] = {
+      score: resolved.isCorrect ? QUESTION_MAX_SCORE : 0,
+      strengths: [],
+      weaknesses: [],
+    };
+  }
+  const results = Object.values(questionEvaluations);
   const exerciseScore = computeExerciseScore(results);
 
   const overall = await generateStructured({

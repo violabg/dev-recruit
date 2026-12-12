@@ -35,7 +35,7 @@ async function SessionFeedbackContent({ params }: Props) {
   const user = await getCurrentUser();
   const session = await getSessionFeedbackPage(sessionId, user?.id ?? "");
 
-  if (!session) notFound();
+  if (!session || (user?.actor === "interviewer" && !session.isInterviewer)) notFound();
 
   const my = session.myFeedback;
   const viewerId = user?.id ?? "";

@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import { EntityActionsMenu } from "@/components/ui/entity-actions-menu";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { TableRowLink } from "@/components/ui/table-row-link";
-import { deletePositionAction } from "@/lib/actions/positions";
 import { formatDate } from "@/lib/utils/dates";
 import { cn } from "cn";
 
@@ -45,7 +44,7 @@ export function PositionsTableClient({
           </TableCell>
           <TableCell>{position.ownerName}</TableCell>
           <TableCell>
-            <Badge variant="outline">{position.experienceLevel}</Badge>
+            {position.experienceLevel && <Badge variant="outline">{position.experienceLevel}</Badge>}
           </TableCell>
           <TableCell>
             <div className="flex flex-wrap gap-1">
@@ -66,10 +65,6 @@ export function PositionsTableClient({
                 entityId={position.id}
                 entityLabel={position.title}
                 editHref={routes.positionEdit(position.id)}
-                deleteAction={deletePositionAction.bind(null, position.id)}
-                deleteTitle="Elimina posizione"
-                deleteDescription="Sei sicuro di voler eliminare questa posizione? Questa azione non può essere annullata."
-                deleteErrorMessage="Errore durante l'eliminazione della posizione"
               />
             </TableCell>
           )}

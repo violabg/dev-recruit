@@ -162,8 +162,8 @@ export function CandidaturaSection() {
       <GuideSubsection id="triage" title="La fermata Triage">
         <GuideText>
           Mostra il CV (<strong>Apri il CV</strong>) e la{" "}
-          <strong>Sintesi del CV</strong> generata dall&apos;AI: punteggio di
-          idoneità 0–10, punti di forza e aree di miglioramento. È un aiuto, non
+          <strong>Sintesi AI del CV</strong> generata dall&apos;AI: punteggio di
+          idoneità 0–10, punti di forza e aspetti da verificare. È un aiuto, non
           una decisione. Il responsabile sceglie <strong>In selezione</strong>{" "}
           oppure <strong>Scarta</strong>, che chiede un motivo da un elenco più
           una nota facoltativa. Se il candidato ha il flag{" "}

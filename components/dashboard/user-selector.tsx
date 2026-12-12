@@ -38,7 +38,7 @@ export function UserSelector({
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div data-agent-hidden="" className="flex items-center gap-2">
       <HelpTip
         wide
         guideSection="mappa"
@@ -77,7 +77,7 @@ export function UserSelector({
       >
         <SelectTrigger
           aria-label="Scegli con quale utente usare l'app"
-          className="w-56"
+          className="w-[clamp(4rem,calc(100vw-15rem),14rem)] @2xl/page:w-64"
         >
           <SelectValue />
         </SelectTrigger>

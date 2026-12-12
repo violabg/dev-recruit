@@ -311,10 +311,14 @@ export async function POST(request: NextRequest) {
     const user = await requireUser();
 
     const body = (await request.json()) as {
+      viewer?: string;
       messages?: UIMessage[];
       pathname?: string;
     };
 
+    if (body.viewer !== `${user.id}:${user.actor}`) {
+      return Response.json({ error: "Utente cambiato. Ricarica la pagina." }, { status: 409 });
+    }
     if (!Array.isArray(body.messages)) {
       return Response.json(
         { error: "Messaggi non validi" },
@@ -338,9 +342,8 @@ export async function POST(request: NextRequest) {
         : undefined;
 
     const actorLabel = ACTOR_TYPE_LABEL[user.actor] ?? user.actor;
-    const userLabel = user.name || user.email;
     const contextParts = [
-      `Utente attivo: ${userLabel} (${actorLabel})`,
+      `Ruolo attivo: ${actorLabel}`,
       body.pathname ? `Pagina corrente: ${body.pathname}` : null,
     ].filter(Boolean);
     const contextNote = `\n\n${contextParts.join("\n")}`;

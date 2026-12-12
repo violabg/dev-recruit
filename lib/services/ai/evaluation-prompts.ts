@@ -273,7 +273,6 @@ export function buildOverallEvaluationPrompt(params: {
  * personal field of the candidate other than the name enters the prompt.
  */
 export function buildResumeEvaluationPrompt(params: {
-  candidateName: string;
   resumeText: string;
   position: {
     title: string;
@@ -292,7 +291,6 @@ export function buildResumeEvaluationPrompt(params: {
   const resumeSuffix =
     resumeText.length > MAX_RESUME_CHARS ? "... [troncato]" : "";
 
-  const candidateName = sanitizeInput(params.candidateName);
   const title = sanitizeInput(position.title);
   const experienceLevel = sanitizeInput(position.experienceLevel);
   const skills = position.skills.map((skill) => sanitizeInput(skill)).join(", ");
@@ -306,7 +304,7 @@ export function buildResumeEvaluationPrompt(params: {
   return prompt`
     Analizza il seguente curriculum vitae e valuta l'idoneità del candidato per la posizione specificata.
 
-    CURRICULUM DEL CANDIDATO (${candidateName}):
+    CURRICULUM DEL CANDIDATO:
     <cv>
     ${cleanedResume}${resumeSuffix}
     </cv>
@@ -330,7 +328,7 @@ export function buildResumeEvaluationPrompt(params: {
     - evaluation: una valutazione in italiano (un paragrafo di 5-8 frasi)
     - strengths: array di 2-6 punti di forza concreti, ciascuno legato a un fatto del CV
     - weaknesses: array di 2-6 lacune o aree da verificare rispetto alla posizione
-    - recommendation: un prossimo passo concreto (per esempio esercizio tecnico su certi temi, colloquio, scarto) e perché
+    - recommendation: un punto da approfondire con una domanda concreta. Non proporre scarto, assunzione o avanzamento
     - fitScore: un punteggio da 0 a 100 che indica l'idoneità complessiva per la posizione (80-100 copre quasi tutti i requisiti con esperienza solida; 60-79 buona corrispondenza con lacune colmabili; 40-59 corrispondenza parziale; sotto 40 profilo lontano dalla posizione)
 
     IMPORTANTE: Rispondi SOLO con un oggetto JSON valido, senza markdown o altri formati. L'oggetto deve avere questa struttura esatta:

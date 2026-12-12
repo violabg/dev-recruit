@@ -23,7 +23,9 @@ export function AssistenteSection() {
         l&apos;eventuale richiesta in corso restano: riaprendolo le ritrovi. Il
         cestino svuota la conversazione; se l&apos;assistente sta ancora
         lavorando chiede prima conferma, perché annulla anche la richiesta in
-        corso.
+        corso. Le modifiche manuali non vengono allegate automaticamente ai messaggi.
+        Cambiando utente la conversazione si azzera. Per passare in selezione,
+        avanzare o inviare i riscontri tramite assistente devi confermare.
       </GuideText>
 
       <GuideSubsection
@@ -142,13 +144,13 @@ export function AssistenteSection() {
 
       <GuideSubsection
         id="assistente-tre-canali"
-        title="Assistente UI, WebMCP e assistente esterno: che differenza c'è"
+        title="Assistente DevRecruit, WebMCP e assistente esterno: che differenza c'è"
       >
         <GuideTable
           head={["Canale", "Dove vive", "A cosa serve"]}
           rows={[
             [
-              <strong key="ui">Assistente UI (⌘J)</strong>,
+              <strong key="ui">Assistente DevRecruit (⌘J)</strong>,
               "Dentro la dashboard",
               "Consulta in sola lettura attività, posizioni, candidature e sessioni, compila form in anteprima, guida filtri, naviga per nome e trascrive la tua voce",
             ],

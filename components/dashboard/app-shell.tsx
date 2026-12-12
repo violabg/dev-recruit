@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Suspense>
             )}
             <Suspense fallback={<Skeleton className="size-8" />}>
-              <UiCopilotSheet />
+              <ViewerAssistant />
             </Suspense>
             <Suspense fallback={<Skeleton className="size-8" />}>
               <ContextualGuideLink />
@@ -135,4 +135,12 @@ function SidebarSkeleton() {
       </SidebarContent>
     </Sidebar>
   );
+}
+
+async function ViewerAssistant() {
+  await connection();
+  const user = await getCurrentUser();
+  if (!user || user.actor === "admin") return null;
+  const viewer = `${user.id}:${user.actor}`;
+  return <UiCopilotSheet key={viewer} viewer={viewer} />;
 }

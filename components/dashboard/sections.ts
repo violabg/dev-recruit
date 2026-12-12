@@ -292,7 +292,7 @@ export const NAV_BY_ACTOR: Record<ActorType, NavGroup[]> = {
     {
       items: [SECTIONS.overview, SECTIONS.positions, SECTIONS.agenda],
     },
-    LIBRARY_GROUP,
+    { label: "Libreria", items: [SECTIONS.exercises] },
   ],
   admin: [
     {

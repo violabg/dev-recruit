@@ -1,5 +1,9 @@
 "use client";
 
+import { AssignPositionDialog } from "./assign-position-dialog";
+import type { findExistingCandidate } from "@/lib/services/candidates";
+import { EMAIL_TAKEN_MESSAGE } from "@/lib/schemas/candidate";
+import Link from "next/link";
 import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
@@ -13,6 +17,7 @@ import {
 } from "@/components/ui/rhf-inputs";
 import {
   createCandidateAction,
+  findExistingCandidateAction,
   updateCandidateAction,
 } from "@/lib/actions/candidates";
 import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
@@ -21,7 +26,7 @@ import {
   candidateFormSchema,
   candidateUpdateSchema,
 } from "@/lib/schemas/candidate";
-import { validateResumeFile } from "@/lib/services/r2-storage";
+import { CV_AI_HINT, validateResumeFile } from "@/lib/utils/file-validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Briefcase, Loader2, User } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -61,6 +66,11 @@ type CandidateFormProps =
 export const CandidateForm = (props: CandidateFormProps) => {
   const router = useRouter();
   const { run, isPending } = useAction();
+  const [match, setMatch] = useState<{
+    candidate: NonNullable<Awaited<ReturnType<typeof findExistingCandidate>>>;
+    email: string;
+    positions: string[];
+  } | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [removeExistingResume, setRemoveExistingResume] = useState(false);
   const isEditMode = props.mode === "edit";
@@ -120,6 +130,7 @@ export const CandidateForm = (props: CandidateFormProps) => {
     defaultValues: initialValues,
   });
 
+  const email = useWatch({ control: form.control, name: "email" });
   // The note field is shown only while "Non ricontattare" is on
   const doNotContact = useWatch({
     control: form.control,
@@ -216,8 +227,19 @@ export const CandidateForm = (props: CandidateFormProps) => {
     }
 
     run(() => createCandidateAction(formData), {
-      error: "Errore nella creazione del candidato",
-      onSuccess: ({ candidateId, responsibles }) => {
+      onError: (message) => {
+        toast.error(message);
+        if (message !== EMAIL_TAKEN_MESSAGE || !values.email) return;
+        const submittedEmail = String(values.email);
+        const positions = Array.isArray(values.positionIds) ? values.positionIds.map(String) : [];
+        void run(() => findExistingCandidateAction(submittedEmail), {
+          onSuccess: ({ candidate }) => {
+            if (candidate) setMatch({ candidate, email: submittedEmail, positions });
+          },
+        });
+      },
+      onSuccess: ({ candidateId, responsibles, uploadFailed }) => {
+        if (uploadFailed) toast.error("Candidato creato senza CV. Riprova da Modifica profilo.");
         const handoff = triageHandoffMessage(responsibles);
         if (handoff) {
           toast.success("Candidato creato", { description: handoff });
@@ -232,6 +254,23 @@ export const CandidateForm = (props: CandidateFormProps) => {
       onSubmit={form.handleSubmit(handleFormSubmission)}
       className="flex flex-col gap-6"
     >
+      {match && email?.trim().toLowerCase() === match.email && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border p-4">
+          <Link className="underline" href={routes.candidate(match.candidate.id)}>
+            {match.candidate.firstName} {match.candidate.lastName}
+          </Link>
+          <span>Profilo esistente. Verifica la persona prima di associarla. I dati e il CV restano invariati.</span>
+          <AssignPositionDialog
+            onAssigned={() => router.push(routes.candidate(match.candidate.id))}
+            candidateId={match.candidate.id}
+            doNotContact={match.candidate.doNotContact}
+            doNotContactNote={match.candidate.doNotContactNote}
+            positions={props.positions.filter(({ id }) =>
+              match.positions.includes(id) && !match.candidate.applications.some((app) => app.positionId === id)
+            )}
+          />
+        </div>
+      )}
       <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-12">
         {/* Left Column: Personal Info & Resume */}
         <div className="flex flex-col gap-6 @5xl/page:col-span-8">
@@ -281,7 +320,8 @@ export const CandidateForm = (props: CandidateFormProps) => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <FileUpload
+              <p className="mb-2 text-sm text-muted-foreground">{CV_AI_HINT}</p>
+        <FileUpload
                 currentFileUrl={
                   isEditMode && !removeExistingResume
                     ? props.candidate.resumeUrl

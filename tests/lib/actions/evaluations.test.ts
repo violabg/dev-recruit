@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
+  candidate: { findUniqueOrThrow: vi.fn(async () => ({ resumeUrl: "cv.pdf" })) },
   evaluation: { findFirst: vi.fn() },
   application: { findUnique: vi.fn() },
 }));

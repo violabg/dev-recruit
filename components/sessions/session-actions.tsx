@@ -110,7 +110,7 @@ export function SessionActions({
             }
             title="Annullare la sessione?"
             description="La fase torna da pianificare; la sessione resta nella storia."
-            label="Annulla"
+            label="Annulla sessione"
             variant="outline"
             successMessage="Sessione annullata"
           />

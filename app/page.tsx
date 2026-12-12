@@ -1,4 +1,3 @@
-import { CodeHighlight } from "@/components/exercises/code-highlight";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -20,7 +19,7 @@ async function StartButton() {
       href={href}
       className={buttonVariants({ size: "lg", className: "gap-1.5" })}
     >
-      Inizia ora
+      Area team
       <ArrowRight className="size-4" />
     </Link>
   );
@@ -36,21 +35,20 @@ export default async function Home() {
               <div className="flex flex-col justify-center gap-4">
                 <div className="flex flex-col gap-2">
                   <h1 className="font-bold text-3xl sm:text-5xl xl:text-6xl/none tracking-tighter">
-                    Selezione tecnica potenziata dall&apos;AI
+                    Dalla candidatura alla decisione
                   </h1>
                   <p className="max-w-[600px] text-muted-foreground md:text-xl">
-                    Valuta le competenze tecniche dei candidati con esercizi
-                    personalizzati e svolgimento in tempo reale supportati
-                    dall&apos;intelligenza artificiale.
+                    Organizza i colloqui tecnici, coinvolgi il cliente e raccogli i
+                    riscontri del team in un unico percorso.
                   </p>
                 </div>
-                <div className="flex min-[400px]:flex-row flex-col items-center gap-2">
+                <div className="flex flex-wrap min-[400px]:flex-row flex-col items-center gap-2">
                   <ThemeToggle />
                   <Link
-                    href="/guida"
+                    href="/recruiting"
                     className={buttonVariants({ variant: "outline", size: "lg" })}
                   >
-                    Guida
+                    Posizioni aperte
                   </Link>
                   <Suspense fallback={<Skeleton className="rounded-lg w-36 h-9" />}>
                     <StartButton />
@@ -62,43 +60,23 @@ export default async function Home() {
                   <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-2 font-semibold text-lg">
                       <BrainCircuit className="w-5 h-5 text-primary" />
-                      <span>Esercizio generato dall&apos;AI</span>
+                      <span>Backend Engineer · Esempio</span>
                     </div>
-                    <div className="flex flex-col gap-3 text-sm">
-                      <div className="bg-muted/50 p-3 border rounded-lg">
-                        <p className="font-medium">
-                          Domanda 1: Cosa è un closure in JavaScript?
-                        </p>
-                        <div className="flex flex-col gap-1 mt-2 text-muted-foreground">
-                          <div className="flex items-center gap-2">
-                            <div className="flex justify-center items-center border rounded-full size-4">
-                              <div className="bg-primary rounded-full w-2 h-2" />
-                            </div>
-                            <span>
-                              Una funzione che ha accesso al proprio scope
-                            </span>
+                    <ol className="grid gap-3 text-sm">
+                      {[
+                        ["Conoscitivo", "Disponibilità e aspettative raccolte"],
+                        ["Prova tecnica", "Manca un riscontro su due"],
+                        ["Incontro con il cliente", "Da pianificare dopo la prova tecnica"],
+                      ].map(([label, detail], index) => (
+                        <li key={label} className="flex items-center gap-3 rounded-lg border p-4">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 font-semibold text-primary">{index + 1}</span>
+                          <div>
+                            <p className="font-semibold">{label}</p>
+                            <p className="text-muted-foreground">{detail}</p>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <div className="border rounded-full size-4" />
-                            <span>Un metodo per chiudere una connessione</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <div className="border rounded-full size-4" />
-                            <span>Un tipo di variabile globale</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="bg-muted/50 p-3 border rounded-lg">
-                        <p className="font-medium">
-                          Domanda 2: Identifica l&apos;errore nel seguente
-                          codice:
-                        </p>
-                        <CodeHighlight
-                          code={`function fetchData() {\n  return fetch('/api/data')\n  .then(res => res.json());\n}`}
-                          language="JavaScript"
-                        />
-                      </div>
-                    </div>
+                        </li>
+                      ))}
+                    </ol>
                   </div>
                 </div>
               </div>
@@ -109,11 +87,10 @@ export default async function Home() {
           <div className="px-4 md:px-6 container">
             <div className="flex flex-col gap-3 mb-12 text-center">
               <h2 className="font-bold text-3xl tracking-tighter">
-                Perché scegliere DevRecruit AI
+                Come lavora il team
               </h2>
               <p className="mx-auto max-w-[800px] text-muted-foreground md:text-lg">
-                Ottimizza il processo di selezione tecnica con strumenti
-                avanzati e intelligenti
+                Ogni posizione ha le sue fasi e un responsabile che decide come procedere.
               </p>
             </div>
             <div className="gap-8 grid md:grid-cols-3">
@@ -122,30 +99,28 @@ export default async function Home() {
                   <BrainCircuit className="w-7 h-7 text-primary" />
                 </div>
                 <h3 className="font-bold text-xl">
-                  Esercizi personalizzati con AI
+                  Preparazione con AI
                 </h3>
                 <p className="text-muted-foreground">
-                  Genera automaticamente esercizi tecnici su misura per ogni
-                  posizione e livello di esperienza.
+                  Verifica la sintesi del CV e adatta le domande proposte ai requisiti della posizione.
                 </p>
               </div>
               <div className="flex flex-col items-center gap-4 bg-card shadow-sm hover:shadow-md p-6 border rounded-xl text-center transition-shadow">
                 <div className="bg-primary/10 p-4 border border-primary/20 rounded-2xl">
                   <Users className="w-7 h-7 text-primary" />
                 </div>
-                <h3 className="font-bold text-xl">Esercizi in tempo reale</h3>
+                <h3 className="font-bold text-xl">Colloqui ed esercizi</h3>
                 <p className="text-muted-foreground">
-                  Visualizza e valuta le risposte dei candidati.
+                  Prendi appunti durante il colloquio e apri un esercizio se la fase lo prevede.
                 </p>
               </div>
               <div className="flex flex-col items-center gap-4 bg-card shadow-sm hover:shadow-md p-6 border rounded-xl text-center transition-shadow">
                 <div className="bg-primary/10 p-4 border border-primary/20 rounded-2xl">
                   <CheckCircle className="w-7 h-7 text-primary" />
                 </div>
-                <h3 className="font-bold text-xl">Valutazione oggettiva</h3>
+                <h3 className="font-bold text-xl">Decisione finale</h3>
                 <p className="text-muted-foreground">
-                  Valuta le competenze tecniche in modo oggettivo e riduci i
-                  bias nel processo di selezione.
+                  Confronta i riscontri degli intervistatori e verifica le condizioni prima di confermare.
                 </p>
               </div>
             </div>
@@ -156,20 +131,11 @@ export default async function Home() {
         <div className="flex md:flex-row flex-col md:justify-between md:items-center gap-4 container">
           <div className="flex items-center gap-2 text-sm">
             <BrainCircuit className="size-4" />
-            <span>© 2025 DevRecruit AI. Tutti i diritti riservati.</span>
+            <span>DevRecruit · Demo HR</span>
           </div>
           <div className="flex gap-4 text-muted-foreground text-sm">
             <Link href="/guida" className="hover:underline">
               Guida
-            </Link>
-            <Link href="/" className="hover:underline">
-              Privacy
-            </Link>
-            <Link href="/" className="hover:underline">
-              Termini
-            </Link>
-            <Link href="/" className="hover:underline">
-              Contatti
             </Link>
           </div>
         </div>

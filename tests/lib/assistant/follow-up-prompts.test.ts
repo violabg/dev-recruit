@@ -117,7 +117,7 @@ describe("getVerifiedQuickPrompts", () => {
       filledFormControls,
     );
     expect(filledPrompts[0]).toEqual({
-      prompt: "Completa descrizione e competenze in anteprima per «Data Engineer»",
+      prompt: "Completa la descrizione in anteprima per «Data Engineer»",
       mode: "send",
     });
     expect(filledPrompts[1]).toEqual({

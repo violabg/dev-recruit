@@ -8,6 +8,7 @@ import prisma from "@/lib/prisma";
 import { MAX_RESUME_CHARS } from "@/lib/services/ai/evaluation-prompts";
 import { redactBirthDate, sanitizeInput } from "@/lib/services/ai/sanitize";
 import { logger } from "@/lib/services/logger";
+import { isWordResume } from "@/lib/utils/file-validation";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
 import { extractTextFromPDF } from "@/lib/services/resume-evaluation";
 
@@ -33,7 +34,7 @@ export async function loadCandidateCvText(
     where: { id: candidateId },
     select: { resumeUrl: true },
   });
-  if (!candidate?.resumeUrl) return null;
+  if (!candidate?.resumeUrl || isWordResume(candidate.resumeUrl)) return null;
 
   try {
     // The stored value may be a bare R2 key (older records, imports)

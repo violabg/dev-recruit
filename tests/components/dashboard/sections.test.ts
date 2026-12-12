@@ -67,8 +67,6 @@ describe("sidebar per actor", () => {
     expect(groups[1].label).toBe("Libreria");
     expect(groups[1].items.map((item) => item.key)).toEqual([
       "exercises",
-      "presets",
-      "settings",
     ]);
   });
 

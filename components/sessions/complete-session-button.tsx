@@ -14,16 +14,23 @@ export function CompleteSessionButton({
   sessionId,
   variant = "outline",
   size = "default",
+  beforeComplete,
   onSuccess,
 }: {
   sessionId: string;
   variant?: "default" | "outline";
   size?: "default" | "sm";
+  beforeComplete?: () => Promise<boolean>;
   onSuccess?: () => void;
 }) {
   return (
     <DeleteWithConfirm
-      deleteAction={async () => completeSessionAction({ sessionId })}
+      deleteAction={async () => {
+        if (beforeComplete && !(await beforeComplete())) {
+          return { success: false, error: "Bozza non salvata. Riprova prima di terminare." };
+        }
+        return completeSessionAction({ sessionId });
+      }}
       title="Terminare la sessione?"
       description="I riscontri diventano inviabili e l'esercizio viene chiuso."
       label="Termina la sessione"

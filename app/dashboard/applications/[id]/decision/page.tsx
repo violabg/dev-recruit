@@ -1,3 +1,4 @@
+import { PracticalInfoSummary, SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
 import { fullName } from "@/lib/presentation/person";
 import { formatLongDate } from "@/lib/utils/dates";
 import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
@@ -120,16 +121,39 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
             {detail.phases.map((phase) => (
               <li
                 key={phase.applicationPhaseId}
-                className="flex flex-wrap justify-between gap-2"
+                className="flex flex-col gap-2 border-b pb-3 last:border-0"
               >
-                <span className="font-medium">{phase.name}</span>
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="font-medium">{phase.name}</span>
                 <span className="text-muted-foreground">
                   {APPLICATION_PHASE_STATUS_PRESENTATION[phase.status].label}
                   {phase.reason ? ` · ${phase.reason}` : ""}
                 </span>
+                </div>
+                {isOwner && phase.sessions.map((session) =>
+                  session.feedbacks.length > 0 && (
+                    <details key={session.id}>
+                      <summary className="cursor-pointer text-primary-ink mb-2">
+                        Riscontri inviati ({session.feedbacks.length}) · {formatLongDate(session.scheduledAt)}
+                      </summary>
+                      <SubmittedFeedbacks
+                        feedbacks={session.feedbacks}
+                        engagementType={detail.position.engagementType}
+                      />
+                    </details>
+                  ),
+                )}
               </li>
             ))}
           </ul>
+          {isOwner && detail.practicalInfo && (
+            <div className="mt-4 border-t pt-4">
+              <PracticalInfoSummary info={detail.practicalInfo} engagementType={detail.position.engagementType} />
+              <p className="text-muted-foreground text-xs mt-1">
+                Dati della candidatura. Le condizioni dell’offerta si registrano separatamente.
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -226,6 +250,8 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
           </CardHeader>
           <CardContent>
             <FinalDecisionForm
+              candidateName={candidateName}
+              positionTitle={detail.position.title}
               applicationId={id}
               engagementType={detail.position.engagementType}
               contractTypes={fieldOptions.contractTypes}

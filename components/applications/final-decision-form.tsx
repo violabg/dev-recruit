@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useAction } from "@/hooks/use-action";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { Button } from "@/components/ui/button";
@@ -32,11 +33,15 @@ const OUTCOMES_BY_ENGAGEMENT: Record<
  * and duration) for the engagement type, scartato with its reason.
  */
 export function FinalDecisionForm({
+  candidateName,
+  positionTitle,
   applicationId,
   engagementType,
   contractTypes,
   reasons,
 }: {
+  candidateName: string;
+  positionTitle: string;
   applicationId: string;
   engagementType: EngagementType;
   contractTypes: string[];
@@ -50,16 +55,35 @@ export function FinalDecisionForm({
     RecordApplicationDecisionInput
   >({
     resolver: zodResolver(recordApplicationDecisionSchema),
-    values: { applicationId } as z.input<typeof recordApplicationDecisionSchema>,
+    values: { applicationId } as z.input<
+      typeof recordApplicationDecisionSchema
+    >,
   });
 
   const outcome = useWatch({ control: form.control, name: "outcome" });
-  const outcomeOptions = OUTCOMES_BY_ENGAGEMENT[engagementType].map((value) => ({
-    value,
-    label: DECISION_OUTCOME_LABEL[value],
-  }));
+  const outcomeOptions = OUTCOMES_BY_ENGAGEMENT[engagementType].map(
+    (value) => ({
+      value,
+      label: DECISION_OUTCOME_LABEL[value],
+    }),
+  );
 
-  const onSubmit = form.handleSubmit((values) => {
+  const onSubmit = form.handleSubmit(async (values) => {
+    const terms =
+      values.outcome === "hired"
+        ? `RAL ${values.salary} € · ${values.contractType}`
+        : values.outcome === "engaged"
+          ? `${values.dailyRate} €/giorno · ${values.durationMonths} mesi`
+          : reasons.find((reason) => reason.id === values.reasonId)?.label;
+    const title = `${candidateName} · ${positionTitle} — ${DECISION_OUTCOME_LABEL[values.outcome]}`;
+    const confirmed = await confirmDialog({
+      title,
+      description: `${terms ?? ""}. ${values.note ? values.note + " " : ""}La candidatura verrà chiusa. Solo un amministratore potrà correggere la decisione.`,
+      destructive: false,
+      confirmLabel: "Conferma decisione",
+      agentConfirm: `Confermi la decisione finale per ${title}?`,
+    });
+    if (!confirmed) return;
     run(() => recordApplicationDecisionAction(values), {
       success: "Decisione registrata",
       onSuccess: () => router.refresh(),
@@ -131,21 +155,20 @@ export function FinalDecisionForm({
             }))}
             required
           />
-          <TextareaField
-            control={form.control}
-            name="note"
-            label="Nota"
-            maxLength={2000}
-          />
         </>
       )}
 
+      {outcome && (
+        <TextareaField
+          control={form.control}
+          name="note"
+          label="Nota facoltativa"
+          maxLength={2000}
+        />
+      )}
+
       <div>
-        <Button
-          type="submit"
-          disabled={isPending}
-          data-agent-confirm="Registrare definitivamente la decisione finale su questa candidatura?"
-        >
+        <Button type="submit" disabled={isPending}>
           Registra la decisione
         </Button>
       </div>

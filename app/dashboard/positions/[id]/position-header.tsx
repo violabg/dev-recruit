@@ -124,11 +124,11 @@ export async function PositionHeader({ params }: Props) {
               Modifica
             </Link>
 
-            <DeleteWithConfirm
+            {Object.keys(counts).length === 0 && <DeleteWithConfirm
               deleteAction={deletePositionAction.bind(null, position.id)}
               description="Questa azione non può essere annullata. Una posizione con candidature non si può eliminare: chiudila."
               errorMessage="Errore durante l'eliminazione della posizione"
-            />
+            />}
           </>
         )
       }

@@ -1,3 +1,4 @@
+import { candidateViewer } from "@/app/dashboard/candidates/access";
 import { routes } from "@/lib/routes";
 import { fullName } from "@/lib/presentation/person";
 import { cn } from "cn";
@@ -31,6 +32,7 @@ export default async function CandidateEditPage({
 }
 
 async function CandidateEditContent({ params }: CandidateEditPageProps) {
+  await candidateViewer();
   const { id } = await params;
   const [candidate, openPositions] = await Promise.all([
     getCandidateWithDetails(id),

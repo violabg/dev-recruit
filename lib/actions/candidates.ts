@@ -1,5 +1,7 @@
 "use server";
 
+import { candidateEmailSchema } from "../schemas/candidate";
+import { findExistingCandidate } from "../services/candidates";
 import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
 import {
@@ -63,19 +65,25 @@ const parseCandidateForm = (formData: FormData): CandidateFormData => {
   });
 };
 
+async function requireCandidateManager() {
+  const user = await requireUser();
+  if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
+  return user;
+}
+
 // Candidate actions
 
 /** Add a candidate from the dashboard. */
 export async function createCandidateAction(formData: FormData) {
   return runAction("createCandidateAction", async () => {
-    const user = await requireUser();
-    const { responsibles, ...change } = await createCandidate(
+    const user = await requireCandidateManager();
+    const { responsibles, uploadFailed, ...change } = await createCandidate(
       toActor(user),
       parseCandidateForm(formData),
       readResumeFile(formData),
     );
     invalidateCandidateCache(change);
-    return { candidateId: change.candidateId, responsibles };
+    return { candidateId: change.candidateId, responsibles, uploadFailed };
   });
 }
 
@@ -95,7 +103,7 @@ export async function applyAsCandidateAction(formData: FormData) {
 
 export async function updateCandidateAction(id: string, formData: FormData) {
   return runAction("updateCandidateAction", async () => {
-    await requireUser();
+    await requireCandidateManager();
 
     const dateOfBirthRaw = readFormValue(formData, "dateOfBirth");
     const doNotContactNoteRaw = readFormValue(formData, "doNotContactNote");
@@ -121,10 +129,18 @@ export async function updateCandidateAction(id: string, formData: FormData) {
 
 export async function deleteCandidateAction(id: string) {
   return runAction("deleteCandidateAction", async () => {
-    await requireUser();
+    const user = await requireUser();
+    if (user.actor !== "admin") throw new UserError("Eliminazione riservata agli amministratori");
     const change = await deleteCandidate(id);
     // deleted: true expires exercise attempts, evaluations and sessions removed by cascade
     invalidateCandidateCache({ ...change, deleted: true });
     redirect(routes.candidates());
+  });
+}
+
+export async function findExistingCandidateAction(email: string) {
+  return runAction("findExistingCandidateAction", async () => {
+    await requireCandidateManager();
+    return { candidate: await findExistingCandidate(candidateEmailSchema.parse(email)) };
   });
 }

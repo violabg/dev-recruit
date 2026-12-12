@@ -31,11 +31,13 @@ import { toast } from "@/components/ui/toast";
  */
 export function AssignPositionDialog({
   candidateId,
+  onAssigned,
   positions,
   doNotContact,
   doNotContactNote,
 }: {
   candidateId: string;
+  onAssigned?: () => void;
   positions: { id: string; title: string }[];
   doNotContact: boolean;
   doNotContactNote: string | null;
@@ -71,7 +73,8 @@ export function AssignPositionDialog({
           );
           setPositionId("");
           setOpen(false);
-          router.refresh();
+          if (onAssigned) onAssigned();
+          else router.refresh();
         },
       },
     );

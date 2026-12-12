@@ -1,5 +1,7 @@
 "use client";
 
+import { answerToText } from "@/lib/utils/exercise-answer";
+import type { EvaluationResult } from "@/lib/schemas";
 import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
 import { CompleteSessionButton } from "@/components/sessions/complete-session-button";
@@ -40,7 +42,6 @@ import {
   Loader2,
   Play,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -120,7 +121,7 @@ export function SessionLiveMode({
   );
   const [notes, setNotes] = useState(session.myFeedback?.notes ?? "");
   const [exerciseUrl, setExerciseUrl] = useState<string | null>(null);
-  const [scores, setScores] = useState<Record<string, number>>({});
+  const [scores, setScores] = useState<Record<string, Pick<EvaluationResult, "score" | "strengths" | "weaknesses">>>({});
   const activeExercisePath =
     exerciseUrl ??
     (session.exerciseAttempt?.token
@@ -132,7 +133,7 @@ export function SessionLiveMode({
     session.myFeedback !== null &&
     session.myFeedback.status === "draft";
 
-  const { status, schedule } = useFeedbackAutosave<{
+  const { status, schedule, flush } = useFeedbackAutosave<{
     items: DraftItem[];
     notes: string;
   }>(async (value) => {
@@ -195,21 +196,14 @@ export function SessionLiveMode({
       onSuccess: ({ evaluation }) =>
         setScores((current) => ({
           ...current,
-          [questionId]: evaluation.score,
+          [questionId]: evaluation,
         })),
     });
   };
 
-  const completeEvaluation = () => {
+  const completeEvaluation = (questionEvaluations: typeof scores) => {
     const attempt = session.exerciseAttempt;
     if (!attempt) return;
-    const questionEvaluations = Object.fromEntries(
-      Object.entries(scores).map(([questionId, score]) => [
-        questionId,
-        { score, strengths: [], weaknesses: [] },
-      ]),
-    );
-
     run(
       () =>
         completeExerciseAttemptEvaluationAction({
@@ -299,12 +293,17 @@ export function SessionLiveMode({
             Le note prese qui vengono salvate in bozza e te le ritrovi già
             pronte in Riscontri.
           </span>
-          <span>
+          <span role="status">
             {status === "saving"
               ? "Salvataggio..."
               : status === "error"
                 ? "Errore di salvataggio"
                 : "Salvato"}
+            {status === "error" && (
+              <Button type="button" size="sm" variant="outline" onClick={() => void flush()}>
+                Riprova
+              </Button>
+            )}
           </span>
         </div>
       ) : null}
@@ -370,6 +369,23 @@ export function SessionLiveMode({
           session.exerciseAttempt.questions,
         );
 
+        const attempt = session.exerciseAttempt;
+        const canEvaluate = editable && attempt.status === "completed" && !attempt.evaluation;
+        const answers = attempt.answers as Record<string, unknown> | null;
+        const results: typeof scores = {};
+        let answered = 0;
+        for (const q of regularQuestions) {
+          const raw = answers?.[q.dbId];
+          if (answerToText(q, raw) === null) continue;
+          answered++;
+          if (q.type === "multiple_choice") {
+            const choice = resolveMultipleChoiceAnswer(q, raw);
+            if (choice?.isCorrect != null) {
+              results[q.dbId] = { score: choice.isCorrect ? 10 : 0, strengths: [], weaknesses: [] };
+            }
+          } else if (scores[q.dbId]) results[q.dbId] = scores[q.dbId];
+        }
+        const covered = Object.keys(results).length;
         return (
           <section className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
@@ -424,7 +440,7 @@ export function SessionLiveMode({
                           {correct ? "Corretta" : "Errata"}
                         </span>
                       )}
-                      {!isMultiple && answer != null && (
+                      {canEvaluate && !isMultiple && answerToText(question, answer) !== null && (
                         <div className="flex items-center gap-2">
                           <Button
                             type="button"
@@ -437,7 +453,7 @@ export function SessionLiveMode({
                           </Button>
                           {scores[question.dbId] !== undefined && (
                             <span className="font-medium">
-                              {scores[question.dbId]}/10
+                              {scores[question.dbId].score}/10
                             </span>
                           )}
                         </div>
@@ -551,14 +567,18 @@ export function SessionLiveMode({
                 )}
               </div>
             ) : (
-              Object.keys(scores).length > 0 && (
+              canEvaluate && answered > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">Risposte valutate {covered}/{answered} · Domande senza risposta escluse ({regularQuestions.length - answered})</span>
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={completeEvaluation}
+                  disabled={isPending || covered !== answered}
+                  onClick={() => completeEvaluation(results)}
                 >
                   Completa la valutazione
                 </Button>
+                </div>
               )
             )}
           </section>
@@ -591,26 +611,23 @@ export function SessionLiveMode({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {session.status === "in_progress" && (
+        {isInterviewer && session.status === "in_progress" && (
           <CompleteSessionButton
             sessionId={session.id}
-            variant={isInterviewer ? "default" : "outline"}
+            variant="default"
+            beforeComplete={flush}
             onSuccess={() => router.push(routes.sessionFeedback(session.id))}
           />
         )}
-        <Link
-          href={routes.sessionFeedback(session.id)}
-          className={buttonVariants({
-            variant:
-              session.status === "completed" &&
-              isInterviewer &&
-              session.myFeedback?.status !== "submitted"
-                ? "default"
-                : "outline",
-          })}
+        <Button
+          type="button"
+          variant={session.status === "completed" && editable ? "default" : "outline"}
+          onClick={async () => {
+            if (await flush()) router.push(routes.sessionFeedback(session.id));
+          }}
         >
           Vai ai riscontri
-        </Link>
+        </Button>
       </div>
     </div>
   );

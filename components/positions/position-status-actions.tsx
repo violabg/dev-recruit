@@ -15,7 +15,7 @@ const NEXT_STATUS: Record<
   { target: PositionStatus; label: string; success: string }
 > = {
   draft: { target: "open", label: "Pubblica", success: "Posizione pubblicata" },
-  open: { target: "closed", label: "Chiudi", success: "Posizione chiusa" },
+  open: { target: "closed", label: "Chiudi posizione", success: "Posizione chiusa" },
   closed: { target: "open", label: "Riapri", success: "Posizione riaperta" },
 };
 

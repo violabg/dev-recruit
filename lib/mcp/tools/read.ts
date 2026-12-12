@@ -139,7 +139,7 @@ export const getPositionTool = defineTool({
 
     const [phases, applications, actions] = await Promise.all([
       getPositionPhases(position.id),
-      getApplicationsByPosition(position.id),
+      actor.actorType === "interviewer" ? [] : getApplicationsByPosition(position.id),
       getActionCenterForUser(
         { id: actor.userId, actor: actor.actorType },
         { now: new Date() },
@@ -155,7 +155,7 @@ export const getPositionTool = defineTool({
 
     return {
       text: lines(
-        `${position.title}: ${applications.length} candidature.`,
+        actor.actorType === "interviewer" ? position.title : `${position.title}: ${applications.length} candidature.`,
         "Percorso:",
         ...phases.map(
           (phase) =>
@@ -218,7 +218,9 @@ export const getApplicationTool = defineTool({
   readOnly: true,
   async handler(actor, input) {
     const detail = await getApplicationDetail(input.applicationId);
-    if (!detail) throw new UserError("Candidatura non trovata");
+    if (!detail || (actor.actorType === "interviewer" && !detail.phases.some(
+      phase => phase.sessions.some(session => session.interviewers.some(person => person.userId === actor.userId))
+    ))) throw new UserError("Candidatura non trovata");
 
     const cvText = input.includeCv
       ? await loadCandidateCvText(detail.candidate.id)
@@ -314,9 +316,10 @@ export const getSessionTool = defineTool({
   group: "read",
   inputSchema: getSessionInputSchema,
   readOnly: true,
-  async handler(_actor, input) {
+  async handler(actor, input) {
     const session = await getSessionPreparation(input.sessionId);
-    if (!session) throw new UserError("Sessione non trovata");
+    if (!session || (actor.actorType === "interviewer" &&
+      !session.interviewers.some(person => person.userId === actor.userId))) throw new UserError("Sessione non trovata");
 
     const cvText = input.includeCv
       ? await loadCandidateCvText(session.candidate.id)

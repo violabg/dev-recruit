@@ -142,6 +142,7 @@ describe("prepareResumeEvaluation", () => {
   it("returns the application, the title and the prompt", async () => {
     await expect(prepareResumeEvaluation("cand-1", "pos-1")).resolves.toEqual({
       applicationId: "app-1",
+      promptVersion: expect.stringMatching(/^cv-v1:/),
       title: "Backend",
       systemPrompt: "system",
       prompt: "prompt",
@@ -172,6 +173,7 @@ describe("saveResumeEvaluation", () => {
       candidateId: "cand-1",
       positionId: "pos-1",
       title: "Backend",
+      promptVersion: "cv-v1:test",
       result: evaluationResult,
       userId: "user-1",
     });
@@ -180,6 +182,7 @@ describe("saveResumeEvaluation", () => {
     expect(prismaMock.evaluation.create).toHaveBeenCalledWith({
       data: {
         title: "Backend",
+        promptVersion: "cv-v1:test",
         candidateId: "cand-1",
         positionId: "pos-1",
         evaluation: "Valutazione",

@@ -53,7 +53,9 @@ export function DecisioneSection() {
         <strong>Decisione finale:</strong> candidatura → fermata Decisione (
         <strong>Decisione finale</strong> nella prossima azione). Dopo
         l&apos;ultima fase avanzata la pagina mostra <strong>Esito delle fasi</strong>{" "}
-        e il form per il responsabile della posizione; chi non è il responsabile
+        e il form per il responsabile della posizione. Il responsabile può aprire
+        i riscontri inviati di ogni fase e confrontare le informazioni pratiche
+        della candidatura con le condizioni proposte. Chi non è il responsabile
         vede <strong>La decisione finale la registra …, responsabile della posizione</strong>,
         mentre l&apos;intervistatore non vede esiti né decisione:
       </GuideText>
@@ -67,10 +69,12 @@ export function DecisioneSection() {
         <li>
           <strong>Assunto:</strong> RAL (€) e tipo di contratto.{" "}
           <strong>Ingaggiato:</strong> tariffa giornaliera (€) e durata (mesi).{" "}
-          <strong>Scartato:</strong> motivo e nota.
+          <strong>Scartato:</strong> motivo. Per ogni esito puoi aggiungere una nota facoltativa.
         </li>
         <li>
-          <strong>Registra la decisione</strong> salva l&apos;esito, che compare
+          <strong>Registra la decisione</strong> apre il riepilogo. Verifica
+          candidato, posizione, esito e condizioni. <strong>Conferma decisione</strong>
+          {" "}salva l&apos;esito, che compare
           come <strong>Decisione registrata</strong> e porta la candidatura tra
           le chiuse.
         </li>

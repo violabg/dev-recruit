@@ -66,36 +66,48 @@ export function SubmittedFeedbacks({
           )}
 
           {feedback.practicalInfo && (
-            <div className="flex flex-col gap-0.5 text-muted-foreground text-xs">
-              <span className="font-medium text-foreground">
-                Informazioni pratiche
-              </span>
-              {feedback.practicalInfo.expectedCompensation != null && (
-                <span>
-                  {engagementType
-                    ? compensationLabel(engagementType)
-                    : "Retribuzione attesa"}
-                  : {feedback.practicalInfo.expectedCompensation} €
-                </span>
-              )}
-              {feedback.practicalInfo.noticePeriod && (
-                <span>Preavviso: {feedback.practicalInfo.noticePeriod}</span>
-              )}
-              {feedback.practicalInfo.availableFrom && (
-                <span>Disponibile dal: {feedback.practicalInfo.availableFrom}</span>
-              )}
-              {feedback.practicalInfo.workMode && (
-                <span>
-                  Modalità: {WORK_MODE_LABEL[feedback.practicalInfo.workMode]}
-                </span>
-              )}
-              {feedback.practicalInfo.location && (
-                <span>Luogo: {feedback.practicalInfo.location}</span>
-              )}
-            </div>
+            <PracticalInfoSummary info={feedback.practicalInfo} engagementType={engagementType} />
           )}
         </li>
       ))}
     </ul>
+  );
+}
+
+export function PracticalInfoSummary({
+  info,
+  engagementType,
+}: {
+  info: NonNullable<SubmittedFeedback["practicalInfo"]>;
+  engagementType?: EngagementType;
+}) {
+  return (
+    <div className="flex flex-col gap-0.5 text-muted-foreground text-xs">
+      <span className="font-medium text-foreground">
+        Informazioni pratiche
+      </span>
+      {info.expectedCompensation != null && (
+        <span>
+          {engagementType
+            ? compensationLabel(engagementType)
+            : "Retribuzione attesa"}
+          : {info.expectedCompensation} €
+        </span>
+      )}
+      {info.noticePeriod && (
+        <span>Preavviso: {info.noticePeriod}</span>
+      )}
+      {info.availableFrom && (
+        <span>Disponibile dal: {info.availableFrom}</span>
+      )}
+      {info.workMode && (
+        <span>
+          Modalità: {WORK_MODE_LABEL[info.workMode]}
+        </span>
+      )}
+      {info.location && (
+        <span>Luogo: {info.location}</span>
+      )}
+    </div>
   );
 }

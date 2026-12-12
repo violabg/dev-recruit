@@ -40,10 +40,13 @@ export function ArrivoSection() {
           <strong>Form pubblico</strong> (/recruiting): il candidato apre le
           posizioni aperte per leggerne i dettagli, aggiunge con{" "}
           <strong>Candidati per questa posizione</strong> una o più posizioni,
-          poi con <strong>Continua</strong> inserisce i dati e carica il CV. Si
+          poi con <strong>Continua</strong> inserisce i dati e carica il CV.
+          <strong> Aggiungi altre posizioni</strong> conserva i dati e il file nella pagina.
+          La sintesi AI richiede un PDF con testo selezionabile. I documenti Word
+          si leggono manualmente. Si
           crea una candidatura per ogni posizione. Se l&apos;email esiste già,
           l&apos;applicazione <strong>aggancia le candidature al candidato
-          esistente</strong> e aggiorna il CV; se è già candidato a una
+          esistente</strong> e conserva il CV già presente. Per aggiornarlo serve una modifica dal profilo. Se cambia il CV, in triage si può generare una nuova sintesi. Se è già candidato a una
           posizione, non crea duplicati. La risposta mostrata è identica in
           tutti i casi.
         </li>
@@ -59,7 +62,7 @@ export function ArrivoSection() {
         <li>
           <strong>Da dashboard</strong> (Candidati → Nuovo candidato): il
           responsabile inserisce i dati, carica il CV e sceglie una o più
-          posizioni. Si crea una candidatura per ogni posizione. Dal profilo di
+          posizioni. Nella lista ogni posizione mostra la propria fase. Si crea una candidatura per ogni posizione. Dal profilo di
           un candidato già presente si può anche usare{" "}
           <strong>Associa a una posizione</strong>.
         </li>

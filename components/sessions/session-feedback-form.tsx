@@ -299,6 +299,7 @@ export function SessionFeedbackForm({
         <Button
           type="button"
           disabled={isPending || sessionStatus !== "completed"}
+          data-agent-confirm="Inviare i riscontri? Dopo l’invio non potrai modificarli."
           onClick={() => save(true)}
         >
           Invia

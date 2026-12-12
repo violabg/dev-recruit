@@ -258,25 +258,6 @@ async function waitForTargetRoute(
   };
 }
 
-// Keep panel open state and messages alive across sibling layout boundaries
-// (e.g. /dashboard/* <-> /admin/*) where AppShell remounts.
-const persistedCopilotState: {
-  open: boolean;
-  messages: AssistantUIMessage[];
-  lastTurnPathname: string | null;
-} = {
-  open: false,
-  messages: [],
-  lastTurnPathname: null,
-};
-
-const assistantTransport = new DefaultChatTransport({
-  api: "/api/assistant",
-  body: () => ({
-    pathname: typeof window !== "undefined" ? window.location.pathname : "",
-  }),
-});
-
 /**
  * Non-modal AI Copilot panel powered by UI SDK's agent bridge (`snapshot`,
  * `query`, `act`), `stageChanges` preview/revert, and `createHistory` undo.
@@ -284,11 +265,15 @@ const assistantTransport = new DefaultChatTransport({
  * Marked with `data-agent-hidden` so the agent operates exclusively on the
  * underlying dashboard page and never inspects or drives its own chat UI.
  */
-export function UiCopilotSheet() {
+export function UiCopilotSheet({ viewer }: { viewer: string }) {
+  const assistantTransport = useMemo(() => new DefaultChatTransport({
+    api: "/api/assistant",
+    body: () => ({ viewer, pathname: window.location.pathname }),
+  }), [viewer]);
   const pathname = usePathname();
   const router = useRouter();
 
-  const [open, setOpen] = useState(() => persistedCopilotState.open);
+  const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [isNavigating, setIsNavigating] = useState(false);
   const [undoCheckpoints, setUndoCheckpoints] = useState<number[]>([]);
@@ -296,7 +281,6 @@ export function UiCopilotSheet() {
   const [isUndoing, setIsUndoing] = useState(false);
   const turnStartPosRef = useRef<number | null>(null);
   const isSeekingRef = useRef(false);
-  const recentUserEditsRef = useRef<string[]>([]);
   const abortControllerRef = useRef<AbortController | null>(null);
   const stoppedRef = useRef(false);
   const panelRef = useRef<HTMLElement>(null);
@@ -309,7 +293,7 @@ export function UiCopilotSheet() {
     useState<PageControlsSnapshot>(EMPTY_PAGE_CONTROLS);
   const [mentionableControls, setMentionableControls] = useState<string[]>([]);
   const [lastTurnPathname, setLastTurnPathname] = useState<string | null>(
-    () => persistedCopilotState.lastTurnPathname,
+    null,
   );
   const copilotHint = useShortcutHint("mod+j");
   const undoHint = useShortcutHint("mod+z");
@@ -372,23 +356,6 @@ export function UiCopilotSheet() {
     };
   }, []);
 
-  // Observe manual edits between chat turns so the assistant knows what the
-  // recruiter just changed by hand.
-  useEffect(() => {
-    const agent = getUiSdkAgent();
-    if (!agent) return;
-
-    return agent.subscribe((change) => {
-      if (change.source === "agent") return;
-      const label = change.label || change.ref;
-      const entry = `${label} (${change.key} = ${JSON.stringify(change.value)})`;
-      recentUserEditsRef.current = [
-        ...recentUserEditsRef.current.slice(-4),
-        entry,
-      ];
-    });
-  }, []);
-
   const {
     messages,
     sendMessage,
@@ -400,8 +367,7 @@ export function UiCopilotSheet() {
     clearError,
     setMessages,
   } = useChat<AssistantUIMessage>({
-      id: "ui-copilot",
-      messages: persistedCopilotState.messages,
+      id: `ui-copilot-${viewer}`,
       transport: assistantTransport,
       onFinish: () => {
         const currentPath =
@@ -593,6 +559,13 @@ export function UiCopilotSheet() {
       },
     });
 
+  useEffect(() => () => {
+    stoppedRef.current = true;
+    abortControllerRef.current?.abort();
+    getUiSdkHistory()?.clear();
+    void stop();
+  }, [stop]);
+
   const isBusy = status === "submitted" || status === "streaming" || isNavigating;
 
   // Refresh the snapshot of mounted, enabled controls and form titles on the
@@ -778,25 +751,13 @@ export function UiCopilotSheet() {
     return "Elaborazione in corso...";
   }, [isNavigating, messages, status]);
 
-  useEffect(() => {
-    persistedCopilotState.open = open;
-  }, [open]);
-
-  useEffect(() => {
-    persistedCopilotState.messages = messages;
-  }, [messages]);
-
-  useEffect(() => {
-    persistedCopilotState.lastTurnPathname = lastTurnPathname;
-  }, [lastTurnPathname]);
-
   const promptHistory = useMemo<PromptHistoryEntry[]>(() => {
     const entries: PromptHistoryEntry[] = [];
     for (const message of messages) {
       if (message.role !== "user") continue;
       const text = message.parts
         .filter((part): part is { type: "text"; text: string } => part.type === "text")
-        .map((part) => part.text.split("\n\n[Modifiche manuali recenti")[0])
+        .map((part) => part.text)
         .join("\n")
         .trim();
       if (text) {
@@ -813,15 +774,8 @@ export function UiCopilotSheet() {
     stoppedRef.current = false;
     turnStartPosRef.current = getUiSdkHistory()?.position() ?? 0;
     clearError();
-    const userEdits = recentUserEditsRef.current;
-    recentUserEditsRef.current = [];
-    const payload =
-      userEdits.length > 0
-        ? `${trimmed}\n\n[Modifiche manuali recenti dell'utente: ${userEdits.join("; ")}]`
-        : trimmed;
-
     setInput("");
-    void sendMessage({ text: payload });
+    void sendMessage({ text: trimmed });
   };
 
   const handleSuggestionClick = (suggestion: PromptSuggestion) => {
@@ -862,8 +816,7 @@ export function UiCopilotSheet() {
     }
     accept();
     clearError();
-    persistedCopilotState.messages = [];
-    persistedCopilotState.lastTurnPathname = null;
+    setInput("");
     setMessages([]);
     setLastTurnPathname(null);
     setUndoCheckpoints([]);
@@ -1040,10 +993,10 @@ export function UiCopilotSheet() {
               <Sparkles className="size-4 shrink-0 text-primary" />
               <div className="min-w-0">
                 <h2 className="font-heading text-sm font-semibold leading-none truncate">
-                  Assistente UI
+                  Assistente DevRecruit
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground truncate">
-                  Interagisce con la pagina e consulta i dati della dashboard
+                  Cerca candidature, prepara sessioni e compila moduli in anteprima
                 </p>
               </div>
             </div>
@@ -1217,9 +1170,7 @@ export function UiCopilotSheet() {
                   >
                     {message.parts.map((part, idx) => {
                       if (part.type === "text") {
-                        const display = isUser
-                          ? part.text.split("\n\n[Modifiche manuali recenti")[0]
-                          : part.text;
+                        const display = part.text;
                         if (!display.trim()) return null;
                         return isUser ? (
                           <span key={idx}>{display}</span>
@@ -1413,7 +1364,7 @@ export function UiCopilotSheet() {
                       setComposerEditor(textFieldAdapter(el));
                     }
                   }}
-                  placeholder="Scrivi o digita / per comandi e @ per controlli…"
+                  placeholder="Scrivi una richiesta o usa la dettatura…"
                   aria-label="Messaggio per l'assistente AI"
                   className="flex field-sizing-content min-h-14 max-h-32 w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 dark:bg-input/30 dark:disabled:bg-input/80"
                 />

@@ -63,6 +63,7 @@ async function SessionContent({ params }: Props) {
   const isInterviewer = session.interviewers.some(
     (interviewer) => interviewer.userId === viewerId,
   );
+  if (user?.actor === "interviewer" && !isInterviewer) notFound();
   const myFeedbackSubmitted =
     session.status === "completed" && isInterviewer
       ? await hasSubmittedFeedback(session.id, viewerId)

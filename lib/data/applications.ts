@@ -1,3 +1,4 @@
+import { currentResumeFilter } from "@/lib/services/resume-version";
 import type { Route } from "next";
 import { routes } from "@/lib/routes";
 import { fullName } from "@/lib/presentation/person";
@@ -435,7 +436,9 @@ export async function getApplicationDetail(
   );
 
   const resumeEvaluation = await prisma.evaluation.findFirst({
+    orderBy: { createdAt: "desc" },
     where: {
+      ...(application.stage === "triage" ? currentResumeFilter(application.candidate.resumeUrl) : {}),
       candidateId: application.candidateId,
       positionId: application.positionId,
       exerciseAttemptId: null,

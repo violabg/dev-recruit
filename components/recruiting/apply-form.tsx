@@ -3,10 +3,10 @@
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { FileUpload } from "@/components/ui/file-upload";
-import { DateField, InputField } from "@/components/ui/rhf-inputs";
+import { InputField } from "@/components/ui/rhf-inputs";
 import { applyAsCandidateAction } from "@/lib/actions/candidates";
 import { candidateFormSchema } from "@/lib/schemas/candidate";
-import { validateResumeFile } from "@/lib/services/r2-storage";
+import { CV_AI_HINT, validateResumeFile } from "@/lib/utils/file-validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -41,22 +41,17 @@ export function ApplyForm({ positionIds, header }: ApplyFormProps) {
     formData.append("lastName", values.lastName);
     formData.append("email", values.email);
     formData.append("positionIds", JSON.stringify(positionIds));
-    if (values.dateOfBirth) {
-      const dateOfBirth: unknown = values.dateOfBirth;
-      formData.append(
-        "dateOfBirth",
-        dateOfBirth instanceof Date
-          ? dateOfBirth.toISOString()
-          : String(dateOfBirth),
-      );
-    }
     if (resumeFile) {
       formData.append("resumeFile", resumeFile);
     }
 
     run(() => applyAsCandidateAction(formData), {
       error: "Invio della candidatura non riuscito",
-      onSuccess: () => setIsSent(true),
+      onSuccess: () => {
+        form.reset();
+        setResumeFile(null);
+        setIsSent(true);
+      },
     });
   });
 
@@ -105,12 +100,6 @@ export function ApplyForm({ positionIds, header }: ApplyFormProps) {
             required
             autoComplete="email"
           />
-          <DateField
-            control={form.control}
-            name="dateOfBirth"
-            label="Data di nascita"
-            className="w-full"
-          />
         </div>
       </fieldset>
 
@@ -118,6 +107,12 @@ export function ApplyForm({ positionIds, header }: ApplyFormProps) {
         <h3 className="mb-4 font-display font-bold text-heading text-base">
           Curriculum
         </h3>
+        <p className="mb-2 text-sm text-muted-foreground">{CV_AI_HINT}</p>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Demo HR · Usa solo dati di fantasia. Il team può usare servizi AI esterni
+          per sintetizzare il CV e preparare domande. La decisione spetta alle persone.
+          Se hai già un profilo, il CV resta invariato. Per aggiornarlo contatta il team.
+        </p>
         <FileUpload
           onFileSelect={setResumeFile}
           isUploading={isPending}

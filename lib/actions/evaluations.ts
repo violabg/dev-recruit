@@ -1,5 +1,7 @@
 "use server";
 
+import { currentResumeFilter } from "../services/resume-version";
+
 import { requireUser } from "../auth-server";
 import prisma from "../prisma";
 import {
@@ -17,7 +19,7 @@ import {
   invalidateCandidateCache,
   invalidateEvaluationCache,
 } from "../utils/cache-utils";
-import { runAction } from "./run-action";
+import { runAction, UserError } from "./run-action";
 
 /**
  * Score one answer of an exercise attempt. The answer and the question are read on
@@ -72,12 +74,17 @@ export async function completeExerciseAttemptEvaluationAction(input: unknown) {
  */
 export async function syncResumeEvaluationAction(input: unknown) {
   return runAction("syncResumeEvaluationAction", async () => {
-    await requireUser();
+    const user = await requireUser();
+    if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
     const { candidateId, positionId } =
       resumeEvaluationRequestSchema.parse(input);
 
+    const candidate = await prisma.candidate.findUniqueOrThrow({
+      where: { id: candidateId },
+      select: { resumeUrl: true },
+    });
     const evaluation = await prisma.evaluation.findFirst({
-      where: { candidateId, positionId, exerciseAttemptId: null },
+      where: { candidateId, positionId, exerciseAttemptId: null, ...currentResumeFilter(candidate.resumeUrl) },
       select: {
         id: true,
         fitScore: true,

@@ -29,6 +29,7 @@ import {
 } from "../services/sessions";
 import { openSessionExercise } from "../services/session-exercises";
 import { generateSessionQuestions } from "../services/ai/session-questions";
+import { CV_AI_HINT, isWordResume } from "../utils/file-validation";
 import { extractTextFromPDF } from "../services/resume-evaluation";
 import { resumePublicUrl } from "../services/r2-storage";
 import type { ActionResult } from "../utils/action-result";
@@ -126,12 +127,15 @@ export async function generateSessionQuestionsAction(
   input: SessionIdInput & { specificModel?: string },
 ): Promise<ActionResult<{ questions: { text: string; origin: "cv" | "resume_gap"; sourceRef: string }[] }>> {
   return runAction("generateSessionQuestionsAction", async () => {
-    await requireUser();
+    const user = await requireUser();
     const { sessionId } = sessionIdSchema.parse({
       sessionId: input.sessionId,
     });
 
     const session = await loadSession(prisma, sessionId);
+    if (user.actor === "interviewer" && !session.interviewerIds.includes(user.id)) {
+      throw new UserError("Sessione non trovata");
+    }
     assertSessionStatus(
       session,
       ["scheduled"],
@@ -147,6 +151,7 @@ export async function generateSessionQuestionsAction(
       throw new UserError("Il candidato non ha un CV");
     }
 
+    if (isWordResume(candidate.resumeUrl)) throw new UserError(CV_AI_HINT);
     let resumeText: string;
     try {
       resumeText = await extractTextFromPDF(
@@ -156,10 +161,12 @@ export async function generateSessionQuestionsAction(
       throw new UserError("Il CV non è leggibile");
     }
 
+    if (resumeText.trim().length < 50) throw new UserError(CV_AI_HINT);
+
     const [phase, preparation] = await Promise.all([
       prisma.positionPhase.findUnique({
         where: { id: session.positionPhaseId },
-        select: { name: true, type: true },
+        select: { name: true, type: true, position: { select: { title: true, skills: true, description: true } } },
       }),
       prisma.phasePreparation.findUnique({
         where: { positionPhaseId: session.positionPhaseId },
@@ -180,6 +187,7 @@ export async function generateSessionQuestionsAction(
       resumeText,
       phaseType: phase.type,
       phaseName: phase.name,
+      position: phase.position,
       existingItems: preparation?.items.map((item) => item.text) ?? [],
       specificModel: input.specificModel,
     });

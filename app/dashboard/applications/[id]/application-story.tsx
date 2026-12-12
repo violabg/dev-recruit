@@ -150,6 +150,7 @@ export async function ApplicationStory({ params, searchParams }: Props) {
           >
             {stop.kind === "triage" && (
               <TriagePanel
+                positionTitle={detail.position.title}
                 applicationId={detail.id}
                 positionId={detail.position.id}
                 candidate={detail.candidate}
@@ -173,6 +174,7 @@ export async function ApplicationStory({ params, searchParams }: Props) {
 
             {stop.kind === "phase" && phase && (
               <PhaseStopBody
+                applicationLabel={`${detail.candidate.firstName} ${detail.candidate.lastName} · ${detail.position.title}`}
                 applicationId={detail.id}
                 positionId={detail.position.id}
                 phase={phase}

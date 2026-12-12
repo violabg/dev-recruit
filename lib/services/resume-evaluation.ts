@@ -6,7 +6,8 @@
  *   prepareResumeEvaluation -> (stream the model) -> saveResumeEvaluation
  */
 
-import { fullName } from "@/lib/presentation/person";
+import { currentResumeFilter, resumePromptVersion } from "./resume-version";
+import { CV_AI_HINT, isWordResume } from "../utils/file-validation";
 import prisma from "../prisma";
 import type { ResumeEvaluationResult } from "../schemas";
 import {
@@ -82,7 +83,7 @@ export async function prepareResumeEvaluation(
 ) {
   const candidate = await prisma.candidate.findUnique({
     where: { id: candidateId },
-    select: { id: true, firstName: true, lastName: true, resumeUrl: true },
+    select: { id: true, resumeUrl: true },
   });
 
   if (!candidate) {
@@ -126,7 +127,7 @@ export async function prepareResumeEvaluation(
   }
 
   const existingEvaluation = await prisma.evaluation.findFirst({
-    where: { candidateId, positionId, exerciseAttemptId: null },
+    where: { candidateId, positionId, exerciseAttemptId: null, ...currentResumeFilter(candidate.resumeUrl) },
     select: { id: true },
   });
 
@@ -137,6 +138,7 @@ export async function prepareResumeEvaluation(
     );
   }
 
+  if (isWordResume(candidate.resumeUrl)) throw new ResumeEvaluationError(CV_AI_HINT, 400);
   const resumeText = await readResumeText(candidate.id, candidate.resumeUrl);
 
   if (!resumeText || resumeText.trim().length < 50) {
@@ -148,10 +150,10 @@ export async function prepareResumeEvaluation(
 
   return {
     applicationId: application.id,
+    promptVersion: resumePromptVersion(candidate.resumeUrl),
     title: position.title,
     systemPrompt: RESUME_EVALUATION_SYSTEM_PROMPT,
     prompt: buildResumeEvaluationPrompt({
-      candidateName: fullName(candidate),
       resumeText,
       position,
     }),
@@ -166,6 +168,7 @@ export async function saveResumeEvaluation(params: {
   candidateId: string;
   positionId: string;
   title: string;
+  promptVersion: string;
   result: ResumeEvaluationResult;
   userId: string;
 }): Promise<{ id: string }> {
@@ -174,6 +177,7 @@ export async function saveResumeEvaluation(params: {
   const evaluation = await prisma.evaluation.create({
     data: {
       title: params.title,
+      promptVersion: params.promptVersion,
       candidateId: params.candidateId,
       positionId: params.positionId,
       evaluation: parsed.evaluation,
