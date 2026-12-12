@@ -90,7 +90,8 @@ const EMPTY: Record<ActionCenterQueueKey, string> = {
   withoutSession: "Tutte pianificate",
   phasesToPrepare: "Tutte preparate",
   finalDecisions: "Nessuna",
-  upcomingSessions: "Nessuna oggi e domani",
+  waitingForFeedback: "Nessun riscontro in attesa",
+  upcomingSessions: "Nessuna pianificata",
   feedbackToWrite: "Tutti inviati",
 };
 
@@ -135,6 +136,18 @@ function queueRows(
         meta: row.positionTitle,
         url: links.applicationDecision(row.applicationId),
       }));
+    case "waitingForFeedback":
+      return (data.waitingForFeedback ?? []).map((row) => {
+        const missingNames = row.missingInterviewers
+          .map((person) => (person.id === row.ownerId ? "tu" : person.name))
+          .join(", ");
+        return {
+          title: row.candidateName,
+          meta: join(row.positionTitle, row.phaseName, `Manca: ${missingNames}`),
+          url: links.application(row.applicationId),
+          ask: askApplication(row.candidateName, row.positionTitle, row.applicationId),
+        };
+      });
     case "upcomingSessions":
       return data.upcomingSessions.map((row) => {
         const status = SESSION_STATUS_PRESENTATION[row.status];

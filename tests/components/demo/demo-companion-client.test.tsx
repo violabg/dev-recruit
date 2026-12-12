@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoCompanionClient } from "@/components/demo/demo-companion-client";
 import type { DemoBridgeMessage } from "@/lib/demo/bridge";
@@ -176,6 +176,113 @@ describe("DemoCompanionClient", () => {
         hardReload: true,
       });
     });
+
+    appPeer.close();
+  });
+
+  it("does not re-open the stale warning on window focus during an active demo or after dismissal", async () => {
+    mockCheckHealth.mockResolvedValue({
+      success: true,
+      state: "dirty",
+      reasons: ["È presente 1 candidatura aggiuntiva inserita in una prova precedente."],
+    });
+
+    render(
+      <DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />,
+    );
+
+    expect(screen.getByText(/Dati demo puliti/i)).toBeInTheDocument();
+
+    fireEvent(window, new Event("focus"));
+
+    expect(await screen.findByText(/Demo in corso/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/dati demo modificati o di una prova precedente/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows In vista only for the active next step when both route and persona match, and handles disconnect", async () => {
+    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
+    const onAppMessage = (event: MessageEvent) => {
+      const msg = event.data as DemoBridgeMessage;
+      if (msg.type === "ping") {
+        appPeer.postMessage({
+          type: "pong",
+          id: msg.id,
+          pathname: "/dashboard",
+        } satisfies DemoBridgeMessage);
+      }
+    };
+    appPeer.addEventListener("message", onAppMessage);
+
+    window.localStorage.setItem(
+      "dr-hr-demo-completed-steps",
+      JSON.stringify(["public-apply", "manual-candidate"]),
+    );
+
+    render(
+      <DemoCompanionClient
+        initialHealth={{ state: "clean", reasons: [] }}
+        initialPersonaEmail="anna.conti@example.com"
+      />,
+    );
+
+    expect(await screen.findAllByText("In vista")).toHaveLength(1);
+
+    // Simulate closing the app tab: detach its listener, notify disconnect, close channel
+    appPeer.removeEventListener("message", onAppMessage);
+    act(() => {
+      appPeer.postMessage({ type: "disconnect" } satisfies DemoBridgeMessage);
+    });
+    appPeer.close();
+
+    expect(
+      await screen.findByText(
+        "I pulsanti aprono una finestra dedicata dell'app",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps Prossimo instead of In vista when the route matches but the active persona differs", async () => {
+    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
+    appPeer.addEventListener("message", (event) => {
+      const msg = event.data as DemoBridgeMessage;
+      if (msg.type === "ping") {
+        appPeer.postMessage({
+          type: "pong",
+          id: msg.id,
+          pathname: "/dashboard",
+        } satisfies DemoBridgeMessage);
+      }
+    });
+
+    window.localStorage.setItem(
+      "dr-hr-demo-completed-steps",
+      JSON.stringify([
+        "public-apply",
+        "manual-candidate",
+        "anna-action-center",
+        "position-overview",
+        "sofia-triage",
+        "sofia-schedule-screening",
+      ]),
+    );
+
+    render(
+      <DemoCompanionClient
+        initialHealth={{ state: "clean", reasons: [] }}
+        initialPersonaEmail="anna.conti@example.com"
+      />,
+    );
+
+    expect(
+      await screen.findByText("Collegata alla finestra dell'app"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("In vista")).not.toBeInTheDocument();
+    const giuliaCard = screen
+      .getByText("Giulia fa il colloquio")
+      .closest("article");
+    expect(giuliaCard).toHaveTextContent("Prossimo");
 
     appPeer.close();
   });

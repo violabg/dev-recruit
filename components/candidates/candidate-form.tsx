@@ -28,7 +28,7 @@ import {
 } from "@/lib/schemas/candidate";
 import { CV_AI_HINT, validateResumeFile } from "@/lib/utils/file-validation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Briefcase, Loader2, User } from "lucide-react";
+import { Briefcase, FileText, Loader2, User } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -316,7 +316,8 @@ export const CandidateForm = (props: CandidateFormProps) => {
           <Card>
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-lg">
-                <span className="text-primary">📄</span> Curriculum Vitae
+                <FileText className="size-5 text-primary" aria-hidden />
+                Curriculum Vitae
               </CardTitle>
             </CardHeader>
             <CardContent>

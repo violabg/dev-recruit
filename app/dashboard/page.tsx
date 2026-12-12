@@ -31,7 +31,7 @@ async function DashboardQueues() {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const { data, actor, laterSessionsCount } = await getActionCenterForUser(
+  const { data, actor } = await getActionCenterForUser(
     { id: user.id, actor: user.actor },
     { now: new Date() },
   );
@@ -42,7 +42,7 @@ async function DashboardQueues() {
         title="Le mie azioni"
         description={
           actor === "interviewer"
-            ? "Le fasi da preparare, i tuoi colloqui imminenti e i riscontri da inviare."
+            ? "Le fasi da preparare, i riscontri da inviare e i tuoi colloqui pianificati."
             : "Le attività sulle tue posizioni, nell'ordine della selezione."
         }
         actionBtns={
@@ -68,11 +68,7 @@ async function DashboardQueues() {
         <ActionSummary data={data} actor={actor} />
       </PageHeader>
 
-      <ActionCenter
-        data={data}
-        actor={actor}
-        laterSessionsCount={laterSessionsCount}
-      />
+      <ActionCenter data={data} actor={actor} />
     </div>
   );
 }

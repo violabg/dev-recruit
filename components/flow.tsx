@@ -258,12 +258,17 @@ export type QueueSummaryItem = {
  */
 export function QueueSummary({ items }: { items: QueueSummaryItem[] }) {
   return (
-    <ul className="gap-x-1 gap-y-4 grid grid-cols-2 @2xl/page:grid-cols-3 @5xl/page:grid-cols-5">
+    <ul
+      className={cn(
+        "gap-x-3 gap-y-4 grid grid-cols-2 @2xl/page:grid-cols-3",
+        items.length > 5 ? "@5xl/page:grid-cols-6" : "@5xl/page:grid-cols-5",
+      )}
+    >
       {items.map((item) => {
         const clear = item.count === 0;
         const warn = item.tone === "warn";
         return (
-          <li key={item.key} className={cn(warn && "@5xl/page:ml-5")}>
+          <li key={item.key}>
             <a
               href={item.href}
               className="group flex flex-col gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

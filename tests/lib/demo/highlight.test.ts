@@ -61,4 +61,78 @@ describe("highlightDemoTarget", () => {
     clearDemoHighlight();
     expect(highlighted()).toEqual([]);
   });
+
+  it("ignores sidebar chrome aria-labels and hidden agent controls when matching short labels like Apri", () => {
+    document.body.innerHTML = `
+      <div data-slot="sidebar">
+        <div data-agent-hidden="">
+          <button aria-label="Apri guida demo HR in una nuova finestra">Guida Demo HR</button>
+        </div>
+        <a href="/dashboard/candidates">Candidati</a>
+      </div>
+      <div data-slot="sidebar-inset">
+        <header>
+          <button aria-label="Apri o chiudi la barra laterale"></button>
+        </header>
+        <main>
+          <button role="tab">Candidati</button>
+          <a href="/dashboard/sessions/s-1">
+            <span>Sofia Riva</span>
+            <span>Apri</span>
+          </a>
+        </main>
+      </div>
+    `;
+
+    expect(highlightDemoTarget("Apri")).toBe(true);
+    expect(highlighted()).toEqual(["Apri"]);
+
+    expect(highlightDemoTarget("Candidati")).toBe(true);
+    const active = document.querySelector("[data-demo-highlighted]");
+    expect(active?.getAttribute("role")).toBe("tab");
+
+    expect(highlightDemoTarget("Sofia Riva")).toBe(true);
+    expect(document.querySelector("[data-demo-highlighted]")?.tagName).toBe("A");
+  });
+
+  it("returns false for Apri when only icon-only chrome buttons start with Apri in aria-label", () => {
+    document.body.innerHTML = `
+      <div data-slot="sidebar-inset">
+        <header>
+          <button aria-label="Apri o chiudi la barra laterale"></button>
+          <a href="/guida" aria-label="Apri la guida operativa"></a>
+        </header>
+      </div>
+    `;
+    expect(highlightDemoTarget("Apri")).toBe(false);
+    expect(highlighted()).toEqual([]);
+  });
+
+  it("prefers submit buttons over card titles, matches trailing periods, and matches summary prefixes", () => {
+    document.body.innerHTML = `
+      <main>
+        <details>
+          <summary>Riscontri inviati (2) · 12 dic</summary>
+        </details>
+        <div data-slot="card-title">Registra la decisione</div>
+        <button type="submit">Registra la decisione</button>
+        <span>In attesa dei riscontri di Luca Ferri.</span>
+      </main>
+    `;
+
+    expect(highlightDemoTarget("Registra la decisione")).toBe(true);
+    expect(document.querySelector("[data-demo-highlighted]")?.tagName).toBe(
+      "BUTTON",
+    );
+
+    expect(highlightDemoTarget("In attesa dei riscontri di Luca Ferri")).toBe(
+      true,
+    );
+    expect(highlighted()).toEqual(["In attesa dei riscontri di Luca Ferri."]);
+
+    expect(highlightDemoTarget("Riscontri inviati")).toBe(true);
+    expect(document.querySelector("[data-demo-highlighted]")?.tagName).toBe(
+      "SUMMARY",
+    );
+  });
 });

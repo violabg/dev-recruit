@@ -55,7 +55,7 @@ export const actionCenterTool = defineTool({
   name: "action_center",
   title: "Le mie azioni",
   description:
-    "Il lavoro che aspetta l'utente, con le code del suo attore. Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali. Intervistatore: fasi da preparare, sessioni di oggi e domani, riscontri da scrivere.",
+    "Il lavoro che aspetta l'utente, con le code del suo attore. Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali e candidature in attesa di riscontri. Intervistatore: fasi da preparare, riscontri da scrivere, sessioni in arrivo.",
   scope: "recruit:read",
   group: "read",
   inputSchema: actionCenterInputSchema,

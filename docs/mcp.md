@@ -10,7 +10,7 @@ Questo documento descrive cosa si può fare oggi, come si collega un client e co
 
 Ogni strumento risponde come l'attore dell'utente del token (Responsabile, Intervistatore o Amministratore), con gli stessi dati della dashboard. Le risposte non portano mai una decisione né un punteggio calcolato: le decisioni le prende una persona. Un record inesistente dà un messaggio di errore senza esporre altri dati.
 
-- **Le mie azioni**: le code dell'attore. Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali. Intervistatore: fasi da preparare, sessioni di oggi e domani, riscontri da scrivere.
+- **Le mie azioni**: le code dell'attore. Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali, in attesa di riscontri (quando una sessione conclusa aspetta ancora riscontri). Intervistatore: fasi da preparare, riscontri da scrivere, sessioni in arrivo.
 - **Posizioni**: elenco filtrabile per titolo e stato (20 per pagina); dettaglio con tipo di ingaggio, fasi del percorso (pronta o da preparare, esercizio) e candidature per fase.
 - **Preparazione della fase**: checklist, domande, intervistatori predefiniti ed esercizio di una fase.
 - **Candidature**: al responsabile il percorso con le sessioni e i riscontri inviati; a un intervistatore solo il percorso e le proprie sessioni, mai i riscontri delle fasi precedenti, i motivi o le informazioni pratiche. Il testo del CV arriva solo se lo si chiede esplicitamente.

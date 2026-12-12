@@ -2,13 +2,13 @@ import { queuesForActor } from "@/lib/presentation/action-queues";
 import { describe, expect, it } from "vitest";
 
 describe("queuesForActor", () => {
-  it("returns the three interviewer queues for interviewers", () => {
+  it("returns the three interviewer queues for interviewers with feedbackToWrite before upcomingSessions", () => {
     expect(
       queuesForActor("interviewer", {
         upcomingSessions: [],
         feedbackToWrite: [],
       }),
-    ).toEqual(["phasesToPrepare", "upcomingSessions", "feedbackToWrite"]);
+    ).toEqual(["phasesToPrepare", "feedbackToWrite", "upcomingSessions"]);
   });
 
   it("returns the five owner queues when the owner has no interviewing items", () => {
@@ -23,9 +23,10 @@ describe("queuesForActor", () => {
     ]);
   });
 
-  it("appends upcomingSessions and feedbackToWrite for an interviewing owner", () => {
+  it("appends waitingForFeedback, feedbackToWrite and upcomingSessions for an owner when non-empty", () => {
     expect(
       queuesForActor("owner", {
+        waitingForFeedback: [{ sessionId: "s-0" }],
         upcomingSessions: [{ sessionId: "s-1" }],
         feedbackToWrite: [{ sessionId: "s-2" }],
       }),
@@ -35,8 +36,19 @@ describe("queuesForActor", () => {
       "withoutSession",
       "phasesToPrepare",
       "finalDecisions",
-      "upcomingSessions",
+      "waitingForFeedback",
       "feedbackToWrite",
+      "upcomingSessions",
     ]);
+  });
+
+  it("never includes waitingForFeedback for interviewers", () => {
+    expect(
+      queuesForActor("interviewer", {
+        waitingForFeedback: [{ sessionId: "s-0" }],
+        upcomingSessions: [],
+        feedbackToWrite: [],
+      }),
+    ).toEqual(["phasesToPrepare", "feedbackToWrite", "upcomingSessions"]);
   });
 });

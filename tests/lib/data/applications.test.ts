@@ -13,6 +13,7 @@ vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 import {
   getActionCenterData,
   getActionCenterForUser,
+  getOwnerWaitingForFeedback,
   getCandidateApplicationPositionIds,
   getInterviewerPhasesToPrepare,
   getRecentApplicationIds,
@@ -580,13 +581,61 @@ describe("getActionCenterForUser", () => {
     ]);
   });
 
-  it("keeps only the sessions of today or tomorrow in the viewer's panel", async () => {
+  it("keeps all pending sessions in the viewer's panel, in-progress first then soonest first", async () => {
+    prismaMock.phaseSession.findMany.mockReset();
+    prismaMock.phaseSession.findMany
+      .mockResolvedValueOnce([
+        {
+          id: "sess-far",
+          status: "scheduled",
+          scheduledAt: baseData.upcomingSessions[1].scheduledAt,
+          interviewers: [{ userId: "user-owner" }],
+          applicationPhase: {
+            positionPhase: { name: "Tecnico" },
+            application: {
+              candidate: { firstName: "Elena", lastName: "Ricci" },
+              position: { title: "Backend" },
+            },
+          },
+        },
+        {
+          id: "sess-today",
+          status: "scheduled",
+          scheduledAt: baseData.upcomingSessions[0].scheduledAt,
+          interviewers: [{ userId: "user-owner" }],
+          applicationPhase: {
+            positionPhase: { name: "Tecnico" },
+            application: {
+              candidate: { firstName: "Elena", lastName: "Ricci" },
+              position: { title: "Backend" },
+            },
+          },
+        },
+        {
+          id: "sess-live",
+          status: "in_progress",
+          scheduledAt: baseData.upcomingSessions[1].scheduledAt,
+          interviewers: [{ userId: "user-owner" }],
+          applicationPhase: {
+            positionPhase: { name: "Tecnico" },
+            application: {
+              candidate: { firstName: "Elena", lastName: "Ricci" },
+              position: { title: "Backend" },
+            },
+          },
+        },
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+
     const result = await getActionCenterForUser(
       { id: "user-owner", actor: "owner" },
       { now: new Date() },
     );
     expect(result.data.upcomingSessions.map((row) => row.sessionId)).toEqual([
+      "sess-live",
       "sess-today",
+      "sess-far",
     ]);
   });
 });
@@ -601,11 +650,89 @@ describe("waitingApplicationIds", () => {
         withoutSession: [{ applicationId: "c" } as never],
         phasesToPrepare: [],
         finalDecisions: [{ applicationId: "d" } as never],
+        waitingForFeedback: [{ applicationId: "blocked" } as never],
         upcomingSessions: [{ applicationId: "e" } as never],
         feedbackToWrite: [{ applicationId: "f" } as never],
       },
     });
     expect([...ids].sort()).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+});
+
+describe("getOwnerWaitingForFeedback", () => {
+  it("lists completed sessions missing a colleague's feedback and skips sessions blocked only by the owner or already complete", async () => {
+    prismaMock.phaseSession.findMany.mockResolvedValue([
+      {
+        id: "sess-blocked",
+        scheduledAt: new Date("2026-12-12T10:00:00.000Z"),
+        endedAt: new Date("2026-12-12T11:00:00.000Z"),
+        interviewers: [
+          { userId: "u-marco", user: { name: "Marco Rossi" } },
+          { userId: "u-luca", user: { name: "Luca Ferri" } },
+        ],
+        feedbacks: [{ interviewerId: "u-marco", status: "submitted" }],
+        applicationPhase: {
+          applicationId: "app-sofia",
+          positionPhase: { name: "Prova tecnica" },
+          application: {
+            positionId: "pos-1",
+            candidate: { firstName: "Sofia", lastName: "Riva" },
+            position: { ownerId: "user-owner", title: "Backend" },
+          },
+        },
+      },
+      {
+        id: "sess-only-owner",
+        scheduledAt: new Date("2026-12-12T10:00:00.000Z"),
+        endedAt: new Date("2026-12-12T11:00:00.000Z"),
+        interviewers: [{ userId: "user-owner", user: { name: "Anna Conti" } }],
+        feedbacks: [],
+        applicationPhase: {
+          applicationId: "app-owner-self",
+          positionPhase: { name: "Conoscitivo" },
+          application: {
+            positionId: "pos-1",
+            candidate: { firstName: "Pietro", lastName: "Villa" },
+            position: { ownerId: "user-owner", title: "Backend" },
+          },
+        },
+      },
+      {
+        id: "sess-complete",
+        scheduledAt: new Date("2026-12-12T10:00:00.000Z"),
+        endedAt: new Date("2026-12-12T11:00:00.000Z"),
+        interviewers: [{ userId: "u-marco", user: { name: "Marco Rossi" } }],
+        feedbacks: [{ interviewerId: "u-marco", status: "submitted" }],
+        applicationPhase: {
+          applicationId: "app-done",
+          positionPhase: { name: "Conoscitivo" },
+          application: {
+            positionId: "pos-1",
+            candidate: { firstName: "Alice", lastName: "Serra" },
+            position: { ownerId: "user-owner", title: "Backend" },
+          },
+        },
+      },
+    ]);
+
+    const rows = await getOwnerWaitingForFeedback("user-owner");
+
+    expect(rows).toEqual([
+      {
+        sessionId: "sess-blocked",
+        applicationId: "app-sofia",
+        positionId: "pos-1",
+        ownerId: "user-owner",
+        candidateName: "Sofia Riva",
+        positionTitle: "Backend",
+        phaseName: "Prova tecnica",
+        scheduledAt: new Date("2026-12-12T10:00:00.000Z"),
+        endedAt: new Date("2026-12-12T11:00:00.000Z"),
+        totalInterviewers: 2,
+        submittedCount: 1,
+        missingInterviewers: [{ id: "u-luca", name: "Luca Ferri" }],
+      },
+    ]);
   });
 });
 

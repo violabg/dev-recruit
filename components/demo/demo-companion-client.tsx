@@ -26,6 +26,7 @@ import {
 } from "@/lib/demo/bridge";
 import {
   ALL_HR_DEMO_STEPS,
+  DEMO_PERSONAS,
   HR_DEMO_IRENE_DOCX_PUBLIC,
   HR_DEMO_PHASES,
   HR_DEMO_SOFIA_PDF_PUBLIC,
@@ -133,10 +134,15 @@ function readStoredSteps(): string[] {
 
 export function DemoCompanionClient({
   initialHealth,
+  initialPersonaEmail = null,
 }: {
   initialHealth: HrDemoHealth;
+  initialPersonaEmail?: string | null;
 }) {
   const [health, setHealth] = useState<HrDemoHealth>(initialHealth);
+  const [startedClean, setStartedClean] = useState(
+    initialHealth.state === "clean",
+  );
   const [dismissedWarning, setDismissedWarning] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
@@ -148,6 +154,9 @@ export function DemoCompanionClient({
   );
   const [appConnected, setAppConnected] = useState(false);
   const [appPathname, setAppPathname] = useState<string | null>(null);
+  const [activePersonaEmail, setActivePersonaEmail] = useState<string | null>(
+    initialPersonaEmail,
+  );
   const [missingLabels, setMissingLabels] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -177,6 +186,17 @@ export function DemoCompanionClient({
         setAppPathname(msg.pathname);
         // A new page: every label may be found again
         setMissingLabels(new Set());
+      }
+      if (msg.type === "disconnect") {
+        appConnectedRef.current = false;
+        setAppConnected(false);
+        setAppPathname(null);
+        setMissingLabels(new Set());
+        // Probe in case another app tab is still open
+        channel.postMessage({
+          type: "ping",
+          id: `recheck-${Date.now()}`,
+        } satisfies DemoBridgeMessage);
       }
       if (msg.type === "highlight-result") {
         setMissingLabels((prev) => {
@@ -214,7 +234,11 @@ export function DemoCompanionClient({
           reasons: result.reasons,
         };
         setHealth(nextHealth);
-        if (nextHealth.state !== "clean") {
+        if (nextHealth.state === "clean") {
+          setStartedClean(true);
+          setDismissedWarning(false);
+        } else if (nextHealth.state === "missing") {
+          setStartedClean(false);
           setDismissedWarning(false);
         }
       } else {
@@ -250,6 +274,7 @@ export function DemoCompanionClient({
             return;
           }
           switchedPersona = true;
+          setActivePersonaEmail(persona.email);
         }
 
         const channel = channelRef.current;
@@ -302,7 +327,9 @@ export function DemoCompanionClient({
       }
 
       setHealth(result.health);
+      setStartedClean(result.health.state === "clean");
       setDismissedWarning(false);
+      setActivePersonaEmail(DEMO_PERSONAS.anna.email);
       setCompletedSteps([]);
 
       const channel = channelRef.current;
@@ -350,7 +377,9 @@ export function DemoCompanionClient({
   const nextStepId = ALL_HR_DEMO_STEPS.find(
     (step) => !completedSteps.includes(step.id),
   )?.id;
-  const showStaleBanner = health.state !== "clean" && !dismissedWarning;
+  const showStaleBanner =
+    health.state === "missing" ||
+    (health.state === "dirty" && !startedClean && !dismissedWarning);
 
   return (
     <HighlightContext.Provider value={highlightApi}>
@@ -515,6 +544,30 @@ export function DemoCompanionClient({
               </span>
             </div>
           </div>
+        ) : startedClean ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-sm">
+            <div className="flex items-center gap-2 text-foreground">
+              <CheckCircle2
+                className="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span>
+                <strong>Demo in corso</strong> · le modifiche restano nel
+                database finché non usi Ripristina demo.
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setStartedClean(false);
+                setDismissedWarning(false);
+              }}
+            >
+              Dettagli
+            </Button>
+          </div>
         ) : (
           <div className="flex items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-sm">
             <div className="flex items-center gap-2 text-foreground">
@@ -543,9 +596,18 @@ export function DemoCompanionClient({
           className="rounded-xl border bg-card p-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <FileText className="size-3.5 text-primary" aria-hidden="true" />
-              <span>CV di fantasia pronti per il test</span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <FileText
+                  className="size-3.5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>CV di fantasia pronti per il test</span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Solo per provare l&apos;upload nella Parte 1 (Sofia Riva è già
+                nel sistema).
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <a
@@ -632,12 +694,19 @@ export function DemoCompanionClient({
               <div className="flex flex-col gap-2.5">
                 {phase.steps.map((step) => {
                   const isDone = completedSteps.includes(step.id);
+                  const isNext = step.id === nextStepId;
+                  const personaMatches =
+                    step.persona === null ||
+                    activePersonaEmail === null ||
+                    activePersonaEmail.toLowerCase() ===
+                      step.persona.email.toLowerCase();
                   const isCurrent =
+                    isNext &&
                     !isDone &&
+                    personaMatches &&
                     (samePage(appPathname, step.href) ||
                       (step.secondaryLink &&
                         samePage(appPathname, step.secondaryLink.href)));
-                  const isNext = step.id === nextStepId;
                   const isNavigating = navigatingStepId === step.id;
 
                   return (

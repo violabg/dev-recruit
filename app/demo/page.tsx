@@ -28,11 +28,16 @@ async function DemoCompanionContent() {
   if (!isPocMode()) {
     notFound();
   }
-  await requireUser();
+  const user = await requireUser();
 
   const initialHealth = await inspectHrDemoState(prisma);
 
-  return <DemoCompanionClient initialHealth={initialHealth} />;
+  return (
+    <DemoCompanionClient
+      initialHealth={initialHealth}
+      initialPersonaEmail={user.email}
+    />
+  );
 }
 
 function DemoCompanionSkeleton() {

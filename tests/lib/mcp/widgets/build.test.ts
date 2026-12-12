@@ -65,8 +65,8 @@ describe("buildActionCenterWidget", () => {
     const widget = buildActionCenterWidget({ actor: "interviewer", data });
     expect(widget.queues.map((queue) => queue.key)).toEqual([
       "phasesToPrepare",
-      "upcomingSessions",
       "feedbackToWrite",
+      "upcomingSessions",
     ]);
   });
 });

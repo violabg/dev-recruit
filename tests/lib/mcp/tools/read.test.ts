@@ -115,12 +115,12 @@ describe("action_center", () => {
     expect(widget.actorLabel).toBe("Intervistatore");
     expect(widget.queues.map((queue) => queue.key)).toEqual([
       "phasesToPrepare",
-      "upcomingSessions",
       "feedbackToWrite",
+      "upcomingSessions",
     ]);
     expect(result.text).toContain("Fasi da preparare: 1");
     expect(result.auditSummary).toBe(
-      "actor=interviewer phasesToPrepare=1 upcomingSessions=0 feedbackToWrite=0",
+      "actor=interviewer phasesToPrepare=1 feedbackToWrite=0 upcomingSessions=0",
     );
   });
 

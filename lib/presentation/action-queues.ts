@@ -11,6 +11,7 @@ export const QUEUE_TITLES = {
   withoutSession: "Senza sessione",
   phasesToPrepare: "Fasi da preparare",
   finalDecisions: "Decisioni finali",
+  waitingForFeedback: "In attesa di riscontri",
   upcomingSessions: "Sessioni in arrivo",
   feedbackToWrite: "Riscontri da scrivere",
 } as const;
@@ -29,8 +30,10 @@ export const QUEUE_HELP: Record<QueueKey, string> = {
     "Fasi a cui manca la checklist o almeno un intervistatore predefinito.",
   finalDecisions:
     "Candidati che hanno superato l'ultima fase: registra l'esito finale (assunto/ingaggiato o scartato).",
+  waitingForFeedback:
+    "Sessioni già concluse sulle tue posizioni in cui manca ancora almeno un riscontro: finché non arriva, la fase non può avanzare.",
   upcomingSessions:
-    "I tuoi colloqui di oggi e domani. Apri una sessione per rivedere il materiale o avviare la modalità live.",
+    "I tuoi colloqui in corso e pianificati, dai più vicini in poi. Apri una sessione per rivedere il materiale o avviare la modalità live.",
   feedbackToWrite:
     "Sessioni già concluse in cui manca ancora il tuo riscontro: finché non lo invii il responsabile non può decidere.",
 };
@@ -45,14 +48,15 @@ const OWNER_QUEUES: readonly QueueKey[] = [
 
 const INTERVIEWER_QUEUES: readonly QueueKey[] = [
   "phasesToPrepare",
-  "upcomingSessions",
   "feedbackToWrite",
+  "upcomingSessions",
 ];
 
 /** The queues of an actor, in board order (shared with the MCP widget) */
 export function queuesForActor(
   actor: ActorType,
   data?: {
+    waitingForFeedback?: readonly unknown[];
     upcomingSessions: readonly unknown[];
     feedbackToWrite: readonly unknown[];
   },
@@ -60,11 +64,14 @@ export function queuesForActor(
   if (actor === "interviewer") return INTERVIEWER_QUEUES;
 
   const queues: QueueKey[] = [...OWNER_QUEUES];
-  if (data && data.upcomingSessions.length > 0) {
-    queues.push("upcomingSessions");
+  if (data?.waitingForFeedback && data.waitingForFeedback.length > 0) {
+    queues.push("waitingForFeedback");
   }
   if (data && data.feedbackToWrite.length > 0) {
     queues.push("feedbackToWrite");
+  }
+  if (data && data.upcomingSessions.length > 0) {
+    queues.push("upcomingSessions");
   }
   return queues;
 }

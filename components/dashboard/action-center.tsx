@@ -28,6 +28,7 @@ const QUEUE_ANCHOR: Record<QueueKey, string> = {
   withoutSession: "coda-senza-sessione",
   phasesToPrepare: "coda-fasi",
   finalDecisions: "coda-decisioni",
+  waitingForFeedback: "coda-in-attesa-riscontri",
   upcomingSessions: "coda-sessioni",
   feedbackToWrite: "coda-riscontri",
 };
@@ -39,6 +40,7 @@ function queueCounts(data: ActionCenterData): Record<QueueKey, number> {
     withoutSession: data.withoutSession.length,
     phasesToPrepare: data.phasesToPrepare.length,
     finalDecisions: data.finalDecisions.length,
+    waitingForFeedback: data.waitingForFeedback?.length ?? 0,
     upcomingSessions: data.upcomingSessions.length,
     feedbackToWrite: data.feedbackToWrite.length,
   };
@@ -58,7 +60,7 @@ export function ActionSummary({
     label: QUEUE_TITLES[key],
     count: counts[key],
     href: `#${QUEUE_ANCHOR[key]}`,
-    tone: "flow",
+    tone: key === "waitingForFeedback" ? "warn" : "flow",
   }));
   return <QueueSummary items={items} />;
 }
@@ -72,15 +74,18 @@ export function ActionSummary({
 export function ActionCenter({
   data,
   actor,
-  laterSessionsCount = 0,
 }: {
   data: ActionCenterData;
   actor: ActorType;
-  laterSessionsCount?: number;
 }) {
   const counts = queueCounts(data);
   const keys = queuesForActor(actor, data);
-  const tone = (key: QueueKey) => (counts[key] === 0 ? "clear" : "active");
+  const tone = (key: QueueKey) =>
+    counts[key] === 0
+      ? "clear"
+      : key === "waitingForFeedback"
+        ? "warn"
+        : "active";
   // The page's single primary: the first row of the first non-empty queue
   const firstKey = keys.find((key) => counts[key] > 0);
   const allClear = firstKey === undefined;
@@ -118,13 +123,7 @@ export function ActionCenter({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
           <p className="text-muted-foreground">
             {actor === "interviewer"
-              ? laterSessionsCount > 0
-                ? `Tutto in pari per oggi e domani. Hai ${
-                    laterSessionsCount === 1
-                      ? "1 sessione pianificata"
-                      : `${laterSessionsCount} sessioni pianificate`
-                  } nei prossimi giorni in Agenda.`
-                : "Tutto in pari per oggi e domani. Controlla l'Agenda o apri una posizione per preparare le fasi."
+              ? "Tutto in pari. Controlla l'Agenda o apri una posizione per preparare le fasi."
               : "Nessuna azione in attesa sulle tue posizioni. Crea una nuova posizione o aprine una esistente per seguire le candidature."}
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -247,39 +246,32 @@ export function ActionCenter({
           )),
         )}
 
-      {keys.includes("upcomingSessions") &&
+      {keys.includes("waitingForFeedback") &&
         stop(
-          "upcomingSessions",
-          "Nessuna sessione oggi o domani",
-          data.upcomingSessions.map((item, index) => (
-            <QueueRow
-              key={item.sessionId}
-              href={routes.session(item.sessionId)}
-              title={item.candidateName}
-              context={item.positionTitle}
-              detail={`${item.phaseName}, ${formatSessionDateTime(item.scheduledAt)}`}
-              verb="Apri"
-              primary={first("upcomingSessions", index)}
-            />
-          )),
-          <>
-            Qui vedi solo le sessioni di oggi e domani. Clicca su{" "}
-            <Link
-              href={routes.agenda()}
-              className="font-medium text-primary-ink hover:underline"
-            >
-              Agenda
-            </Link>{" "}
-            per vedere tutte le altre
-            {laterSessionsCount > 0
-              ? ` (${
-                  laterSessionsCount === 1
-                    ? "1 sessione pianificata nei prossimi giorni"
-                    : `${laterSessionsCount} sessioni pianificate nei prossimi giorni`
-                })`
-              : ""}
-            .
-          </>,
+          "waitingForFeedback",
+          "Nessun riscontro in attesa",
+          (data.waitingForFeedback ?? []).map((item, index) => {
+            const missingNames = item.missingInterviewers
+              .map((person) =>
+                person.id === item.ownerId ? "tu" : person.name,
+              )
+              .join(", ");
+            const progress =
+              item.totalInterviewers > 1
+                ? ` · ${item.submittedCount} di ${item.totalInterviewers} inviati`
+                : "";
+            return (
+              <QueueRow
+                key={item.sessionId}
+                href={routes.application(item.applicationId)}
+                title={item.candidateName}
+                context={`${item.positionTitle} · ${item.phaseName}`}
+                detail={`Manca: ${missingNames}${progress}`}
+                verb="Apri"
+                primary={first("waitingForFeedback", index)}
+              />
+            );
+          }),
         )}
 
       {keys.includes("feedbackToWrite") &&
@@ -295,6 +287,23 @@ export function ActionCenter({
               detail={`${item.phaseName}, ${formatSessionDateTime(item.scheduledAt)}`}
               verb="Scrivi i riscontri"
               primary={first("feedbackToWrite", index)}
+            />
+          )),
+        )}
+
+      {keys.includes("upcomingSessions") &&
+        stop(
+          "upcomingSessions",
+          "Nessuna sessione pianificata",
+          data.upcomingSessions.map((item, index) => (
+            <QueueRow
+              key={item.sessionId}
+              href={routes.session(item.sessionId)}
+              title={item.candidateName}
+              context={item.positionTitle}
+              detail={`${item.status === "in_progress" ? "In corso · " : ""}${item.phaseName}, ${formatSessionDateTime(item.scheduledAt)}`}
+              verb="Apri"
+              primary={first("upcomingSessions", index)}
             />
           )),
         )}

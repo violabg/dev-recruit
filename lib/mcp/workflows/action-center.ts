@@ -8,8 +8,8 @@ export const actionCenterWorkflow: McpWorkflow = {
   steps: [
     "1. Chiama lo strumento `action_center`. Risponde con le code dell'attore dell'utente, nell'ordine della dashboard.",
     "2. Presenta le code nell'ordine restituito, saltando quelle vuote e indicando quante voci ha ciascuna:",
-    "   - Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali;",
-    "   - Intervistatore: fasi da preparare, sessioni di oggi e domani, riscontri da scrivere.",
+    "   - Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali, in attesa di riscontri;",
+    "   - Intervistatore: fasi da preparare, riscontri da scrivere, sessioni in arrivo.",
     "3. Per ogni voce indica il link alla dashboard restituito dallo strumento.",
     "4. Proponi le prossime azioni, una per coda, partendo dalla prima non vuota:",
     "   - fase da preparare: procedura `phase-preparation`;",

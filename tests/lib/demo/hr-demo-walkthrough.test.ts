@@ -40,8 +40,8 @@ const USERS = {
 type Persona = keyof typeof USERS;
 
 const now = new Date("2026-12-12T09:00:00Z");
-/** The guide asks to schedule every session today */
-const laterToday = () => new Date(now.getTime() + 2 * 3_600_000).toISOString();
+/** Sessions scheduled days ahead still appear in Le mie azioni */
+const inFiveDays = () => new Date(now.getTime() + 5 * 86_400_000).toISOString();
 const actor = (who: Persona) => ({ userId: USERS[who].id, role: "user" as const });
 
 const db = () => memoryPrisma.snapshot();
@@ -89,7 +89,7 @@ async function schedule(expectedPhase: string, expectedPanel: Persona[]) {
   expect(panel.sort()).toEqual(expectedPanel.map((p) => USERS[p].id).sort());
   const { sessionId } = await scheduleSession(actor("anna"), {
     applicationPhaseId: phase.id,
-    scheduledAt: laterToday(),
+    scheduledAt: inFiveDays(),
     durationMinutes: 60,
     interviewerIds: panel,
   });
@@ -205,15 +205,26 @@ describe("HR demo guide, played on the seeded scenario", () => {
     await conduct("marco", session, { exerciseOutcome: "positive" });
   });
 
-  it("sofia-blocked: Anna reads that Luca's feedback is missing", async () => {
+  it("sofia-blocked: Anna sees Sofia in waitingForFeedback and reads that Luca's feedback is missing", async () => {
     step("sofia-blocked");
     expect(step("sofia-blocked").actions.join(" ")).toContain(
       "«Tocca a Luca Ferri · riscontro»",
     );
+    const center = await getActionCenterForUser(
+      { id: USERS.anna.id, actor: "owner" },
+      { now },
+    );
+    expect(center.data.waitingForFeedback).toContainEqual(
+      expect.objectContaining({
+        applicationId: SOFIA,
+        candidateName: "Sofia Riva",
+        missingInterviewers: [{ id: USERS.luca.id, name: "Luca Ferri" }],
+      }),
+    );
     expect(await turnFor("anna")).toBe("Tocca a Luca Ferri · riscontro");
   });
 
-  it("sofia-luca-feedback: Luca has it under Riscontri da scrivere", async () => {
+  it("sofia-luca-feedback: Luca has it under Riscontri da scrivere and submitting clears Anna's waiting queue", async () => {
     step("sofia-luca-feedback");
     const center = await getActionCenterForUser(
       { id: USERS.luca.id, actor: "interviewer" },
@@ -224,6 +235,14 @@ describe("HR demo guide, played on the seeded scenario", () => {
       "Sofia Riva",
     ]);
     await sendFeedback("luca", session, { exerciseOutcome: "positive" });
+
+    const annaAfter = await getActionCenterForUser(
+      { id: USERS.anna.id, actor: "owner" },
+      { now },
+    );
+    expect(
+      annaAfter.data.waitingForFeedback?.map((row) => row.applicationId),
+    ).not.toContain(SOFIA);
   });
 
   it("sofia-advance-technical: Anna advances and the client meeting proposes Giulia", async () => {

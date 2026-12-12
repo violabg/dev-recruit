@@ -29,7 +29,6 @@ import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { canRecordFinalDecision } from "@/lib/utils/application-story";
 import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
-import { isTodayOrTomorrow } from "@/lib/utils/session-calendar";
 import { cacheLife, cacheTag } from "next/cache";
 import { nextTurn, type NextTurn, type TurnSession } from "@/lib/utils/next-turn";
 import { getUserOptions } from "./users";
@@ -746,6 +745,25 @@ export type ActionCenterData = {
     phaseName: string;
     scheduledAt: Date;
   }[];
+  /**
+   * Completed sessions on the responsible's positions still waiting for at
+   * least one interviewer's feedback. Populated for owners in
+   * getActionCenterForUser, never included in waitingApplicationIds.
+   */
+  waitingForFeedback?: {
+    sessionId: string;
+    applicationId: string;
+    positionId: string;
+    ownerId: string;
+    candidateName: string;
+    positionTitle: string;
+    phaseName: string;
+    scheduledAt: Date;
+    endedAt: Date | null;
+    totalInterviewers: number;
+    submittedCount: number;
+    missingInterviewers: { id: string; name: string }[];
+  }[];
 };
 
 type ApplicationRow = {
@@ -1098,8 +1116,6 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
 export interface ActionCenterForUser {
   data: ActionCenterData;
   actor: ActorType;
-  /** Scheduled/in-progress sessions for this user outside today and tomorrow */
-  laterSessionsCount?: number;
 }
 
 /**
@@ -1151,26 +1167,118 @@ export async function getInterviewerPhasesToPrepare(
 }
 
 /**
+ * Completed sessions on positions owned by `ownerId` whose undecided phase is
+ * still waiting on at least one colleague's feedback. Sessions where only the
+ * owner themselves owes feedback stay in their own `feedbackToWrite` queue.
+ * Not cached: depends on the user.
+ */
+export async function getOwnerWaitingForFeedback(
+  ownerId: string,
+): Promise<NonNullable<ActionCenterData["waitingForFeedback"]>> {
+  const sessions =
+    (await prisma.phaseSession.findMany({
+      where: {
+        status: "completed",
+        applicationPhase: {
+          status: { notIn: ["advanced", "stopped"] },
+          application: {
+            stage: { notIn: [...CLOSED_STAGES] },
+            position: { ownerId },
+          },
+        },
+      },
+      orderBy: { scheduledAt: "asc" },
+      select: {
+        id: true,
+        scheduledAt: true,
+        endedAt: true,
+        interviewers: {
+          select: { userId: true, user: { select: { name: true } } },
+        },
+        feedbacks: { select: { interviewerId: true, status: true } },
+        applicationPhase: {
+          select: {
+            applicationId: true,
+            positionPhase: { select: { name: true } },
+            application: {
+              select: {
+                positionId: true,
+                candidate: { select: { firstName: true, lastName: true } },
+                position: { select: { ownerId: true, title: true } },
+              },
+            },
+          },
+        },
+      },
+    })) ?? [];
+
+  return sessions.flatMap((session) => {
+    const submitted = new Set(
+      session.feedbacks
+        .filter((feedback) => feedback.status === "submitted")
+        .map((feedback) => feedback.interviewerId),
+    );
+    const missingInterviewers = session.interviewers
+      .filter((interviewer) => !submitted.has(interviewer.userId))
+      .map((interviewer) => ({
+        id: interviewer.userId,
+        name: interviewer.user.name,
+      }));
+
+    if (
+      missingInterviewers.length === 0 ||
+      missingInterviewers.every((person) => person.id === ownerId)
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        sessionId: session.id,
+        applicationId: session.applicationPhase.applicationId,
+        positionId: session.applicationPhase.application.positionId,
+        ownerId: session.applicationPhase.application.position.ownerId,
+        candidateName: fullName(
+          session.applicationPhase.application.candidate,
+        ),
+        positionTitle: session.applicationPhase.application.position.title,
+        phaseName: session.applicationPhase.positionPhase.name,
+        scheduledAt: session.scheduledAt,
+        endedAt: session.endedAt,
+        totalInterviewers: session.interviewers.length,
+        submittedCount: session.interviewers.length - missingInterviewers.length,
+        missingInterviewers,
+      },
+    ];
+  });
+}
+
+/**
  * "Le mie azioni" of one user, shared by the dashboard home and MCP. Not
  * cached: it filters the cached getActionCenterData in memory with the given
- * user and clock. Owner rows are the user's positions; interviewer rows are
- * the sessions they take part in.
+ * user. Owner rows are the user's positions; interviewer rows are all pending
+ * sessions they take part in, in-progress first then soonest first.
  */
 export async function getActionCenterForUser(
   user: { id: string; actor: ActorType },
-  options: { now: Date },
+  options?: { now?: Date },
 ): Promise<ActionCenterForUser> {
-  const data = await getActionCenterData();
-  const isMine = (row: { ownerId: string }) => row.ownerId === user.id;
+  void options;
   const isInterviewer = user.actor === "interviewer";
+  const [data, waitingForFeedback] = await Promise.all([
+    getActionCenterData(),
+    isInterviewer ? Promise.resolve([]) : getOwnerWaitingForFeedback(user.id),
+  ]);
+  const isMine = (row: { ownerId: string }) => row.ownerId === user.id;
 
-  const mySessions = data.upcomingSessions.filter((row) =>
-    row.interviewerIds.includes(user.id),
-  );
-  const upcomingSessions = mySessions.filter((row) =>
-    isTodayOrTomorrow(row.scheduledAt, options.now),
-  );
-  const laterSessionsCount = mySessions.length - upcomingSessions.length;
+  const upcomingSessions = data.upcomingSessions
+    .filter((row) => row.interviewerIds.includes(user.id))
+    .sort((a, b) => {
+      if (a.status !== b.status) {
+        return a.status === "in_progress" ? -1 : 1;
+      }
+      return a.scheduledAt.getTime() - b.scheduledAt.getTime();
+    });
   const feedbackToWrite = data.feedbackToWrite.filter(
     (row) => row.interviewerId === user.id,
   );
@@ -1180,13 +1288,13 @@ export async function getActionCenterForUser(
 
     return {
       actor: user.actor,
-      laterSessionsCount,
       data: {
         triage: [],
         readyForDecision: [],
         withoutSession: [],
         phasesToPrepare,
         finalDecisions: [],
+        waitingForFeedback: [],
         upcomingSessions,
         feedbackToWrite,
       },
@@ -1195,13 +1303,13 @@ export async function getActionCenterForUser(
 
   return {
     actor: user.actor,
-    laterSessionsCount,
     data: {
       triage: data.triage.filter(isMine),
       readyForDecision: data.readyForDecision.filter(isMine),
       withoutSession: data.withoutSession.filter(isMine),
       phasesToPrepare: data.phasesToPrepare.filter(isMine),
       finalDecisions: data.finalDecisions.filter(isMine),
+      waitingForFeedback,
       upcomingSessions,
       feedbackToWrite,
     },

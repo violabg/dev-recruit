@@ -83,7 +83,8 @@ export function DemoBridgeListener() {
           msg.fallbackHref.startsWith("/") &&
           !msg.fallbackHref.startsWith("//") &&
           (pathnameRef.current.startsWith("/dashboard/applications/") ||
-            pathnameRef.current.startsWith("/dashboard/sessions/"))
+            pathnameRef.current.startsWith("/dashboard/sessions/") ||
+            pathnameRef.current.startsWith("/dashboard/candidates/"))
         ) {
           window.location.assign(msg.fallbackHref);
         } else {
@@ -92,7 +93,12 @@ export function DemoBridgeListener() {
       }
     };
 
+    const onPageHide = () => {
+      channel.postMessage({ type: "disconnect" } satisfies DemoBridgeMessage);
+    };
+
     channel.addEventListener("message", onMessage);
+    window.addEventListener("pagehide", onPageHide);
     channel.postMessage({
       type: "location",
       pathname: pathnameRef.current,
@@ -100,7 +106,9 @@ export function DemoBridgeListener() {
 
     return () => {
       clearDemoHighlight();
+      window.removeEventListener("pagehide", onPageHide);
       channel.removeEventListener("message", onMessage);
+      channel.postMessage({ type: "disconnect" } satisfies DemoBridgeMessage);
       channel.close();
       if (channelRef.current === channel) {
         channelRef.current = null;

@@ -13,8 +13,9 @@ const flow = `flowchart TD
     B -->|CV da valutare| C["<b>Triage</b><br/>in selezione o scarta"]:::step
     B -->|Senza sessione| D["<b>Pianifica sessione</b>"]:::step
     B -->|Fase da preparare| E["<b>Checklist · Intervistatori</b>"]:::step
-    B -->|Sessione in arrivo| F["<b>Apri la sessione</b>"]:::step
     B -->|Riscontri da scrivere| G["<b>Scrivi i riscontri</b>"]:::step
+    B -->|Sessioni in arrivo| F["<b>Apri la sessione</b>"]:::step
+    B -->|In attesa di riscontri| J["<b>Vedi chi manca</b>"]:::step
     B -->|Pronte per avanti/stop| H["<b>Avanti o stop</b>"]:::step
     B -->|Decisioni finali| I["<b>Decidi</b>"]:::outcome
     C --> D
@@ -69,13 +70,15 @@ export function GiornoPerGiornoSection() {
         porta alla coda). Il primo pulsante è l&apos;unico blu della pagina. Una
         coda vuota è una riga verde. Il <strong>responsabile</strong> trova: CV
         da valutare, Pronte per avanti/stop, Senza sessione, Fasi da preparare,
-        Decisioni finali, più <strong>Sessioni in arrivo</strong> (oggi e
-        domani; le altre sono in Agenda) e{" "}
-        <strong>Riscontri da scrivere</strong> quando partecipa a una sessione
+        Decisioni finali, più <strong>In attesa di riscontri</strong> (quando
+        una sessione conclusa sulle sue posizioni aspetta ancora il riscontro
+        di uno o più intervistatori), <strong>Riscontri da scrivere</strong> e{" "}
+        <strong>Sessioni in arrivo</strong> quando partecipa a una sessione
         come intervistatore. L&apos;<strong>intervistatore</strong> trova: Fasi
         da preparare (quelle di cui è intervistatore predefinito e quelle delle
-        sue sessioni pianificate o in corso), Sessioni in arrivo (oggi e
-        domani; le altre sono in Agenda), Riscontri da scrivere.
+        sue sessioni pianificate o in corso), Riscontri da scrivere e Sessioni
+        in arrivo (tutti i suoi colloqui in corso e pianificati, dai più vicini
+        in poi).
       </GuideText>
     </GuideSection>
   );
