@@ -118,7 +118,7 @@ export function AgendaList({
   return (
     <div className="flex flex-col gap-6">
       {[...groups.entries()].map(([key, rows]) => (
-        <Card key={key}>
+        <Card key={key} className={key === today ? "border-s-4 border-s-primary" : undefined}>
           <CardHeader>
             <CardTitle>
               {key === today
@@ -143,14 +143,14 @@ export function AgendaList({
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <Link
                         href={routes.session(session.sessionId)}
-                        className="truncate font-medium hover:underline"
+                        className="font-semibold text-heading wrap-anywhere hover:underline"
                       >
                         {session.candidateName} · {session.positionTitle}
                       </Link>
                       <span className="text-muted-foreground text-sm">
                         {session.phaseName} · {session.durationMinutes} min
                       </span>
-                      <span className="truncate text-muted-foreground text-sm">
+                      <span className="wrap-anywhere text-muted-foreground text-sm">
                         Intervistatori:{" "}
                         {peopleNames(
                           session.interviewers.map((interviewer) => ({

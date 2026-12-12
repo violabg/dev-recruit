@@ -1,14 +1,9 @@
 "use client";
 
+import { WorkSection, ActionBar } from "@/components/work-section";
+import { isPhasePrepared } from "@/lib/utils/phase-readiness";
 import { useAction } from "@/hooks/use-action";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { MultiSelectField } from "@/components/ui/rhf-inputs/multi-select-field";
 import { TextareaField } from "@/components/ui/rhf-inputs/textarea-field";
 import {
@@ -21,7 +16,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useFieldArray, useForm, type FieldPath } from "react-hook-form";
+import {
+  useFieldArray,
+  useForm,
+  useWatch,
+  type FieldPath,
+} from "react-hook-form";
 import type { z } from "zod";
 
 type PhasePreparationFormData = z.infer<typeof phasePreparationFormSchema>;
@@ -73,6 +73,13 @@ export function PhasePreparationForm({
   });
 
   const isDirty = form.formState.isDirty;
+  const entries = useWatch({ control, name: "items" });
+  const panel = useWatch({ control, name: "interviewerIds" });
+  const valid = entries.filter((item) => item.text.trim().length >= 3);
+  const checks = valid.filter((item) => item.kind === "checklist").length;
+  const ready = isPhasePrepared({
+    _count: { items: checks, interviewers: panel.length },
+  });
 
   const addItem = (kind: "checklist" | "question") =>
     append({ kind, text: "", origin: "manual" });
@@ -174,86 +181,97 @@ export function PhasePreparationForm({
       <input type="hidden" {...register("positionPhaseId")} />
       <input type="hidden" {...register("version", { valueAsNumber: true })} />
 
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap justify-between items-start gap-3">
-          <div className="flex flex-col gap-1">
-            <CardTitle>1. Checklist</CardTitle>
-            <CardDescription>
-              Cosa verificare in sessione. Serve almeno una voce perché la fase
-              sia pronta.
-            </CardDescription>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleGenerate}
-            disabled={isGenerating || isSaving}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-band p-4">
+        <div>
+          <strong
+            className={ready ? "text-success" : "text-warning"}
+            aria-live="polite"
           >
-            {isGenerating ? (
-              <>
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                Generazione...
-              </>
-            ) : (
-              <>
-                <Sparkles className="mr-2 size-4" />
-                Proponi checklist e domande con AI
-              </>
-            )}
-          </Button>
-        </CardHeader>
-        <CardContent>{renderItems("checklist")}</CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>2. Domande</CardTitle>
-          <CardDescription>
-            Uguali per ogni candidato della fase. Le domande su un solo
-            candidato si aggiungono nella sua sessione.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>{renderItems("question")}</CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>3. Intervistatori predefiniti</CardTitle>
-          <CardDescription>
-            Proposti quando pianifichi una sessione, che li può cambiare.
-            Serve almeno un intervistatore perché la fase sia pronta.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <MultiSelectField<PhasePreparationFormData>
-            control={control}
-            name="interviewerIds"
-            ariaLabel="Intervistatori predefiniti"
-            options={users.map((user) => ({
-              value: user.id,
-              label: user.name,
-            }))}
-            placeholder="Scegli gli intervistatori..."
-            showClear
-          />
-        </CardContent>
-      </Card>
-
-      <div className="bottom-0 z-10 sticky flex flex-wrap justify-end items-center gap-3 bg-band/95 backdrop-blur px-4 py-3 border rounded-xl">
-        {isDirty ? (
-          <span className="mr-auto font-medium text-warning text-sm">
-            Modifiche non salvate (sezioni 1–3)
-          </span>
-        ) : (
-          <span className="mr-auto text-muted-foreground text-xs">
-            Salva checklist, domande e intervistatori (sezioni 1–3).
-          </span>
-        )}
+            {ready
+              ? "Requisiti soddisfatti"
+              : !checks
+                ? "Aggiungi una voce alla checklist"
+                : "Scegli un intervistatore"}
+          </strong>
+          <p className="text-sm text-muted-foreground">
+            Checklist · {checks} / Domande · {valid.length - checks} /
+            Intervistatori · {panel.length}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleGenerate}
+          disabled={isGenerating || isSaving}
+        >
+          {isGenerating ? (
+            <>
+              <Loader2 className="mr-2 size-4 animate-spin" />
+              Generazione...
+            </>
+          ) : (
+            <>
+              <Sparkles className="mr-2 size-4" />
+              Proponi checklist e domande con AI
+            </>
+          )}
+        </Button>
+      </div>
+      <div className="grid gap-4 @6xl/page:grid-cols-2">
+        <WorkSection
+          tone="active"
+          title="1. Checklist"
+          description="Cosa verificare in sessione. Serve almeno una voce."
+        >
+          {renderItems("checklist")}
+        </WorkSection>
+        <WorkSection
+          tone="active"
+          title="2. Domande"
+          description="Facoltative e uguali per tutti. Personalizza le domande nella singola sessione."
+        >
+          {renderItems("question")}
+        </WorkSection>
+      </div>
+      <WorkSection
+        tone="active"
+        title="3. Intervistatori predefiniti"
+        description="Scegline almeno uno. Puoi cambiare il gruppo quando pianifichi la sessione."
+      >
+        <MultiSelectField<PhasePreparationFormData>
+          control={control}
+          name="interviewerIds"
+          ariaLabel="Intervistatori predefiniti"
+          options={users.map((user) => ({
+            value: user.id,
+            label: user.name,
+          }))}
+          placeholder="Scegli gli intervistatori..."
+          showClear
+        />
+      </WorkSection>
+      <ActionBar
+        hint={
+          isDirty ? (
+            <span className="mr-auto font-medium text-warning text-sm">
+              Modifiche non salvate (sezioni 1–3)
+            </span>
+          ) : (
+            <span className="mr-auto text-muted-foreground text-xs">
+              Salva checklist, domande e intervistatori (sezioni 1–3).
+            </span>
+          )
+        }
+      >
         {nextStep && (
           <Link
             href={nextStep.href}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+            className={buttonVariants({
+              variant: "outline",
+              size: "sm",
+              className: "h-auto max-w-full whitespace-normal wrap-anywhere",
+            })}
           >
             {nextStep.label}
             <ArrowRight className="ml-1 size-4" />
@@ -269,7 +287,7 @@ export function PhasePreparationForm({
             "Salva la preparazione"
           )}
         </Button>
-      </div>
+      </ActionBar>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { confirmDialog } from "@/components/ui/confirm-dialog";
+import { ActionBar } from "@/components/work-section";
 import { useAction } from "@/hooks/use-action";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { Button } from "@/components/ui/button";
@@ -167,11 +168,11 @@ export function FinalDecisionForm({
         />
       )}
 
-      <div>
+      <ActionBar hint="Controlla i dati prima di confermare la chiusura della candidatura.">
         <Button type="submit" disabled={isPending}>
           Registra la decisione
         </Button>
-      </div>
+      </ActionBar>
     </form>
   );
 }

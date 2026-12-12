@@ -35,9 +35,11 @@ async function SessionFeedbackContent({ params }: Props) {
   const user = await getCurrentUser();
   const session = await getSessionFeedbackPage(sessionId, user?.id ?? "");
 
-  if (!session || (user?.actor === "interviewer" && !session.isInterviewer)) notFound();
+  if (!session || (user?.actor === "interviewer" && !session.isInterviewer))
+    notFound();
 
   const my = session.myFeedback;
+  const attempt = session.exerciseAttempt;
   const viewerId = user?.id ?? "";
   const isInterviewerActor = user?.actor === "interviewer";
   const myName =
@@ -159,13 +161,19 @@ async function SessionFeedbackContent({ params }: Props) {
                 <>
                   <Link
                     href={routes.home()}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "sm",
+                    })}
                   >
                     Le mie azioni
                   </Link>
                   <Link
                     href={routes.agenda()}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "sm",
+                    })}
                   >
                     Agenda
                   </Link>
@@ -204,6 +212,16 @@ async function SessionFeedbackContent({ params }: Props) {
           sessionId={session.id}
           sessionStatus={session.status}
           hasExercise={session.exercise !== null}
+          attempt={
+            attempt && {
+              id: attempt.id,
+              questions: attempt.questions,
+              answers: attempt.answers,
+              status: attempt.status,
+              evaluation: attempt.evaluation,
+              codebaseStartedAt: attempt.codebaseStartedAt,
+            }
+          }
           engagementType={session.position.engagementType}
           phaseName={session.phase.name}
           candidateFirstName={session.candidate.firstName}

@@ -40,7 +40,7 @@ export function StoryStop({
       />
 
       {stop.state === "current" && (
-        <section className="flex flex-col gap-4 bg-card p-6 border-2 border-primary rounded-xl">
+        <section className="flex flex-col gap-4 bg-card p-4 sm:p-6 border border-primary/40 border-s-4 border-s-primary rounded-xl">
           <h3 className="font-display font-bold text-heading text-xl tracking-[-0.01em]">
             {stop.title}
           </h3>
@@ -50,11 +50,11 @@ export function StoryStop({
 
       {stop.state === "done" && (
         <Collapsible open={open} onOpenChange={setOpen}>
-          <CollapsibleTrigger className="items-center gap-4 grid grid-cols-[9rem_minmax(0,1fr)_auto] bg-card hover:bg-muted/60 px-4 py-3 border rounded-xl w-full text-left transition-colors">
+          <CollapsibleTrigger className="items-center gap-x-4 gap-y-1 grid grid-cols-[minmax(0,1fr)_auto] @3xl/page:grid-cols-[9rem_minmax(0,1fr)_auto] bg-card hover:bg-muted/60 px-4 py-3 border rounded-xl w-full text-left transition-colors">
             <span className="font-display font-semibold text-heading">
               {stop.title}
             </span>
-            <span className="text-muted-foreground text-sm">
+            <span className="text-muted-foreground text-sm wrap-anywhere @max-3xl/page:order-last @max-3xl/page:col-span-2">
               {stop.summary}
             </span>
             <span className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -71,7 +71,7 @@ export function StoryStop({
             {stop.title}
           </span>
           {stop.unlockCondition && (
-            <span className="text-muted-foreground text-sm">
+            <span className="text-muted-foreground text-sm wrap-anywhere @max-3xl/page:order-last @max-3xl/page:col-span-2">
               {stop.unlockCondition}
             </span>
           )}

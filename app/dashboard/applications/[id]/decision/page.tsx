@@ -5,6 +5,7 @@ import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/applic
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { AddToPositionDialog } from "@/components/applications/add-to-position-dialog";
 import { FinalDecisionForm } from "@/components/applications/final-decision-form";
+import { WorkSection } from "@/components/work-section";
 import PageHeader from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -244,21 +245,16 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
           responsabile della posizione.
         </p>
       ) : detail.canDecide ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Registra la decisione</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <FinalDecisionForm
-              candidateName={candidateName}
-              positionTitle={detail.position.title}
-              applicationId={id}
-              engagementType={detail.position.engagementType}
-              contractTypes={fieldOptions.contractTypes}
-              reasons={reasons}
-            />
-          </CardContent>
-        </Card>
+        <WorkSection title="Registra la decisione" tone="active">
+          <FinalDecisionForm
+            candidateName={candidateName}
+            positionTitle={detail.position.title}
+            applicationId={id}
+            engagementType={detail.position.engagementType}
+            contractTypes={fieldOptions.contractTypes}
+            reasons={reasons}
+          />
+        </WorkSection>
       ) : (
         <p className="text-muted-foreground text-sm">
           La decisione si registra dopo l&apos;ultima fase.

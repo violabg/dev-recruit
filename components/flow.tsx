@@ -205,7 +205,7 @@ export function StationStop({
           tone === "clear"
             ? "font-semibold text-muted-foreground text-base"
             : cn(
-                "font-bold text-heading text-lg tracking-[-0.01em]",
+                "font-bold text-heading text-xl tracking-tight",
                 !hint && "mb-2",
               ),
         )}
@@ -220,8 +220,8 @@ export function StationStop({
         ) : (
           <span
             className={cn(
-              "tabular-nums",
-              tone === "warn" ? "text-warning" : "text-primary-ink",
+              "rounded-full px-2.5 text-sm tabular-nums",
+              tone === "warn" ? "bg-warning/10 text-warning" : "bg-primary/10 text-primary-ink",
             )}
           >
             {count}
@@ -329,22 +329,22 @@ export function QueueRow({
     <li>
       <Link
         href={href}
-        className="group items-center gap-x-4 gap-y-1 grid grid-cols-[1fr_auto] @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] hover:bg-muted/60 focus-visible:bg-muted/60 px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-colors"
+        className="group items-center gap-x-4 gap-y-1 grid grid-cols-[minmax(0,1fr)_auto] @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] hover:bg-muted/60 focus-visible:bg-muted/60 px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-colors"
       >
         <span className="flex flex-col min-w-0">
-          <span className="font-medium truncate">{title}</span>
+          <span className="font-semibold text-heading wrap-anywhere">{title}</span>
           {context && (
-            <span className="text-muted-foreground text-sm truncate">
+            <span className="text-muted-foreground text-sm wrap-anywhere">
               {context}
             </span>
           )}
         </span>
-        <span className="@max-3xl/page:order-last @max-3xl/page:col-span-2 min-w-0 text-muted-foreground text-sm truncate">
+        <span className="@max-3xl/page:order-last @max-3xl/page:col-span-2 min-w-0 text-muted-foreground text-sm wrap-anywhere">
           {detail}
         </span>
         <span
           className={cn(
-            "inline-flex items-center px-2.5 border rounded-md h-7 font-medium text-xs whitespace-nowrap transition-colors",
+            "inline-flex items-center px-3 border rounded-lg min-h-9 font-semibold text-sm transition-colors",
             primary
               ? "bg-primary text-primary-foreground border-primary"
               : "bg-background text-foreground",

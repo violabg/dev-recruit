@@ -181,7 +181,7 @@ export function PositionPhasesEditor({
                         <GripVertical className="size-4" aria-hidden="true" />
                       </SortableHandle>
                     )}
-                    <span className="w-5 font-display font-bold text-muted-foreground tabular-nums">
+                    <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 font-display font-bold text-primary-ink tabular-nums">
                       {index + 1}
                     </span>
                   </div>
@@ -189,7 +189,7 @@ export function PositionPhasesEditor({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <Link
                         href={href}
-                        className="font-display font-semibold text-heading hover:underline"
+                        className="font-display text-lg font-bold text-heading hover:underline"
                       >
                         {phase.name}
                       </Link>

@@ -102,10 +102,13 @@ export function PosizioneSection() {
                 sessione), <strong>3. Intervistatori predefiniti</strong> (chiunque, anche il
                 responsabile) e{" "}
                 <strong>4. Esercizio</strong>. Il pulsante{" "}
-                <strong>Proposta dall&apos;AI dalla posizione</strong> aggiunge
+                <strong>Proponi checklist e domande con AI</strong> aggiunge
                 checklist e domande a partire dal testo della posizione: la
                 proposta si controlla e si salva con{" "}
-                <strong>Salva la preparazione</strong>. Le domande che riguardano
+                <strong>Salva la preparazione</strong>. Il riepilogo sopra la
+                checklist indica cosa manca. La barra di salvataggio resta visibile
+                per le sezioni 1–3. L’esercizio si salva a parte.
+                Le domande che riguardano
                 un solo candidato non vanno qui: stanno nella sua sessione.
               </>
             ),

@@ -265,7 +265,7 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         context: "Ora sei Marco Rossi, intervistatore tecnico.",
         actions: [
           FIND_SESSION,
-          "Clicca «Apri il CV» (si apre in una nuova scheda), poi torna all'app. In «Domande», sotto «Solo per Sofia», clicca «Genera dal CV»: l'AI propone domande sui punti del CV da approfondire. Puoi modificarle o cancellarle; poi clicca «Salva domande».",
+          "Clicca «Apri il CV» (si apre in una nuova scheda), poi torna all'app. Nel riquadro «Solo per Sofia» clicca «Genera dal CV»: l'AI propone domande sui punti del CV da approfondire. Puoi modificarle o cancellarle; poi clicca «Salva domande».",
           "Clicca «Inizia la sessione».",
           "Clicca «Apri esercizio»: compare il link da incollare nella chat della riunione per la candidata (non serve aprirlo per la demo).",
           "Scrivi due righe in «Note libere», poi clicca «Termina la sessione» e «Conferma».",

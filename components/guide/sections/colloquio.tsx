@@ -70,14 +70,13 @@ export function ColloquioSection() {
                 uguali per tutti i candidati della fase), con{" "}
                 <strong>Modifica la preparazione</strong> per chi prepara la
                 fase; se la fase non ha ancora materiale compare il link{" "}
-                <strong>Prepara la fase</strong>. Il blocco{" "}
-                <strong>Domande</strong> ha due gruppi:{" "}
+                <strong>Prepara la fase</strong>. Le domande sono divise in due sezioni:{" "}
                 <strong>Per tutti i candidati di &lt;fase&gt;</strong>, le domande
                 della fase, che si cambiano con{" "}
                 <strong>Modifica nella fase</strong>, e{" "}
                 <strong>Solo per &lt;candidato&gt;</strong>, che partono solo dal
                 suo CV e dalle sue lacune (<strong>Genera dal CV</strong>) e si
-                modificano finché la sessione è pianificata. Nelle breadcrumbs il
+                modificano finché la sessione è pianificata. Usa <strong>Salva domande</strong> nella barra in basso prima di iniziare. Nelle breadcrumbs il
                 nome della fase apre la sua preparazione. Non mostra i riscontri delle fasi
                 precedenti, le decisioni, i motivi, la nota del triage né le
                 informazioni pratiche già registrate. C&apos;è il promemoria
@@ -104,10 +103,13 @@ export function ColloquioSection() {
                 candidato risponde online durante la call, anche a voce con la
                 trascrizione, e il link vale solo per quella sessione. Le
                 risposte a scelta multipla si correggono da sole; per le risposte
-                aperte e di codice si può chiedere una valutazione AI dopo la consegna.
-                <strong> Completa la valutazione</strong> richiede tutte le risposte
-                valutate. Il punteggio esclude le domande senza risposta. Il giudizio
-                dell&apos;intervistatore si registra nei riscontri. Se l&apos;esercizio
+                aperte e di codice, dopo la consegna, scegli un punteggio da 0 a 10
+                oppure usa <strong>Valuta con AI</strong> e controlla la proposta.
+                Anche le risposte a scelta multipla mostrano la stessa scala,
+                in sola lettura. In <strong>Punteggio esercizio</strong>, durante
+                la call o nei riscontri, usa <strong>Completa la valutazione</strong>
+                prima di lasciare la pagina. Si attiva quando tutte le risposte
+                hanno un voto. Il totale in centesimi esclude le domande senza risposta. Se l&apos;esercizio
                 include una domanda <strong>Codebase</strong> (repository Git o
                 archivio ZIP), viene sempre presentata al termine delle altre
                 domande come seconda fase pratica con un proprio timer
@@ -131,7 +133,13 @@ export function ColloquioSection() {
                 Dopo la sessione ogni intervistatore usa{" "}
                 <strong>Scrivi i riscontri</strong> (che diventa{" "}
                 <strong>Vedi i riscontri</strong> dopo l&apos;invio):{" "}
-                <strong>Checklist e note</strong>, <strong>Domande</strong>{" "}
+                <strong>Il tuo riscontro</strong> raccoglie il giudizio personale,
+                distinto dal punteggio dell’esercizio. <strong>Salva bozza</strong>
+                e <strong>Invia</strong> restano visibili in basso e riguardano
+                solo i riscontri. Se hai assegnato punti senza completare la
+                valutazione, l’app chiede conferma prima di inviare senza salvarli.
+                Puoi rivedere <strong>Checklist e note</strong>,
+                <strong> Domande</strong>{" "}
                 (raggruppate per fase e per candidato), <strong>Note</strong>,{" "}
                 <strong>Esito dell&apos;esercizio</strong> (Positivo · Parziale
                 · Negativo · Non svolto) e, se sono emerse, le{" "}

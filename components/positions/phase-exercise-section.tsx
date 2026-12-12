@@ -75,7 +75,7 @@ export function PhaseExerciseSection({
   };
 
   return (
-    <Card>
+    <Card className="border-s-4 border-s-section-exercises">
       <CardHeader className="flex flex-wrap flex-row items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <CardTitle>4. Esercizio</CardTitle>
