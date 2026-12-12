@@ -94,7 +94,12 @@ async function resolveDemoParticipants(db: DbClient) {
 /** Synthetic CVs bundled in `public/demo`, keyed by demo candidate id. */
 const HR_DEMO_RESUMES = {
   "hr-demo-sofia": "DevRecruit-CV-Sofia-Riva-demo.pdf",
+  "hr-demo-pietro": "DevRecruit-CV-Pietro-Villa-demo.pdf",
   "hr-demo-marta": "DevRecruit-CV-Marta-Neri-demo.pdf",
+  "hr-demo-diego": "DevRecruit-CV-Diego-Costa-demo.pdf",
+  "hr-demo-alice": "DevRecruit-CV-Alice-Serra-demo.pdf",
+  "hr-demo-elisa": "DevRecruit-CV-Elisa-Fontana-demo.pdf",
+  "hr-demo-matteo": "DevRecruit-CV-Matteo-Landi-demo.pdf",
 } as const;
 
 type HrDemoResumeUrls = Partial<Record<string, string>>;

@@ -123,6 +123,27 @@ html {
   }
 }
 
+/* Control named by the /demo guide while the presenter hovers its label */
+[data-demo-highlighted] {
+  outline: 3px solid var(--warning);
+  outline-offset: 3px;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 8px color-mix(in oklch, var(--warning) 22%, transparent);
+  animation: demo-highlight-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes demo-highlight-pulse {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--warning) 22%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-demo-highlighted] {
+    animation: none;
+  }
+}
+
 /* Visual highlight when the UI SDK agent updates or stages a control */
 [data-agent-highlighted] {
   outline: 2px solid var(--primary);

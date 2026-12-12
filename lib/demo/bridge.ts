@@ -7,7 +7,10 @@ export type DemoBridgeMessage =
   | { type: "pong"; id: string; pathname: string }
   | { type: "location"; pathname: string }
   | { type: "navigate"; href: string; hardReload?: boolean }
-  | { type: "refresh"; fallbackHref?: string };
+  | { type: "refresh"; fallbackHref?: string }
+  | { type: "highlight"; label: string }
+  | { type: "highlight-result"; label: string; found: boolean }
+  | { type: "clear-highlight" };
 
 export function createDemoBridgeChannel(): BroadcastChannel | null {
   if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {

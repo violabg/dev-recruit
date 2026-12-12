@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { PublicPosition } from "@/lib/data/positions";
 import { cn } from "cn";
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /** Same limit as the candidate schema */
@@ -104,13 +104,21 @@ export function ApplyFlow({ positions }: { positions: PublicPosition[] }) {
           </Accordion>
 
           {chosen.length > 0 && (
-            <div className="bottom-4 sticky flex sm:flex-row flex-col sm:justify-between sm:items-center gap-3 bg-card shadow-lg mt-6 p-4 border rounded-xl">
-              <p className="font-medium text-sm" aria-live="polite">
-                {chosen.length === 1
-                  ? "1 posizione scelta"
-                  : `${chosen.length} posizioni scelte`}
-              </p>
-              <Button onClick={() => goTo("details")}>Continua</Button>
+            <div className="bottom-4 sticky flex sm:flex-row flex-col sm:justify-between sm:items-center gap-3 bg-[color-mix(in_oklch,var(--warning)_10%,var(--card))] shadow-lg shadow-warning/15 mt-6 p-4 border-2 border-warning rounded-xl">
+              <div className="flex flex-col gap-0.5">
+                <p className="font-semibold text-heading" aria-live="polite">
+                  {chosen.length === 1
+                    ? "1 posizione scelta"
+                    : `${chosen.length} posizioni scelte`}
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  Puoi sceglierne altre, poi continua con i tuoi dati e il CV.
+                </p>
+              </div>
+              <Button size="lg" onClick={() => goTo("details")}>
+                Continua
+                <ArrowRight />
+              </Button>
             </div>
           )}
         </section>

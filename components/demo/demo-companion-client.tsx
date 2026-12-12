@@ -29,6 +29,7 @@ import {
   HR_DEMO_IRENE_DOCX_PUBLIC,
   HR_DEMO_PHASES,
   HR_DEMO_SOFIA_PDF_PUBLIC,
+  HR_DEMO_STORY,
   type DemoPersona,
   type DemoStep,
   type HrDemoHealth,
@@ -48,9 +49,73 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 const STORAGE_KEY = "dr-hr-demo-completed-steps";
+
+/** Pages match on their path: the app window reports no query string. */
+function samePage(a: string | null, b: string): boolean {
+  return a !== null && a.split("?")[0] === b.split("?")[0];
+}
+
+type HighlightApi = {
+  /** Highlight in the app window the control a label names; null clears. */
+  show: (label: string | null) => void;
+  /** Labels the app window reported as absent from the open page. */
+  missing: ReadonlySet<string>;
+};
+
+const HighlightContext = createContext<HighlightApi | null>(null);
+
+/** A «UI label»: bold, and with the app connected, hovering or focusing it
+ * outlines the matching control in the app window. */
+function UiLabel({ label }: { label: string }) {
+  const api = useContext(HighlightContext);
+  if (!api) {
+    return <strong className="font-semibold text-foreground">{label}</strong>;
+  }
+  const missing = api.missing.has(label);
+  return (
+    <strong
+      tabIndex={0}
+      title={
+        missing
+          ? "Non è nella pagina aperta: forse serve il passo precedente"
+          : "Evidenzia nell'app"
+      }
+      className={cn(
+        "cursor-help rounded-sm font-semibold text-foreground underline decoration-dotted decoration-warning underline-offset-4 outline-none hover:bg-warning/15 focus-visible:bg-warning/15",
+        missing && "decoration-muted-foreground text-muted-foreground",
+      )}
+      onMouseEnter={() => api.show(label)}
+      onMouseLeave={() => api.show(null)}
+      onFocus={() => api.show(label)}
+      onBlur={() => api.show(null)}
+    >
+      {label}
+    </strong>
+  );
+}
+
+/** Renders the «UI labels» of a guide sentence in bold. */
+function GuideText({ text }: { text: string }) {
+  return text
+    .split(/(«[^»]+»)/)
+    .map((part, i) =>
+      part.startsWith("«") ? (
+        <UiLabel key={i} label={part.slice(1, -1)} />
+      ) : (
+        part
+      ),
+    );
+}
 
 function readStoredSteps(): string[] {
   if (typeof window === "undefined") return [];
@@ -83,6 +148,9 @@ export function DemoCompanionClient({
   );
   const [appConnected, setAppConnected] = useState(false);
   const [appPathname, setAppPathname] = useState<string | null>(null);
+  const [missingLabels, setMissingLabels] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   const channelRef = useRef<BroadcastChannel | null>(null);
   const appConnectedRef = useRef(false);
@@ -107,6 +175,17 @@ export function DemoCompanionClient({
         appConnectedRef.current = true;
         setAppConnected(true);
         setAppPathname(msg.pathname);
+        // A new page: every label may be found again
+        setMissingLabels(new Set());
+      }
+      if (msg.type === "highlight-result") {
+        setMissingLabels((prev) => {
+          if (prev.has(msg.label) === !msg.found) return prev;
+          const next = new Set(prev);
+          if (msg.found) next.delete(msg.label);
+          else next.add(msg.label);
+          return next;
+        });
       }
     };
 
@@ -199,6 +278,19 @@ export function DemoCompanionClient({
     [],
   );
 
+  const showInApp = useCallback((label: string | null) => {
+    const channel = channelRef.current;
+    if (!channel || !appConnectedRef.current) return;
+    channel.postMessage(
+      (label
+        ? { type: "highlight", label }
+        : { type: "clear-highlight" }) satisfies DemoBridgeMessage,
+    );
+  }, []);
+  const highlightApi = appConnected
+    ? { show: showInApp, missing: missingLabels }
+    : null;
+
   const handleResetDemo = useCallback(async () => {
     setIsResetting(true);
     setConfirmResetOpen(false);
@@ -251,11 +343,17 @@ export function DemoCompanionClient({
     }
   };
 
-  const completedCount = completedSteps.length;
+  const completedCount = ALL_HR_DEMO_STEPS.filter((step) =>
+    completedSteps.includes(step.id),
+  ).length;
   const totalSteps = ALL_HR_DEMO_STEPS.length;
+  const nextStepId = ALL_HR_DEMO_STEPS.find(
+    (step) => !completedSteps.includes(step.id),
+  )?.id;
   const showStaleBanner = health.state !== "clean" && !dismissedWarning;
 
   return (
+    <HighlightContext.Provider value={highlightApi}>
     <div className="min-h-dvh bg-background text-foreground">
       <AlertDialog open={confirmResetOpen} onOpenChange={setConfirmResetOpen}>
         <AlertDialogContent>
@@ -288,14 +386,14 @@ export function DemoCompanionClient({
                 aria-hidden
                 className="inline-block size-2.5 shrink-0 rounded-full bg-primary"
               />
-              <h1 className="font-display text-base font-bold leading-tight text-heading truncate">
+              <h1 className="font-display text-lg font-bold leading-tight text-heading truncate">
                 Guida Demo HR
               </h1>
-              <Badge variant="outline" className="text-[11px]">
+              <Badge variant="outline" className="text-xs">
                 {completedCount}/{totalSteps}
               </Badge>
             </div>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
               <span
                 aria-hidden
                 className={cn(
@@ -361,13 +459,13 @@ export function DemoCompanionClient({
                     ? "Scenario Demo HR non trovato"
                     : "Attenzione: dati demo modificati o di una prova precedente"}
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                   {health.state === "missing"
                     ? "Lo scenario dimostrativo non è presente nel database. Caricalo prima di iniziare."
                     : "Sembra che una demo precedente non sia stata ripristinata oppure che la data del colloquio sia scaduta. Ripristina ora per partire da uno stato pulito."}
                 </p>
                 {health.reasons.length > 0 && (
-                  <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-foreground/90">
+                  <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-foreground/90">
                     {health.reasons.map((reason) => (
                       <li key={reason}>{reason}</li>
                     ))}
@@ -405,7 +503,7 @@ export function DemoCompanionClient({
             </div>
           </section>
         ) : health.state === "clean" ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-success/30 bg-success/10 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-success/30 bg-success/10 px-3.5 py-2.5 text-sm">
             <div className="flex items-center gap-2 text-foreground">
               <CheckCircle2
                 className="size-4 shrink-0 text-success"
@@ -418,7 +516,7 @@ export function DemoCompanionClient({
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-sm">
             <div className="flex items-center gap-2 text-foreground">
               <AlertTriangle
                 className="size-4 shrink-0 text-warning"
@@ -432,7 +530,7 @@ export function DemoCompanionClient({
             <Button
               type="button"
               variant="outline"
-              size="xs"
+              size="sm"
               onClick={() => setDismissedWarning(false)}
             >
               Dettagli
@@ -445,7 +543,7 @@ export function DemoCompanionClient({
           className="rounded-xl border bg-card p-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
               <FileText className="size-3.5 text-primary" aria-hidden="true" />
               <span>CV di fantasia pronti per il test</span>
             </div>
@@ -453,7 +551,7 @@ export function DemoCompanionClient({
               <a
                 href={HR_DEMO_SOFIA_PDF_PUBLIC}
                 download
-                className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 <Download className="size-3" aria-hidden="true" />
                 Sofia Riva (PDF)
@@ -461,19 +559,50 @@ export function DemoCompanionClient({
               <a
                 href={HR_DEMO_IRENE_DOCX_PUBLIC}
                 download
-                className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 <Download className="size-3" aria-hidden="true" />
                 Irene Moretti (Word)
               </a>
             </div>
           </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-            Tieni questa finestra accanto all&apos;applicazione. I pulsanti{" "}
-            <strong>Apri nell&apos;app</strong> cambiano automaticamente il
-            profilo POC quando serve e guidano la finestra principale senza
-            aprire nuove schede.
-          </p>
+        </section>
+
+        <section
+          aria-labelledby="demo-how-to"
+          className="rounded-xl border bg-card p-3.5 text-sm leading-relaxed"
+        >
+          <h2
+            id="demo-how-to"
+            className="font-display text-base font-semibold text-heading"
+          >
+            Come usare questa guida
+          </h2>
+          <p className="mt-1.5 text-foreground">{HR_DEMO_STORY}</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
+            <li>
+              Tieni questa finestra accanto all&apos;app e segui le schede
+              dall&apos;alto: quella da fare adesso ha il badge{" "}
+              <strong className="text-foreground">Prossimo</strong>.
+            </li>
+            <li>
+              Clicca il pulsante blu della scheda: l&apos;app si apre sulla
+              pagina giusta e con la persona giusta (indicata in alto a destra
+              nella scheda). Non serve cambiare utente a mano.
+            </li>
+            <li>
+              Esegui i passi numerati; le parole in{" "}
+              <strong className="text-foreground">grassetto</strong> sono i
+              pulsanti e i titoli che trovi sullo schermo. Passaci sopra con
+              il mouse: nell&apos;app l&apos;elemento si illumina in arancione.
+              Se resta grigio, non è nella pagina aperta.
+            </li>
+            <li>
+              Quando vedi quanto scritto in{" "}
+              <strong className="text-foreground">Fatto quando</strong>, spunta
+              la casella e passa alla scheda successiva.
+            </li>
+          </ol>
         </section>
 
         <div className="flex flex-col gap-5">
@@ -485,17 +614,17 @@ export function DemoCompanionClient({
             >
               <div className="flex items-center justify-between gap-2 px-0.5">
                 <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="text-[11px]">
+                  <Badge variant="secondary" className="text-xs">
                     {phase.badge}
                   </Badge>
                   <h2
                     id={`phase-${phase.id}`}
-                    className="font-display text-sm font-semibold text-heading"
+                    className="font-display text-base font-semibold text-heading"
                   >
                     {phase.title}
                   </h2>
                 </div>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   {phase.duration}
                 </span>
               </div>
@@ -504,9 +633,11 @@ export function DemoCompanionClient({
                 {phase.steps.map((step) => {
                   const isDone = completedSteps.includes(step.id);
                   const isCurrent =
-                    appPathname === step.href ||
-                    (step.secondaryLink &&
-                      appPathname === step.secondaryLink.href);
+                    !isDone &&
+                    (samePage(appPathname, step.href) ||
+                      (step.secondaryLink &&
+                        samePage(appPathname, step.secondaryLink.href)));
+                  const isNext = step.id === nextStepId;
                   const isNavigating = navigatingStepId === step.id;
 
                   return (
@@ -514,7 +645,8 @@ export function DemoCompanionClient({
                       key={step.id}
                       className={cn(
                         "rounded-xl border bg-card p-3.5 transition-colors",
-                        isCurrent && "border-primary/60 ring-1 ring-primary/20",
+                        (isCurrent || isNext) &&
+                          "border-primary/60 ring-1 ring-primary/20",
                         isDone && "opacity-75",
                       )}
                     >
@@ -530,17 +662,25 @@ export function DemoCompanionClient({
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
                             <h3
                               className={cn(
-                                "text-sm font-semibold text-foreground",
+                                "text-base font-semibold text-foreground",
                                 isDone && "line-through text-muted-foreground",
                               )}
                             >
                               {step.title}
                             </h3>
                             <div className="flex flex-wrap items-center gap-1">
+                              {isNext && !isCurrent && (
+                                <Badge
+                                  variant="default"
+                                  className="text-xs"
+                                >
+                                  Prossimo
+                                </Badge>
+                              )}
                               {isCurrent && (
                                 <Badge
                                   variant="default"
-                                  className="text-[10px]"
+                                  className="text-xs"
                                 >
                                   In vista
                                 </Badge>
@@ -548,7 +688,7 @@ export function DemoCompanionClient({
                               {step.persona ? (
                                 <Badge
                                   variant="outline"
-                                  className="gap-1 text-[10px]"
+                                  className="gap-1 text-xs"
                                 >
                                   <UserRound
                                     className="size-2.5"
@@ -559,7 +699,7 @@ export function DemoCompanionClient({
                               ) : (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px]"
+                                  className="text-xs"
                                 >
                                   Pagina pubblica
                                 </Badge>
@@ -567,13 +707,25 @@ export function DemoCompanionClient({
                             </div>
                           </div>
 
-                          <p className="mt-1.5 text-xs leading-relaxed text-foreground">
-                            <span className="font-medium">Cosa fare:</span>{" "}
-                            {step.doText}
+                          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                            <GuideText text={step.context} />
                           </p>
-                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                          <ol className="mt-2 list-decimal space-y-1 pl-4 text-sm leading-relaxed text-foreground marker:text-muted-foreground">
+                            {step.actions.map((action) => (
+                              <li key={action}>
+                                <GuideText text={action} />
+                              </li>
+                            ))}
+                          </ol>
+                          <p className="mt-2 text-sm leading-relaxed text-foreground">
+                            <span className="font-medium text-success">
+                              Fatto quando:
+                            </span>{" "}
+                            <GuideText text={step.doneWhen} />
+                          </p>
+                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                             <span className="font-medium text-foreground/80">
-                              Punto chiave HR:
+                              Da far notare:
                             </span>{" "}
                             {step.highlightText}
                           </p>
@@ -581,13 +733,13 @@ export function DemoCompanionClient({
                           {step.copyPrompt && (
                             <div className="mt-2.5 rounded-lg border border-dashed bg-muted/40 p-2.5">
                               <div className="flex items-start justify-between gap-2">
-                                <p className="text-xs italic leading-relaxed text-foreground">
+                                <p className="text-sm italic leading-relaxed text-foreground">
                                   «{step.copyPrompt}»
                                 </p>
                                 <Button
                                   type="button"
                                   variant="outline"
-                                  size="xs"
+                                  size="sm"
                                   className="shrink-0"
                                   onClick={() => void handleCopyPrompt(step)}
                                 >
@@ -610,7 +762,7 @@ export function DemoCompanionClient({
                           <div className="mt-3 flex flex-wrap items-center gap-2">
                             <Button
                               type="button"
-                              size="xs"
+                              size="sm"
                               variant={isCurrent ? "secondary" : "default"}
                               disabled={isNavigating || isResetting}
                               onClick={() =>
@@ -634,7 +786,7 @@ export function DemoCompanionClient({
                             {step.secondaryLink && (
                               <Button
                                 type="button"
-                                size="xs"
+                                size="sm"
                                 variant="outline"
                                 disabled={
                                   navigatingStepId === `${step.id}-secondary` ||
@@ -666,10 +818,10 @@ export function DemoCompanionClient({
         <footer className="rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-base font-semibold text-foreground">
                 Demo conclusa?
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 Ripristina i dati dimostrativi e azzera la checklist per
                 iniziare subito un nuovo incontro.
               </p>
@@ -692,5 +844,6 @@ export function DemoCompanionClient({
         </footer>
       </main>
     </div>
+    </HighlightContext.Provider>
   );
 }

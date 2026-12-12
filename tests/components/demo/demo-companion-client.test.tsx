@@ -165,14 +165,14 @@ describe("DemoCompanionClient", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Apri sessione di Marta" }),
+      screen.getByRole("button", { name: "Apri Le mie azioni di Marco" }),
     );
 
     await waitFor(() => {
       expect(mockSwitchPersona).toHaveBeenCalledWith("marco.rossi@example.com");
       expect(receivedByApp).toContainEqual({
         type: "navigate",
-        href: "/dashboard/sessions/hr-demo-session-marta-1",
+        href: "/dashboard",
         hardReload: true,
       });
     });

@@ -5,7 +5,7 @@
  * `gt`/`gte`/`lt`/`lte`, compound unique keys, to-one relation filters,
  * `some`/`none`/`every`), select with nested relations, `where`/`orderBy` on
  * to-many selects and `_count`, orderBy on a field or a to-one relation's
- * field, `distinct`, nested `create`, `{ increment }`, and `$transaction`,
+ * field, `distinct`, nested `create` (to-many and to-one), `{ increment }`, and `$transaction`,
  * which rolls back when its callback throws. A delete cascades as the
  * schema's `onDelete: Cascade` relations do.
  *
@@ -32,6 +32,7 @@ const reverseOne = (model: string, foreign: string): Relation => ({ model, kind:
 const RELATIONS: Record<string, Record<string, Relation>> = {
   user: {},
   candidate: {},
+  evaluation: {},
   reason: {},
   position: {
     owner: one("user", "ownerId"),
@@ -49,7 +50,14 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
   },
   phasePreparationItem: {},
   phasePreparationInterviewer: {},
-  exercise: {},
+  exercise: {
+    exerciseQuestions: many("exerciseQuestion", "exerciseId"),
+  },
+  exerciseQuestion: {
+    exercise: one("exercise", "exerciseId"),
+    question: one("question", "questionId"),
+  },
+  question: {},
   application: {
     candidate: one("candidate", "candidateId"),
     position: one("position", "positionId"),
@@ -290,8 +298,13 @@ export function createMemoryPrisma(): MemoryPrisma {
     for (const [key, value] of Object.entries(data)) {
       const relation = relationOf(model, key);
       if (relation) {
-        if (relation.kind !== "many" || !isPlainObject(value) || !("create" in value)) {
+        if (!isPlainObject(value) || !("create" in value)) {
           throw new Error(`memory-prisma: nested write ${model}.${key}`);
+        }
+        if (relation.kind === "one" && relation.local !== "id") {
+          // The row points at the related row: create that first
+          row[relation.local] = insert(relation.model, value.create as Row)[relation.foreign];
+          continue;
         }
         nested.push([relation, value.create]);
         continue;

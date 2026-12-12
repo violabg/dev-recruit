@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  HR_DEMO_CANDIDATE_IDS,
   HR_DEMO_POSITION_IDS,
   inspectHrDemoState,
   resetHrDemoScenario,
@@ -243,9 +244,8 @@ describe("resetHrDemoScenario", () => {
       }),
     );
 
-    // Sofia and Marta are re-created with their preserved R2 resumeUrls;
-    // candidates without a bundled CV get none.
-    for (const id of ["hr-demo-sofia", "hr-demo-marta"]) {
+    // Every demo candidate is re-created with its preserved R2 resumeUrl.
+    for (const id of HR_DEMO_CANDIDATE_IDS) {
       expect(tx.candidate.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -255,10 +255,5 @@ describe("resetHrDemoScenario", () => {
         }),
       );
     }
-    expect(tx.candidate.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ id: "hr-demo-pietro", resumeUrl: null }),
-      }),
-    );
   });
 });

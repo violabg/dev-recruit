@@ -7,6 +7,10 @@ import {
   createDemoBridgeChannel,
   type DemoBridgeMessage,
 } from "@/lib/demo/bridge";
+import {
+  clearDemoHighlight,
+  highlightDemoTarget,
+} from "@/lib/demo/highlight";
 
 /**
  * Listens for navigation and refresh commands sent by the /demo companion
@@ -47,6 +51,20 @@ export function DemoBridgeListener() {
         return;
       }
 
+      if (msg.type === "highlight" && typeof msg.label === "string") {
+        channel.postMessage({
+          type: "highlight-result",
+          label: msg.label,
+          found: highlightDemoTarget(msg.label),
+        } satisfies DemoBridgeMessage);
+        return;
+      }
+
+      if (msg.type === "clear-highlight") {
+        clearDemoHighlight();
+        return;
+      }
+
       if (msg.type === "navigate" && typeof msg.href === "string") {
         // Only allow same-origin relative paths.
         if (!msg.href.startsWith("/") || msg.href.startsWith("//")) return;
@@ -81,6 +99,7 @@ export function DemoBridgeListener() {
     } satisfies DemoBridgeMessage);
 
     return () => {
+      clearDemoHighlight();
       channel.removeEventListener("message", onMessage);
       channel.close();
       if (channelRef.current === channel) {

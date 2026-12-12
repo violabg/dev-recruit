@@ -81,6 +81,16 @@ export function PracticalInfoSummary({
   info: NonNullable<SubmittedFeedback["practicalInfo"]>;
   engagementType?: EngagementType;
 }) {
+  if (
+    info.expectedCompensation == null &&
+    !info.noticePeriod &&
+    !info.availableFrom &&
+    !info.workMode &&
+    !info.location
+  ) {
+    return null;
+  }
+
   return (
     <div className="flex flex-col gap-0.5 text-muted-foreground text-xs">
       <span className="font-medium text-foreground">
