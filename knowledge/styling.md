@@ -2,12 +2,12 @@
 title: "styling"
 tier: "PerComponent"
 keywords: ["UI","styling","tokens","OKLCH","status colour","components","tailwind"]
-intent: "When building or changing UI components or pages: project tokens, presentation maps, page layout rules, flow tracks, navigation per actor and reusable project components (generic shadcn rules come from the shadcn skill)."
+intent: "When building or changing UI components or pages: project tokens, presentation maps, page layout rules, flow tracks, navigation per actor and reusable project components (UI primitives are covered by the ui_sdk knowledge and skill)."
 editable: true
 ---
 # UI styling conventions
 
-Generic shadcn/Tailwind rules, primitives and icons come from the shadcn skill. Only project rules are here.
+UI primitives come from `@ui-sdk/react` wrapped in `components/ui/` (see the `ui_sdk` knowledge and `ui-sdk` skill). Only project styling, layout and navigation rules are here.
 
 ## Tokens
 
@@ -38,12 +38,12 @@ Generic shadcn/Tailwind rules, primitives and icons come from the shadcn skill. 
 
 ## Navigation and sections
 
-- The sidebar is per actor (`NAV_BY_ACTOR`, read through `navGroupsFor`); `SectionMark` derives the section from the URL. A new entry goes into `SECTIONS` and the actor's group, never a shared list; a `SECTIONS` entry with no sidebar entry and no route is deleted. Responsabile and Intervistatore share a "Libreria" group (Esercizi, Preset, Dati di riferimento); a library page also gets a contextual link where its data is used. The sidebar is presentation, never access.
+- The sidebar is per actor (`NAV_BY_ACTOR`, read through `navGroupsFor`); `SectionMark` derives the section from the URL. A new entry goes into `SECTIONS` and the actor's group, never a shared list; a `SECTIONS` entry with no sidebar entry and no route is deleted. Responsabile's "Libreria" group has Esercizi, Preset and Dati di riferimento; Intervistatore's "Libreria" has Esercizi only; a library page also gets a contextual link where its data is used. The sidebar is presentation, never access.
 - No `section-applications` token: application pages and the Agenda reuse the candidates hue. The admin area uses the settings hue.
 
 ## Reusable components
 
-- `PageHeader`, `DeleteWithConfirm`, the shared skeletons for Suspense fallbacks, `Empty` for empty states, `rhf-inputs` for form fields, sonner `toast` (through `useAction`) for feedback. `MineToggle` filters presentation only.
+- `PageHeader`, `DeleteWithConfirm`, the shared skeletons for Suspense fallbacks, `Empty` for empty states, `rhf-inputs` for form fields, `toast` from `@/components/ui/toast` (via `useAction`) for feedback. `MineToggle` filters presentation only.
 - An admin list is one `defineAdminList` definition read by the page (`AdminListHeader`, `AdminListTable`) and its fallback (`AdminListFallback`), so the skeleton mirrors the page. The session pages share `SessionPageHeader`.
 - List search, filters and reset are the URL filter components over `useUrlParams`; pagination is `UrlPagination`. Every link and redirect takes its URL from `routes`.
 - A skeleton that repeats fixed copy of its page renders the same shared component, never a copy of the text.
@@ -51,6 +51,5 @@ Generic shadcn/Tailwind rules, primitives and icons come from the shadcn skill. 
 ## Prohibitions
 
 - NEVER use palette classes, hex, arbitrary colours, `text-white`/`text-black`, or `dark:` colour overrides on tokens.
-- NEVER build a page title or delete dialog by hand instead of `PageHeader` / `DeleteWithConfirm`.
-- NEVER add a candidate status badge or a `section-applications` token.
+- NEVER add a candidate status badge.
 - NEVER render a criterion, scorecard or weighted score.

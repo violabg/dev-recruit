@@ -5,7 +5,6 @@ const prismaMock = vi.hoisted(() => ({
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
-    updateMany: vi.fn(),
     count: vi.fn(),
   },
   applicationPhase: {
@@ -37,7 +36,6 @@ import {
   addCandidatesToPosition,
   assertPositionOwner,
   otherResponsibleNames,
-  setApplicationStage,
   triageApplication,
   updateApplicationPracticalInfo,
 } from "@/lib/services/applications";
@@ -73,16 +71,6 @@ describe("assertPositionOwner", () => {
     await expect(
       assertPositionOwner(asTx(prismaMock), "pos-1", "user-owner"),
     ).rejects.toThrow("Posizione non trovata");
-  });
-});
-
-describe("setApplicationStage", () => {
-  it("writes the stage and its change time only on a row whose stage differs", async () => {
-    await setApplicationStage(asTx(prismaMock), "app-1", "in_phases");
-    expect(prismaMock.application.updateMany).toHaveBeenCalledWith({
-      where: { id: "app-1", stage: { not: "in_phases" } },
-      data: { stage: "in_phases", stageChangedAt: expect.any(Date) },
-    });
   });
 });
 

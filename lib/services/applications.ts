@@ -93,18 +93,6 @@ export async function loadOwnedApplication(
   return application;
 }
 
-/** Writes the stage and its change time only when the stage actually changes */
-export async function setApplicationStage(
-  client: DbClient,
-  applicationId: string,
-  stage: ApplicationStage,
-): Promise<void> {
-  await client.application.updateMany({
-    where: { id: applicationId, stage: { not: stage } },
-    data: { stage, stageChangedAt: new Date() },
-  });
-}
-
 /**
  * Triage: in selezione enters the first phase of the path, scartato closes
  * the application with a reason and an optional note.

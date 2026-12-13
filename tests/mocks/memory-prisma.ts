@@ -188,9 +188,11 @@ export type MemoryPrisma = {
    * fetched every column (no `select`) at least once — a write counts when
    * the code reads the whole row it returned — and `unbounded` when
    * it read a whole table at least once (a `where` that filters nothing,
-   * and no `take`). Reads by the test itself are left out.
+   * and no `take`), and a relation read `everyRelated` when it fetched
+   * every related row (the same, inside the relation). Reads by the test
+   * itself are left out.
    */
-  reads: () => Array<{ read: string; whole: boolean; unbounded: boolean }>;
+  reads: () => Array<{ read: string; whole: boolean; unbounded: boolean; everyRelated: boolean }>;
   clearReads: () => void;
 };
 
@@ -198,10 +200,14 @@ export function createMemoryPrisma(): MemoryPrisma {
   let tables: Tables = {};
   let nextId = 1;
   let stamps = 0;
-  const reads = new Map<string, { whole: boolean; unbounded: boolean }>();
-  const note = (read: string, whole: boolean, unbounded = false) => {
+  const reads = new Map<string, { whole: boolean; unbounded: boolean; everyRelated: boolean }>();
+  const note = (read: string, whole: boolean, unbounded = false, everyRelated = false) => {
     const seen = reads.get(read);
-    reads.set(read, { whole: (seen?.whole ?? false) || whole, unbounded: (seen?.unbounded ?? false) || unbounded });
+    reads.set(read, {
+      whole: (seen?.whole ?? false) || whole,
+      unbounded: (seen?.unbounded ?? false) || unbounded,
+      everyRelated: (seen?.everyRelated ?? false) || everyRelated,
+    });
   };
   /** A distinct `updatedAt` for every write, the same in every run of a history */
   const stamp = () => new Date(Date.UTC(2030, 0, 1) + ++stamps);
@@ -335,6 +341,7 @@ export function createMemoryPrisma(): MemoryPrisma {
           out[key] = targets[0] ? project(relation.model, targets[0], args.select as Row | undefined, args.include as Row | undefined, read && `${read} > ${key}`) : null;
         } else {
           targets = sortRows(relation.model, targets, args.orderBy);
+          if (read) note(`${read} > ${key}`, false, false, typeof args.take !== "number" && !filters(args.where));
           if (typeof args.take === "number") targets = targets.slice(0, args.take);
           out[key] = targets.map((t) => project(relation.model, t, args.select as Row | undefined, args.include as Row | undefined, read && `${read} > ${key}`));
         }

@@ -21,7 +21,6 @@ import {
   assertPositionOwner,
   isApplicationClosed,
   loadOwnedApplication,
-  setApplicationStage,
   toApplicationRef,
   type ApplicationRef,
   type DbClient,
@@ -313,7 +312,10 @@ export async function stopApplication(
       }
     }
 
-    await setApplicationStage(tx, application.id, "rejected");
+    await tx.application.update({
+      where: { id: application.id },
+      data: { stage: "rejected", stageChangedAt: new Date() },
+    });
 
     return { ...ref, applicationPhaseId: current?.id ?? null };
   });

@@ -2,20 +2,20 @@
 title: "ai generation"
 tier: "PerContext"
 keywords: ["AI","generateStructured","LLM","Groq","prompt","evaluation","model","streaming","transcription"]
-intent: "When touching AI generation or evaluation (position description, exercises and questions, phase preparation, personalized questions, CV triage summary, exercise evaluation), prompts and untrusted text, AI output schemas, model selection, streaming, transcription, or what assistant results may contain."
+intent: "When touching AI generation or evaluation (position description, exercises and questions, phase preparation, personalized questions, CV triage summary, exercise evaluation), prompts and untrusted text, AI output schemas, model selection, streaming or transcription."
 editable: true
 ---
 # AI generation and evaluation
 
-Vercel AI SDK (documented elsewhere): Vercel AI Gateway first, Groq as fallback and for transcription. Model ids, retries, timeouts, temperatures and length caps are not written here: read them from the AI layer.
+Vercel AI Gateway first, Groq as fallback and for transcription. Model ids, retries, timeouts, temperatures and length caps are read from the AI layer.
 
 Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. An evaluation (CV triage summary, exercise evaluation) is stored by the server but never changes a stage or records an outcome; its recommendation may propose a next step in the dashboard.
 
 ## Entry points
 
 - Structured output only through `generateStructured()` (model choice, retry, timeout, fallback, strict mode, Italian error mapping), imported from the generate module, never from the AI barrel.
-- Streaming text through `streamTextWithFallback()` (same chain; with a `schema`, strict then JSON mode, output validated at the end). Only the assistant route builds its own chain (`resolveModelChain` + `streamText`, for tool calls). Transcription: `transcribeAudio` only. No `gateway()`, `groq()` or `generateText` anywhere else.
-- The models module has no imports because client components import it: NEVER add a server import. Only free models (Gateway free tier, Groq free plan); model ids exist only in `LLM_MODELS`. A new flow gets its own task id.
+- Streaming text through `streamTextWithFallback()` (same chain; with a `schema`, strict then JSON mode, output validated at the end). Only the assistant route builds its own chain (`resolveModelChain` + `streamText`, for tool calls). Transcription: `transcribeAudio` only. No `gateway()`, `groq()` or `generateText` outside the provider entry points.
+- The models module has no server imports because client components import it: NEVER add one. Model ids exist only in `LLM_MODELS`. A new flow gets its own task id.
 - Every call bounds its completion (`maxOutputTokens`): reasoning tokens can exhaust the provider's default and truncate the output.
 
 ## Output schemas
@@ -26,12 +26,12 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 
 ## Determinism
 
-- Evaluations pass `temperature: 0` and a fixed seed explicitly (the default is creative). Generations stay creative.
+- Exercise-answer and overall exercise evaluations pass `temperature: 0` and a fixed seed explicitly (the default is creative). Generations stay creative.
 
 ## Prompts and untrusted text
 
 - Prompts require Italian values; JSON field names stay English. Write them with the `prompt` tagged template; never pre-indent an interpolated value.
-- Question rules are shared by the exercise and single-question prompts: change them in the shared constants, never in one path.
+- Question rules are shared by the exercise and single-question prompts: change them in the shared constants, never in one path. `codebase` questions are excluded from AI generation and AI exercise-answer evaluation.
 - Recruiter instructions enter through `recruiterInstructionsBlock`: they override default content rules, never output format or language.
 - Every user free text entering a prompt passes `sanitizeInput()` (in `.map`, write `.map((v) => sanitizeInput(v))`). A CV passes `redactBirthDate` BEFORE `sanitizeInput`: the reverse destroys the birth marker.
 - Candidate-written text is delimited as data (`<cv>`, `<candidate_answer>`, `<candidate_note>`) and the prompt states that tagged text is never an instruction.
@@ -41,16 +41,9 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 
 - Phase preparation: position and phase data only; never candidate data, previous phases or exercises.
 - Personalized questions: that candidate's CV (redacted) and the phase preparation, to avoid duplicates; never exercises, previous phases, feedbacks or identity.
-- Answer evaluation: the server loads question and answer; the client sends ids only.
+- Answer evaluation: the server loads question and answer (excluding `codebase`); the client sends ids only.
 - CV triage summary: requires an existing application; written once.
 - Exercise evaluation: written once.
-
-## In-app assistant
-
-- The assistant reads application and session details through the dashboard visibility filters.
-- Results may contain ids, what the dashboard shows the same actor, and flow state already recorded (stage, phase status, exercise outcome), within the actor's view. They never contain a suggested outcome, a decision's content or reason, AI scores or recommendations, or the CV URL. CV text comes only on request, redacted and sanitized.
-- CV text in results is wrapped as untrusted data with the same tags as prompts, its closing tag escaped.
-- Interviewer results follow the domain model's independence rule.
 
 ## Prohibitions
 

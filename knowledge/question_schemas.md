@@ -9,27 +9,29 @@ editable: true
 
 ## Types
 
-- `QuestionType` is shared by the Prisma enum and the base schemas; each type's fields are defined once in `questionSchemas`.
-- A multiple-choice `correctAnswer` is an INDEX into `options`. The code of a code question goes in `codeSnippet`, never in the question text.
-- A question verifies nothing: no criteria on the question or its link. A phase's checklist lives in its preparation.
+- `QuestionType` (Prisma enum) is the authoritative list of persisted types; each type's fields are defined once in `questionSchemas`.
+- A multiple-choice `correctAnswer` is an INDEX into `options`.
+- A `code_snippet` question puts its code in `codeSnippet`, never in the question text.
+- A `codebase` question takes one source only (repository URL or ZIP `archiveUrl`), at most one per exercise, and is excluded from AI question generation and AI answer evaluation.
+- A question carries no evaluation criteria: a phase's checklist lives in its preparation.
 
 ## Flexible vs strict
 
 - `flexible` (`FlexibleQuestion`): one partial object that keeps `dbId` and `isFavorite`. Used by the editor, the save path and AI output validation. It checks little: never assume a flexible question is complete.
-- `strict` (`Question`): discriminated union with every required field; parsing strips `dbId` and `isFavorite`. Used only to normalize AI output: the service fills placeholder defaults and parses strict before the editor sees it.
+- `strict` (`Question`): discriminated union with every required field; parsing strips `dbId` and `isFavorite`. Used to normalize AI output (`convertToStrictQuestion`) after filling placeholder defaults, never for the editor or save path.
 - The database id is `dbId`, never `id`: `useFieldArray` adds its own `id`. Anything that must keep the database link stays flexible (`SavedQuestion` requires `dbId`).
-- The model receives one output variant per type, exactly that type's fields, no ids. A change to a type's fields updates the validation schemas and output variants together.
+- The model receives one output variant per AI-generable type, exactly that type's fields, no ids. A change to a type's fields updates the validation schemas and output variants together.
 
 ## Database ↔ form
 
 - The database → form mapper does not sort: load links ordered.
-- `syncExerciseQuestions` writes an exercise's questions and links on save. A `dbId` updates in place; strip it to copy. An update never changes `isFavorite` or `createdBy`.
-- A question removed from an exercise is deleted only when it is not a favorite and no other exercise links it; otherwise only the link goes.
+- `syncExerciseQuestions` writes an exercise's questions and links on save, ordering `codebase` last. A `dbId` updates in place unless shared with another exercise, in which case a changed question is copied to a new non-favorite record. Strip `dbId` to copy. In-place updates preserve `isFavorite` and `createdBy`.
+- A question removed from an exercise is deleted only when it is not a favorite and no other exercise links it; otherwise only the link goes. Replaced or removed codebase archive URLs are deleted after the transaction only when unreferenced.
 
 ## Schema rules
 
-- Every schema lives in the shared schemas, imported by forms and actions; no inline `z.object`.
-- Zod runs with the Italian locale; custom messages are shown verbatim, so write them in Italian.
+- Canonical schemas live in the shared schemas module, imported by forms and actions.
+- Zod runs with the Italian locale (`z.config(it())`); custom messages are shown verbatim, so write them in Italian.
 
 ## Adding a question type
 

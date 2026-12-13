@@ -2,7 +2,7 @@
 title: "domain model"
 tier: "MustHave"
 keywords: ["domain model","entities","exercise","question","candidate","application","stage","exercise attempt","position status","evaluation","preset","migration","business rules"]
-intent: "Always: aggregates, business rules and invariants of the selection flow (path and phase preparation, phase readiness, sessions and feedbacks, triage, advance/stop, final decision, exercises and exercise attempts, evaluations), access with the three permission checks, actors, users, admin corrections, schema changes, environments and Italian UI vocabulary."
+intent: "Always: aggregates, business rules and invariants of the selection flow (path and phase preparation, phase readiness, sessions and feedbacks, triage, advance/stop, final decision, exercises and exercise attempts, evaluations), access guards and visibility rules, actors, users, admin corrections and history, schema changes, environments and Italian UI vocabulary."
 editable: true
 ---
 # Domain model and business rules
@@ -10,27 +10,35 @@ editable: true
 ## Aggregates
 
 - `Position` owns its path (`PositionPhase` rows), copied from a `PathTemplate` at creation. A template is never linked back: editing or deleting it never changes a position.
-- Each phase has at most one `PhasePreparation`, shared by every candidate of the phase, and at most one `Exercise`. An exercise always belongs to one phase: it is reused only by copying it into a phase that has none, never as a copy without a phase.
+- Each phase has at most one `PhasePreparation`, shared by every candidate of the phase, and at most one `Exercise`. `Exercise.positionPhaseId` is nullable: an exercise can be detached from its phase (`detachExerciseFromPhase`) and stays in the library, while existing attempts keep pointing to it. Reusing an exercise copies it into a phase that has none.
 - `Application` = one `Candidate` for one `Position` (unique pair). It owns one `ApplicationPhase` per phase reached; each owns its `PhaseSession` rows, at most one active at a time; cancelled and no-show sessions stay as history.
 - `PhaseSession` owns its panel, its personalized questions, one `SessionFeedback` per panel member and at most one `ExerciseAttempt`.
-- `Position.ownerId` is the responsible of the position; `createdBy` is the author only. No one owns an application.
+- `Position.ownerId` is the responsible of the position; `createdBy` is the author only. No one owns an application. `PositionTransfer` records responsible transfers.
 - `Evaluation` is either the CV triage summary (candidate + position) or an exercise evaluation (exercise attempt). Exercise evaluations are never found by `candidateId`.
 - `Question` is shared across exercises; order lives on the `ExerciseQuestion` link.
 - `Reason` is an admin list cited by applications and phases. A cited reason is retired by deactivating it (a delete clears its citations); only active reasons are accepted for new triage, stop or rejection.
+- `AdminCorrection` records off-flow admin edits and deletions with before/after row snapshots, reason, undo link and `seenAt`.
 - Candidates are not users: they reach public routes only.
 
 ## Access and actors
 
 - Login is always required. `POC_MODE` only adds the header selector, which chooses who the web app acts as (falling back to the signed-in user), never whether there is a session.
 - `User.actor` (Responsabile, Intervistatore, Amministratore) is fixed per person and read from the database on every request. The better-auth `role` mirrors it (`admin` ↔ `"admin"`, else `"user"`) and code reads both: change them together through the user service, never one alone.
-- Exactly three permission checks on the current user:
-  1. the admin area (and any admin-only page outside it) opens only for the `admin` actor;
-  2. only a panel member writes and submits their own feedback of that session;
-  3. only the responsible of the position triages, gives advance/stop and records the final decision.
-  Everything else (positions, phases, preparations, exercises, questions, presets, reference data, scheduling, personalized questions, practical information) is open to every enabled user, Intervistatore included.
-- Not permission checks, and allowed: account state (verified, not banned) and eligibility of a target user (default interviewers of a phase must have the `interviewer` actor; banned users are never offered).
-- The actor shapes views only (sidebar, home, "Le mie azioni", agenda filter). Hiding an entry is presentation, never a check.
-- Independence is a view rule: for a session an interviewer sees only CV, application form, phase preparation, the session's personalized questions, exercise and meeting link. Never the application stage or final decision, previous phases' feedbacks, outcomes, reasons, triage note or recorded practical information, and never another interviewer's feedback before submitting their own.
+- Write access is enforced in services by the access guards (each also verifies the user is enabled, verified and not banned):
+  - `assertAdmin`: admin area, permanent deletions, shared presets and reference data.
+  - `assertOrganizer`: position's responsible or admin (position, path, default interviewers, official practical info, session planning).
+  - `assertPhasePreparer`: responsible, phase's default interviewers or admin.
+  - `assertExerciseEditor`: `assertPhasePreparer` when attached to a phase, else `assertOrganizer` (library exercise).
+  - `assertSessionMember`: responsible, session's panel or admin (personalized questions, no-show).
+  - `assertConductor`: session's panel or admin (the responsible only when on the panel).
+  - Own feedback and exercise scores: panel member only (`requireSessionInterviewer`).
+  - Triage, advance/stop and final decision: position's responsible only (`assertPositionOwner`).
+- Eligibility of a target user is separate: default interviewers of a phase must have the `interviewer` actor; banned users are never offered.
+- The actor shapes views only (sidebar, home, "Le mie azioni", agenda filter). Hiding an entry is presentation, never an access check.
+- Read visibility (`applicationFor`, `sessionFor`, `seesColleagueFeedback`) is applied after cached reads:
+  - An interviewer reads an application only when on the panel of one of its sessions, and only candidate name, CV and their own sessions — never email, stage, final decision, other phases, outcomes, reasons, triage note or practical info.
+  - Another responsible reads the application without official practical info, and for the final decision sees outcome, date and author only (no reason, note or economic terms).
+  - On a session panel, colleagues' submitted feedback stays hidden until the viewer submits their own; off the panel, every Responsabile and admin read it as it arrives.
 
 ## Users
 
@@ -39,10 +47,12 @@ editable: true
 - At least one active administrator always exists. An administrator never bans themself and never changes their own actor or email verification.
 - Seeded demo users have no password: they are chosen only through the selector.
 
-## Admin corrections
+## Admin corrections and history
 
-- The flow's state rules (transitions, locks, "final", "cannot delete") bind the working area only. The admin area may edit any field, undo any flow state (reopen a feedback or an application, undo an outcome, change or clear a decision) and delete any entity except users.
-- Admin writes go through a service (admin corrections, or the entity's own service such as reasons; never raw Prisma from a page or action) and invalidate like the flow action they override. No audit trail.
+- The flow's state rules (transitions, locks, "final", "cannot delete") bind the working area only. The admin area may edit any field, undo flow state (reopen a feedback or an application, undo an outcome, change or clear a decision) and delete any entity except users.
+- Admin writes go through a service (admin corrections or the entity's own service, never raw Prisma from a page or action), require a reason, and record before/after row snapshots in `AdminCorrection`.
+- Application-level corrections snapshot the whole application tree and can be undone (`undoCorrection`) while every touched row still holds its `after` values. Non-application entity corrections (position, phase, candidate, exercise, question) snapshot that row only, so deleting one cannot be undone from history.
+- The position's responsible sees corrections on their applications until marking them seen (`markCorrectionSeen`).
 
 ## Candidates and applications
 
@@ -71,7 +81,9 @@ editable: true
 - `ApplicationPhase.status` is derived: every session or feedback change recomputes it in the same transaction; only advance and stop write a final status. Never set it by hand.
 - Session transitions follow the shared transition rule; any other is a `UserError`. Cancel and no-show make the phase plannable again. No working-area action deletes a session.
 - Starting a session snapshots its content: one draft feedback per panel member, with the preparation items and personalized questions copied. Later preparation edits never reach a started session.
-- A feedback is one interviewer's record: no decision, recommendation or score. It is submitted only after the session ends, with the exercise outcome when the phase has an exercise, and is then locked for everyone.
+- While a session is `in_progress`, a panel conductor may add a live question (`addLiveSessionQuestion`, `origin: "live"`): it appends to the session and to every panel member's feedback without altering prepared questions.
+- A feedback is one interviewer's record: no interview decision, recommendation or overall interview score. It is submitted only after the session ends, with the exercise outcome when the phase has an exercise, and is then locked for everyone.
+- Exercise scoring (`saveExerciseScores`): before submitting feedback, a panel interviewer records per-answer 0–10 points (`exerciseScores`) and a nullable 0–100 total (`exerciseScore`) on their own draft feedback; multiple-choice points derive from correctness.
 - Advance (responsible) requires the phase to await a decision: no active session and every feedback of the last completed session submitted. It moves to the next phase, or to the final decision after the last. Stop is allowed at any moment until the last phase is advanced (then the discard is the final decision), needs a reason, cancels the active session and exercise attempt, and closes the application as rejected.
 - No email is sent: the session summary and `.ics` are shared by hand.
 
@@ -84,14 +96,14 @@ editable: true
 - The token is the candidate's only credential, bound to one session and accepted only while that session is in progress. One exercise attempt per session: "Apri esercizio" reuses it.
 - An exercise is taken only live, during the session, through the exercise of the session's phase.
 - Expiry is derived, never stored: use the shared exercise-attempt helpers, never compute it by hand. Running out of time completes the attempt with the given answers.
-- An evaluation is written once. AI scores are an aid; the interviewer records the exercise outcome in the feedback.
+- An evaluation is written once. AI scores are an aid; the interviewer records the exercise scores and exercise outcome in their feedback.
 
 ## Schema and data
 
 - Prisma Migrate only: every schema change is a versioned migration committed with its code. NEVER `prisma db push`. A rename is `ALTER TABLE … RENAME` (constraints and indexes renamed too, so `migrate diff` stays empty); a backfill is SQL in the same migration. Table names are plural snake_case through `@@map`. A migration never removes users.
 - The seed and `pnpm db:reset` are for development and demo databases only: the seed resets its own demo rows and upserts the default presets by name, never deleting presets users created. A new entity extends the seed with demo rows.
 - One Neon database with `production` and `development` branches; `.env.local` wins over `.env`.
-- One R2 bucket holds the CVs of both environments. Deleting a candidate or replacing a CV deletes the file (a failed delete is logged, never blocks). On a `development` branch copied from production this deletes production files.
+- One R2 bucket holds CVs and codebase question ZIP archives of both environments. Deleting a candidate, replacing a CV or removing an unreferenced archive deletes the file (a failed delete is logged, never blocks). On a `development` branch copied from production this deletes production files.
 
 ## Language
 
@@ -101,10 +113,9 @@ editable: true
 ## Prohibitions
 
 - NEVER write "quiz", "test" (for the exercise), "kit", "guida colloquio", "scheda", "scorecard", "criteri", "colloquio" or "round" in user-facing text.
-- NEVER add a permission check on actor, role or ownership beyond the three of "Access and actors".
-- NEVER add a decision, recommendation or score to a feedback, or compute an overall score or weight.
+- NEVER bypass the service access guards or add ad-hoc role checks outside them.
+- NEVER add a decision, recommendation or overall interview score/weight to a feedback.
 - NEVER store candidate-derived content in a phase preparation.
-- NEVER open an exercise outside a live session or reuse a session's token.
-- NEVER create an exercise without a phase, or a second exercise on a phase (`UserError`).
+- NEVER open an exercise outside a live session, reuse a session's token, or attach a second exercise to a phase (`UserError`).
 - NEVER confuse `Preset` with `ReferenceData`.
 - NEVER delete a candidate or replace a CV copied from production while on `development`: test with candidates created there.

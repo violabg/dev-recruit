@@ -13,12 +13,6 @@ const tx = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ default: tx }));
 
-const setApplicationStage = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/services/applications", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/services/applications")>()),
-  setApplicationStage,
-}));
-
 import { recordFinalDecision } from "@/lib/services/application-decisions";
 
 const actor = { userId: "user-owner", role: "user" as const };
@@ -27,6 +21,7 @@ const application = (overrides: Record<string, unknown> = {}) => ({
   id: "app-1",
   candidateId: "cand-1",
   positionId: "pos-1",
+  stage: "in_phases",
   decision: null,
   position: { engagementType: "internal" as const },
   ...overrides,
@@ -43,10 +38,15 @@ beforeEach(() => {
   tx.position.findUnique.mockResolvedValue({ ownerId: "user-owner" });
   tx.positionPhase.findFirst.mockResolvedValue({ id: "phase-last" });
   tx.applicationPhase.findUnique.mockResolvedValue({ status: "advanced" });
-  setApplicationStage.mockResolvedValue(undefined);
 });
 
 describe("recordFinalDecision", () => {
+  it("refuses a closed application", async () => {
+    tx.application.findUnique.mockResolvedValue(application({ stage: "rejected" }));
+    await expect(recordFinalDecision(actor, baseInput)).rejects.toThrow("La candidatura è già chiusa");
+    expect(tx.application.update).not.toHaveBeenCalled();
+  });
+
   it("refuses an unknown application", async () => {
     tx.application.findUnique.mockResolvedValue(null);
     await expect(recordFinalDecision(actor, baseInput)).rejects.toThrow(
@@ -160,9 +160,10 @@ describe("recordFinalDecision", () => {
         decisionDurationMonths: null,
         decidedBy: "user-owner",
         decidedAt: expect.any(Date),
+        stage: "hired",
+        stageChangedAt: expect.any(Date),
       },
     });
-    expect(setApplicationStage).toHaveBeenCalledWith(tx, "app-1", "hired");
     expect(result).toEqual({
       applicationId: "app-1",
       candidateId: "cand-1",
@@ -195,9 +196,10 @@ describe("recordFinalDecision", () => {
         decisionDurationMonths: 6,
         decidedBy: "user-owner",
         decidedAt: expect.any(Date),
+        stage: "engaged",
+        stageChangedAt: expect.any(Date),
       },
     });
-    expect(setApplicationStage).toHaveBeenCalledWith(tx, "app-1", "engaged");
   });
 
   it("records a rejected decision with its reason", async () => {
@@ -216,13 +218,10 @@ describe("recordFinalDecision", () => {
         decisionReasonId: "reason-1",
         decisionSalary: null,
         decisionDailyRate: null,
+        stage: "rejected",
+        stageChangedAt: expect.any(Date),
       }),
     });
-    expect(setApplicationStage).toHaveBeenCalledWith(
-      tx,
-      "app-1",
-      "rejected",
-    );
   });
 
   it("never reads feedbacks or sessions", async () => {

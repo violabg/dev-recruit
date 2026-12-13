@@ -30,12 +30,14 @@
  * completing also names the session's exercise attempt, or null. Attempt
  * ends with its session: completing a session completes, at that moment, its
  * attempt in progress and cancels a pending one; a finished attempt keeps
- * its time. Session times: starting records the start time, completing
- * the end time. Stored schedule: every accepted schedule stores the date,
+ * its time; a session cancelled or marked no-show cancels its open attempt.
+ * Session times: starting records the start time, completing the end time.
+ * Stored schedule: every accepted schedule stores the date,
  * length, link (empty is no link), creator and panel, sequence 0; a panel
  * with a missing or disabled user is refused; rescheduling works only while
  * the session is scheduled, stores the new date, length, link and panel,
- * increments the sequence and keeps the questions. Session questions:
+ * increments the sequence and keeps the questions, but never removes an
+ * interviewer who already has feedback on the session. Session questions:
  * questions are saved only while the session is scheduled, and saving
  * replaces them with the text, order, origin and source sent.
  *
@@ -50,11 +52,11 @@
  * exercise (opening, starting, finishing it) runs through the real services
  * only to put an attempt in each state.
  *
- * Limits: no admin correction, so a scheduled session never holds feedback
- * drafts or an exercise attempt: the refusal to remove an interviewer who
- * already wrote feedback, and what cancelling does to an attempt, are not
- * reached. Permissions are the access oracle's, so the actors are an admin
- * and the positions' responsible.
+ * Limits: the only admin correction driven is putting the latest session
+ * back to scheduled (`adminUpdateSession`), the one way a scheduled session
+ * comes to hold feedback drafts or an exercise attempt. Permissions are the
+ * access oracle's, so the actors are an admin and the positions'
+ * responsible.
  */
 import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
@@ -79,6 +81,7 @@ import {
 import { openSessionExercise } from "@/lib/services/session-exercises";
 import { completeExerciseAttempt, startExerciseAttempt } from "@/lib/services/exercise-attempts";
 import { UserError } from "@/lib/services/user-error";
+import { adminUpdateSession } from "@/lib/services/admin-corrections";
 
 const AUTHORITY = "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13, on the session commands of lib/services/sessions.ts";
 
@@ -87,10 +90,11 @@ const ACTIVE_MESSAGE = "La fase ha già una sessione attiva";
 const PANEL_MESSAGE = "Uno o più intervistatori non sono utenti dell'app";
 const STATE_MESSAGE = "Operazione non consentita nello stato attuale della sessione";
 const QUESTIONS_MESSAGE = "Le domande personalizzate si modificano solo prima della sessione";
+const WROTE_MESSAGE = "Un intervistatore che ha già scritto i riscontri non si può togliere";
 
 // ---------------------------------------------------------------- histories
 
-const OPS = ["schedule", "reschedule", "start", "complete", "cancel", "noShow", "save", "open", "candidateStart", "candidateFinish"] as const;
+const OPS = ["schedule", "reschedule", "start", "complete", "cancel", "noShow", "save", "open", "candidateStart", "candidateFinish", "adminBack"] as const;
 type Op = (typeof OPS)[number];
 const COMMANDS: readonly Op[] = ["schedule", "reschedule", "start", "complete", "cancel", "noShow", "save"];
 
@@ -232,6 +236,22 @@ const constructed = [
   },
 ];
 
+constructed.push(
+  {
+    // Ivo's feedback draft exists from the first start: he cannot leave the panel, Nina can join it
+    name: "an interview put back to scheduled by admin",
+    enters: ["put back to scheduled by admin", "removal of an interviewer with feedback refused", "cancelled with an open attempt"],
+    build: (): History => ({
+      steps: [s("schedule", { panel: IVO | LUCA }), s("start"), s("open"), s("candidateStart"), s("adminBack"), s("reschedule", { panel: LUCA }), s("reschedule", { panel: IVO | LUCA | NINA }), s("cancel")],
+    }),
+  },
+  {
+    name: "a no-show after the admin put the interview back",
+    enters: ["put back to scheduled by admin", "cancelled with an open attempt", "no-show"],
+    build: (): History => ({ steps: [s("schedule", { app: 1 }), s("start", { app: 1 }), s("open", { app: 1 }), s("adminBack", { app: 1 }), s("save", { app: 1 }), s("noShow", { app: 1 })] }),
+  },
+);
+
 const STATES = [...new Set(constructed.flatMap((c) => c.enters))];
 
 const stepArbitrary = fc.record({
@@ -285,6 +305,8 @@ const attemptLabel = (session: string) => `attempt of ${session}`;
 
 function model(plan: Plan): Expected {
   const sessions: Array<Array<{ label: string; record: Record_ }>> = [[], []];
+  /** Who has a feedback draft on each session: the panel of every start */
+  const drafted = new Map<string, Set<string>>();
   const states = new Set<string>();
   const steps: Expected["steps"] = [];
 
@@ -325,13 +347,15 @@ function model(plan: Plan): Expected {
       }
       case "reschedule": {
         const wrongState = session!.status !== "scheduled";
+        const removed = session!.panel.filter((id) => !c.panel.includes(id));
+        const wrote = removed.some((id) => drafted.get(latest!.label)?.has(id));
         if (wrongState) states.add("reschedule refused in its state");
         if (badPanel) states.add("reschedule refused for the panel");
-        if (wrongState || badPanel) {
-          refuse(...(wrongState ? [STATE_MESSAGE] : []), ...(badPanel ? [PANEL_MESSAGE] : []));
+        if (wrote && !wrongState) states.add("removal of an interviewer with feedback refused");
+        if (wrongState || badPanel || wrote) {
+          refuse(...(wrongState ? [STATE_MESSAGE] : []), ...(badPanel ? [PANEL_MESSAGE] : []), ...(wrote ? [WROTE_MESSAGE] : []));
           break;
         }
-        const removed = session!.panel.filter((id) => !c.panel.includes(id));
         if (removed.length > 0) states.add("interviewer removed");
         if (c.panel.some((id) => !session!.panel.includes(id))) states.add("interviewer added");
         const elsewhere = sessions.flat().filter((x) => x.record !== session && x.record.startedAt !== null);
@@ -347,6 +371,7 @@ function model(plan: Plan): Expected {
         if (session!.status !== "scheduled") [outcome] = [{ accepted: false, errors: [STATE_MESSAGE] }, states.add("command refused in its state")];
         else {
           Object.assign(session!, { status: "in_progress", startedAt: i });
+          drafted.set(latest!.label, new Set([...(drafted.get(latest!.label) ?? []), ...session!.panel]));
           states.add("started");
           outcome = { accepted: true, result: refs(latest!.label) };
         }
@@ -371,6 +396,8 @@ function model(plan: Plan): Expected {
         else {
           session!.status = c.op === "cancel" ? "cancelled" : "no_show";
           states.add(c.op === "cancel" ? "cancelled" : "no-show");
+          // The interview did not take place: an open attempt is cancelled
+          if (session!.attempt && ["pending", "in_progress"].includes(session!.attempt.status)) [session!.attempt.status] = ["cancelled", states.add("cancelled with an open attempt")];
           outcome = { accepted: true, result: refs(latest!.label) };
         }
         break;
@@ -390,6 +417,11 @@ function model(plan: Plan): Expected {
         break;
       case "candidateStart":
         if (session!.status === "in_progress" && session!.attempt?.status === "pending") session!.attempt.status = "in_progress";
+        break;
+      // An admin correction puts the latest session back to scheduled; everything else it holds stays
+      case "adminBack":
+        session!.status = "scheduled";
+        states.add("put back to scheduled by admin");
         break;
       case "candidateFinish":
         if (session!.status === "in_progress" && session!.attempt && ["pending", "in_progress"].includes(session!.attempt.status)) session!.attempt = { status: "completed", completedAt: i };
@@ -505,6 +537,15 @@ async function run(c: Command, sessionId: string): Promise<unknown> {
       return startExerciseAttempt(token());
     case "candidateFinish":
       return completeExerciseAttempt(token());
+    case "adminBack": {
+      const row = (memoryPrisma.snapshot().phaseSession ?? []).find((x) => x.id === sessionId)!;
+      return adminUpdateSession(memoryPrisma.client as never, { actor: admin, reason: "Correzione dell'amministratore" }, sessionId, {
+        scheduledAt: (row.scheduledAt as Date).toISOString(),
+        durationMinutes: row.durationMinutes as number,
+        meetingUrl: (row.meetingUrl as string | null) ?? null,
+        status: "scheduled",
+      });
+    }
   }
 }
 
@@ -520,7 +561,7 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
       vi.setSystemTime(timeOf(i));
       const latest = [...labels].filter(([, label]) => label.startsWith(`${APPS[c.app]!.applicationId}#`)).at(-1)?.[0];
       // The candidate's steps need a session, and an attempt for its token
-      const idle = !COMMANDS.includes(c.op) && (!latest || (c.op !== "open" && !hasAttempt(latest)));
+      const idle = !COMMANDS.includes(c.op) && (!latest || (c.op.startsWith("candidate") && !hasAttempt(latest)));
       let outcome: Omit<StepObserved, "sessions" | "op"> = { accepted: true };
       if (!idle) {
         try {
@@ -639,9 +680,9 @@ describe("what session commands store and return", () => {
     ...common,
     law: {
       statement:
-        "For every completed session, its exercise attempt in progress is completed at that moment and a pending one is cancelled; an attempt the candidate already finished keeps its time.",
+        "For every completed session, its exercise attempt in progress is completed at that moment and a pending one is cancelled; an attempt the candidate already finished keeps its time; a session cancelled or marked no-show cancels its open attempt.",
       authority: AUTHORITY,
-      limits: "A scheduled session holds no attempt without an admin correction, so what cancelling or a no-show does to an attempt is not reached.",
+      limits: "An attempt on a session that is cancelled or a no-show exists only after an admin puts a started session back to scheduled.",
     },
     check: checkOf(LAWS.attempt, ["complete", "cancel", "noShow"], ["status", "attempt"]),
     calibrations: [
@@ -680,9 +721,9 @@ describe("what session commands store and return", () => {
     ...common,
     law: {
       statement:
-        "For every accepted schedule, the session stores the date, length, link (an empty link is none), creator and panel asked for, with sequence 0; a panel with a missing or disabled user is refused; a reschedule is accepted only while the session is scheduled, stores the new date, length, link and panel, increments the sequence and keeps the questions.",
+        "For every accepted schedule, the session stores the date, length, link (an empty link is none), creator and panel asked for, with sequence 0; a panel with a missing or disabled user is refused; a reschedule is accepted only while the session is scheduled, stores the new date, length, link and panel, increments the sequence and keeps the questions; a reschedule that removes an interviewer who already has feedback on the session is refused.",
       authority: AUTHORITY,
-      limits: "Without admin corrections a scheduled session has no feedback, so the refusal to remove an interviewer who wrote feedback is not reached.",
+      limits: "An interviewer has feedback on a scheduled session only after an admin puts a started session back to scheduled.",
     },
     check: checkOf(LAWS.schedule, ["schedule", "reschedule"], ["status", "at", "durationMinutes", "meetingUrl", "createdBy", "sequence", "panel", "questions"]),
     calibrations: [
@@ -734,7 +775,13 @@ describe("reads of session-records", () => {
       "lib/services/sessions.ts#markSessionNoShow",
       "lib/services/sessions.ts#saveSessionQuestions",
     ],
-    ...projectedReads({ id: "session-records/projected-reads", histories, resolve, driver }),
+    ...projectedReads({
+      id: "session-records/projected-reads",
+      histories,
+      resolve,
+      driver,
+      wholeRows: { "lib/services/history.ts#rowsOf": "records every column of the rows a correction can change, so undo can restore them" },
+    }),
     check: checkProjectedReads,
   });
 });

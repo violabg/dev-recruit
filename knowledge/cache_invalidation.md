@@ -33,14 +33,13 @@ export async function getThingDetail(id: string) {
 ```
 
 - Child rows without a tag of their own are covered by their parent's collection. `Application` has no tag: it is covered by the candidates collection plus the candidate and position entity tags.
-- An unsubmitted feedback or live data never enters a cached read.
 
 ## Invalidation
 
 - Every write calls the matching `invalidate*Cache` helper with every id it touched, never `updateTag`, `revalidateTag` or `revalidatePath` directly: the helpers also refresh the dashboard paths, built from `routes`. A write with no fitting helper extends the helpers.
 - Each entity has one invalidation plan (its tags and paths); the matching helper applies it. A change that always touches several entities (application progress, a session change, a feedback change) has a composite helper that merges their plans: use it instead of listing the single helpers in each action.
 - Server actions use the standard helper (`updateTag`, read-your-own-writes).
-- Services and the data layer never invalidate; the caller does. The admin-corrections service is the exception, and admin corrections expire what the flow action they override expires.
+- Services and the data layer never invalidate; the caller (action) does. Admin actions invalidate what the overridden flow action invalidates.
 - A page with uncached, untagged data is refreshed by path only.
 
 ## Deletes and relations
@@ -55,7 +54,7 @@ NEVER fetch lists in a client component (`useEffect`, or an action on mount). Fe
 
 ## Route handlers
 
-- They exist only for authentication, email confirmation and the three AI streams (assistant, CV triage summary, position description). Every dashboard write is a server action.
+- They exist only for authentication, email confirmation, command search (`/api/command-search`) and the three AI streams (assistant, CV triage summary, position description). Every dashboard write is a server action.
 - The email confirmation route redirects only to a same-origin URL.
 
 ## Prohibitions

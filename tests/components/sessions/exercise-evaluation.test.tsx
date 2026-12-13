@@ -6,8 +6,9 @@ import {
 } from "@/lib/actions/evaluations";
 import { exerciseAttemptEvaluationInputSchema } from "@/lib/schemas/evaluation";
 import { createAgent } from "@ui-sdk/core/agent";
+import { settle } from "@ui-sdk/core/testing";
 import {
-  configure,
+  act,
   fireEvent,
   render,
   screen,
@@ -15,9 +16,6 @@ import {
   within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-
-// Under a full parallel run the radio groups settle later than the 1s default
-configure({ asyncUtilTimeout: 5000 });
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/actions/evaluations", () => ({
@@ -96,9 +94,13 @@ describe("ExerciseEvaluation", () => {
       "attempt",
       "open",
     );
-    fireEvent.keyDown(within(open).getByRole("radio", { name: "6" }), {
-      key: "ArrowRight",
+    // The group takes the AI score a moment after it renders it: settle, then press the key on the focused radio
+    const six = within(open).getByRole("radio", { name: "6" });
+    await act(async () => {
+      six.focus();
+      await settle();
     });
+    fireEvent.keyDown(six, { key: "ArrowRight" });
     await waitFor(() =>
       expect(within(open).getByRole("radio", { name: "7" })).toBeChecked(),
     );

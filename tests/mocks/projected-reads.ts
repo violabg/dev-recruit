@@ -17,7 +17,10 @@
  * reads is a read of that row: it names its columns too. A read
  * without `select`, with `include`, or a relation read as `true` fetches
  * every column; a read with no `where`, `where: {}`, or a filter that is
- * itself empty (`id: {}`) reads the whole table. Neither shows in a result:
+ * itself empty (`id: {}`) reads the whole table. A relation a read follows
+ * to many rows is limited the same way (a `where` or a `take`) unless the
+ * function uses every related row: those reads are listed once for all
+ * oracles in EVERY_RELATED, each with why. None of these shows in a result:
  * only the database's work and what it sends grow. The driver runs the
  * oracle's own history, then observes every read the database answered,
  * each marked when it fetched every column and when it read a whole table;
@@ -26,7 +29,7 @@
  * Limits: whether the named columns and the filter are the narrowest the
  * function needs is not judged, only that the read names them; a write
  * whose returned row nobody reads is not judged, since Prisma returns it
- * anyway; a relation a read follows is limited by the relation.
+ * anyway; a relation to one row is limited by the relation.
  */
 import { pass, violation } from "@tanstack/oracles";
 import type { Calibration, GeneratedHistories, Observation, Verdict } from "@tanstack/oracles";
@@ -35,10 +38,51 @@ import { memoryPrisma } from "./memory-prisma";
 export const PROJECTED_READS_LAW = "narrow reads";
 
 const AUTHORITY =
-  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13: every read a service makes names the columns it needs (select), unless the function uses the whole row; every read is limited by a filter, except listed full-table reads; and the last gap, a write returning its whole row, is closed too.";
+  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13: every read a service makes names the columns it needs (select), unless the function uses the whole row; every read is limited by a filter, except listed full-table reads; and the last gap, a write returning its whole row, is closed too; a read that uses one row of a relation fetches one.";
 
-type Read = { read: string; whole: boolean; unbounded: boolean };
-type Allowed = { wholeRows: string[]; allRows: string[] };
+/**
+ * Relation reads that fetch every related row because the function uses
+ * every one of them, for every oracle: `file#function: model.method >
+ * relation`.
+ */
+const EVERY_RELATED: Record<string, string> = {
+  "lib/data/applications.ts#getActionCenterData: application.findMany > phases": "the queues follow every phase, session, panel and feedback of the applications they list",
+  "lib/data/applications.ts#getActionCenterData: application.findMany > position > phases": "the queues follow every phase, session, panel and feedback of the applications they list",
+  "lib/data/applications.ts#getActionCenterData: phaseSession.findMany > feedbacks": "the queues follow every phase, session, panel and feedback of the applications they list",
+  "lib/data/applications.ts#getActionCenterData: phaseSession.findMany > interviewers": "the queues follow every phase, session, panel and feedback of the applications they list",
+  "lib/data/applications.ts#getActionCenterData: position.findMany > phases": "the queues follow every phase, session, panel and feedback of the applications they list",
+  "lib/data/applications.ts#getApplicationDetail: application.findUnique > phases": "the page shows every phase, session, panel member and feedback item of the application",
+  "lib/data/applications.ts#getApplicationDetail: application.findUnique > phases > sessions": "the page shows every phase, session, panel member and feedback item of the application",
+  "lib/data/applications.ts#getApplicationDetail: application.findUnique > phases > sessions > feedbacks > items": "the page shows every phase, session, panel member and feedback item of the application",
+  "lib/data/applications.ts#getApplicationDetail: application.findUnique > phases > sessions > interviewers": "the page shows every phase, session, panel member and feedback item of the application",
+  "lib/data/applications.ts#getApplicationDetail: application.findUnique > position > phases": "the page shows every phase, session, panel member and feedback item of the application",
+  "lib/data/applications.ts#getApplicationsByPosition: application.findMany > phases": "each card's next turn reads every phase, session and panel of the application",
+  "lib/data/applications.ts#getApplicationsByPosition: application.findMany > phases > sessions": "each card's next turn reads every phase, session and panel of the application",
+  "lib/data/applications.ts#getApplicationsByPosition: application.findMany > phases > sessions > interviewers": "each card's next turn reads every phase, session and panel of the application",
+  "lib/data/sessions.ts#getSessionLive: sessionFeedback.findMany > items": "the live view shows every item of the feedback",
+  "lib/data/sessions.ts#getSessionLive: sessionFeedback.findUnique > items": "the live view shows every item of the feedback",
+  "lib/data/sessions.ts#readSessionPreparation: phaseSession.findUnique > applicationPhase > positionPhase > exercises": "the preparation shows the whole panel, every question and the phase's exercises",
+  "lib/data/sessions.ts#readSessionPreparation: phaseSession.findUnique > interviewers": "the preparation shows the whole panel, every question and the phase's exercises",
+  "lib/data/sessions.ts#readSessionPreparation: phaseSession.findUnique > questions": "the preparation shows the whole panel, every question and the phase's exercises",
+  "lib/services/access.ts#assertPhasePreparer: positionPhase.findUnique > preparation > interviewers": "the actor is checked against every default interviewer of the phase",
+  "lib/services/admin-corrections.ts#adminDeleteCandidate: candidate.findUnique > applications": "every position of the candidate's applications is recorded in the history",
+  "lib/services/admin-corrections.ts#adminDeleteQuestion: question.findUnique > exerciseQuestions": "every exercise that uses the question is recorded in the history",
+  "lib/services/admin-corrections.ts#adminUpdateCandidate: candidate.findUnique > applications": "every position of the candidate's applications is recorded in the history",
+  "lib/services/application-phases.ts#refreshPhaseStatus: applicationPhase.findUnique > sessions": "the phase status follows every session, its panel and its feedback",
+  "lib/services/application-phases.ts#refreshPhaseStatus: applicationPhase.findUnique > sessions > feedbacks": "the phase status follows every session, its panel and its feedback",
+  "lib/services/application-phases.ts#refreshPhaseStatus: applicationPhase.findUnique > sessions > interviewers": "the phase status follows every session, its panel and its feedback",
+  "lib/services/exercise-attempts.ts#startExerciseAttempt: exercise.findUnique > exerciseQuestions": "a codebase-only exercise is told by the types of all its questions",
+  "lib/services/exercise-scores.ts#saveExerciseScores: exerciseAttempt.findUnique > exercise > exerciseQuestions": "the points are checked against every question of the exercise",
+  "lib/services/phase-preparations.ts#savePhasePreparation: phasePreparation.findUnique > interviewers": "the default interviewers are compared one by one",
+  "lib/services/session-exercises.ts#openSessionExercise: phaseSession.findUnique > interviewers": "the actor is checked against the whole panel",
+  "lib/services/session-feedback.ts#createFeedbackDrafts: phasePreparation.findUnique > items": "every panel member gets a draft with every checklist item and question",
+  "lib/services/session-feedback.ts#createFeedbackDrafts: phaseSession.findUnique > interviewers": "every panel member gets a draft with every checklist item and question",
+  "lib/services/session-feedback.ts#createFeedbackDrafts: phaseSession.findUnique > questions": "every panel member gets a draft with every checklist item and question",
+  "lib/services/sessions.ts#loadSession: phaseSession.findUnique > interviewers": "the session carries its whole panel",
+};
+
+type Read = { read: string; whole: boolean; unbounded: boolean; everyRelated: boolean };
+type Allowed = { wholeRows: string[]; allRows: string[]; everyRelated: string[] };
 
 /** An allowed entry names a function (`lib/x.ts#f`, all its reads) or one of its reads (`lib/x.ts#f: model.method`) */
 const allows = (allowed: string[], read: string) => allowed.some((a) => read === a || read.startsWith(`${a}: `));
@@ -50,6 +94,7 @@ export function checkProjectedReads(_plan: unknown, trace: ReadonlyArray<Observa
   for (const r of readsOf(trace)) {
     if (r.whole && !allows(allowed.wholeRows, r.read)) return violation("reads", `${r.read} fetched every column`, PROJECTED_READS_LAW);
     if (r.unbounded && !allows(allowed.allRows, r.read)) return violation("reads", `${r.read} read the whole table`, PROJECTED_READS_LAW);
+    if (r.everyRelated && !allows(allowed.everyRelated, r.read)) return violation("reads", `${r.read} fetched every related row`, PROJECTED_READS_LAW);
   }
   return pass;
 }
@@ -73,7 +118,7 @@ export function projectedReads<THistory, TPlan>(base: {
   /** The same, for reads that may read a whole table, each with why it uses every row */
   allRows?: Record<string, string>;
 }) {
-  const allowed: Allowed = { wholeRows: Object.keys(base.wholeRows ?? {}), allRows: Object.keys(base.allRows ?? {}) };
+  const allowed: Allowed = { wholeRows: Object.keys(base.wholeRows ?? {}), allRows: Object.keys(base.allRows ?? {}), everyRelated: Object.keys(EVERY_RELATED) };
   const constructed = (base.histories.constructed ?? []).map((c) => ({ ...c, enters: ["reads made"] }));
   const calibrations: Array<Calibration<THistory, TPlan>> = [
     {
@@ -89,6 +134,13 @@ export function projectedReads<THistory, TPlan>(base: {
       history: { constructed: constructed[0]!.name },
       // One read that filtered its rows loses its where
       corrupt: (trace) => corruptRead(trace, (r) => !r.unbounded && !allows(allowed.allRows, r.read), (r) => ({ ...r, unbounded: true })),
+    },
+    {
+      name: "a limited relation read fetching every related row",
+      law: PROJECTED_READS_LAW,
+      history: { constructed: constructed[0]!.name },
+      // One read that limited its related rows loses its take or where
+      corrupt: (trace) => corruptRead(trace, (r) => !r.everyRelated && !allows(allowed.everyRelated, r.read), (r) => ({ ...r, everyRelated: true })),
     },
   ];
   return {
@@ -112,10 +164,10 @@ export function projectedReads<THistory, TPlan>(base: {
     },
     law: {
       statement:
-        "For every history, every read the owned services make, and every write whose returned row they read, names the columns it needs with select, unless the function uses the whole row, and every read limits its rows with a filter, unless the function uses every row.",
+        "For every history, every read the owned services make, and every write whose returned row they read, names the columns it needs with select, unless the function uses the whole row; every read limits its rows with a filter, unless the function uses every row; and every relation it follows to many rows is limited too, unless the function uses every related row.",
       authority: AUTHORITY,
       limits:
-        "Not whether the named columns and the filter are the narrowest needed; a write whose returned row nobody reads is not judged; a relation a read follows is limited by the relation.",
+        "Not whether the named columns and the filter are the narrowest needed; a write whose returned row nobody reads is not judged; a relation to one row is limited by the relation.",
     },
     calibrations,
   };

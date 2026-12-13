@@ -15,7 +15,7 @@ import type { Actor } from "./actor";
 import {
   APPLICATION_NOT_FOUND_MESSAGE,
   assertPositionOwner,
-  setApplicationStage,
+  isApplicationClosed,
   toApplicationRef,
   type ApplicationRef,
 } from "./applications";
@@ -32,6 +32,7 @@ export async function recordFinalDecision(
         id: true,
         candidateId: true,
         positionId: true,
+        stage: true,
         decision: true,
         position: { select: { engagementType: true } },
       },
@@ -49,6 +50,11 @@ export async function recordFinalDecision(
       throw new UserError(
         "Decisione già registrata: correggila dall'area admin",
       );
+    }
+
+    // A closed application never reopens from the working area
+    if (isApplicationClosed(application.stage)) {
+      throw new UserError("La candidatura è già chiusa");
     }
 
     const lastPhase = await tx.positionPhase.findFirst({
@@ -118,10 +124,10 @@ export async function recordFinalDecision(
           input.outcome === "engaged" ? (input.durationMonths ?? null) : null,
         decidedBy: actor.userId,
         decidedAt: new Date(),
+        stage: input.outcome,
+        stageChangedAt: new Date(),
       },
     });
-
-    await setApplicationStage(tx, application.id, input.outcome);
 
     return { ...ref, stage: input.outcome };
   });
