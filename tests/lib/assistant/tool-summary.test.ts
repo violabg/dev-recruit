@@ -30,6 +30,18 @@ describe("describeToolInput", () => {
     expect(describeToolInput("snapshot", {})).toBeNull();
     expect(describeToolInput("get_position", { positionId: "cm1" })).toBeNull();
   });
+
+  it("describes candidate, user and plan inputs", () => {
+    expect(
+      describeToolInput("search_candidates", { search: "Mario Rossi" }),
+    ).toBe('"Mario Rossi"');
+    expect(
+      describeToolInput("list_users", { actor: "interviewer", search: "Giulia" }),
+    ).toBe('intervistatori · "Giulia"');
+    expect(
+      describeToolInput("propose_plan", { title: "Crea posizione Frontend" }),
+    ).toBe("Crea posizione Frontend");
+  });
 });
 
 describe("describeToolOutput", () => {
@@ -122,5 +134,28 @@ describe("describeToolOutput", () => {
         summary: "**Backend Node** (open)\n- Fasi: 3",
       }),
     ).toEqual({ text: "Backend Node (open)", failed: false });
+  });
+
+  it("summarizes lookup and plan outputs", () => {
+    expect(
+      describeToolOutput("search_candidates", "output-available", {
+        data: { candidates: [{}], totalCount: 1 },
+      }),
+    ).toEqual({ text: "1 candidato trovato", failed: false });
+    expect(
+      describeToolOutput("list_users", "output-available", {
+        data: { users: [{}, {}], totalCount: 2 },
+      }),
+    ).toEqual({ text: "2 utenti trovati", failed: false });
+    expect(
+      describeToolOutput("list_path_templates", "output-available", {
+        data: { templates: [{}, {}, {}] },
+      }),
+    ).toEqual({ text: "3 modelli trovati", failed: false });
+    expect(
+      describeToolOutput("propose_plan", "output-available", {
+        plan: { steps: [{}, {}, {}] },
+      }),
+    ).toEqual({ text: "Piano pronto (3 passaggi)", failed: false });
   });
 });

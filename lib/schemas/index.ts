@@ -70,6 +70,9 @@ export * from "./reason";
 // Re-export path template schemas and types
 export * from "./path-template";
 
+// Re-export assistant workflow plan schemas and types
+export * from "./assistant-plan";
+
 // ====================
 // UTILITY EXPORTS
 // ====================

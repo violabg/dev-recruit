@@ -4,11 +4,15 @@ const data = vi.hoisted(() => ({
   getActionCenterForUser: vi.fn(),
   getApplicationsByPosition: vi.fn(),
   getApplicationFor: vi.fn(),
+  getCandidatePickerOptions: vi.fn(),
+  getPathTemplates: vi.fn(),
   getPositionById: vi.fn(),
   getPositions: vi.fn(),
   getPositionPhases: vi.fn(),
+  getPositionFieldOptions: vi.fn(),
   getAgendaSessions: vi.fn(),
   getSessionPreparationFor: vi.fn(),
+  getSelectableUsers: vi.fn(),
   loadCandidateCvText: vi.fn(),
 }));
 
@@ -17,6 +21,12 @@ vi.mock("@/lib/data/applications", () => ({
   getApplicationsByPosition: data.getApplicationsByPosition,
   getApplicationFor: data.getApplicationFor,
 }));
+vi.mock("@/lib/data/candidates", () => ({
+  getCandidatePickerOptions: data.getCandidatePickerOptions,
+}));
+vi.mock("@/lib/data/path-templates", () => ({
+  getPathTemplates: data.getPathTemplates,
+}));
 vi.mock("@/lib/data/positions", () => ({
   getPositionById: data.getPositionById,
   getPositions: data.getPositions,
@@ -24,9 +34,15 @@ vi.mock("@/lib/data/positions", () => ({
 vi.mock("@/lib/data/position-phases", () => ({
   getPositionPhases: data.getPositionPhases,
 }));
+vi.mock("@/lib/data/reference-data", () => ({
+  getPositionFieldOptions: data.getPositionFieldOptions,
+}));
 vi.mock("@/lib/data/sessions", () => ({
   getAgendaSessions: data.getAgendaSessions,
   getSessionPreparationFor: data.getSessionPreparationFor,
+}));
+vi.mock("@/lib/data/users", () => ({
+  getSelectableUsers: data.getSelectableUsers,
 }));
 vi.mock("@/lib/assistant/cv", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/assistant/cv")>()),
@@ -84,6 +100,10 @@ describe("read tools registry", () => {
       "get_application",
       "list_sessions",
       "get_session",
+      "search_candidates",
+      "list_users",
+      "list_path_templates",
+      "list_reference_data",
     ]);
     expect(Object.keys(buildAssistantDbTools(owner))).toEqual([
       ...DB_READ_TOOL_NAMES,
@@ -677,5 +697,132 @@ describe("get_session", () => {
     const session = (result.data as { session: { cv: string } }).session;
 
     expect(session.cv).toBe("CV non disponibile o non leggibile.");
+  });
+});
+
+describe("search_candidates", () => {
+  const candidates = [
+    {
+      id: "cand-1",
+      firstName: "Mario",
+      lastName: "Rossi",
+      email: "mario@example.com",
+      doNotContact: true,
+      createdAt: new Date("2026-11-01T00:00:00Z"),
+      applications: [
+        { positionId: "pos-1", positionTitle: "Backend", stage: "in_phases" },
+      ],
+    },
+    {
+      id: "cand-2",
+      firstName: "Elena",
+      lastName: "Ricci",
+      email: "elena@example.com",
+      doNotContact: false,
+      createdAt: new Date("2026-11-02T00:00:00Z"),
+      applications: [],
+    },
+  ];
+
+  it("denies interviewers before querying the candidate pool", async () => {
+    const result = await execute("search_candidates", interviewer, {
+      search: "Mario",
+    });
+    expect(result).toEqual({ error: "Accesso non disponibile" });
+    expect(data.getCandidatePickerOptions).not.toHaveBeenCalled();
+  });
+
+  it("matches full names across tokens without leaking email", async () => {
+    data.getCandidatePickerOptions.mockResolvedValue(candidates);
+    const result = await execute("search_candidates", owner, {
+      search: "Rossi Mario",
+    });
+    const json = JSON.stringify(result);
+
+    expect(result.summary).toContain("Mario Rossi [Non ricontattare]");
+    expect(result.data).toMatchObject({
+      totalCount: 1,
+      candidates: [
+        expect.objectContaining({
+          candidateId: "cand-1",
+          name: "Mario Rossi",
+          doNotContact: true,
+        }),
+      ],
+    });
+    expect(json).not.toContain("mario@example.com");
+  });
+});
+
+describe("list_users", () => {
+  it("filters active users by actor and name", async () => {
+    data.getSelectableUsers.mockResolvedValue([
+      { id: "u1", name: "Giulia Bianchi", actor: "interviewer" },
+      { id: "u2", name: "Giulia Verdi", actor: "owner" },
+    ]);
+
+    const result = await execute("list_users", owner, {
+      actor: "interviewer",
+      search: "giulia",
+    });
+
+    expect(result.summary).toContain("Giulia Bianchi (Intervistatore)");
+    expect(result.data).toEqual({
+      totalCount: 1,
+      users: [
+        {
+          userId: "u1",
+          name: "Giulia Bianchi",
+          actor: "interviewer",
+          actorLabel: "Intervistatore",
+        },
+      ],
+    });
+  });
+});
+
+describe("list_path_templates", () => {
+  it("lists templates with their ordered phases", async () => {
+    data.getPathTemplates.mockResolvedValue([
+      {
+        id: "tpl-1",
+        name: "Assunzione standard",
+        description: null,
+        phases: [
+          { id: "p1", name: "Conoscitivo", type: "screening", order: 1 },
+          { id: "p2", name: "Tecnico", type: "technical", order: 2 },
+        ],
+      },
+    ]);
+
+    const result = await execute("list_path_templates", owner, {});
+    expect(result.summary).toContain("Assunzione standard (pathTemplateId tpl-1)");
+    expect(result.data).toMatchObject({
+      templates: [expect.objectContaining({ pathTemplateId: "tpl-1" })],
+    });
+  });
+});
+
+describe("list_reference_data", () => {
+  it("returns reference lists and filters skills by search", async () => {
+    data.getPositionFieldOptions.mockResolvedValue({
+      allSkills: [
+        { label: "React", value: "React", category: "Framework" },
+        { label: "PostgreSQL", value: "PostgreSQL", category: "Database" },
+      ],
+      allSoftSkills: [{ label: "Comunicazione", value: "Comunicazione" }],
+      experienceLevels: ["Mid", "Senior"],
+      contractTypes: ["Tempo indeterminato"],
+    });
+
+    const result = await execute("list_reference_data", owner, {
+      search: "react",
+    });
+    expect(result.data).toEqual({
+      experienceLevels: ["Mid", "Senior"],
+      contractTypes: ["Tempo indeterminato"],
+      skills: ["React"],
+      softSkills: [],
+    });
   });
 });

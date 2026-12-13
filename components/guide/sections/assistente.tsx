@@ -113,6 +113,34 @@ export function AssistenteSection() {
       </GuideSubsection>
 
       <GuideSubsection
+        id="assistente-piani"
+        title="Piani operativi multi-passaggio"
+      >
+        <GuideText>
+          Quando descrivi (a testo o con <strong>Dettatura</strong>) un&apos;attività
+          che copre più passaggi consecutivi — per esempio creare e pubblicare una
+          posizione, assegnare un intervistatore a una fase, cercare un candidato per
+          nome e associarlo alla posizione, passarlo in selezione, pianificare una
+          sessione o aggiungere domande personalizzate a una sessione pianificata —
+          l&apos;assistente cerca prima persone, posizioni e modelli di percorso nel
+          sistema e, se manca un dato essenziale o un nome è ambiguo, ti fa una
+          domanda breve prima di procedere.
+        </GuideText>
+        <GuideText>
+          Appena tutto è chiaro propone una scheda con i passaggi numerati e
+          risolti (segnalando eventuali avvisi come <em>Non ricontattare</em>).
+          Nessuna modifica viene salvata finché non premi{" "}
+          <strong>Avvia piano</strong> (esegue tutti i passaggi in sequenza e apre
+          il risultato) oppure <strong>Un passo</strong> (esegue un solo passaggio
+          alla volta). Se un passaggio incontra un errore o premi{" "}
+          <strong>Ferma</strong>, i passaggi già completati restano salvati e puoi
+          riprendere in seguito. Le azioni definitive (<em>Scarta</em>,{" "}
+          <em>Stop</em>, <em>Decisione finale</em>, invio dei <em>Riscontri</em>)
+          non entrano mai in un piano automatico.
+        </GuideText>
+      </GuideSubsection>
+
+      <GuideSubsection
         id="assistente-anteprima-annulla"
         title="Anteprima, Annulla passo passo e conferme"
       >

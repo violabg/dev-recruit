@@ -1,6 +1,7 @@
 "use client";
 
 import { AssistantMarkdown } from "@/components/dashboard/assistant-markdown";
+import { AssistantPlanCard } from "@/components/dashboard/assistant-plan-card";
 import { AssistantReasoning } from "@/components/dashboard/assistant-reasoning";
 import {
   ChatLog,
@@ -26,6 +27,11 @@ import {
   assistantModelLabel,
   type AssistantUIMessage,
 } from "@/lib/assistant/message-metadata";
+import {
+  ASSISTANT_PLAN_TOOL_NAME,
+  ASSISTANT_SERVER_TOOL_NAMES,
+} from "@/lib/assistant/tool-names";
+import { assistantPlanSchema } from "@/lib/schemas/assistant-plan";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -90,15 +96,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "@/components/ui/toast";
-
-const SERVER_DB_TOOLS = new Set([
-  "action_center",
-  "list_positions",
-  "get_position",
-  "get_application",
-  "list_sessions",
-  "get_session",
-]);
 
 const SLASH_COMMANDS = [
   {
@@ -195,6 +192,16 @@ function toolLabel(name: string): string {
       return "Ricerca sessioni";
     case "get_session":
       return "Dettaglio sessione";
+    case "search_candidates":
+      return "Ricerca candidati";
+    case "list_users":
+      return "Ricerca utenti";
+    case "list_path_templates":
+      return "Modelli di percorso";
+    case "list_reference_data":
+      return "Dati di riferimento";
+    case ASSISTANT_PLAN_TOOL_NAME:
+      return "Piano operativo";
     default:
       return name;
   }
@@ -446,9 +453,9 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
               typeof part.type === "string" &&
               (part.type.startsWith("tool-") || part.type === "dynamic-tool"),
           ).length ?? 0;
-        // At 6 tool calls /api/assistant forces a written answer, so one more
+        // At 10 tool calls /api/assistant forces a written answer, so one more
         // request still goes out; past that, stop as a safety net.
-        return toolCount <= 6;
+        return toolCount <= 10;
       },
       async onToolCall({ toolCall }) {
         if (stoppedRef.current) return;
@@ -463,8 +470,8 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
         };
 
         const name = toolCall.toolName;
-        // Server-executed DB tools stream their own output from /api/assistant.
-        if (SERVER_DB_TOOLS.has(name)) {
+        // Server-executed tools stream their own output from /api/assistant.
+        if (ASSISTANT_SERVER_TOOL_NAMES.has(name)) {
           return;
         }
 
@@ -1265,11 +1272,31 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                             ? (part as { toolName: string }).toolName
                             : part.type.replace(/^tool-/, "");
                         const toolPart = part as {
+                          toolCallId?: string;
                           state?: string;
                           input?: unknown;
                           output?: unknown;
                           errorText?: string;
                         };
+                        if (
+                          toolName === ASSISTANT_PLAN_TOOL_NAME &&
+                          toolPart.state === "output-available" &&
+                          toolPart.output &&
+                          typeof toolPart.output === "object" &&
+                          "plan" in toolPart.output
+                        ) {
+                          const parsedPlan = assistantPlanSchema.safeParse(
+                            (toolPart.output as { plan: unknown }).plan,
+                          );
+                          if (parsedPlan.success) {
+                            return (
+                              <AssistantPlanCard
+                                key={toolPart.toolCallId ?? idx}
+                                plan={parsedPlan.data}
+                              />
+                            );
+                          }
+                        }
                         return (
                           <AssistantToolStep
                             key={idx}

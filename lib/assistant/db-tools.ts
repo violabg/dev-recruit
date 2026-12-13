@@ -3,15 +3,23 @@ import {
   getApplicationFor,
   getApplicationsByPosition,
 } from "@/lib/data/applications";
+import { getCandidatePickerOptions } from "@/lib/data/candidates";
+import { getPathTemplates } from "@/lib/data/path-templates";
 import { getPositionPhases } from "@/lib/data/position-phases";
 import { getPositionById, getPositions } from "@/lib/data/positions";
+import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import {
   getAgendaSessions,
   getSessionPreparationFor,
 } from "@/lib/data/sessions";
+import { getSelectableUsers } from "@/lib/data/users";
 import { tool } from "ai";
 import { z } from "zod";
 import type { CurrentUser } from "@/lib/auth-server";
+import { getApplicationStagePresentation } from "@/lib/presentation/application-stage";
+import { fullName } from "@/lib/presentation/person";
+import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
+import { ACTOR_TYPE_LABEL } from "@/lib/presentation/user";
 import { baseSchemas } from "@/lib/schemas/base";
 import { routes } from "@/lib/routes";
 import { UserError } from "@/lib/services/user-error";
@@ -68,6 +76,57 @@ const getSessionInputSchema = z.object({
       "true per leggere il testo del CV, per esempio per proporre le domande personalizzate.",
     ),
 });
+
+const searchCandidatesInputSchema = z.object({
+  search: z
+    .string()
+    .trim()
+    .max(100, "Ricerca di al massimo 100 caratteri")
+    .optional()
+    .describe("Nome, cognome o parte del nome del candidato da cercare."),
+});
+
+const listUsersInputSchema = z.object({
+  search: z
+    .string()
+    .trim()
+    .max(100, "Ricerca di al massimo 100 caratteri")
+    .optional()
+    .describe("Nome o parte del nome della persona da cercare."),
+  actor: z
+    .enum(["owner", "interviewer", "admin", "all"])
+    .default("all")
+    .describe(
+      "Filtra per ruolo: owner (Responsabile), interviewer (Intervistatore), admin o all.",
+    ),
+});
+
+const listPathTemplatesInputSchema = z.object({});
+
+const listReferenceDataInputSchema = z.object({
+  search: z
+    .string()
+    .trim()
+    .max(100, "Ricerca di al massimo 100 caratteri")
+    .optional()
+    .describe("Filtra competenze e soft skill per parola chiave."),
+});
+
+function normalizeSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function matchesAllTokens(haystack: string, query?: string): boolean {
+  if (!query) return true;
+  const tokens = normalizeSearch(query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const normalized = normalizeSearch(haystack);
+  return tokens.every((token) => normalized.includes(token));
+}
 
 const POSITIONS_PAGE_SIZE = 20;
 
@@ -352,6 +411,155 @@ const readers = {
           `Apri in dev-recruit: ${view.path}`,
         ),
         data: { session: view },
+      };
+    },
+  }),
+
+  search_candidates: readTool({
+    description:
+      "Cerca candidati nel bacino per nome o cognome (solo Responsabile e Amministratore). Restituisce ID, nome, eventuale avviso 'Non ricontattare' e candidature attuali.",
+    inputSchema: searchCandidatesInputSchema,
+    async handler(user, input) {
+      if (user.actor === "interviewer") {
+        throw new UserError("Accesso non disponibile");
+      }
+      const all = await getCandidatePickerOptions();
+      const matched = all.filter((candidate) =>
+        matchesAllTokens(fullName(candidate), input.search),
+      );
+      const shown = matched.slice(0, 12);
+
+      return {
+        summary: shown.length
+          ? shown
+              .map((candidate) => {
+                const name = fullName(candidate);
+                const flag = candidate.doNotContact ? " [Non ricontattare]" : "";
+                const apps = candidate.applications.length
+                  ? ` (${candidate.applications.map((a) => `${a.positionTitle}: ${getApplicationStagePresentation(a.stage).label}`).join(", ")})`
+                  : " (nessuna candidatura)";
+                return `${name}${flag}${apps} — candidateId ${candidate.id}`;
+              })
+              .join("\n")
+          : "Nessun candidato trovato.",
+        data: {
+          totalCount: matched.length,
+          candidates: shown.map((candidate) => ({
+            candidateId: candidate.id,
+            name: fullName(candidate),
+            doNotContact: candidate.doNotContact,
+            path: routes.candidate(candidate.id),
+            applications: candidate.applications.map((application) => ({
+              positionId: application.positionId,
+              positionTitle: application.positionTitle,
+              stage: getApplicationStagePresentation(application.stage).label,
+            })),
+          })),
+        },
+      };
+    },
+  }),
+
+  list_users: readTool({
+    description:
+      "Elenca utenti attivi (non bloccati) filtrabili per nome e ruolo (owner, interviewer, admin, all), utile per trovare l'ID di intervistatori o responsabili.",
+    inputSchema: listUsersInputSchema,
+    async handler(_user, input) {
+      const all = await getSelectableUsers();
+      const filtered = all.filter((person) => {
+        if (input.actor !== "all" && person.actor !== input.actor) {
+          return false;
+        }
+        return matchesAllTokens(person.name, input.search);
+      });
+      const shown = filtered.slice(0, 12);
+
+      return {
+        summary: shown.length
+          ? shown
+              .map(
+                (person) =>
+                  `${person.name} (${ACTOR_TYPE_LABEL[person.actor] ?? person.actor}) — userId ${person.id}`,
+              )
+              .join("\n")
+          : "Nessun utente trovato.",
+        data: {
+          totalCount: filtered.length,
+          users: shown.map((person) => ({
+            userId: person.id,
+            name: person.name,
+            actor: person.actor,
+            actorLabel: ACTOR_TYPE_LABEL[person.actor] ?? person.actor,
+          })),
+        },
+      };
+    },
+  }),
+
+  list_path_templates: readTool({
+    description:
+      "Elenca i modelli di percorso disponibili con le loro fasi ordinate, per scegliere pathTemplateId quando si crea una posizione.",
+    inputSchema: listPathTemplatesInputSchema,
+    async handler() {
+      const templates = await getPathTemplates();
+      return {
+        summary: templates.length
+          ? templates
+              .map(
+                (tpl) =>
+                  `${tpl.name} (pathTemplateId ${tpl.id}): ${tpl.phases.map((p) => `${p.name} [${PHASE_TYPE_LABEL[p.type]}]`).join(" → ")}`,
+              )
+              .join("\n")
+          : "Nessun modello di percorso disponibile.",
+        data: {
+          templates: templates.map((tpl) => ({
+            pathTemplateId: tpl.id,
+            name: tpl.name,
+            description: tpl.description,
+            phases: tpl.phases.map((phase) => ({
+              name: phase.name,
+              type: phase.type,
+              typeLabel: PHASE_TYPE_LABEL[phase.type],
+              order: phase.order,
+            })),
+          })),
+        },
+      };
+    },
+  }),
+
+  list_reference_data: readTool({
+    description:
+      "Elenca livelli di esperienza, tipi di contratto e competenze tecniche/soft skill configurate per compilare i dettagli di una posizione.",
+    inputSchema: listReferenceDataInputSchema,
+    async handler(_user, input) {
+      const options = await getPositionFieldOptions();
+      const skills = options.allSkills
+        .map((item) => item.label)
+        .filter((label) => matchesAllTokens(label, input.search));
+      const softSkills = options.allSoftSkills
+        .map((item) => item.label)
+        .filter((label) => matchesAllTokens(label, input.search));
+
+      return {
+        summary: lines(
+          options.experienceLevels.length
+            ? `Livelli: ${options.experienceLevels.join(", ")}`
+            : null,
+          options.contractTypes.length
+            ? `Contratti: ${options.contractTypes.join(", ")}`
+            : null,
+          skills.length ? `Competenze: ${skills.slice(0, 12).join(", ")}` : null,
+          softSkills.length
+            ? `Soft skill: ${softSkills.slice(0, 12).join(", ")}`
+            : null,
+        ),
+        data: {
+          experienceLevels: options.experienceLevels,
+          contractTypes: options.contractTypes,
+          skills: skills.slice(0, 12),
+          softSkills: softSkills.slice(0, 12),
+        },
       };
     },
   }),

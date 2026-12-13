@@ -80,6 +80,36 @@ export function describeToolInput(name: string, input: unknown): string | null {
       else if (to) parts.push(`fino al ${to}`);
       return parts.length > 0 ? parts.join(" · ") : null;
     }
+    case "search_candidates": {
+      const search = text(args.search);
+      return search ? `"${search}"` : null;
+    }
+    case "list_users": {
+      const parts: string[] = [];
+      const actor = text(args.actor);
+      if (actor && actor !== "all") {
+        const label =
+          actor === "owner"
+            ? "responsabili"
+            : actor === "interviewer"
+              ? "intervistatori"
+              : actor === "admin"
+                ? "amministratori"
+                : actor;
+        parts.push(label);
+      }
+      const search = text(args.search);
+      if (search) parts.push(`"${search}"`);
+      return parts.length > 0 ? parts.join(" · ") : null;
+    }
+    case "list_reference_data": {
+      const search = text(args.search);
+      return search ? `"${search}"` : null;
+    }
+    case "propose_plan": {
+      const title = text(args.title);
+      return title ? shorten(title) : null;
+    }
     case "navigate":
       return text(args.path) ?? null;
     case "query": {
@@ -217,6 +247,46 @@ export function describeToolOutput(
       const data = record(result.data);
       const count = Array.isArray(data.sessions) ? data.sessions.length : 0;
       return { text: plural(count, "sessione trovata", "sessioni trovate"), failed: false };
+    }
+    case "search_candidates": {
+      const data = record(result.data);
+      const shown = Array.isArray(data.candidates) ? data.candidates.length : 0;
+      const total = typeof data.totalCount === "number" ? data.totalCount : shown;
+      return {
+        text:
+          total > shown
+            ? `${plural(total, "candidato trovato", "candidati trovati")} (${shown} mostrati)`
+            : plural(total, "candidato trovato", "candidati trovati"),
+        failed: false,
+      };
+    }
+    case "list_users": {
+      const data = record(result.data);
+      const shown = Array.isArray(data.users) ? data.users.length : 0;
+      const total = typeof data.totalCount === "number" ? data.totalCount : shown;
+      return {
+        text:
+          total > shown
+            ? `${plural(total, "utente trovato", "utenti trovati")} (${shown} mostrati)`
+            : plural(total, "utente trovato", "utenti trovati"),
+        failed: false,
+      };
+    }
+    case "list_path_templates": {
+      const data = record(result.data);
+      const count = Array.isArray(data.templates) ? data.templates.length : 0;
+      return {
+        text: plural(count, "modello trovato", "modelli trovati"),
+        failed: false,
+      };
+    }
+    case "propose_plan": {
+      const plan = record(result.plan);
+      const steps = Array.isArray(plan.steps) ? plan.steps : [];
+      return {
+        text: `Piano pronto (${plural(steps.length, "passaggio", "passaggi")})`,
+        failed: false,
+      };
     }
     default: {
       const summary = text(result.summary);
