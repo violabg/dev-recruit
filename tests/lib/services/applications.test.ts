@@ -5,6 +5,7 @@ const prismaMock = vi.hoisted(() => ({
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     count: vi.fn(),
   },
   applicationPhase: {
@@ -76,43 +77,12 @@ describe("assertPositionOwner", () => {
 });
 
 describe("setApplicationStage", () => {
-  const application = {
-    id: "app-1",
-    candidateId: "cand-1",
-    positionId: "pos-1",
-    stage: "triage",
-  };
-
-  it("refuses an unknown application", async () => {
-    prismaMock.application.findUnique.mockResolvedValue(null);
-    await expect(
-      setApplicationStage(asTx(prismaMock), "app-1", "in_phases"),
-    ).rejects.toThrow("Candidatura non trovata");
-  });
-
-  it("writes nothing when the stage does not change", async () => {
-    prismaMock.application.findUnique.mockResolvedValue(application);
-    const result = await setApplicationStage(
-      asTx(prismaMock),
-      "app-1",
-      "triage",
-    );
-    expect(result.changed).toBe(false);
-    expect(prismaMock.application.update).not.toHaveBeenCalled();
-  });
-
-  it("writes the stage and its change time", async () => {
-    prismaMock.application.findUnique.mockResolvedValue(application);
-    const result = await setApplicationStage(
-      asTx(prismaMock),
-      "app-1",
-      "in_phases",
-    );
-    expect(prismaMock.application.update).toHaveBeenCalledWith({
-      where: { id: "app-1" },
+  it("writes the stage and its change time only on a row whose stage differs", async () => {
+    await setApplicationStage(asTx(prismaMock), "app-1", "in_phases");
+    expect(prismaMock.application.updateMany).toHaveBeenCalledWith({
+      where: { id: "app-1", stage: { not: "in_phases" } },
       data: { stage: "in_phases", stageChangedAt: expect.any(Date) },
     });
-    expect(result).toMatchObject({ stage: "in_phases", changed: true });
   });
 });
 

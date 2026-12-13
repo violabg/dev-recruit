@@ -43,13 +43,7 @@ beforeEach(() => {
   tx.position.findUnique.mockResolvedValue({ ownerId: "user-owner" });
   tx.positionPhase.findFirst.mockResolvedValue({ id: "phase-last" });
   tx.applicationPhase.findUnique.mockResolvedValue({ status: "advanced" });
-  setApplicationStage.mockResolvedValue({
-    applicationId: "app-1",
-    candidateId: "cand-1",
-    positionId: "pos-1",
-    stage: "hired",
-    changed: true,
-  });
+  setApplicationStage.mockResolvedValue(undefined);
 });
 
 describe("recordFinalDecision", () => {

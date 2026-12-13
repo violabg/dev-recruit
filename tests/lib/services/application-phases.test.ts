@@ -26,6 +26,7 @@ const prismaMock = vi.hoisted(() => ({
   application: {
     findUnique: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   reason: {
     findUnique: vi.fn(),
@@ -430,8 +431,8 @@ describe("stopApplication", () => {
       where: { id: "ass-1" },
       data: { status: "cancelled" },
     });
-    expect(prismaMock.application.update).toHaveBeenCalledWith({
-      where: { id: "app-1" },
+    expect(prismaMock.application.updateMany).toHaveBeenCalledWith({
+      where: { id: "app-1", stage: { not: "rejected" } },
       data: { stage: "rejected", stageChangedAt: expect.any(Date) },
     });
     expect(result.applicationPhaseId).toBe("ap-2");

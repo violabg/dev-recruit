@@ -15,7 +15,7 @@ Vitest is the runner; its API is in the official docs. Only this project's conve
 - The Vitest config and setup file are the authority on environment, aliases and global mocks: read them before assuming a mock exists.
 - Validate with `pnpm lint && pnpm test:run && pnpm build`. No coverage threshold.
 - Only question fixtures have shared factories (`@/tests/mocks`); build every other entity inline.
-- Oracle tests (`*.oracle.test.ts(x)`) follow the `Oracle tests` block of `CLAUDE.md`: run them only through the `oracle-gaps` gap check, never Vitest alone; a database-backed oracle uses the in-memory Prisma of `tests/mocks/memory-prisma.ts`, never the global Prisma mock.
+- Oracle tests (`*.oracle.test.ts(x)`) follow the `Oracle tests` block of `AGENTS.md`: run them only through the `oracle-gaps` gap check, never Vitest alone; a database-backed oracle uses the in-memory Prisma of `tests/mocks/memory-prisma.ts`, never the global Prisma mock.
 
 ## Global setup
 

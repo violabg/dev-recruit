@@ -185,7 +185,8 @@ export type MemoryPrisma = {
    * Every read the app's code (a file under lib/ or app/) made since the
    * last `clearReads`, sorted: `file#function: model.method`, and
    * `… > relation` for a relation it reads, each marked `whole` when it
-   * fetched every column (no `select`) at least once, and `unbounded` when
+   * fetched every column (no `select`) at least once — a write counts when
+   * the code reads the whole row it returned — and `unbounded` when
    * it read a whole table at least once (a `where` that filters nothing,
    * and no `take`). Reads by the test itself are left out.
    */
@@ -431,6 +432,26 @@ export function createMemoryPrisma(): MemoryPrisma {
     }
   }
 
+  /**
+   * The row a write returns (`create`, `update`, `upsert`, `delete`): noted
+   * as a read of every column only when the app's code reads a property of it
+   * and the write had no `select`, since a write's row comes back whether or
+   * not anyone uses it.
+   */
+  function returned(model: string, method: string, args: Row, row: Row): Row {
+    const caller = callerOf();
+    if (!caller) return row;
+    const read = `${caller}: ${model}.${method}`;
+    note(read, false);
+    if (args.select) return row;
+    return new Proxy(row, {
+      get(target, key, receiver) {
+        if (typeof key === "string" && key !== "then") note(read, true);
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+  }
+
   /** A read: its columns are noted even when it finds no row; the test's own reads are not */
   function readRows(model: string, method: string, args: Row): Row[] {
     const caller = callerOf();
@@ -448,19 +469,19 @@ export function createMemoryPrisma(): MemoryPrisma {
       count: async (args: Row = {}) => find(model, args).length,
       create: async (args: Row) => {
         const row = insert(model, args.data as Row);
-        return project(model, row, args.select as Row | undefined, args.include as Row | undefined);
+        return returned(model, "create", args, project(model, row, args.select as Row | undefined, args.include as Row | undefined));
       },
       update: async (args: Row) => {
         const row = find(model, { where: args.where })[0];
         if (!row) throw new Error(`memory-prisma: ${model}.update found no row`);
         write(model, row, args.data as Row);
-        return project(model, row, args.select as Row | undefined, args.include as Row | undefined);
+        return returned(model, "update", args, project(model, row, args.select as Row | undefined, args.include as Row | undefined));
       },
       upsert: async (args: Row) => {
         const found = find(model, { where: args.where })[0];
         const row = found ?? insert(model, args.create as Row);
         if (found) write(model, found, args.update as Row);
-        return project(model, row, args.select as Row | undefined, args.include as Row | undefined);
+        return returned(model, "upsert", args, project(model, row, args.select as Row | undefined, args.include as Row | undefined));
       },
       createMany: async (args: Row) => {
         const list = args.data as Row[];
@@ -476,7 +497,7 @@ export function createMemoryPrisma(): MemoryPrisma {
         const row = find(model, { where: args.where })[0];
         if (!row) throw new Error(`memory-prisma: ${model}.delete found no row`);
         remove(model, [row]);
-        return row;
+        return returned(model, "delete", args, project(model, row, args.select as Row | undefined));
       },
       deleteMany: async (args: Row = {}) => {
         const list = find(model, { where: args.where });

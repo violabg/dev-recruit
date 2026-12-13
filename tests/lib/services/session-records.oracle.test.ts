@@ -1,0 +1,740 @@
+/**
+ * This oracle owns what a session command stores and returns: the session's
+ * date, length, link, creator, panel, sequence and questions, the times it
+ * started and ended, the exercise attempt that ends with it, and the refs
+ * each command returns. It owns the session commands of
+ * lib/services/sessions.ts, checked on the database after every step.
+ *
+ * ```ts
+ * scheduleSession(olga, { applicationPhaseId: "ap1", scheduledAt: "2027-01-11T14:30:00+01:00", durationMinutes: 90, meetingUrl: "", interviewerIds: ["ivo", "luca"] })
+ * // → { applicationId: "app1", candidateId: "c1", positionId: "pos1", sessionId, applicationPhaseId: "ap1" }; stored 13:30Z, 90 minutes, no link, by olga, sequence 0
+ * scheduleSession(olga, { …, interviewerIds: ["ivo", "bina"] }) // → refused: bina is disabled
+ * rescheduleSession(ada, { sessionId, …, interviewerIds: ["luca", "nina"] }) // → sequence 1, panel luca and nina, questions kept
+ * completeSession(ada, { sessionId }) // → endedAt now; the candidate's attempt in progress completed now, a pending one cancelled
+ * saveSessionQuestions(ada, { sessionId, questions }) // → the session's questions are exactly these, in this order; refused once started
+ * ```
+ *
+ * Why does removing an interviewer on reschedule depend on other sessions?
+ * It must not: the refusal for a removed interviewer who already wrote
+ * feedback counts only their feedback on this session. Ivo, started on
+ * app2's session, is still removable from app1's session that has not
+ * started.
+ *
+ * The session record is what the panel, the calendar invite and the history
+ * read: a value stored wrong or a ref pointing at another application sends
+ * the invite, the cache refresh or the feedback to the wrong place.
+ *
+ * The laws, decisions by Paolo Bernardini (GitHub violabg), 2026-12-13.
+ * Session refs: for every accepted session command, the result names the
+ * session, its application, phase, candidate and position as stored, and
+ * completing also names the session's exercise attempt, or null. Attempt
+ * ends with its session: completing a session completes, at that moment, its
+ * attempt in progress and cancels a pending one; a finished attempt keeps
+ * its time. Session times: starting records the start time, completing
+ * the end time. Stored schedule: every accepted schedule stores the date,
+ * length, link (empty is no link), creator and panel, sequence 0; a panel
+ * with a missing or disabled user is refused; rescheduling works only while
+ * the session is scheduled, stores the new date, length, link and panel,
+ * increments the sequence and keeps the questions. Session questions:
+ * questions are saved only while the session is scheduled, and saving
+ * replaces them with the text, order, origin and source sent.
+ *
+ * How the oracle knows. The model replays the commands on plain records of
+ * two applications in two positions, so a ref or a query that mixes them up
+ * is visible. The driver runs the real services on the in-memory database
+ * (tests/mocks/memory-prisma.ts), with the clock set to a distinct minute
+ * per step, and reads every session back after each step; a stored time is
+ * reported as the step whose minute it is, and the questions come with
+ * whether their orders are distinct numbers, since the order column is what
+ * keeps them in the order saved. The candidate's side of the
+ * exercise (opening, starting, finishing it) runs through the real services
+ * only to put an attempt in each state.
+ *
+ * Limits: no admin correction, so a scheduled session never holds feedback
+ * drafts or an exercise attempt: the refusal to remove an interviewer who
+ * already wrote feedback, and what cancelling does to an attempt, are not
+ * reached. Permissions are the access oracle's, so the actors are an admin
+ * and the positions' responsible.
+ */
+import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";
+import type { Observation, Verdict } from "@tanstack/oracles";
+import fc from "fast-check";
+import { describe, vi } from "vitest";
+import { memoryPrisma } from "../../mocks/memory-prisma";
+import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
+
+vi.mock("@/lib/prisma", async () => ({
+  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+}));
+
+import {
+  cancelSession,
+  completeSession,
+  markSessionNoShow,
+  rescheduleSession,
+  saveSessionQuestions,
+  scheduleSession,
+  startSession,
+} from "@/lib/services/sessions";
+import { openSessionExercise } from "@/lib/services/session-exercises";
+import { completeExerciseAttempt, startExerciseAttempt } from "@/lib/services/exercise-attempts";
+import { UserError } from "@/lib/services/user-error";
+
+const AUTHORITY = "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13, on the session commands of lib/services/sessions.ts";
+
+const NOT_FOUND = "Sessione non trovata";
+const ACTIVE_MESSAGE = "La fase ha già una sessione attiva";
+const PANEL_MESSAGE = "Uno o più intervistatori non sono utenti dell'app";
+const STATE_MESSAGE = "Operazione non consentita nello stato attuale della sessione";
+const QUESTIONS_MESSAGE = "Le domande personalizzate si modificano solo prima della sessione";
+
+// ---------------------------------------------------------------- histories
+
+const OPS = ["schedule", "reschedule", "start", "complete", "cancel", "noShow", "save", "open", "candidateStart", "candidateFinish"] as const;
+type Op = (typeof OPS)[number];
+const COMMANDS: readonly Op[] = ["schedule", "reschedule", "start", "complete", "cancel", "noShow", "save"];
+
+const APPS = [
+  { applicationId: "app1", candidateId: "c1", positionId: "pos1", applicationPhaseId: "ap1" },
+  { applicationId: "app2", candidateId: "c2", positionId: "pos2", applicationPhaseId: "ap2" },
+] as const;
+/** Who organizes: an admin or the positions' responsible */
+const ORGANIZERS = ["ada", "olga"] as const;
+/** Panel candidates: bina is disabled, ghost is no user at all */
+const POOL = ["ivo", "luca", "nina", "bina", "ghost"] as const;
+const INVALID = new Set<string>(["bina", "ghost"]);
+const WHENS = [
+  { input: "2027-01-10T09:00:00.000Z", at: "2027-01-10T09:00:00.000Z" },
+  { input: "2027-01-11T14:30:00+01:00", at: "2027-01-11T13:30:00.000Z" },
+] as const;
+const DURATIONS = [30, 90] as const;
+const LINKS = [
+  { input: undefined, stored: null },
+  { input: "", stored: null },
+  { input: "https://meet.example.com/abc", stored: "https://meet.example.com/abc" },
+] as const;
+type QuestionInput = { text: string; origin: "cv" | "resume_gap" | "manual"; sourceRef?: string };
+const QUESTION_SETS: QuestionInput[][] = [
+  [],
+  [{ text: "Parlami del progetto Alfa", origin: "cv", sourceRef: "CV p.1" }],
+  [
+    { text: "Come gestisci i conflitti?", origin: "manual" },
+    { text: "Perché un anno di pausa?", origin: "resume_gap", sourceRef: "2019" },
+  ],
+];
+
+type Step = { op: number; app: number; who: number; panel: number; when: number; duration: number; link: number; questions: number };
+type History = { steps: Step[] };
+type Command = { op: Op; app: number; who: string; panel: string[]; when: (typeof WHENS)[number]; duration: number; link: (typeof LINKS)[number]; questions: QuestionInput[] };
+type Plan = { history: History; commands: Command[] };
+
+const panelOf = (mask: number) => POOL.filter((_, i) => mask & (1 << i));
+
+const resolve = (history: History): Plan => ({
+  history,
+  commands: history.steps.map((step) => ({
+    op: OPS[step.op]!,
+    app: step.app,
+    who: ORGANIZERS[step.who]!,
+    panel: panelOf(step.panel),
+    when: WHENS[step.when]!,
+    duration: DURATIONS[step.duration]!,
+    link: LINKS[step.link]!,
+    questions: QUESTION_SETS[step.questions]!,
+  })),
+});
+
+const IVO = 1;
+const LUCA = 2;
+const NINA = 4;
+const BINA = 8;
+const GHOST = 16;
+/** A step by name, for the constructed histories */
+const s = (op: Op, options: Partial<Omit<Step, "op">> = {}): Step => ({
+  op: OPS.indexOf(op),
+  app: options.app ?? 0,
+  who: options.who ?? 0,
+  panel: options.panel ?? IVO,
+  when: options.when ?? 0,
+  duration: options.duration ?? 0,
+  link: options.link ?? 2,
+  questions: options.questions ?? 1,
+});
+
+const constructed = [
+  {
+    name: "a session rescheduled while another application's session runs",
+    enters: ["scheduled by the responsible", "empty link", "rescheduled", "rescheduled twice", "interviewer removed", "interviewer added", "questions kept on reschedule", "removed interviewer has feedback elsewhere", "no link given"],
+    build: (): History => ({
+      steps: [
+        s("schedule", { panel: IVO | LUCA, who: 1, when: 1, duration: 1, link: 1 }),
+        s("schedule", { app: 1, panel: IVO }),
+        s("save"),
+        s("start", { app: 1 }),
+        s("reschedule", { panel: LUCA | NINA, link: 0, duration: 1 }),
+        s("reschedule", { panel: IVO | LUCA | NINA, when: 1, who: 1 }),
+      ],
+    }),
+  },
+  {
+    // The rescheduled session is not the first one stored, and shares an interviewer with it
+    name: "the second application's session rescheduled",
+    enters: ["rescheduled", "interviewer removed", "interviewer added"],
+    build: (): History => ({ steps: [s("schedule", { panel: IVO | LUCA }), s("schedule", { app: 1, panel: IVO | NINA }), s("reschedule", { app: 1, panel: LUCA | NINA, when: 1, duration: 1, link: 1 })] }),
+  },
+  {
+    name: "panels refused",
+    enters: ["disabled user refused", "unknown user refused", "phase already has an active session", "reschedule refused for the panel"],
+    build: (): History => ({
+      steps: [s("schedule", { panel: IVO | BINA }), s("schedule", { panel: GHOST }), s("schedule", { panel: NINA }), s("schedule", { panel: LUCA }), s("reschedule", { panel: NINA | BINA }), s("reschedule", { panel: GHOST })],
+    }),
+  },
+  {
+    name: "questions saved, replaced and cleared",
+    enters: ["questions saved", "questions replaced", "questions cleared", "questions refused after the start", "reschedule refused in its state"],
+    build: (): History => ({
+      steps: [
+        s("schedule", { app: 1 }),
+        s("save", { app: 1, questions: 1 }),
+        s("schedule"),
+        s("save", { questions: 2 }),
+        s("save", { questions: 1 }),
+        s("save", { questions: 0 }),
+        s("save", { questions: 2 }),
+        s("start"),
+        s("save", { questions: 1 }),
+        s("reschedule", { panel: NINA }),
+      ],
+    }),
+  },
+  {
+    name: "exercise attempts in every state when the session ends",
+    enters: ["completed with an attempt in progress", "completed with a pending attempt", "completed after the candidate finished", "completed without an attempt", "started"],
+    build: (): History => ({
+      steps: [
+        s("schedule"), s("start"), s("open"), s("candidateStart"), s("complete"),
+        s("schedule", { app: 1 }), s("start", { app: 1 }), s("open", { app: 1 }), s("complete", { app: 1 }),
+        s("schedule"), s("start"), s("open"), s("candidateStart"), s("candidateFinish"), s("complete"),
+        s("schedule", { app: 1 }), s("start", { app: 1 }), s("complete", { app: 1 }),
+        s("schedule", { app: 1 }), s("start", { app: 1 }), s("open", { app: 1 }), s("candidateStart", { app: 1 }), s("complete", { app: 1 }),
+      ],
+    }),
+  },
+  {
+    name: "cancelled, no-show and commands out of order",
+    enters: ["cancelled", "no-show", "command without a session", "command refused in its state"],
+    build: (): History => ({
+      steps: [
+        s("start", { app: 1 }), s("reschedule", { app: 1 }), s("save", { app: 1 }), s("cancel", { app: 1 }),
+        s("schedule"), s("complete"), s("cancel"), s("schedule", { panel: LUCA }), s("noShow"), s("start"), s("noShow"),
+      ],
+    }),
+  },
+];
+
+const STATES = [...new Set(constructed.flatMap((c) => c.enters))];
+
+const stepArbitrary = fc.record({
+  op: fc.integer({ min: 0, max: OPS.length - 1 }),
+  app: fc.integer({ min: 0, max: 1 }),
+  who: fc.integer({ min: 0, max: 1 }),
+  panel: fc.integer({ min: 1, max: 31 }),
+  when: fc.integer({ min: 0, max: WHENS.length - 1 }),
+  duration: fc.integer({ min: 0, max: DURATIONS.length - 1 }),
+  link: fc.integer({ min: 0, max: LINKS.length - 1 }),
+  questions: fc.integer({ min: 0, max: QUESTION_SETS.length - 1 }),
+});
+
+const histories = {
+  arbitrary: fc.record({ steps: fc.array(stepArbitrary, { minLength: 1, maxLength: 24 }) }),
+  states: STATES,
+  runs: 40,
+  fixedSeeds: [20261213],
+  constructed,
+};
+
+// ---------------------------------------------------------------- model
+
+type Question = { text: string; origin: string; sourceRef: string | null };
+type Attempt = { status: string; completedAt: number | null };
+/** A session as the laws describe it; times are step indexes */
+type Record_ = {
+  status: string;
+  at: string;
+  durationMinutes: number;
+  meetingUrl: string | null;
+  createdBy: string;
+  sequence: number;
+  panel: string[];
+  startedAt: number | null;
+  endedAt: number | null;
+  questions: Question[];
+  /** The questions' orders are distinct numbers, so their order is the one saved */
+  ordered: boolean;
+  attempt: Attempt | null;
+};
+type Refs = { applicationId: string; candidateId: string; positionId: string; sessionId: string; applicationPhaseId: string; exerciseAttemptId?: string | null };
+type Outcome = { accepted: boolean; errors?: string[]; result?: Refs };
+type Expected = { steps: Array<{ op: Op; outcome: Outcome; sessions: Record<string, Record_> }>; states: string[] };
+
+const sorted = (ids: readonly string[]) => [...ids].sort();
+const ACTIVE = ["scheduled", "in_progress"];
+/** Sessions are named by application and creation order: "app1#0" */
+const labelOf = (app: number, index: number) => `${APPS[app]!.applicationId}#${index}`;
+const attemptLabel = (session: string) => `attempt of ${session}`;
+
+function model(plan: Plan): Expected {
+  const sessions: Array<Array<{ label: string; record: Record_ }>> = [[], []];
+  const states = new Set<string>();
+  const steps: Expected["steps"] = [];
+
+  for (const [i, c] of plan.commands.entries()) {
+    const own = sessions[c.app]!;
+    const latest = own.at(-1);
+    const refs = (label: string): Refs => ({ ...APPS[c.app]!, sessionId: label });
+    const badPanel = c.panel.some((id) => INVALID.has(id));
+    let outcome: Outcome = { accepted: true };
+    const refuse = (...errors: string[]) => (outcome = { accepted: false, errors });
+    // A command on a session needs one; the setup steps of the candidate do nothing without it
+    if (c.op !== "schedule" && !latest) {
+      if (COMMANDS.includes(c.op)) [outcome] = [{ accepted: false, errors: [NOT_FOUND] }, states.add("command without a session")];
+      steps.push({ op: c.op, outcome, sessions: snapshotOf(sessions) });
+      continue;
+    }
+    const session = latest?.record;
+    switch (c.op) {
+      case "schedule": {
+        const active = own.some((x) => ACTIVE.includes(x.record.status));
+        if (active) states.add("phase already has an active session");
+        if (c.panel.includes("bina")) states.add("disabled user refused");
+        if (c.panel.includes("ghost")) states.add("unknown user refused");
+        if (active || badPanel) {
+          refuse(...(active ? [ACTIVE_MESSAGE] : []), ...(badPanel ? [PANEL_MESSAGE] : []));
+          break;
+        }
+        const label = labelOf(c.app, own.length);
+        own.push({
+          label,
+          record: { status: "scheduled", at: c.when.at, durationMinutes: c.duration, meetingUrl: c.link.stored, createdBy: c.who, sequence: 0, panel: sorted(c.panel), startedAt: null, endedAt: null, questions: [], ordered: true, attempt: null },
+        });
+        if (c.who === "olga") states.add("scheduled by the responsible");
+        if (c.link.input === "") states.add("empty link");
+        if (c.link.input === undefined) states.add("no link given");
+        outcome = { accepted: true, result: refs(label) };
+        break;
+      }
+      case "reschedule": {
+        const wrongState = session!.status !== "scheduled";
+        if (wrongState) states.add("reschedule refused in its state");
+        if (badPanel) states.add("reschedule refused for the panel");
+        if (wrongState || badPanel) {
+          refuse(...(wrongState ? [STATE_MESSAGE] : []), ...(badPanel ? [PANEL_MESSAGE] : []));
+          break;
+        }
+        const removed = session!.panel.filter((id) => !c.panel.includes(id));
+        if (removed.length > 0) states.add("interviewer removed");
+        if (c.panel.some((id) => !session!.panel.includes(id))) states.add("interviewer added");
+        const elsewhere = sessions.flat().filter((x) => x.record !== session && x.record.startedAt !== null);
+        if (removed.some((id) => elsewhere.some((x) => x.record.panel.includes(id)))) states.add("removed interviewer has feedback elsewhere");
+        if (session!.questions.length > 0) states.add("questions kept on reschedule");
+        if (c.link.input === undefined) states.add("no link given");
+        Object.assign(session!, { at: c.when.at, durationMinutes: c.duration, meetingUrl: c.link.stored, panel: sorted(c.panel), sequence: session!.sequence + 1 });
+        states.add(session!.sequence > 1 ? "rescheduled twice" : "rescheduled");
+        outcome = { accepted: true, result: refs(latest!.label) };
+        break;
+      }
+      case "start":
+        if (session!.status !== "scheduled") [outcome] = [{ accepted: false, errors: [STATE_MESSAGE] }, states.add("command refused in its state")];
+        else {
+          Object.assign(session!, { status: "in_progress", startedAt: i });
+          states.add("started");
+          outcome = { accepted: true, result: refs(latest!.label) };
+        }
+        break;
+      case "complete": {
+        if (session!.status !== "in_progress") {
+          [outcome] = [{ accepted: false, errors: [STATE_MESSAGE] }, states.add("command refused in its state")];
+          break;
+        }
+        Object.assign(session!, { status: "completed", endedAt: i });
+        const attempt = session!.attempt;
+        if (!attempt) states.add("completed without an attempt");
+        else if (attempt.status === "in_progress") [attempt.status, attempt.completedAt] = ["completed", i, states.add("completed with an attempt in progress")];
+        else if (attempt.status === "pending") [attempt.status] = ["cancelled", states.add("completed with a pending attempt")];
+        else states.add("completed after the candidate finished");
+        outcome = { accepted: true, result: { ...refs(latest!.label), exerciseAttemptId: attempt ? attemptLabel(latest!.label) : null } };
+        break;
+      }
+      case "cancel":
+      case "noShow":
+        if (session!.status !== "scheduled") [outcome] = [{ accepted: false, errors: [STATE_MESSAGE] }, states.add("command refused in its state")];
+        else {
+          session!.status = c.op === "cancel" ? "cancelled" : "no_show";
+          states.add(c.op === "cancel" ? "cancelled" : "no-show");
+          outcome = { accepted: true, result: refs(latest!.label) };
+        }
+        break;
+      case "save":
+        if (session!.status !== "scheduled") [outcome] = [{ accepted: false, errors: [QUESTIONS_MESSAGE] }, states.add("questions refused after the start")];
+        else {
+          if (c.questions.length === 0 && session!.questions.length > 0) states.add("questions cleared");
+          else if (session!.questions.length > 0) states.add("questions replaced");
+          else if (c.questions.length > 0) states.add("questions saved");
+          session!.questions = c.questions.map((q) => ({ text: q.text, origin: q.origin, sourceRef: q.sourceRef ?? null }));
+          outcome = { accepted: true, result: refs(latest!.label) };
+        }
+        break;
+      // The candidate's side: the exercise opens once, during the session
+      case "open":
+        if (session!.status === "in_progress" && !session!.attempt) session!.attempt = { status: "pending", completedAt: null };
+        break;
+      case "candidateStart":
+        if (session!.status === "in_progress" && session!.attempt?.status === "pending") session!.attempt.status = "in_progress";
+        break;
+      case "candidateFinish":
+        if (session!.status === "in_progress" && session!.attempt && ["pending", "in_progress"].includes(session!.attempt.status)) session!.attempt = { status: "completed", completedAt: i };
+        break;
+    }
+    steps.push({ op: c.op, outcome, sessions: snapshotOf(sessions) });
+  }
+  return { steps, states: [...states] };
+}
+
+function snapshotOf(sessions: Array<Array<{ label: string; record: Record_ }>>): Record<string, Record_> {
+  return structuredClone(Object.fromEntries(sessions.flat().map((x) => [x.label, x.record])));
+}
+
+// ---------------------------------------------------------------- driver
+
+const BASE = Date.UTC(2027, 0, 1);
+const MINUTE = 60_000;
+/** The clock of step i, so a stored time names the step that wrote it */
+const timeOf = (i: number) => BASE + (i + 1) * MINUTE;
+const stepOf = (value: unknown): number | string | null => {
+  if (value === null || value === undefined) return null;
+  const index = ((value as Date).getTime() - BASE) / MINUTE - 1;
+  return Number.isInteger(index) && index >= 0 ? index : `stray ${String(value)}`;
+};
+
+function seed() {
+  memoryPrisma.load({
+    user: [
+      { id: "ada", name: "Ada", actor: "admin", banned: false, emailVerified: true },
+      { id: "olga", name: "Olga", actor: "user", banned: false, emailVerified: true },
+      ...["ivo", "luca", "nina"].map((id) => ({ id, name: id, actor: "user", banned: false, emailVerified: true })),
+      { id: "bina", name: "Bina", actor: "user", banned: true, emailVerified: true },
+    ],
+    candidate: APPS.map((a) => ({ id: a.candidateId, firstName: a.candidateId, lastName: "Neri" })),
+    position: APPS.map((a) => ({ id: a.positionId, title: "Dev", ownerId: "olga", engagementType: "internal", status: "open" })),
+    positionPhase: APPS.map((a, i) => ({ id: `pp${i + 1}`, positionId: a.positionId, name: "Tecnico", type: "technical", order: 1 })),
+    application: APPS.map((a) => ({ id: a.applicationId, candidateId: a.candidateId, positionId: a.positionId, stage: "in_phases", decision: null, createdAt: new Date(BASE) })),
+    applicationPhase: APPS.map((a, i) => ({ id: a.applicationPhaseId, applicationId: a.applicationId, positionPhaseId: `pp${i + 1}`, status: "pending" })),
+    exercise: APPS.map((a, i) => ({ id: `ex${i + 1}`, title: "Esercizio", positionId: a.positionId, positionPhaseId: `pp${i + 1}`, createdBy: "olga", createdAt: new Date(BASE) })),
+    question: [{ id: "q1", type: "open_question", question: "Spiega una closure", keywords: [], options: [], isFavorite: false, archiveUrl: null }],
+    exerciseQuestion: APPS.map((_, i) => ({ id: `eq${i + 1}`, exerciseId: `ex${i + 1}`, questionId: "q1", order: 0 })),
+  });
+}
+
+type Seen = Omit<Record_, "startedAt" | "endedAt" | "attempt"> & {
+  startedAt: number | string | null;
+  endedAt: number | string | null;
+  attempt: { status: string; completedAt: number | string | null } | null;
+};
+type StepObserved = { op: Op; accepted: boolean; error?: string; crash?: boolean; result?: unknown; sessions: Record<string, Seen> };
+
+/** Every session read back, named by application and creation order */
+function readSessions(): { sessions: Record<string, Seen>; labels: Map<string, string> } {
+  const db = memoryPrisma.snapshot();
+  const labels = new Map<string, string>();
+  const sessions: Record<string, Seen> = {};
+  for (const [app, refs] of APPS.entries()) {
+    const own = (db.phaseSession ?? []).filter((x) => x.applicationPhaseId === refs.applicationPhaseId);
+    for (const [index, row] of own.entries()) {
+      const label = labelOf(app, index);
+      const id = row.id as string;
+      labels.set(id, label);
+      const attempt = (db.exerciseAttempt ?? []).find((x) => x.phaseSessionId === id);
+      const questions = (db.sessionPreparationItem ?? []).filter((x) => x.sessionId === id).sort((a, b) => (a.order as number) - (b.order as number));
+      if (attempt) labels.set(attempt.id as string, attemptLabel(label));
+      sessions[label] = {
+        status: row.status as string,
+        at: (row.scheduledAt as Date).toISOString(),
+        durationMinutes: row.durationMinutes as number,
+        meetingUrl: row.meetingUrl as string | null,
+        createdBy: row.createdBy as string,
+        sequence: row.sequence as number,
+        panel: sorted((db.sessionInterviewer ?? []).filter((x) => x.sessionId === id).map((x) => x.userId as string)),
+        startedAt: stepOf(row.startedAt),
+        endedAt: stepOf(row.endedAt),
+        questions: questions.map((x) => ({ text: x.text as string, origin: x.origin as string, sourceRef: x.sourceRef as string | null })),
+        ordered: questions.every((x, i) => typeof x.order === "number" && (i === 0 || x.order > (questions[i - 1]!.order as number))),
+        attempt: attempt ? { status: attempt.status as string, completedAt: stepOf(attempt.completedAt) } : null,
+      };
+    }
+  }
+  return { sessions, labels };
+}
+
+/** Production ids in a result, replaced by the names the model uses */
+const named = (result: unknown, labels: Map<string, string>): unknown =>
+  Object.fromEntries(Object.entries(result as Record<string, unknown>).map(([key, value]) => [key, typeof value === "string" ? labels.get(value) ?? value : value]));
+
+async function run(c: Command, sessionId: string): Promise<unknown> {
+  const admin = { userId: "ada", role: "admin" as const };
+  const organizer = { userId: c.who, role: c.who === "ada" ? ("admin" as const) : ("user" as const) };
+  const when = { scheduledAt: c.when.input, durationMinutes: c.duration, interviewerIds: c.panel, ...(c.link.input === undefined ? {} : { meetingUrl: c.link.input }) };
+  const token = () => (memoryPrisma.snapshot().exerciseAttempt ?? []).find((x) => x.phaseSessionId === sessionId)?.token as string;
+  switch (c.op) {
+    case "schedule":
+      return scheduleSession(organizer, { applicationPhaseId: APPS[c.app]!.applicationPhaseId, ...when });
+    case "reschedule":
+      return rescheduleSession(organizer, { sessionId, ...when });
+    case "start":
+      return startSession(admin, { sessionId });
+    case "complete":
+      return completeSession(admin, { sessionId });
+    case "cancel":
+      return cancelSession(organizer, { sessionId });
+    case "noShow":
+      return markSessionNoShow(admin, { sessionId });
+    case "save":
+      return saveSessionQuestions(admin, { sessionId, questions: c.questions });
+    case "open":
+      return openSessionExercise(admin, { sessionId });
+    case "candidateStart":
+      return startExerciseAttempt(token());
+    case "candidateFinish":
+      return completeExerciseAttempt(token());
+  }
+}
+
+const hasAttempt = (sessionId: string) => (memoryPrisma.snapshot().exerciseAttempt ?? []).some((x) => x.phaseSessionId === sessionId);
+
+async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) => void) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(BASE);
+  try {
+    seed();
+    let labels = new Map<string, string>();
+    for (const [i, c] of plan.commands.entries()) {
+      vi.setSystemTime(timeOf(i));
+      const latest = [...labels].filter(([, label]) => label.startsWith(`${APPS[c.app]!.applicationId}#`)).at(-1)?.[0];
+      // The candidate's steps need a session, and an attempt for its token
+      const idle = !COMMANDS.includes(c.op) && (!latest || (c.op !== "open" && !hasAttempt(latest)));
+      let outcome: Omit<StepObserved, "sessions" | "op"> = { accepted: true };
+      if (!idle) {
+        try {
+          const result = await run(c, latest ?? "missing");
+          outcome = { accepted: true, result: COMMANDS.includes(c.op) ? result : undefined };
+        } catch (error) {
+          outcome = { accepted: false, error: String((error as Error).message ?? error), crash: !(error instanceof UserError) };
+        }
+      }
+      const read = readSessions();
+      labels = read.labels;
+      observe(`step ${i}`, { op: c.op, ...outcome, result: outcome.result === undefined ? undefined : named(outcome.result, labels), sessions: read.sessions });
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+// ---------------------------------------------------------------- checks
+
+type Field = keyof Record_;
+/**
+ * One check per law: the acceptance of its commands, then the fields of every
+ * session it speaks about, after every step.
+ */
+function checkOf(law: string, ops: readonly Op[], fields: readonly Field[], refs = false) {
+  return (_plan: Plan, trace: ReadonlyArray<Observation>, expected: Expected): Verdict => {
+    for (const o of trace) {
+      const index = Number(o.checkpoint.slice(5));
+      const seen = o.value as StepObserved;
+      const want = expected.steps[index]!;
+      if (seen.crash) return violation(o.checkpoint, `crashed: ${seen.error}`, law);
+      if (ops.includes(want.op)) {
+        const verdict =
+          differs(`${o.checkpoint} ${want.op} accepted`, law, seen.accepted, want.outcome.accepted) ??
+          (!want.outcome.accepted && !want.outcome.errors!.includes(seen.error!) ? violation(`${o.checkpoint} ${want.op} error`, `${seen.error} is none of ${want.outcome.errors!.join(" | ")}`, law) : undefined) ??
+          (refs && want.outcome.accepted ? differs(`${o.checkpoint} ${want.op} result`, law, seen.result, want.outcome.result) : undefined);
+        if (verdict) return verdict;
+      }
+      const verdict =
+        differs(`${o.checkpoint} sessions`, law, Object.keys(seen.sessions), Object.keys(want.sessions)) ??
+        Object.entries(want.sessions).reduce<Verdict | undefined>(
+          (found, [label, record]) =>
+            found ?? differs(`${o.checkpoint} ${label}`, law, Object.fromEntries(fields.map((f) => [f, seen.sessions[label]![f]])), Object.fromEntries(fields.map((f) => [f, record[f]]))),
+          undefined,
+        );
+      if (verdict) return verdict;
+    }
+    return pass;
+  };
+}
+
+const LAWS = {
+  refs: "session refs",
+  attempt: "attempt ends with its session",
+  times: "session times",
+  schedule: "stored schedule",
+  questions: "session questions",
+};
+
+const editStep = (trace: ReadonlyArray<Observation>, index: number, edit: (seen: StepObserved) => void) =>
+  trace.map((o) => {
+    if (o.checkpoint !== `step ${index}`) return o;
+    const value = structuredClone(o.value) as StepObserved;
+    edit(value);
+    return { ...o, value };
+  });
+
+const common = {
+  histories,
+  resolve,
+  model,
+  reached: (_plan: Plan, _trace: ReadonlyArray<Observation>, expected: Expected) => expected.states,
+  driver,
+};
+
+describe("what session commands store and return", () => {
+  oracleProperty({
+    owns: [
+      "lib/services/sessions.ts#scheduleSession",
+      "lib/services/sessions.ts#rescheduleSession",
+      "lib/services/sessions.ts#startSession",
+      "lib/services/sessions.ts#completeSession",
+      "lib/services/sessions.ts#cancelSession",
+      "lib/services/sessions.ts#markSessionNoShow",
+      "lib/services/sessions.ts#saveSessionQuestions",
+    ],
+    id: "session-records/refs",
+    ...common,
+    law: {
+      statement:
+        "For every accepted session command (schedule, reschedule, start, complete, cancel, no-show, save questions), the result names the session, its application, phase, candidate and position as stored; completing also names the session's exercise attempt, or null.",
+      authority: AUTHORITY,
+      limits: "Two applications in two positions, one phase each.",
+    },
+    check: checkOf(LAWS.refs, COMMANDS, [], true),
+    calibrations: [
+      {
+        name: "a ref to the other application",
+        law: LAWS.refs,
+        history: { constructed: "a session rescheduled while another application's session runs" },
+        corrupt: (trace) => editStep(trace, 4, (seen) => void ((seen.result as Refs).candidateId = "c2")),
+      },
+      {
+        name: "completing without naming the attempt",
+        law: LAWS.refs,
+        history: { constructed: "exercise attempts in every state when the session ends" },
+        corrupt: (trace) => editStep(trace, 4, (seen) => void ((seen.result as Refs).exerciseAttemptId = null)),
+      },
+    ],
+  });
+
+  oracleProperty({
+    owns: ["lib/services/sessions.ts#completeSession", "lib/services/sessions.ts#cancelSession", "lib/services/sessions.ts#markSessionNoShow"],
+    id: "session-records/attempt",
+    ...common,
+    law: {
+      statement:
+        "For every completed session, its exercise attempt in progress is completed at that moment and a pending one is cancelled; an attempt the candidate already finished keeps its time.",
+      authority: AUTHORITY,
+      limits: "A scheduled session holds no attempt without an admin correction, so what cancelling or a no-show does to an attempt is not reached.",
+    },
+    check: checkOf(LAWS.attempt, ["complete", "cancel", "noShow"], ["status", "attempt"]),
+    calibrations: [
+      {
+        name: "a pending attempt left open",
+        law: LAWS.attempt,
+        history: { constructed: "exercise attempts in every state when the session ends" },
+        corrupt: (trace) => editStep(trace, 8, (seen) => void (seen.sessions["app2#0"]!.attempt!.status = "pending")),
+      },
+    ],
+  });
+
+  oracleProperty({
+    owns: ["lib/services/sessions.ts#startSession", "lib/services/sessions.ts#completeSession"],
+    id: "session-records/times",
+    ...common,
+    law: {
+      statement: "For every session started, its start time is the moment of the start; for every session completed, its end time is the moment of completion.",
+      authority: AUTHORITY,
+      limits: "The clock is set per step, so a time is checked to the step that wrote it.",
+    },
+    check: checkOf(LAWS.times, ["start", "complete"], ["status", "startedAt", "endedAt"]),
+    calibrations: [
+      {
+        name: "an end time never written",
+        law: LAWS.times,
+        history: { constructed: "exercise attempts in every state when the session ends" },
+        corrupt: (trace) => editStep(trace, 4, (seen) => void (seen.sessions["app1#0"]!.endedAt = null)),
+      },
+    ],
+  });
+
+  oracleProperty({
+    owns: ["lib/services/sessions.ts#scheduleSession", "lib/services/sessions.ts#rescheduleSession"],
+    id: "session-records/schedule",
+    ...common,
+    law: {
+      statement:
+        "For every accepted schedule, the session stores the date, length, link (an empty link is none), creator and panel asked for, with sequence 0; a panel with a missing or disabled user is refused; a reschedule is accepted only while the session is scheduled, stores the new date, length, link and panel, increments the sequence and keeps the questions.",
+      authority: AUTHORITY,
+      limits: "Without admin corrections a scheduled session has no feedback, so the refusal to remove an interviewer who wrote feedback is not reached.",
+    },
+    check: checkOf(LAWS.schedule, ["schedule", "reschedule"], ["status", "at", "durationMinutes", "meetingUrl", "createdBy", "sequence", "panel", "questions"]),
+    calibrations: [
+      {
+        name: "an empty link stored as given",
+        law: LAWS.schedule,
+        history: { constructed: "a session rescheduled while another application's session runs" },
+        corrupt: (trace) => editStep(trace, 0, (seen) => void (seen.sessions["app1#0"]!.meetingUrl = "")),
+      },
+      {
+        name: "a disabled interviewer accepted",
+        law: LAWS.schedule,
+        history: { constructed: "panels refused" },
+        corrupt: (trace) => editStep(trace, 0, (seen) => void Object.assign(seen, { accepted: true, error: undefined })),
+      },
+    ],
+  });
+
+  oracleProperty({
+    owns: ["lib/services/sessions.ts#saveSessionQuestions"],
+    id: "session-records/questions",
+    ...common,
+    law: {
+      statement: "For every save of a session's questions: accepted only while the session is scheduled; then its questions are exactly the ones sent, in their order, with their text, origin and source.",
+      authority: AUTHORITY,
+      limits: "The service takes questions already checked by the action's schema; permissions are the access oracle's.",
+    },
+    check: checkOf(LAWS.questions, ["save"], ["questions", "ordered"]),
+    calibrations: [
+      {
+        name: "the questions appended instead of replaced",
+        law: LAWS.questions,
+        history: { constructed: "questions saved, replaced and cleared" },
+        corrupt: (trace) =>
+          editStep(trace, 4, (seen) => void (seen.sessions["app1#0"]!.questions = [...QUESTION_SETS[2]!, ...QUESTION_SETS[1]!].map((q) => ({ text: q.text, origin: q.origin, sourceRef: q.sourceRef ?? null })))),
+      },
+    ],
+  });
+});
+
+describe("reads of session-records", () => {
+  oracleProperty({
+    owns: [
+      "lib/services/sessions.ts#scheduleSession",
+      "lib/services/sessions.ts#rescheduleSession",
+      "lib/services/sessions.ts#startSession",
+      "lib/services/sessions.ts#completeSession",
+      "lib/services/sessions.ts#cancelSession",
+      "lib/services/sessions.ts#markSessionNoShow",
+      "lib/services/sessions.ts#saveSessionQuestions",
+    ],
+    ...projectedReads({ id: "session-records/projected-reads", histories, resolve, driver }),
+    check: checkProjectedReads,
+  });
+});

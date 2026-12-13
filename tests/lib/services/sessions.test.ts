@@ -9,9 +9,8 @@ const prismaMock = vi.hoisted(() => ({
   },
   sessionInterviewer: {
     findUnique: vi.fn(),
-    findMany: vi.fn(),
-    create: vi.fn(),
-    delete: vi.fn(),
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
   },
   user: { count: vi.fn() },
   sessionFeedback: { count: vi.fn() },
@@ -103,7 +102,6 @@ describe("loadSession", () => {
       positionId: "pos-1",
       positionPhaseId: "phase-1",
       interviewerIds: ["user-1", "user-2"],
-      scheduledAt: new Date("2026-11-18T10:00:00.000Z"),
     });
   });
 
@@ -305,10 +303,6 @@ describe("rescheduleSession", () => {
   it("refuses to remove an interviewer who has already written", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
     prismaMock.user.count.mockResolvedValue(1);
-    prismaMock.sessionInterviewer.findMany.mockResolvedValue([
-      { id: "si-1", userId: "user-1" },
-      { id: "si-2", userId: "user-2" },
-    ]);
     prismaMock.sessionFeedback.count.mockResolvedValue(1);
 
     await expect(
@@ -316,15 +310,15 @@ describe("rescheduleSession", () => {
     ).rejects.toThrow(
       "Un intervistatore che ha già scritto i riscontri non si può togliere",
     );
+    expect(prismaMock.sessionFeedback.count).toHaveBeenCalledWith({
+      where: { sessionId: "sess-1", interviewerId: { notIn: when.interviewerIds } },
+    });
+    expect(prismaMock.sessionInterviewer.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("removes and adds panel members and increments the sequence", async () => {
+  it("replaces the panel and increments the sequence", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
     prismaMock.user.count.mockResolvedValue(2);
-    prismaMock.sessionInterviewer.findMany.mockResolvedValue([
-      { id: "si-1", userId: "user-1" },
-      { id: "si-2", userId: "user-2" },
-    ]);
     prismaMock.sessionFeedback.count.mockResolvedValue(0);
 
     const result = await rescheduleSession(actor, {
@@ -335,11 +329,14 @@ describe("rescheduleSession", () => {
       interviewerIds: ["user-1", "user-3"],
     });
 
-    expect(prismaMock.sessionInterviewer.delete).toHaveBeenCalledWith({
-      where: { id: "si-2" },
+    expect(prismaMock.sessionInterviewer.deleteMany).toHaveBeenCalledWith({
+      where: { sessionId: "sess-1" },
     });
-    expect(prismaMock.sessionInterviewer.create).toHaveBeenCalledWith({
-      data: { sessionId: "sess-1", userId: "user-3" },
+    expect(prismaMock.sessionInterviewer.createMany).toHaveBeenCalledWith({
+      data: [
+        { sessionId: "sess-1", userId: "user-1" },
+        { sessionId: "sess-1", userId: "user-3" },
+      ],
     });
     expect(prismaMock.phaseSession.update).toHaveBeenCalledWith({
       where: { id: "sess-1" },
@@ -519,6 +516,9 @@ describe("saveSessionQuestions", () => {
   it("clears the questions when the list is empty", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
     await saveSessionQuestions(actor, { sessionId: "sess-1", questions: [] });
-    expect(prismaMock.sessionPreparationItem.createMany).not.toHaveBeenCalled();
+    expect(prismaMock.sessionPreparationItem.deleteMany).toHaveBeenCalledWith({
+      where: { sessionId: "sess-1" },
+    });
+    expect(prismaMock.sessionPreparationItem.createMany).toHaveBeenCalledWith({ data: [] });
   });
 });

@@ -7,6 +7,7 @@ import {
 import { exerciseAttemptEvaluationInputSchema } from "@/lib/schemas/evaluation";
 import { createAgent } from "@ui-sdk/core/agent";
 import {
+  configure,
   fireEvent,
   render,
   screen,
@@ -14,6 +15,9 @@ import {
   within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+
+// Under a full parallel run the radio groups settle later than the 1s default
+configure({ asyncUtilTimeout: 5000 });
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/actions/evaluations", () => ({

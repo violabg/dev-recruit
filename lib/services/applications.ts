@@ -98,20 +98,11 @@ export async function setApplicationStage(
   client: DbClient,
   applicationId: string,
   stage: ApplicationStage,
-): Promise<ApplicationRef & { stage: ApplicationStage; changed: boolean }> {
-  const application = await findApplicationOrThrow(client, applicationId);
-  const base = toApplicationRef(application);
-
-  if (application.stage === stage) {
-    return { ...base, stage, changed: false };
-  }
-
-  await client.application.update({
-    where: { id: application.id },
+): Promise<void> {
+  await client.application.updateMany({
+    where: { id: applicationId, stage: { not: stage } },
     data: { stage, stageChangedAt: new Date() },
   });
-
-  return { ...base, stage, changed: true };
 }
 
 /**

@@ -46,7 +46,6 @@ export type SessionWithContext = {
   positionId: string;
   positionPhaseId: string;
   interviewerIds: string[];
-  scheduledAt: Date;
 };
 
 /** Loads the session with its application ids or throws UserError. */
@@ -61,7 +60,6 @@ export async function loadSession(
         id: true,
         status: true,
         applicationPhaseId: true,
-        scheduledAt: true,
         interviewers: { select: { userId: true } },
         applicationPhase: {
           select: {
@@ -88,7 +86,6 @@ export async function loadSession(
     interviewerIds: session.interviewers.map(
       (interviewer) => interviewer.userId,
     ),
-    scheduledAt: session.scheduledAt,
   };
 }
 
@@ -238,36 +235,26 @@ export async function rescheduleSession(
     assertSessionStatus(session, SESSION_TRANSITIONS.reschedule);
     await assertInterviewersExist(tx, payload.interviewerIds);
 
-    const existing = await tx.sessionInterviewer.findMany({
-      where: { sessionId: session.id },
-      select: { id: true, userId: true },
+    const removedWithFeedback = await tx.sessionFeedback.count({
+      where: {
+        sessionId: session.id,
+        interviewerId: { notIn: payload.interviewerIds },
+      },
     });
-    const wanted = new Set(payload.interviewerIds);
-
-    for (const interviewer of existing) {
-      if (wanted.has(interviewer.userId)) continue;
-
-      const feedback = await tx.sessionFeedback.count({
-        where: { sessionId: session.id, interviewerId: interviewer.userId },
-      });
-      if (feedback > 0) {
-        throw new UserError(
-          "Un intervistatore che ha già scritto i riscontri non si può togliere",
-        );
-      }
-
-      await tx.sessionInterviewer.delete({ where: { id: interviewer.id } });
+    if (removedWithFeedback > 0) {
+      throw new UserError(
+        "Un intervistatore che ha già scritto i riscontri non si può togliere",
+      );
     }
 
-    const existingUserIds = new Set(
-      existing.map((interviewer) => interviewer.userId),
-    );
-    for (const userId of payload.interviewerIds) {
-      if (existingUserIds.has(userId)) continue;
-      await tx.sessionInterviewer.create({
-        data: { sessionId: session.id, userId },
-      });
-    }
+    // The panel is a set of users: replace it whole
+    await tx.sessionInterviewer.deleteMany({ where: { sessionId: session.id } });
+    await tx.sessionInterviewer.createMany({
+      data: payload.interviewerIds.map((userId) => ({
+        sessionId: session.id,
+        userId,
+      })),
+    });
 
     await tx.phaseSession.update({
       where: { id: session.id },
@@ -291,6 +278,7 @@ async function closeScheduledSession(
   actor: Actor,
   input: SessionIdInput,
   status: "cancelled" | "no_show",
+  transition: "cancel" | "no_show",
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
   const { sessionId } = sessionIdSchema.parse(input);
 
@@ -301,12 +289,7 @@ async function closeScheduledSession(
     } else {
       await assertSessionMember(tx, actor, session);
     }
-    assertSessionStatus(
-      session,
-      status === "cancelled"
-        ? SESSION_TRANSITIONS.cancel
-        : SESSION_TRANSITIONS.no_show,
-    );
+    assertSessionStatus(session, SESSION_TRANSITIONS[transition]);
 
     await tx.phaseSession.update({
       where: { id: session.id },
@@ -328,7 +311,7 @@ export async function cancelSession(
   actor: Actor,
   input: SessionIdInput,
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
-  return closeScheduledSession(actor, input, "cancelled");
+  return closeScheduledSession(actor, input, "cancelled", "cancel");
 }
 
 /** scheduled -> no_show (panel, responsible or admin); the old session stays as history */
@@ -336,7 +319,7 @@ export async function markSessionNoShow(
   actor: Actor,
   input: SessionIdInput,
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
-  return closeScheduledSession(actor, input, "no_show");
+  return closeScheduledSession(actor, input, "no_show", "no_show");
 }
 
 /**
@@ -445,17 +428,15 @@ export async function saveSessionQuestions(
       where: { sessionId: session.id },
     });
 
-    if (input.questions.length > 0) {
-      await tx.sessionPreparationItem.createMany({
-        data: input.questions.map((question, index) => ({
-          sessionId: session.id,
-          text: question.text,
-          order: index,
-          origin: question.origin,
-          sourceRef: question.sourceRef ?? null,
-        })),
-      });
-    }
+    await tx.sessionPreparationItem.createMany({
+      data: input.questions.map((question, index) => ({
+        sessionId: session.id,
+        text: question.text,
+        order: index,
+        origin: question.origin,
+        sourceRef: question.sourceRef ?? null,
+      })),
+    });
 
     return {
       ...toRef(session),

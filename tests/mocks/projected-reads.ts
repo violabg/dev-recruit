@@ -12,7 +12,9 @@
  * `findFirst`, `findMany`, and each relation a read follows) names the
  * columns it needs with `select`, and limits its rows with a `where` that
  * filters something (or a `take`), unless the function uses every column
- * (`wholeRows`) or every row (`allRows`), each listed with why. A read
+ * (`wholeRows`) or every row (`allRows`), each listed with why. A write
+ * (`create`, `update`, `upsert`, `delete`) whose returned row the function
+ * reads is a read of that row: it names its columns too. A read
  * without `select`, with `include`, or a relation read as `true` fetches
  * every column; a read with no `where`, `where: {}`, or a filter that is
  * itself empty (`id: {}`) reads the whole table. Neither shows in a result:
@@ -22,9 +24,9 @@
  * the model is the reads allowed to; the check rejects any other.
  *
  * Limits: whether the named columns and the filter are the narrowest the
- * function needs is not judged, only that the read names them; writes
- * (`create`, `update`, `upsert`, `delete`) return their row as Prisma does
- * and are not judged; a relation a read follows is limited by the relation.
+ * function needs is not judged, only that the read names them; a write
+ * whose returned row nobody reads is not judged, since Prisma returns it
+ * anyway; a relation a read follows is limited by the relation.
  */
 import { pass, violation } from "@tanstack/oracles";
 import type { Calibration, GeneratedHistories, Observation, Verdict } from "@tanstack/oracles";
@@ -33,7 +35,7 @@ import { memoryPrisma } from "./memory-prisma";
 export const PROJECTED_READS_LAW = "narrow reads";
 
 const AUTHORITY =
-  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13: every read a service makes names the columns it needs (select), unless the function uses the whole row; and every read is limited by a filter, except listed full-table reads.";
+  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13: every read a service makes names the columns it needs (select), unless the function uses the whole row; every read is limited by a filter, except listed full-table reads; and the last gap, a write returning its whole row, is closed too.";
 
 type Read = { read: string; whole: boolean; unbounded: boolean };
 type Allowed = { wholeRows: string[]; allRows: string[] };
@@ -110,10 +112,10 @@ export function projectedReads<THistory, TPlan>(base: {
     },
     law: {
       statement:
-        "For every history, every read the owned services make names the columns it needs with select, unless the function uses the whole row, and limits its rows with a filter, unless the function uses every row.",
+        "For every history, every read the owned services make, and every write whose returned row they read, names the columns it needs with select, unless the function uses the whole row, and every read limits its rows with a filter, unless the function uses every row.",
       authority: AUTHORITY,
       limits:
-        "Not whether the named columns and the filter are the narrowest needed; writes return their row as Prisma does and are not judged; a relation a read follows is limited by the relation.",
+        "Not whether the named columns and the filter are the narrowest needed; a write whose returned row nobody reads is not judged; a relation a read follows is limited by the relation.",
     },
     calibrations,
   };

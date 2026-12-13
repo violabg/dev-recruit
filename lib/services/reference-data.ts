@@ -64,13 +64,14 @@ export async function updateReferenceData(
   const item = await prisma.referenceData.update({
     where: { id },
     data: data.label === undefined ? data : { ...data, label: data.label.trim() },
+    select: { category: true },
   });
   return item.category;
 }
 
 export async function deleteReferenceData(actor: Actor, id: string) {
   await assertAdmin(prisma, actor);
-  const item = await prisma.referenceData.delete({ where: { id } });
+  const item = await prisma.referenceData.delete({ where: { id }, select: { category: true } });
   return item.category;
 }
 

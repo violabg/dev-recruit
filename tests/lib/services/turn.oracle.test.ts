@@ -7,9 +7,9 @@
  * that move an application on: triage (`triageApplication`), avanti
  * (`advanceApplicationPhase`), stop (`stopApplication`), the final decision
  * (`recordFinalDecision`) and a phase added to the path (`addPositionPhase`),
- * and the admin's corrections of a session or a feedback
- * (`adminUpdateSession`, `adminDeleteSession`, `adminUpdateFeedback`,
- * `adminDeleteFeedback`).
+ * and the admin's corrections of a session, a feedback or the application's
+ * stage (`adminUpdateSession`, `adminDeleteSession`, `adminUpdateFeedback`,
+ * `adminDeleteFeedback`, `adminUpdateApplication`).
  *
  * ```ts
  * // one phase; session S1 (Marco) completed without Marco's feedback;
@@ -54,7 +54,10 @@
  * session or a feedback the phase status is the one the flow gives for the
  * sessions and feedback that remain. Deleting the only session must not
  * leave "session_planned" with nothing planned, nor "awaiting_decision"
- * with no interview behind it.
+ * with no interview behind it. Decision by Paolo Bernardini (GitHub violabg),
+ * 2026-12-13: an application an admin closes by its stage alone takes no
+ * new session, though its phase still says otherwise; every phase holds only
+ * the sessions its own commands scheduled.
  *
  * How the oracle knows. The model is a small state machine of the rules
  * written from the comments above and the decisions, not from the services:
@@ -68,8 +71,12 @@
  *
  * Limits: one position, two applications, three interviewers; no
  * reschedule and no exercise; the admin corrections cover sessions and
- * feedback of the current phase, not the direct edit of a phase's status
- * (`adminUpdateApplicationPhase`), which is an override by design. The cache
+ * feedback of the current phase and closing the application's stage, not
+ * reopening it nor the direct edit of a phase's status
+ * (`adminUpdateApplicationPhase`), which is an override by design. A final
+ * decision after an admin closed the application is predicted as for an
+ * open one: the service checks the decision and the last phase, not the
+ * stage, and no rule yet says whether it should. The cache
  * of the data functions is not exercised (the tests run them directly), and
  * the in-memory database answers only the query shapes these services use.
  */
@@ -101,12 +108,13 @@ import { UserError } from "@/lib/services/user-error";
 import {
   adminDeleteFeedback,
   adminDeleteSession,
+  adminUpdateApplication,
   adminUpdateFeedback,
   adminUpdateSession,
 } from "@/lib/services/admin-corrections";
 
 const AUTHORITY =
-  "The comment of nextTurn (lib/utils/next-turn.ts): the turn follows the same rules as 'Le mie azioni' and the phase status (refreshPhaseStatus). Decisions by Paolo Bernardini (GitHub violabg), 2026-12-09: feedback missing on any completed session of the phase blocks avanti/stop; a phase cannot be added while an application of the position waits for its final decision; after an admin correction of a session or a feedback (update or delete) the phase status is the one the flow gives for what remains";
+  "The comment of nextTurn (lib/utils/next-turn.ts): the turn follows the same rules as 'Le mie azioni' and the phase status (refreshPhaseStatus). Decisions by Paolo Bernardini (GitHub violabg), 2026-12-09: feedback missing on any completed session of the phase blocks avanti/stop; a phase cannot be added while an application of the position waits for its final decision; after an admin correction of a session or a feedback (update or delete) the phase status is the one the flow gives for what remains. Decision by Paolo Bernardini (GitHub violabg), 2026-12-13: an application an admin closes by its stage takes no new session";
 
 // ---------------------------------------------------------------- histories
 
@@ -128,6 +136,7 @@ const OPS = [
   "adminStatus",
   "adminReopen",
   "adminDropFeedback",
+  "adminClose",
 ] as const;
 type Op = (typeof OPS)[number];
 
@@ -231,6 +240,24 @@ const constructed = [
     build: (): History => ({ phases: 2, triage: IN_PHASES, steps: [...interview(), s("advance"), ...interview(U12), s("advance"), s("final")] }),
   },
   {
+    name: "session commands out of order",
+    enters: ["session command refused in its state", "cancelled interview", "no-show"],
+    build: (): History => ({
+      phases: 1,
+      triage: IN_PHASES,
+      steps: [
+        s("schedule"), s("complete"), s("start"), s("start"), s("cancel"), s("noShow"), s("complete"), s("complete"), s("start"), s("cancel"), s("noShow"),
+        s("schedule", { panel: U2 }), s("cancel"), s("start"), s("complete"), s("noShow"),
+        s("schedule", { panel: U2 }), s("noShow"), s("start"), s("complete"), s("cancel"),
+      ],
+    }),
+  },
+  {
+    name: "an advanced phase scheduled from a stale page",
+    enters: ["advanced phase refused", "second phase reached"],
+    build: (): History => ({ phases: 2, triage: IN_PHASES, steps: [...interview(), s("advance"), s("schedule", { pick: 1 }), s("schedule", { panel: U2 })] }),
+  },
+  {
     name: "panel of two, one feedback in",
     enters: ["panel partly submitted"],
     build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule", { panel: U12 }), s("start"), s("complete"), s("submit", { who: 1 }), s("advance"), s("submit", { who: 0 })] }),
@@ -254,6 +281,23 @@ const constructed = [
     name: "triage on an empty path",
     enters: ["triage without phases", "triaged into selection", "discarded in triage"],
     build: (): History => ({ phases: 0, triage: [true, true], steps: [s("triage"), s("addPhase", { app: 1 }), s("triage"), s("discard", { app: 1 }), ...interview(), s("advance")] }),
+  },
+  {
+    // The panel's feedback is all in: completing again must make the phase wait for the decision
+    name: "a finished interview put back in progress by admin, then completed",
+    enters: ["session status set by admin"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [...interview(), s("adminStatus", { panel: 1 }), s("complete"), s("advance")] }),
+  },
+  {
+    // The decision is due, but an admin has closed the application by its stage alone
+    name: "an application closed by admin, then scheduled",
+    enters: ["application closed by admin", "schedule refused on a closed application"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [...interview(), s("adminClose"), s("schedule"), s("advance"), s("final")] }),
+  },
+  {
+    name: "closed by admin with an interview scheduled",
+    enters: ["application closed by admin", "schedule refused on a closed application"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule"), s("adminClose"), s("start"), s("complete"), s("submit"), s("schedule", { panel: U2 }), s("triage", { app: 1 })] }),
   },
   {
     name: "admin deletes the only scheduled session",
@@ -311,6 +355,10 @@ const STATES = [
   "feedback reopened by admin",
   "feedback deleted by admin",
   "session status set by admin",
+  "advanced phase refused",
+  "session command refused in its state",
+  "application closed by admin",
+  "schedule refused on a closed application",
 ];
 
 const histories = {
@@ -341,10 +389,12 @@ type Queues = {
   /** Interviewers of a session in progress (feedback written live) */
   feedbackLive: string[];
 };
-type View = { stage: string; status: string | null; sessions: string[]; turn: Turn; queues: Queues };
+/** `phaseSessions`: how many sessions each phase entered holds, in path order */
+type View = { stage: string; status: string | null; sessions: string[]; phaseSessions: number[]; turn: Turn; queues: Queues };
 type Expected = { views: View[][]; states: string[] };
 
 const ACTIVE = ["scheduled", "in_progress"];
+const OPEN_STAGES = ["triage", "in_phases"];
 const sorted = (ids: Iterable<string>) => [...new Set(ids)].sort();
 
 const currentOf = (app: MApp) =>
@@ -391,6 +441,7 @@ function viewOf(state: MState, app: MApp): View {
     stage: app.stage,
     status: phase?.status ?? null,
     sessions: phase?.sessions.map((x) => x.status) ?? [],
+    phaseSessions: app.phases.map((p) => p.sessions.length),
     turn,
     queues: {
       triage: app.stage === "triage",
@@ -424,6 +475,13 @@ function model(plan: Plan): Expected {
     const open = app.stage === "in_phases";
     switch (command.op) {
       case "schedule":
+        // A closed application takes no session, whatever its phase says
+        if (!open && phase && phase.status !== "advanced" && phase.status !== "stopped") states.add("schedule refused on a closed application");
+        // An odd pick schedules from a stale page: an earlier phase already advanced, which is refused
+        if (command.pick % 2 === 1 && app.phases.some((p) => p !== phase && p.status === "advanced")) {
+          states.add("advanced phase refused");
+          break;
+        }
         if (phase && open && phase.status !== "advanced" && phase.status !== "stopped" && !phase.sessions.some((x) => ACTIVE.includes(x.status))) {
           if (phase.sessions.some((x) => x.status === "completed" && missingOf(x).length > 0)) states.add("interview re-run while feedback is missing");
           phase.sessions.push({ status: "scheduled", panel: command.panel, submitted: [] });
@@ -432,8 +490,10 @@ function model(plan: Plan): Expected {
         break;
       case "start":
         if (latest?.status === "scheduled") latest.status = "in_progress";
+        else if (latest) states.add("session command refused in its state");
         break;
       case "complete":
+        if (latest && latest.status !== "in_progress") states.add("session command refused in its state");
         if (phase && latest?.status === "in_progress") {
           latest.status = "completed";
           derive(phase);
@@ -442,6 +502,7 @@ function model(plan: Plan): Expected {
         break;
       case "cancel":
       case "noShow":
+        if (latest && latest.status !== "scheduled") states.add("session command refused in its state");
         if (phase && latest?.status === "scheduled") {
           latest.status = command.op === "cancel" ? "cancelled" : "no_show";
           states.add(command.op === "cancel" ? "cancelled interview" : "no-show");
@@ -529,6 +590,11 @@ function model(plan: Plan): Expected {
         derive(phase);
         break;
       }
+      // The admin closes the application by its stage alone: its phases and sessions stay as they are
+      case "adminClose":
+        if (OPEN_STAGES.includes(app.stage)) states.add("application closed by admin");
+        app.stage = "rejected";
+        break;
       case "adminReopen":
       case "adminDropFeedback": {
         const completed = phase?.sessions.filter((x) => x.status === "completed") ?? [];
@@ -592,6 +658,13 @@ function currentPhaseRow(db: Db, appId: string) {
 
 type Outcome = { accepted: boolean; error?: string; crash?: boolean };
 
+/** An odd pick targets an earlier phase already advanced, as a stale page would */
+function stalePhase(command: Command, current: Record<string, unknown>) {
+  if (command.pick % 2 === 0) return undefined;
+  const db = memoryPrisma.snapshot();
+  return (db.applicationPhase ?? []).find((p) => p.applicationId === APPS[command.app] && p.id !== current.id && p.status === "advanced");
+}
+
 async function attempt(run: () => Promise<unknown>): Promise<Outcome> {
   try {
     await run();
@@ -615,7 +688,7 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
   const admin = memoryPrisma.client as unknown as Parameters<typeof adminDeleteSession>[0];
   switch (command.op) {
     case "schedule":
-      return phase ? attempt(() => scheduleSession(owner, { applicationPhaseId: phase.id as string, scheduledAt: nextWhen(), durationMinutes: 60, interviewerIds: command.panel })) : SKIPPED;
+      return phase ? attempt(() => scheduleSession(owner, { applicationPhaseId: (stalePhase(command, phase) ?? phase).id as string, scheduledAt: nextWhen(), durationMinutes: 60, interviewerIds: command.panel })) : SKIPPED;
     case "start":
       return latest ? attempt(() => startSession(conductor, { sessionId: latest.id as string })) : SKIPPED;
     case "complete":
@@ -656,6 +729,17 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
               status: command.status,
             }),
           );
+    }
+    case "adminClose": {
+      const row = db.application!.find((a) => a.id === appId)!;
+      return attempt(() =>
+        adminUpdateApplication(admin, CORRECTION, appId, {
+          stage: "rejected",
+          triageReasonId: (row.triageReasonId as string | null | undefined) ?? null,
+          triageNote: (row.triageNote as string | null | undefined) ?? null,
+          practicalInfo: null,
+        }),
+      );
     }
     case "adminReopen":
     case "adminDropFeedback": {
@@ -749,10 +833,13 @@ async function observeViews(): Promise<ViewObservation[]> {
         };
       });
     const turn: Turn = card.turn ? { action: card.turn.action, people: sorted(card.turn.people.map((p) => p.id)) } : null;
+    const orderOf = (id: unknown) => db.positionPhase!.find((p) => p.id === id)!.order as number;
+    const phaseRows = (db.applicationPhase ?? []).filter((p) => p.applicationId === appId).sort((a, b) => orderOf(a.positionPhaseId) - orderOf(b.positionPhaseId));
     views.push({
       stage: card.stage,
       status: (phase?.status as string | undefined) ?? null,
       sessions: sessions.map((x) => x.status as string),
+      phaseSessions: phaseRows.map((p) => (db.phaseSession ?? []).filter((x) => x.applicationPhaseId === p.id).length),
       turn,
       queues: {
         triage: center.triage.some((row) => row.applicationId === appId),
@@ -815,6 +902,7 @@ function checkAgreement(_plan: Plan, trace: ReadonlyArray<Observation>, expected
       differs(`${checkpoint} stage`, LAW_AGREE, seen.stage, want.stage) ??
       differs(`${checkpoint} phase status`, LAW_AGREE, seen.status, want.status) ??
       differs(`${checkpoint} sessions`, LAW_AGREE, seen.sessions, want.sessions) ??
+      differs(`${checkpoint} sessions per phase`, LAW_AGREE, seen.phaseSessions, want.phaseSessions) ??
       differs(`${checkpoint} board turn`, LAW_AGREE, seen.turn, want.turn) ??
       differs(`${checkpoint} Le mie azioni`, LAW_AGREE, seen.queues, want.queues);
     if (verdict) return verdict;
@@ -822,7 +910,6 @@ function checkAgreement(_plan: Plan, trace: ReadonlyArray<Observation>, expected
   return pass;
 }
 
-const OPEN_STAGES = ["triage", "in_phases"];
 
 const LAW_STUCK = "never stuck";
 function checkNeverStuck(_plan: Plan, trace: ReadonlyArray<Observation>): Verdict {
@@ -886,6 +973,10 @@ describe("whose turn on an application", () => {
       "lib/services/applications.ts#triageApplication",
       "lib/services/position-phases.ts#addPositionPhase",
       "lib/services/sessions.ts#scheduleSession",
+      "lib/services/sessions.ts#startSession",
+      "lib/services/sessions.ts#completeSession",
+      "lib/services/sessions.ts#cancelSession",
+      "lib/services/sessions.ts#markSessionNoShow",
       "lib/data/applications.ts#getApplicationsByPosition",
       "lib/data/applications.ts#getActionCenterData",
       "lib/services/admin-corrections.ts#adminUpdateSession",
@@ -896,9 +987,9 @@ describe("whose turn on an application", () => {
     id: "application-turn/agreement",
     law: {
       statement:
-        "After every step of a history, admin corrections of a session or a feedback included, for each application, the stage, the phase status, the board's next turn and the queues of 'Le mie azioni' are the ones the rules give, and the sessions of the current phase have the statuses the commands gave them (stop cancels the open one): triage (or aggiungere le fasi on an empty path) in triage (triage queue), avanti o stop once every completed session of the phase has all its feedback (readyForDecision), riscontro for whoever owes feedback on any completed session of the phase, sessione for the panel of the active session (upcomingSessions), pianificare la sessione otherwise (withoutSession), decisione finale after the last phase (finalDecisions), nothing once closed; feedbackToWrite holds the feedback owed in the undecided current phase and the panel of a session in progress.",
+        "After every step of a history, admin corrections of a session, a feedback or the application's stage included, for each application, the stage, the phase status, the board's next turn and the queues of 'Le mie azioni' are the ones the rules give, the sessions of the current phase have the statuses the commands gave them (stop cancels the open one), and every phase holds only the sessions scheduled into it while the application was open: triage (or aggiungere le fasi on an empty path) in triage (triage queue), avanti o stop once every completed session of the phase has all its feedback (readyForDecision), riscontro for whoever owes feedback on any completed session of the phase, sessione for the panel of the active session (upcomingSessions), pianificare la sessione otherwise (withoutSession), decisione finale after the last phase (finalDecisions), nothing once closed; feedbackToWrite holds the feedback owed in the undecided current phase and the panel of a session in progress.",
       authority: AUTHORITY,
-      limits: "One position, two applications, three interviewers; no reschedule or exercise; admin corrections of sessions and feedback of the current phase only, not the direct edit of a phase's status; the data functions run without their cache.",
+      limits: "One position, two applications, three interviewers; no reschedule or exercise; admin corrections of sessions and feedback of the current phase and the closing of the application's stage, not its reopening nor the direct edit of a phase's status; a final decision after an admin closed the application is predicted as for an open one, which no rule yet decides; the data functions run without their cache.",
     },
     check: checkAgreement,
     calibrations: [
@@ -942,6 +1033,10 @@ describe("whose turn on an application", () => {
       "lib/services/applications.ts#triageApplication",
       "lib/services/position-phases.ts#addPositionPhase",
       "lib/services/sessions.ts#scheduleSession",
+      "lib/services/sessions.ts#startSession",
+      "lib/services/sessions.ts#completeSession",
+      "lib/services/sessions.ts#cancelSession",
+      "lib/services/sessions.ts#markSessionNoShow",
       "lib/data/applications.ts#getApplicationsByPosition",
       "lib/data/applications.ts#getActionCenterData",
       "lib/services/admin-corrections.ts#adminUpdateSession",
@@ -985,6 +1080,10 @@ describe("whose turn on an application", () => {
       "lib/services/applications.ts#triageApplication",
       "lib/services/position-phases.ts#addPositionPhase",
       "lib/services/sessions.ts#scheduleSession",
+      "lib/services/sessions.ts#startSession",
+      "lib/services/sessions.ts#completeSession",
+      "lib/services/sessions.ts#cancelSession",
+      "lib/services/sessions.ts#markSessionNoShow",
       "lib/data/applications.ts#getApplicationsByPosition",
       "lib/data/applications.ts#getActionCenterData",
       "lib/services/admin-corrections.ts#adminUpdateSession",
