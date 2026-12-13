@@ -12,6 +12,7 @@ import {
   createConfirm,
 } from "@/components/ui/alert-dialog";
 import { Loader2, Trash2 } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 
 export type ConfirmDialogPayload = {
@@ -74,6 +75,14 @@ export function ConfirmDialogHost({
       notifyHostListeners();
     };
   }, [registerAsGlobal]);
+
+  // An action that ends in redirect() never settles on the client: Next
+  // navigates instead. The host outlives the page, so the arrival on the new
+  // route closes the question it left pending.
+  const pathname = usePathname();
+  useEffect(() => {
+    if (appConfirm.controller.isOpen()) appConfirm.controller.close();
+  }, [pathname]);
 
   return (
     <AlertDialog

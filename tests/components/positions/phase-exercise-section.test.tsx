@@ -6,7 +6,10 @@ vi.mock("@/lib/actions/exercises", () => ({
 }));
 
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh }),
+  usePathname: () => "/",
+}));
 vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/exercises/edit-exercise-form", () => ({
   EditExerciseForm: () => null,

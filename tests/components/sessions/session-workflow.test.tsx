@@ -11,7 +11,10 @@ import { createAgent } from "@ui-sdk/core/agent";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  usePathname: () => "/",
+}));
 vi.mock("@/lib/actions/session-feedback", () => ({
   saveSessionFeedbackDraftAction: vi.fn(async () => ({ success: true })),
   submitSessionFeedbackAction: vi.fn(async () => ({ success: true })),
