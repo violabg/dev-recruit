@@ -132,6 +132,49 @@ export async function assertInterviewersExist(
   }
 }
 
+/**
+ * The interviews of an application come one after the other: a session never
+ * starts in the past, nor before the end of another session of the same
+ * application that was not cancelled. A held interview ends when it was
+ * completed; any other at its planned end. It may start exactly when another
+ * ends.
+ */
+async function assertSessionSlot(
+  client: DbClient,
+  applicationId: string,
+  scheduledAt: Date,
+  sessionId?: string,
+): Promise<void> {
+  if (scheduledAt.getTime() < Date.now()) {
+    throw new UserError("La data della sessione è già passata");
+  }
+
+  const others = await client.phaseSession.findMany({
+    where: {
+      applicationPhase: { applicationId },
+      status: { not: "cancelled" },
+      id: { not: sessionId },
+    },
+    select: {
+      status: true,
+      scheduledAt: true,
+      durationMinutes: true,
+      endedAt: true,
+    },
+  });
+
+  const endOf = (other: (typeof others)[number]) =>
+    other.status === "completed" && other.endedAt
+      ? other.endedAt.getTime()
+      : other.scheduledAt.getTime() + other.durationMinutes * 60_000;
+
+  if (others.some((other) => scheduledAt.getTime() < endOf(other))) {
+    throw new UserError(
+      "La sessione deve iniziare dopo la fine delle altre sessioni della candidatura",
+    );
+  }
+}
+
 const toRef = (session: SessionWithContext): ApplicationRef => ({
   applicationId: session.applicationId,
   candidateId: session.candidateId,
@@ -190,6 +233,11 @@ export async function scheduleSession(
     }
 
     await assertInterviewersExist(tx, payload.interviewerIds);
+    await assertSessionSlot(
+      tx,
+      phase.application.id,
+      new Date(payload.scheduledAt),
+    );
 
     const created = await tx.phaseSession.create({
       data: {
@@ -234,6 +282,12 @@ export async function rescheduleSession(
     await assertOrganizer(tx, actor, session.positionId);
     assertSessionStatus(session, SESSION_TRANSITIONS.reschedule);
     await assertInterviewersExist(tx, payload.interviewerIds);
+    await assertSessionSlot(
+      tx,
+      session.applicationId,
+      new Date(payload.scheduledAt),
+      session.id,
+    );
 
     const removedWithFeedback = await tx.sessionFeedback.count({
       where: {

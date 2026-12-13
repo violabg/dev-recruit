@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
   phaseSession: {
     findUnique: vi.fn(),
     findFirst: vi.fn(),
+    findMany: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
   },
@@ -81,6 +82,10 @@ const when = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Every date of these tests is after the clock
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-01T00:00:00.000Z"));
+  prismaMock.phaseSession.findMany.mockResolvedValue([]);
   prismaMock.$transaction.mockImplementation((fn: (tx: Tx) => unknown) =>
     fn(prismaMock),
   );
@@ -172,6 +177,10 @@ describe("assertInterviewersExist", () => {
       assertInterviewersExist(asTx(prismaMock), ["u1", "u2"]),
     ).rejects.toThrow("Uno o più intervistatori non sono utenti dell'app");
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("scheduleSession", () => {
@@ -286,6 +295,94 @@ describe("scheduleSession", () => {
       applicationPhaseId: "ap-1",
     });
   });
+
+  describe("the session's date", () => {
+    beforeEach(() => {
+      prismaMock.applicationPhase.findUnique.mockResolvedValue({
+        id: "ap-1",
+        status: "pending",
+        application: {
+          id: "app-1",
+          candidateId: "cand-1",
+          positionId: "pos-1",
+          stage: "in_phases",
+        },
+      });
+      prismaMock.phaseSession.findFirst.mockResolvedValue(null);
+      prismaMock.user.count.mockResolvedValue(1);
+      prismaMock.phaseSession.create.mockResolvedValue({ id: "sess-new" });
+    });
+
+    it("refuses a date in the past", async () => {
+      await expect(
+        scheduleSession(actor, {
+          applicationPhaseId: "ap-1",
+          ...when,
+          scheduledAt: "2026-10-31T10:00:00.000Z",
+        }),
+      ).rejects.toThrow("La data della sessione è già passata");
+      expect(prismaMock.phaseSession.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a start before another session of the application ends", async () => {
+      prismaMock.phaseSession.findMany.mockResolvedValue([
+        { status: "scheduled", scheduledAt: new Date("2026-11-18T08:30:00.000Z"), durationMinutes: 60, endedAt: null },
+      ]);
+
+      await expect(
+        scheduleSession(actor, {
+          applicationPhaseId: "ap-1",
+          ...when,
+          scheduledAt: "2026-11-18T09:00:00.000Z",
+        }),
+      ).rejects.toThrow(
+        "La sessione deve iniziare dopo la fine delle altre sessioni della candidatura",
+      );
+      expect(prismaMock.phaseSession.findMany).toHaveBeenCalledWith({
+        where: {
+          applicationPhase: { applicationId: "app-1" },
+          status: { not: "cancelled" },
+          id: { not: undefined },
+        },
+        select: {
+          status: true,
+          scheduledAt: true,
+          durationMinutes: true,
+          endedAt: true,
+        },
+      });
+      expect(prismaMock.phaseSession.create).not.toHaveBeenCalled();
+    });
+
+    it("counts a held interview until it really ended", async () => {
+      prismaMock.phaseSession.findMany.mockResolvedValue([
+        // Planned until 09:00, ended at 08:20
+        { status: "completed", scheduledAt: new Date("2026-11-18T08:00:00.000Z"), durationMinutes: 60, endedAt: new Date("2026-11-18T08:20:00.000Z") },
+      ]);
+
+      await scheduleSession(actor, {
+        applicationPhaseId: "ap-1",
+        ...when,
+        scheduledAt: "2026-11-18T08:30:00.000Z",
+      });
+
+      expect(prismaMock.phaseSession.create).toHaveBeenCalled();
+    });
+
+    it("accepts a start exactly when another session ends", async () => {
+      prismaMock.phaseSession.findMany.mockResolvedValue([
+        { status: "scheduled", scheduledAt: new Date("2026-11-18T08:00:00.000Z"), durationMinutes: 60, endedAt: null },
+      ]);
+
+      await scheduleSession(actor, {
+        applicationPhaseId: "ap-1",
+        ...when,
+        scheduledAt: "2026-11-18T09:00:00.000Z",
+      });
+
+      expect(prismaMock.phaseSession.create).toHaveBeenCalled();
+    });
+  });
 });
 
 describe("rescheduleSession", () => {
@@ -338,6 +435,12 @@ describe("rescheduleSession", () => {
         { sessionId: "sess-1", userId: "user-3" },
       ],
     });
+    // Its own date never counts against it
+    expect(prismaMock.phaseSession.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { not: "sess-1" } }),
+      }),
+    );
     expect(prismaMock.phaseSession.update).toHaveBeenCalledWith({
       where: { id: "sess-1" },
       data: {

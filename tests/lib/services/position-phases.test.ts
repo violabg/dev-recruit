@@ -61,6 +61,10 @@ beforeEach(() => {
 
 describe("addPositionPhase", () => {
   it("refuses while an application waits for its final decision", async () => {
+    vi.mocked(prisma.positionPhase.findFirst).mockResolvedValueOnce({
+      id: "last",
+      order: 2,
+    } as never);
     vi.mocked(prisma.application.count).mockResolvedValueOnce(1 as never);
 
     await expect(
@@ -68,10 +72,8 @@ describe("addPositionPhase", () => {
     ).rejects.toThrow("Una candidatura aspetta la decisione finale");
     expect(prisma.application.count).toHaveBeenCalledWith({
       where: {
-        positionId: "pos-1",
-        stage: "in_phases",
-        decision: null,
-        phases: { some: {}, none: { status: { not: "advanced" } } },
+        stage: { notIn: ["hired", "engaged", "rejected"] },
+        phases: { some: { positionPhaseId: "last", status: "advanced" } },
       },
     });
     expect(prisma.positionPhase.create).not.toHaveBeenCalled();
@@ -79,6 +81,7 @@ describe("addPositionPhase", () => {
 
   it("puts the new phase after the last one", async () => {
     vi.mocked(prisma.positionPhase.findFirst).mockResolvedValueOnce({
+      id: "last",
       order: 2,
     } as never);
 
@@ -91,7 +94,7 @@ describe("addPositionPhase", () => {
     expect(prisma.positionPhase.findFirst).toHaveBeenCalledWith({
       where: { positionId: "pos-1" },
       orderBy: { order: "desc" },
-      select: { order: true },
+      select: { id: true, order: true },
     });
     expect(prisma.positionPhase.create).toHaveBeenCalledWith({
       data: {

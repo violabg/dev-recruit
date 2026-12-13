@@ -41,7 +41,9 @@ type Persona = keyof typeof USERS;
 
 const now = new Date("2026-12-12T09:00:00Z");
 /** Sessions scheduled days ahead still appear in Le mie azioni */
-const inFiveDays = () => new Date(now.getTime() + 5 * 86_400_000).toISOString();
+/** Each phase's interview a day after the previous one: an application's interviews never overlap */
+let booked = 4;
+const nextDay = () => new Date(now.getTime() + (booked += 1) * 86_400_000).toISOString();
 const actor = (who: Persona) => ({ userId: USERS[who].id, role: "user" as const });
 
 const db = () => memoryPrisma.snapshot();
@@ -89,7 +91,7 @@ async function schedule(expectedPhase: string, expectedPanel: Persona[]) {
   expect(panel.sort()).toEqual(expectedPanel.map((p) => USERS[p].id).sort());
   const { sessionId } = await scheduleSession(actor("anna"), {
     applicationPhaseId: phase.id,
-    scheduledAt: inFiveDays(),
+    scheduledAt: nextDay(),
     durationMinutes: 60,
     interviewerIds: panel,
   });

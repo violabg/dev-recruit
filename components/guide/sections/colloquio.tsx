@@ -50,7 +50,12 @@ export function ColloquioSection() {
                 <strong>Intervistatori</strong> (quelli predefiniti della fase,
                 modificabili). Pianificano, riprogrammano e annullano la
                 sessione solo il responsabile della posizione o un
-                Amministratore. Una fase ha al massimo una sessione attiva. Se la
+                Amministratore. Una fase ha al massimo una sessione attiva. La
+                data non può essere già passata e i colloqui di una candidatura
+                vengono uno dopo l&apos;altro: una sessione inizia dopo la fine
+                (inizio più durata) delle altre sessioni della candidatura,
+                anche di una fase precedente; le sessioni annullate non
+                contano. Vale anche quando si riprogramma. Se la
                 fase non è preparata compare l&apos;avviso con il link{" "}
                 <strong>Prepara la fase</strong>, senza bloccare. La sessione si
                 può riprogrammare con <strong>Riprogramma la sessione</strong>.

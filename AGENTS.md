@@ -122,6 +122,15 @@ optimization project.
   notices. There are no equivalent mutants: never call one equivalent.
   Widen the histories or the check until the oracle sees it, and keep going
   until a bug or a design question turns up.
+- **When to write an oracle (and when to stop).** Oracles cover the core
+  decisions: permissions, state changes of the selection flow, what a
+  command stores and returns, money. Once those are covered, do not add
+  oracles on your own initiative. Write a new oracle, or a new law, only
+  when a new feature brings rules of that kind, or a bug reaches
+  production (it becomes a law). Never write one for UI layout, styling,
+  copy or plain read-only display. A change that keeps the rules needs
+  only the gap check on the files it touches; a change to a rule changes
+  the law and the model, after approval.
 - **Report classes of bugs:** the rule broken, and the measured share of
   generated inputs that break it. Never call one minor.
 

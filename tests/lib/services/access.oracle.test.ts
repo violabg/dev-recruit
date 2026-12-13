@@ -500,7 +500,20 @@ function run({ op, who, users, to }: Action): Promise<unknown> {
 
 type StepObserved = { op: Op; accepted: boolean; crash: boolean; error?: string; unchanged: boolean };
 
+/** A fixed clock before WHEN: a session date is never in the past */
+const NOW = Date.parse("2026-12-01T09:00:00.000Z");
+
 async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) => void) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  try {
+    await steps(plan, observe);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+async function steps(plan: Plan, observe: (checkpoint: string, value: unknown) => void) {
   seed(plan);
   for (const [i, action] of plan.actions.entries()) {
     const saved = memoryPrisma.snapshot();

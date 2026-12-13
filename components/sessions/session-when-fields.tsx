@@ -82,6 +82,8 @@ export function SessionWhenFields<T extends WhenValues>({
             name={"scheduledAt" as Path<T>}
             required
             disabled={disabled}
+            min={toDateTimeLocalValue(new Date()).slice(0, 10)}
+            description="Non nel passato, e dopo la fine delle altre sessioni della candidatura."
           />
           <NumberField
             control={control}

@@ -33,6 +33,8 @@ type DateTimeFieldProps<T extends FieldValues> = {
   required?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Earliest day the calendar offers, as YYYY-MM-DD */
+  min?: string;
 };
 
 type DateTimeInputsProps = {
@@ -48,6 +50,7 @@ type DateTimeInputsProps = {
   required?: boolean;
   disabled?: boolean;
   className?: string;
+  min?: string;
 };
 
 function DateTimeInputs({
@@ -63,6 +66,7 @@ function DateTimeInputs({
   required,
   disabled,
   className,
+  min,
 }: DateTimeInputsProps) {
   const parsed = splitDateTime(value);
   const [lastEmitted, setLastEmitted] = useState(value);
@@ -112,6 +116,7 @@ function DateTimeInputs({
             onBlur={onBlur}
             disabled={disabled}
             required={required}
+            min={min}
             placeholder="gg/mm/aaaa"
             aria-invalid={invalid}
             aria-required={required}
@@ -155,6 +160,7 @@ export function DateTimeField<T extends FieldValues>({
   required = false,
   disabled,
   className,
+  min,
 }: DateTimeFieldProps<T>) {
   return (
     <Controller
@@ -175,6 +181,7 @@ export function DateTimeField<T extends FieldValues>({
           required={required}
           disabled={disabled}
           className={className}
+          min={min}
         />
       )}
     />

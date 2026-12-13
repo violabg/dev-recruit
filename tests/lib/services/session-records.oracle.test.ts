@@ -12,6 +12,7 @@
  * rescheduleSession(ada, { sessionId, …, interviewerIds: ["luca", "nina"] }) // → sequence 1, panel luca and nina, questions kept
  * completeSession(ada, { sessionId }) // → endedAt now; the candidate's attempt in progress completed now, a pending one cancelled
  * saveSessionQuestions(ada, { sessionId, questions }) // → the session's questions are exactly these, in this order; refused once started
+ * scheduleSession(olga, { …, scheduledAt: "2027-01-10T08:45:00Z" }) // → refused: app1's earlier interview, planned until 08:30, ended at 09:00
  * ```
  *
  * Why does removing an interviewer on reschedule depend on other sessions?
@@ -39,7 +40,15 @@
  * increments the sequence and keeps the questions, but never removes an
  * interviewer who already has feedback on the session. Session questions:
  * questions are saved only while the session is scheduled, and saving
- * replaces them with the text, order, origin and source sent.
+ * replaces them with the text, order, origin and source sent. Session
+ * dates: a schedule or reschedule is refused when its date is in the past,
+ * or when it starts before the end (start plus length) of another session
+ * of the same application that was not cancelled, in an earlier phase or
+ * the same one; a held interview ends when it was completed, any other (and
+ * a held one with no recorded end) at its planned end; a session may start
+ * exactly when another ends. app1 has an earlier phase with an interview
+ * planned 08:00–08:30 that ran until 09:00, one held with no recorded end,
+ * and a cancelled one that overlaps a later date and must not count.
  *
  * How the oracle knows. The model replays the commands on plain records of
  * two applications in two positions, so a ref or a query that mixes them up
@@ -52,7 +61,8 @@
  * exercise (opening, starting, finishing it) runs through the real services
  * only to put an attempt in each state.
  *
- * Limits: the only admin correction driven is putting the latest session
+ * Limits: the date of a session the admin corrects is an override, not
+ * checked. The only admin correction driven is putting the latest session
  * back to scheduled (`adminUpdateSession`), the one way a scheduled session
  * comes to hold feedback drafts or an exercise attempt. Permissions are the
  * access oracle's, so the actors are an admin and the positions'
@@ -91,6 +101,8 @@ const PANEL_MESSAGE = "Uno o più intervistatori non sono utenti dell'app";
 const STATE_MESSAGE = "Operazione non consentita nello stato attuale della sessione";
 const QUESTIONS_MESSAGE = "Le domande personalizzate si modificano solo prima della sessione";
 const WROTE_MESSAGE = "Un intervistatore che ha già scritto i riscontri non si può togliere";
+const PAST_MESSAGE = "La data della sessione è già passata";
+const ORDER_MESSAGE = "La sessione deve iniziare dopo la fine delle altre sessioni della candidatura";
 
 // ---------------------------------------------------------------- histories
 
@@ -108,8 +120,34 @@ const ORGANIZERS = ["ada", "olga"] as const;
 const POOL = ["ivo", "luca", "nina", "bina", "ghost"] as const;
 const INVALID = new Set<string>(["bina", "ghost"]);
 const WHENS = [
+  // The end of app1's interview in its earlier phase
   { input: "2027-01-10T09:00:00.000Z", at: "2027-01-10T09:00:00.000Z" },
   { input: "2027-01-11T14:30:00+01:00", at: "2027-01-11T13:30:00.000Z" },
+  // Before the clock of every step
+  { input: "2026-12-31T09:00:00.000Z", at: "2026-12-31T09:00:00.000Z" },
+  { input: "2027-01-12T10:00:00.000Z", at: "2027-01-12T10:00:00.000Z" },
+  // During app1's interview in its earlier phase
+  { input: "2027-01-10T08:45:00.000Z", at: "2027-01-10T08:45:00.000Z" },
+  // The clock of the first step
+  { input: "2027-01-01T00:01:00.000Z", at: "2027-01-01T00:01:00.000Z" },
+  { input: "2027-01-13T10:00:00.000Z", at: "2027-01-13T10:00:00.000Z" },
+  // During app1's earlier interview that has no recorded end
+  { input: "2027-01-09T09:30:00.000Z", at: "2027-01-09T09:30:00.000Z" },
+] as const;
+const PAST = 2;
+const LATER = 3;
+const DURING_EARLIER = 4;
+const FIRST_MINUTE = 5;
+const LATEST = 6;
+const DURING_UNRECORDED = 7;
+/**
+ * app1's sessions of its earlier phase: one held that ran late (planned 08:00–08:30, ended 09:00),
+ * one held with no recorded end, one cancelled (which never counts)
+ */
+const EARLIER = [
+  { id: "held-earlier", status: "completed", at: "2027-01-10T08:00:00.000Z", durationMinutes: 30, endedAt: "2027-01-10T09:00:00.000Z" },
+  { id: "cancelled-earlier", status: "cancelled", at: "2027-01-11T13:00:00.000Z", durationMinutes: 120, endedAt: null },
+  { id: "unrecorded-earlier", status: "completed", at: "2027-01-09T09:00:00.000Z", durationMinutes: 60, endedAt: null },
 ] as const;
 const DURATIONS = [30, 90] as const;
 const LINKS = [
@@ -218,9 +256,9 @@ const constructed = [
       steps: [
         s("schedule"), s("start"), s("open"), s("candidateStart"), s("complete"),
         s("schedule", { app: 1 }), s("start", { app: 1 }), s("open", { app: 1 }), s("complete", { app: 1 }),
-        s("schedule"), s("start"), s("open"), s("candidateStart"), s("candidateFinish"), s("complete"),
-        s("schedule", { app: 1 }), s("start", { app: 1 }), s("complete", { app: 1 }),
-        s("schedule", { app: 1 }), s("start", { app: 1 }), s("open", { app: 1 }), s("candidateStart", { app: 1 }), s("complete", { app: 1 }),
+        s("schedule", { when: 1 }), s("start"), s("open"), s("candidateStart"), s("candidateFinish"), s("complete"),
+        s("schedule", { app: 1, when: 1 }), s("start", { app: 1 }), s("complete", { app: 1 }),
+        s("schedule", { app: 1, when: LATER }), s("start", { app: 1 }), s("open", { app: 1 }), s("candidateStart", { app: 1 }), s("complete", { app: 1 }),
       ],
     }),
   },
@@ -251,6 +289,54 @@ constructed.push(
     build: (): History => ({ steps: [s("schedule", { app: 1 }), s("start", { app: 1 }), s("open", { app: 1 }), s("adminBack", { app: 1 }), s("save", { app: 1 }), s("noShow", { app: 1 })] }),
   },
 );
+
+constructed.push({
+  name: "session dates",
+  enters: [
+    "refused during an earlier phase's interview",
+    "scheduled when an earlier interview ends",
+    "reschedule into the past refused",
+    "re-run at the planned time of a held interview",
+    "cancelled session not counted",
+    "re-run before a no-show ends refused",
+    "reschedule before another interview ends refused",
+    "date in the past refused",
+    "reschedule refused in its state",
+    "active session refused at a free date",
+  ],
+  build: (): History => ({
+    steps: [
+      s("schedule", { when: DURING_EARLIER }),
+      s("schedule"),
+      s("reschedule", { when: PAST }),
+      s("start"),
+      s("complete"),
+      // Held: a free date does not make it reschedulable
+      s("reschedule", { when: LATER }),
+      // The held interview ended at its real end, before its planned end
+      s("schedule"),
+      s("noShow"),
+      s("schedule"),
+      s("schedule", { when: 1, duration: 1 }),
+      s("reschedule"),
+      s("schedule", { app: 1, when: PAST }),
+      // A free date, but the phase already has its active session
+      s("schedule", { when: LATEST }),
+    ],
+  }),
+});
+
+constructed.push({
+  name: "an earlier interview with no recorded end",
+  enters: ["refused before the planned end of an interview with no recorded end"],
+  build: (): History => ({ steps: [s("schedule", { when: DURING_UNRECORDED })] }),
+});
+
+constructed.push({
+  name: "a session at the current minute",
+  enters: ["scheduled at the current minute"],
+  build: (): History => ({ steps: [s("schedule", { app: 1, when: FIRST_MINUTE })] }),
+});
 
 const STATES = [...new Set(constructed.flatMap((c) => c.enters))];
 
@@ -303,11 +389,35 @@ const ACTIVE = ["scheduled", "in_progress"];
 const labelOf = (app: number, index: number) => `${APPS[app]!.applicationId}#${index}`;
 const attemptLabel = (session: string) => `attempt of ${session}`;
 
+const MINUTES = 60_000;
+const plannedEndOf = (x: { at: string; durationMinutes: number }) => Date.parse(x.at) + x.durationMinutes * MINUTES;
+/** A held interview ends when it was completed; any other, and a held one with no recorded end, at its planned end */
+const endOf = (x: { status: string; at: string; durationMinutes: number; endedAt: number | string | null }) =>
+  x.status === "completed" && x.endedAt !== null ? (typeof x.endedAt === "number" ? timeOf(x.endedAt) : Date.parse(x.endedAt)) : plannedEndOf(x);
+
 function model(plan: Plan): Expected {
   const sessions: Array<Array<{ label: string; record: Record_ }>> = [[], []];
+  const states = new Set<string>();
+  /**
+   * Session dates: not in the past, and not before the end of another session
+   * of the application that was not cancelled, its earlier phase included
+   */
+  const dateErrors = (c: Command, i: number, self?: Record_): string[] => {
+    const start = Date.parse(c.when.at);
+    const others = [...(c.app === 0 ? EARLIER : []), ...sessions[c.app]!.map((x) => x.record).filter((x) => x !== self)].filter((x) => x.status !== "cancelled");
+    const past = start < timeOf(i);
+    const before = others.filter((x) => start < endOf(x));
+    if (past) states.add(c.op === "schedule" ? "date in the past refused" : "reschedule into the past refused");
+    if (before.length > 0) {
+      if (before.some((x) => x.at === EARLIER[2].at)) states.add("refused before the planned end of an interview with no recorded end");
+      else if (before.some((x) => x.at === EARLIER[0].at)) states.add("refused during an earlier phase's interview");
+      else if (c.op === "reschedule") states.add("reschedule before another interview ends refused");
+      else if (before.some((x) => x.status === "no_show")) states.add("re-run before a no-show ends refused");
+    }
+    return [...(past ? [PAST_MESSAGE] : []), ...(before.length > 0 ? [ORDER_MESSAGE] : [])];
+  };
   /** Who has a feedback draft on each session: the panel of every start */
   const drafted = new Map<string, Set<string>>();
-  const states = new Set<string>();
   const steps: Expected["steps"] = [];
 
   for (const [i, c] of plan.commands.entries()) {
@@ -330,10 +440,16 @@ function model(plan: Plan): Expected {
         if (active) states.add("phase already has an active session");
         if (c.panel.includes("bina")) states.add("disabled user refused");
         if (c.panel.includes("ghost")) states.add("unknown user refused");
-        if (active || badPanel) {
-          refuse(...(active ? [ACTIVE_MESSAGE] : []), ...(badPanel ? [PANEL_MESSAGE] : []));
+        const dates = dateErrors(c, i);
+        if (active && dates.length === 0) states.add("active session refused at a free date");
+        if (active || badPanel || dates.length > 0) {
+          refuse(...(active ? [ACTIVE_MESSAGE] : []), ...(badPanel ? [PANEL_MESSAGE] : []), ...dates);
           break;
         }
+        if (c.app === 0 && Date.parse(c.when.at) === endOf(EARLIER[0])) states.add("scheduled when an earlier interview ends");
+        if (Date.parse(c.when.at) === timeOf(i)) states.add("scheduled at the current minute");
+        if (own.some((x) => x.record.status === "completed" && Date.parse(c.when.at) < plannedEndOf(x.record))) states.add("re-run at the planned time of a held interview");
+        if (c.app === 0 && Date.parse(c.when.at) < endOf(EARLIER[1])) states.add("cancelled session not counted");
         const label = labelOf(c.app, own.length);
         own.push({
           label,
@@ -352,8 +468,9 @@ function model(plan: Plan): Expected {
         if (wrongState) states.add("reschedule refused in its state");
         if (badPanel) states.add("reschedule refused for the panel");
         if (wrote && !wrongState) states.add("removal of an interviewer with feedback refused");
-        if (wrongState || badPanel || wrote) {
-          refuse(...(wrongState ? [STATE_MESSAGE] : []), ...(badPanel ? [PANEL_MESSAGE] : []), ...(wrote ? [WROTE_MESSAGE] : []));
+        const dates = wrongState ? [] : dateErrors(c, i, session);
+        if (wrongState || badPanel || wrote || dates.length > 0) {
+          refuse(...(wrongState ? [STATE_MESSAGE] : []), ...(badPanel ? [PANEL_MESSAGE] : []), ...(wrote ? [WROTE_MESSAGE] : []), ...dates);
           break;
         }
         if (removed.length > 0) states.add("interviewer removed");
@@ -458,9 +575,16 @@ function seed() {
     ],
     candidate: APPS.map((a) => ({ id: a.candidateId, firstName: a.candidateId, lastName: "Neri" })),
     position: APPS.map((a) => ({ id: a.positionId, title: "Dev", ownerId: "olga", engagementType: "internal", status: "open" })),
-    positionPhase: APPS.map((a, i) => ({ id: `pp${i + 1}`, positionId: a.positionId, name: "Tecnico", type: "technical", order: 1 })),
+    positionPhase: [
+      ...APPS.map((a, i) => ({ id: `pp${i + 1}`, positionId: a.positionId, name: "Tecnico", type: "technical", order: 1 })),
+      { id: "pp0", positionId: "pos1", name: "Conoscitivo", type: "screening", order: 0 },
+    ],
     application: APPS.map((a) => ({ id: a.applicationId, candidateId: a.candidateId, positionId: a.positionId, stage: "in_phases", decision: null, createdAt: new Date(BASE) })),
-    applicationPhase: APPS.map((a, i) => ({ id: a.applicationPhaseId, applicationId: a.applicationId, positionPhaseId: `pp${i + 1}`, status: "pending" })),
+    applicationPhase: [
+      ...APPS.map((a, i) => ({ id: a.applicationPhaseId, applicationId: a.applicationId, positionPhaseId: `pp${i + 1}`, status: "pending" })),
+      { id: "ap0", applicationId: "app1", positionPhaseId: "pp0", status: "advanced" },
+    ],
+    phaseSession: EARLIER.map((x) => ({ id: x.id, applicationPhaseId: "ap0", status: x.status, scheduledAt: new Date(x.at), durationMinutes: x.durationMinutes, meetingUrl: null, createdBy: "olga", sequence: 0, startedAt: null, endedAt: x.endedAt === null ? null : new Date(x.endedAt) })),
     exercise: APPS.map((a, i) => ({ id: `ex${i + 1}`, title: "Esercizio", positionId: a.positionId, positionPhaseId: `pp${i + 1}`, createdBy: "olga", createdAt: new Date(BASE) })),
     question: [{ id: "q1", type: "open_question", question: "Spiega una closure", keywords: [], options: [], isFavorite: false, archiveUrl: null }],
     exerciseQuestion: APPS.map((_, i) => ({ id: `eq${i + 1}`, exerciseId: `ex${i + 1}`, questionId: "q1", order: 0 })),
@@ -620,6 +744,7 @@ const LAWS = {
   times: "session times",
   schedule: "stored schedule",
   questions: "session questions",
+  dates: "session dates",
 };
 
 const editStep = (trace: ReadonlyArray<Observation>, index: number, edit: (seen: StepObserved) => void) =>
@@ -759,6 +884,40 @@ describe("what session commands store and return", () => {
         history: { constructed: "questions saved, replaced and cleared" },
         corrupt: (trace) =>
           editStep(trace, 4, (seen) => void (seen.sessions["app1#0"]!.questions = [...QUESTION_SETS[2]!, ...QUESTION_SETS[1]!].map((q) => ({ text: q.text, origin: q.origin, sourceRef: q.sourceRef ?? null })))),
+      },
+    ],
+  });
+});
+
+describe("when a session can be", () => {
+  oracleProperty({
+    owns: ["lib/services/sessions.ts#scheduleSession", "lib/services/sessions.ts#rescheduleSession"],
+    id: "session-records/dates",
+    ...common,
+    law: {
+      statement:
+        "For every schedule or reschedule, the session is refused when its date is in the past, or when it starts before the end of another session of the same application that was not cancelled, in an earlier phase or the same one: a held interview ends when it was completed, any other (and a held one with no recorded end) at its start plus length; it may start exactly when another ends; refused, nothing changes.",
+      authority:
+        "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13: the interviews of an application come one after the other and never overlap; a past date cannot be chosen; a held interview counts until its real end; the admin's corrections are an override.",
+      limits: "The application's earlier phase holds one interview held and one cancelled; the clock is set per step.",
+    },
+    check: checkOf(LAWS.dates, ["schedule", "reschedule"], ["status", "at", "durationMinutes"]),
+    calibrations: [
+      {
+        name: "a session scheduled during an earlier phase's interview",
+        law: LAWS.dates,
+        history: { constructed: "session dates" },
+        corrupt: (trace) =>
+          editStep(trace, 0, (seen) => {
+            Object.assign(seen, { accepted: true, error: undefined });
+            seen.sessions["app1#0"] = { status: "scheduled", at: WHENS[DURING_EARLIER].at, durationMinutes: 30 } as Seen;
+          }),
+      },
+      {
+        name: "a reschedule into the past",
+        law: LAWS.dates,
+        history: { constructed: "session dates" },
+        corrupt: (trace) => editStep(trace, 2, (seen) => void Object.assign(seen, { accepted: true, error: undefined })),
       },
     ],
   });

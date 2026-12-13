@@ -13,6 +13,7 @@ import {
   positionPhaseFormSchema,
   type PositionPhaseFormData,
 } from "@/lib/schemas/position-phase";
+import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { assertOrganizer } from "./access";
 import type { Actor } from "./actor";
 import { assertPhaseNotReached as assertNoApplicationPhase } from "./application-phases";
@@ -39,28 +40,29 @@ export async function addPositionPhase(
   const payload = positionPhaseFormSchema.parse(input);
   await assertOrganizer(prisma, actor, positionId);
 
-  // An application that advanced every phase waits for the final decision,
-  // which a new last phase would refuse.
-  const waitingForDecision = await prisma.application.count({
-    where: {
-      positionId,
-      stage: "in_phases",
-      decision: null,
-      phases: { some: {}, none: { status: { not: "advanced" } } },
-    },
+  const last = await prisma.positionPhase.findFirst({
+    where: { positionId },
+    orderBy: { order: "desc" },
+    select: { id: true, order: true },
   });
 
-  if (waitingForDecision > 0) {
+  // An open application whose last phase is advanced waits for the final
+  // decision, which a new last phase would refuse. A decided application is
+  // always closed: recording sets the stage, and reopening clears the decision.
+  const waitingForDecision =
+    last &&
+    (await prisma.application.count({
+      where: {
+        stage: { notIn: [...CLOSED_STAGES] },
+        phases: { some: { positionPhaseId: last.id, status: "advanced" } },
+      },
+    }));
+
+  if (waitingForDecision) {
     throw new UserError(
       "Una candidatura aspetta la decisione finale: registrala prima di aggiungere una fase",
     );
   }
-
-  const last = await prisma.positionPhase.findFirst({
-    where: { positionId },
-    orderBy: { order: "desc" },
-    select: { order: true },
-  });
 
   const phase = await prisma.positionPhase.create({
     data: {
