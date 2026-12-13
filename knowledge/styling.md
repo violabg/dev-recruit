@@ -11,7 +11,7 @@ Generic shadcn/Tailwind rules, primitives and icons come from the shadcn skill. 
 
 ## Tokens
 
-- Colours are OKLCH tokens in the shared theme stylesheet (used by the dashboard and the MCP widgets), defined for light and dark and exposed as Tailwind colours. A new colour is a new token there.
+- Colours are OKLCH tokens in the shared theme stylesheet, defined for light and dark and exposed as Tailwind colours. A new colour is a new token there.
 - `primary` (brand blue) and `secondary` (brand green) are company colours: NEVER change their values. Blue as text or link uses `primary-ink`.
 - Semantic roles: `success` positive, `warning` caution (waiting, unprepared, unsaved), `destructive` errors, deletes, negative outcome. The `stage-*` family colours states of applications, phases and sessions; `track-*` the flow tracks; `section-<key>` the identity hue of a dashboard section.
 - Prefer a tint (`bg-success/10 text-success`) over a filled background. Only `primary`, `secondary` and `accent` have a `-foreground`: on a filled `success`/`destructive` use `text-primary-foreground`.
@@ -19,7 +19,7 @@ Generic shadcn/Tailwind rules, primitives and icons come from the shadcn skill. 
 
 ## Presentation maps
 
-- Every state → label/colour family is defined once, in its area's module under `lib/presentation/`, which services, the MCP layer and components all import; look there before adding one. NEVER write a local map. Getters fall back to the raw value, muted.
+- Every state → label/colour family is defined once, in its area's module under `lib/presentation/`, which services and components all import; look there before adding one. NEVER write a local map. Getters fall back to the raw value, muted.
 - Names and dates are shown through the shared helpers (`fullName`, the date formats), never built inline.
 - The legal reminder is `LegalReminder` with its fixed text, never generated or stored text.
 

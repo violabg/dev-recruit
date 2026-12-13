@@ -20,7 +20,6 @@ import {
   type SetUserPasswordFormData,
   type UserDataFormData,
 } from "@/lib/schemas/user";
-import { revokeAllMcpTokensForUser } from "@/lib/services/mcp-access";
 import {
   assertKeepsActiveAdmin,
   assertNotSelf,
@@ -218,8 +217,6 @@ export async function banUserAction(
 
     // Permanent ban (no expiry); it also ends every session of the user.
     await banUser(prisma, id, payload.reason);
-    // A ban also ends every MCP token of the user
-    await revokeAllMcpTokensForUser(prisma, id);
 
     invalidateUserCache(id);
   });

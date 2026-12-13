@@ -14,7 +14,6 @@ const formatter = (options: Intl.DateTimeFormatOptions) =>
 
 const NUMERIC_DATE = formatter({ day: "2-digit", month: "2-digit", year: "numeric" });
 const NUMERIC_DATE_TIME = formatter({ dateStyle: "short", timeStyle: "short" });
-const NUMERIC_DATE_SECONDS = formatter({ dateStyle: "short", timeStyle: "medium" });
 const DAY_MONTH = formatter({ day: "numeric", month: "short" });
 const SHORT_DATE = formatter({ day: "numeric", month: "short", year: "numeric" });
 const LONG_DATE = formatter({ day: "numeric", month: "long", year: "numeric" });
@@ -30,10 +29,6 @@ export const formatDate = (value: DateInput) => NUMERIC_DATE.format(toDate(value
 /** 05/12/26, 14:30: tables where the time matters (logins, admin rows) */
 export const formatDateTime = (value: DateInput) =>
   NUMERIC_DATE_TIME.format(toDate(value));
-
-/** 05/12/26, 14:30:12: logs */
-export const formatTimestamp = (value: DateInput) =>
-  NUMERIC_DATE_SECONDS.format(toDate(value));
 
 /** 5 dic: timelines inside the current year */
 export const formatDayMonth = (value: DateInput) => DAY_MONTH.format(toDate(value));

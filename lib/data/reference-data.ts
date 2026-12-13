@@ -37,8 +37,7 @@ export const getReferenceDataByCategory = cache(
 
 /**
  * Reference data the position form chooses from (skills grouped by category,
- * soft skills, experience levels, contract types): shared by the dashboard
- * form and the MCP position form widget.
+ * soft skills, experience levels, contract types).
  */
 export async function getPositionFieldOptions(): Promise<PositionFieldOptions> {
   const [

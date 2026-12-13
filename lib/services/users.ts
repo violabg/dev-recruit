@@ -108,7 +108,7 @@ export async function assertKeepsActiveAdmin(
 
 /**
  * The only writer of a user's actor. Role always follows it, so the login
- * behind the POC flag and the MCP actor (which read the role) stay consistent.
+ * behind the POC flag reads a consistent role.
  */
 export async function setUserActor(
   client: Prisma.TransactionClient | PrismaClient,

@@ -1,6 +1,6 @@
 /**
- * This oracle owns who may write selection data: for every write service the
- * dashboard and MCP share, the verdict (accepted or refused) given the
+ * This oracle owns who may write selection data: for every guarded
+ * write service, the verdict (accepted or refused) given the
  * user's actor and their relation to the position, the phase and the
  * session, and that a refusal writes nothing. It owns lib/services/access.ts
  * and the guarded writes listed in each property's `owns`.
@@ -63,8 +63,8 @@
  * Limits: one position with two phases and one session; the AI generation
  * actions (which only propose, never write), feedback, decisions and the
  * admin area are judged elsewhere or not here; candidate edits and adding
- * an application to another position are guarded in their server actions,
- * which MCP does not expose. What an accepted write stores is judged by the
+ * an application to another position are guarded in their server actions.
+ * What an accepted write stores is judged by the
  * whole-turn and admin-corrections oracles, not here.
  */
 import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";

@@ -16,8 +16,6 @@ describe("sections", () => {
   it("labels the shared configuration entries", () => {
     expect(SECTIONS.settings.label).toBe("Dati di riferimento");
     expect(SECTIONS.settings.href).toBe("/dashboard/settings/reference-data");
-    expect(SECTIONS.mcp.label).toBe("MCP");
-    expect(SECTIONS.mcp.href).toBe("/dashboard/settings/mcp");
     expect(SECTIONS.exercises.label).toBe("Esercizi");
     expect(SECTIONS.agenda.label).toBe("Agenda");
     expect(SECTIONS.applications.label).toBe("Candidature");
@@ -93,7 +91,6 @@ describe("sidebar per actor", () => {
     expect(groups[1].items.map((item) => item.key)).toEqual([
       "presets",
       "settings",
-      "mcp",
     ]);
   });
 
@@ -135,15 +132,11 @@ describe("sidebar per actor", () => {
   it("switches admin sidebar groups between the admin area and the dashboard", () => {
     expect(isAdminAreaPathname("/admin")).toBe(true);
     expect(isAdminAreaPathname("/admin/users")).toBe(true);
-    expect(isAdminAreaPathname("/dashboard/settings/mcp")).toBe(true);
     expect(isAdminAreaPathname("/dashboard")).toBe(false);
     expect(isAdminAreaPathname("/dashboard/positions")).toBe(false);
 
     expect(sidebarGroupsFor("admin", "/admin")).toEqual(NAV_BY_ACTOR.admin);
     expect(sidebarGroupsFor("admin", "/admin/users")).toEqual(
-      NAV_BY_ACTOR.admin,
-    );
-    expect(sidebarGroupsFor("admin", "/dashboard/settings/mcp")).toEqual(
       NAV_BY_ACTOR.admin,
     );
     expect(sidebarGroupsFor("admin", "/dashboard")).toEqual(NAV_BY_ACTOR.owner);

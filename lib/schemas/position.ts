@@ -20,21 +20,6 @@ export const positionCreateSchema = z.object({
   ownerId: z.string().min(1).optional(),
 });
 
-// Dashboard form input, kept with its historical shape: the MCP draft tool
-// and its widget import it.
-export const positionFormSchema = z.object({
-  title: z.string().min(2, {
-    error: "Il titolo deve contenere almeno 2 caratteri.",
-  }),
-  description: baseSchemas.description,
-  experienceLevel: z.string().min(1, "Seleziona un livello di esperienza."),
-  skills: z.array(z.string()).min(1, {
-    error: "Seleziona almeno una competenza.",
-  }),
-  softSkills: z.array(z.string()).optional(),
-  contractType: z.string().optional(),
-});
-
 // Edit input: the extended fields are optional and feed the AI description
 // draft when filled.
 export const positionEditSchema = z.object({
@@ -90,7 +75,6 @@ export type UpdatePositionStatusInput = z.infer<
 // ====================
 
 export type PositionCreateData = z.infer<typeof positionCreateSchema>;
-export type PositionFormData = z.infer<typeof positionFormSchema>;
 export type PositionEditData = z.infer<typeof positionEditSchema>;
 export type PositionDescriptionInput = z.infer<
   typeof positionDescriptionSchema

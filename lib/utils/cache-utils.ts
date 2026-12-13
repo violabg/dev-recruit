@@ -3,9 +3,7 @@
  *
  * Each entity has one plan builder (`xxxPlan`) that lists the tags and the
  * paths a change expires, written once. `invalidateXxxCache` applies it from a
- * Server Action (updateTag, read-your-own-writes); `invalidateXxxCacheInRouteHandler`
- * applies the same plan from a Route Handler (revalidateTag with expire: 0),
- * because updateTag throws outside a server action.
+ * Server Action with updateTag for read-your-own-writes.
  *
  * TAGGING RULE (prevents stale data):
  * Every cached read must `cacheTag()` the collection tag of EVERY entity it
@@ -15,7 +13,7 @@
  * `deleted: true` so collections removed by DB cascades are expired too.
  */
 
-import { revalidatePath, revalidateTag, updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { routes } from "@/lib/routes";
 
 // ============================================================================
@@ -133,9 +131,6 @@ const CASCADE_ON_DELETE = {
 /** What one change expires: cache tags and page paths, in order */
 export type InvalidationPlan = { tags: string[]; paths: string[] };
 
-/** Where the plan is applied: a Server Action or a Route Handler */
-type Mode = "action" | "route";
-
 function plan(tags: (string | false | undefined)[], paths: (string | false | undefined)[]): InvalidationPlan {
   return {
     tags: tags.filter((tag): tag is string => Boolean(tag)),
@@ -151,11 +146,8 @@ export function mergePlans(...plans: InvalidationPlan[]): InvalidationPlan {
   };
 }
 
-function apply({ tags, paths }: InvalidationPlan, mode: Mode = "action") {
-  for (const tag of new Set(tags)) {
-    if (mode === "action") updateTag(tag);
-    else revalidateTag(tag, { expire: 0 });
-  }
+function apply({ tags, paths }: InvalidationPlan) {
+  for (const tag of new Set(tags)) updateTag(tag);
   for (const path of new Set(paths)) revalidatePath(path);
 }
 
@@ -191,8 +183,6 @@ export function exercisePlan(options: ExerciseChange = {}): InvalidationPlan {
 /** After an exercise is created, updated or deleted */
 export const invalidateExerciseCache = (options?: ExerciseChange) =>
   apply(exercisePlan(options));
-export const invalidateExerciseCacheInRouteHandler = (options: ExerciseChange) =>
-  apply(exercisePlan(options), "route");
 
 type QuestionChange = { questionId?: string; exerciseId?: string };
 
@@ -212,8 +202,6 @@ export function questionPlan(options: QuestionChange = {}): InvalidationPlan {
 /** After a question is created, updated or deleted */
 export const invalidateQuestionCache = (options?: QuestionChange) =>
   apply(questionPlan(options));
-export const invalidateQuestionCacheInRouteHandler = (options: QuestionChange) =>
-  apply(questionPlan(options), "route");
 
 // ============================================================================
 // Positions, their phases and preparations
@@ -245,8 +233,6 @@ export const invalidatePositionCache = (
   positionId?: string,
   options?: { deleted?: boolean },
 ) => apply(positionPlan(positionId, options));
-export const invalidatePositionCacheInRouteHandler = (positionId?: string) =>
-  apply(positionPlan(positionId), "route");
 
 /**
  * The phases of a position after a phase is added, edited, reordered or
@@ -308,10 +294,6 @@ export const invalidatePhasePreparationCache = (
   positionId: string,
   phaseId: string,
 ) => apply(phasePreparationPlan(positionId, phaseId));
-export const invalidatePhasePreparationCacheInRouteHandler = (
-  positionId: string,
-  phaseId: string,
-) => apply(phasePreparationPlan(positionId, phaseId), "route");
 
 // ============================================================================
 // Applications, their phases, sessions and feedbacks
@@ -359,9 +341,6 @@ export function applicationPhasePlan(
 export const invalidateApplicationPhaseCache = (
   options: ApplicationPhaseChange,
 ) => apply(applicationPhasePlan(options));
-export const invalidateApplicationPhaseCacheInRouteHandler = (
-  options: ApplicationPhaseChange,
-) => apply(applicationPhasePlan(options), "route");
 
 type SessionChange = ApplicationRef & {
   sessionId?: string;
@@ -397,9 +376,6 @@ export function sessionPlan(options: SessionChange): InvalidationPlan {
 
 export const invalidateSessionCache = (options: SessionChange) =>
   apply(sessionPlan(options));
-export const invalidateSessionCacheInRouteHandler = (
-  options: Omit<SessionChange, "deleted">,
-) => apply(sessionPlan(options), "route");
 
 type SessionFeedbackChange = {
   sessionId: string;
@@ -473,9 +449,6 @@ export function candidatePlan(options: CandidateChange = {}): InvalidationPlan {
 
 export const invalidateCandidateCache = (options?: CandidateChange) =>
   apply(candidatePlan(options));
-export const invalidateCandidateCacheInRouteHandler = (
-  options?: Pick<CandidateChange, "candidateId" | "positionId" | "applicationId">,
-) => apply(candidatePlan(options), "route");
 
 // ============================================================================
 // Composite changes of the selection flow
@@ -600,17 +573,10 @@ export function evaluationPlan(options: EvaluationChange = {}): InvalidationPlan
 
 export const invalidateEvaluationCache = (options?: EvaluationChange) =>
   apply(evaluationPlan(options));
-export const invalidateEvaluationCacheInRouteHandler = (
-  options?: EvaluationChange,
-) => apply(evaluationPlan(options), "route");
 
 // ============================================================================
 // Settings, presets, reference data, users, reasons, path templates
 // ============================================================================
-
-/** The MCP admin page reads uncached data: refresh its path after a change. */
-export const invalidateMcpAdminPage = () =>
-  apply(plan([], [routes.settingsMcp()]));
 
 export const invalidatePresetCache = (presetId?: string) =>
   apply(

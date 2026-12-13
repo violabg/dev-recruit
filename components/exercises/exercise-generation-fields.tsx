@@ -20,9 +20,7 @@ export const DIFFICULTY_LABELS = [
 
 /**
  * Generation parameters of an exercise: title, instructions, number of
- * questions, difficulty, question types and time limit. Shared by the
- * dashboard generation form and the MCP exercise widget; the model choice stays
- * with the caller.
+ * questions, difficulty, question types and time limit. The caller selects the model.
  */
 export function ExerciseGenerationFields({
   control,

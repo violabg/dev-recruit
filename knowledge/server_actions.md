@@ -2,15 +2,15 @@
 title: "server actions"
 tier: "MustHave"
 keywords: ["server action","runAction","UserError","ActionResult","requireUser","form","react-hook-form"]
-intent: "Always: layering of server actions and MCP tools over shared domain services, action shape and error contract, authentication and public actions, inputs, client forms and logging."
+intent: "Always: layering of server actions over shared domain services, action shape and error contract, authentication and public actions, inputs, client forms and logging."
 editable: true
 ---
 # Server actions and forms
 
 ## Layers
 
-- Two channels share one domain: server actions (web app) and MCP tools (route handler). Both are thin shells over the domain services.
-- Domain rules (state guards, checks 2–3 of the domain model, account state) live in services. A service receives an explicit `Actor`, throws `UserError`, and never reads the session, cookies or `next/*`. A rule written only in an action is bypassed by MCP.
+- Server actions delegate domain operations to services.
+- Domain rules (state guards, checks 2–3 of the domain model, account state) live in services. A service receives an explicit `Actor`, throws `UserError`, and never reads the session, cookies or `next/*`.
 - Page reads come from the cached data layer, never from actions. A read action is acceptable only for data a client loads after a user event.
 - An action holds no Prisma query of its own beyond a transaction boundary or the ids an invalidation needs: lookups, guards and writes are service functions.
 
@@ -34,16 +34,14 @@ export async function doThingAction(input: ThingInput) {
 ## Error contract
 
 - Nothing escapes as a throw: `runAction` turns it into `{ success: false, error }`.
-- An expected failure is `throw new UserError("…")` with an Italian message: the only way to show custom text. A `ZodError` shows its first issue; AI errors show the `describeAIError` text (actions and MCP tools alike); a missing session shows the session-expired text; anything else is logged and shows the generic text.
-- MCP tools apply the same contract; `ExerciseSystemError` shows its friendly message. Any other failure the user must read is a `UserError` in the service.
+- An expected failure is `throw new UserError("…")` with an Italian message: the only way to show custom text. A `ZodError` shows its first issue; AI errors show the `describeAIError` text; a missing session shows the session-expired text; anything else is logged and shows the generic text.
 - `redirect()` and `notFound()` go at the top level of the body, after invalidation, never inside `try/catch`, with the URL from `routes`. A redirecting action resolves to nothing on success.
 
 ## Authentication
 
 - Every action calls `requireUser()` first; admin-area actions call `requireAdmin()` before parsing. The only exceptions are the candidate-facing public actions, authenticated by the exercise attempt token or by nothing (the public application). A new public action is a deliberate exception.
-- Route handlers are outside the login proxy: each authenticates itself (`requireUser()`, or the bearer guard for MCP).
+- Route handlers are outside the login proxy: each authenticates itself with `requireUser()` for session-protected requests.
 - `getViewerId()` arranges a view only, never authorizes.
-- MCP tools authenticate with the bearer token, check the tool's scope, then call services with the token user's actor. A tool never calls a server action.
 
 ## Inputs
 

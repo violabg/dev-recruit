@@ -185,10 +185,11 @@ export type MemoryPrisma = {
    * Every read the app's code (a file under lib/ or app/) made since the
    * last `clearReads`, sorted: `file#function: model.method`, and
    * `… > relation` for a relation it reads, each marked `whole` when it
-   * fetched every column (no `select`) at least once. Reads by the test
-   * itself are left out.
+   * fetched every column (no `select`) at least once, and `unbounded` when
+   * it read a whole table at least once (a `where` that filters nothing,
+   * and no `take`). Reads by the test itself are left out.
    */
-  reads: () => Array<{ read: string; whole: boolean }>;
+  reads: () => Array<{ read: string; whole: boolean; unbounded: boolean }>;
   clearReads: () => void;
 };
 
@@ -196,8 +197,11 @@ export function createMemoryPrisma(): MemoryPrisma {
   let tables: Tables = {};
   let nextId = 1;
   let stamps = 0;
-  const reads = new Map<string, boolean>();
-  const note = (read: string, whole: boolean) => reads.set(read, (reads.get(read) ?? false) || whole);
+  const reads = new Map<string, { whole: boolean; unbounded: boolean }>();
+  const note = (read: string, whole: boolean, unbounded = false) => {
+    const seen = reads.get(read);
+    reads.set(read, { whole: (seen?.whole ?? false) || whole, unbounded: (seen?.unbounded ?? false) || unbounded });
+  };
   /** A distinct `updatedAt` for every write, the same in every run of a history */
   const stamp = () => new Date(Date.UTC(2030, 0, 1) + ++stamps);
 
@@ -409,6 +413,17 @@ export function createMemoryPrisma(): MemoryPrisma {
     return undefined;
   }
 
+  /** Whether a where leaves out any row: absent, `{}`, undefined values and empty scalar filters (`id: {}`) leave out none */
+  function filters(where: unknown): boolean {
+    if (!isPlainObject(where)) return false;
+    return Object.entries(where).some(([key, filter]) => {
+      if (filter === undefined) return false;
+      if (key === "AND" || key === "OR") return (Array.isArray(filter) ? filter : [filter]).some(filters);
+      if (key === "NOT") return true;
+      return !isPlainObject(filter) || Object.values(filter).some((v) => v !== undefined);
+    });
+  }
+
   /** Prisma refuses a select that picks nothing: `{}`, or only false values */
   function checkSelect(model: string, select: Row | undefined) {
     if (select && !Object.values(select).some(Boolean)) {
@@ -420,7 +435,7 @@ export function createMemoryPrisma(): MemoryPrisma {
   function readRows(model: string, method: string, args: Row): Row[] {
     const caller = callerOf();
     const read = caller && `${caller}: ${model}.${method}`;
-    if (read) note(read, !args.select);
+    if (read) note(read, !args.select, typeof args.take !== "number" && !filters(args.where));
     checkSelect(model, args.select as Row | undefined);
     return find(model, args).map((row) => project(model, row, args.select as Row | undefined, args.include as Row | undefined, read));
   }
@@ -516,7 +531,7 @@ export function createMemoryPrisma(): MemoryPrisma {
     },
     snapshot,
     clearReads: () => reads.clear(),
-    reads: () => [...reads].map(([read, whole]) => ({ read, whole })).sort((a, b) => a.read.localeCompare(b.read)),
+    reads: () => [...reads].map(([read, seen]) => ({ read, ...seen })).sort((a, b) => a.read.localeCompare(b.read)),
   };
 }
 

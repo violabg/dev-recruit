@@ -11,7 +11,6 @@ import {
   ListChecks,
   type LucideIcon,
   MessageSquareText,
-  PlugZap,
   Route as RouteIcon,
   Settings,
   ShieldCheck,
@@ -42,7 +41,6 @@ export type SectionKey =
   | "presets"
   | "settings"
   | "users"
-  | "mcp"
   | "adminHome"
   | "adminPositions"
   | "adminPathTemplates"
@@ -141,15 +139,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     label: "Dati di riferimento",
     href: "/dashboard/settings/reference-data",
     icon: Settings,
-    text: "text-section-settings",
-    tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
-  },
-  mcp: {
-    key: "mcp",
-    label: "MCP",
-    href: routes.settingsMcp(),
-    icon: PlugZap,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
     rule: "bg-section-settings",
@@ -325,7 +314,7 @@ export const NAV_BY_ACTOR: Record<ActorType, NavGroup[]> = {
     },
     {
       label: "Configurazione",
-      items: [SECTIONS.presets, SECTIONS.settings, SECTIONS.mcp],
+      items: [SECTIONS.presets, SECTIONS.settings],
     },
   ],
 };
@@ -336,12 +325,7 @@ export function navGroupsFor(actor: ActorType): NavGroup[] {
 
 /** True when the route belongs to the admin area rather than the work area. */
 export function isAdminAreaPathname(pathname: string): boolean {
-  return (
-    pathname === "/admin" ||
-    pathname.startsWith("/admin/") ||
-    pathname === routes.settingsMcp() ||
-    pathname.startsWith(`${routes.settingsMcp()}/`)
-  );
+  return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
 /**

@@ -70,9 +70,6 @@ export * from "./reason";
 // Re-export path template schemas and types
 export * from "./path-template";
 
-// Re-export MCP tool input schemas and types
-export * from "./mcp";
-
 // ====================
 // UTILITY EXPORTS
 // ====================

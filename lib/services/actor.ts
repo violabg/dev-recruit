@@ -1,10 +1,8 @@
 /**
  * Actor
  *
- * The user an operation runs for, given explicitly by the caller: the session
- * user for a server action, the token user for an MCP tool. Every enabled
- * user reads and edits all selection data; only user and MCP management also
- * require the admin role. Domain logic only: no Next.js import.
+ * The caller passes the session user explicitly. Services check account
+ * status and the permissions required for the operation.
  */
 
 import type { Prisma, PrismaClient } from "@/lib/prisma/client";
@@ -44,7 +42,7 @@ export async function assertActorEnabled(
   }
 }
 
-/** Only for user and MCP management: refuses a non-admin actor. */
+/** Refuses a non-admin actor. */
 export function assertAdminActor(actor: Actor): void {
   if (actor.role !== "admin") {
     throw new UserError(ADMIN_ONLY_MESSAGE);

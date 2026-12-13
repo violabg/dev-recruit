@@ -1,9 +1,8 @@
 /**
  * Positions
  *
- * Position writes shared by the dashboard and MCP. Domain logic only: no
- * Next.js import and no cache call. It throws UserError for expected
- * failures; the callers invalidate the cache.
+ * Position writes throw UserError for expected failures. Callers invalidate
+ * the cache after a successful write.
  */
 
 import { getPathTemplateById } from "@/lib/data/path-templates";
@@ -12,11 +11,9 @@ import prisma from "@/lib/prisma";
 import {
   positionCreateSchema,
   positionEditSchema,
-  positionFormSchema,
   type PositionStatus,
   type PositionCreateData,
   type PositionEditData,
-  type PositionFormData,
 } from "@/lib/schemas";
 import { assertOrganizer } from "./access";
 import { assertActorEnabled, type Actor } from "./actor";
@@ -25,82 +22,36 @@ import { assertPositionOwnerEligible } from "./position-owner";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
-type NormalizedPosition = {
-  title: string;
-  description: string | null;
-  engagementType: "internal" | "external";
-  pathTemplateId: string | null;
-  ownerId: string;
-  experienceLevel: string;
-  skills: string[];
-  softSkills: string[];
-  contractType: string | null;
-};
-
-/**
- * Creates a position in draft, authored by the actor. With a path model it
- * copies the template phases in the same transaction; the MCP draft creates
- * the position without phases (D22).
- */
+/** Creates a draft and copies any template phases in the same transaction. */
 export async function createPosition(
   actor: Actor,
-  input: PositionCreateData | PositionFormData,
+  input: PositionCreateData,
 ): Promise<{ positionId: string }> {
   await assertActorEnabled(prisma, actor);
-
-  let normalized: NormalizedPosition;
-
-  if ("engagementType" in input || "pathTemplateId" in input) {
-    const payload = positionCreateSchema.parse(input);
-    normalized = {
-      title: payload.title,
-      description: payload.description?.trim() || null,
-      engagementType: payload.engagementType,
-      pathTemplateId: payload.pathTemplateId ?? null,
-      ownerId: payload.ownerId ?? actor.userId,
-      // The extended fields are filled from the edit page (D7)
-      experienceLevel: "",
-      skills: [],
-      softSkills: [],
-      contractType: null,
-    };
-  } else {
-    const payload = positionFormSchema.parse(input);
-    normalized = {
-      title: payload.title,
-      description: payload.description?.trim() || null,
-      engagementType: "internal",
-      pathTemplateId: null,
-      ownerId: actor.userId,
-      experienceLevel: payload.experienceLevel,
-      skills: payload.skills,
-      softSkills: payload.softSkills ?? [],
-      contractType: payload.contractType?.trim() || null,
-    };
-  }
-
-  await assertPositionOwnerEligible(prisma, normalized.ownerId);
+  const payload = positionCreateSchema.parse(input);
+  const ownerId = payload.ownerId ?? actor.userId;
+  await assertPositionOwnerEligible(prisma, ownerId);
 
   return prisma.$transaction(async (tx) => {
-    const template = normalized.pathTemplateId
-      ? await getPathTemplateById(normalized.pathTemplateId)
+    const template = payload.pathTemplateId
+      ? await getPathTemplateById(payload.pathTemplateId)
       : null;
 
-    if (normalized.pathTemplateId && !template) {
+    if (payload.pathTemplateId && !template) {
       throw new UserError("Modello di percorso non trovato");
     }
 
     const position = await tx.position.create({
       data: {
-        title: normalized.title,
-        description: normalized.description,
-        experienceLevel: normalized.experienceLevel,
-        skills: normalized.skills,
-        softSkills: normalized.softSkills,
-        contractType: normalized.contractType,
-        engagementType: normalized.engagementType,
+        title: payload.title,
+        description: payload.description?.trim() || null,
+        experienceLevel: "",
+        skills: [],
+        softSkills: [],
+        contractType: null,
+        engagementType: payload.engagementType,
         pathTemplateId: template?.id ?? null,
-        ownerId: normalized.ownerId,
+        ownerId,
         // A new position is set up as a draft and opened from its page
         status: "draft",
         createdBy: actor.userId,
@@ -220,34 +171,6 @@ export async function deletePosition(
   }
 
   await prisma.position.delete({ where: { id: positionId } });
-}
-
-/** Opens a position that is still a draft; it needs at least one phase. */
-export async function publishPositionDraft(
-  actor: Actor,
-  positionId: string,
-): Promise<{ positionId: string }> {
-  await assertActorEnabled(prisma, actor);
-
-  const position = await findOrThrow(
-    prisma.position.findUnique({
-      where: { id: positionId },
-      select: { status: true },
-    }),
-    "Posizione non trovata",
-  );
-  if (position.status !== "draft") {
-    throw new UserError("La posizione non è una bozza");
-  }
-
-  await assertHasPhases(positionId);
-
-  await prisma.position.update({
-    where: { id: positionId },
-    data: { status: "open" },
-  });
-
-  return { positionId };
 }
 
 export const NO_PHASES_MESSAGE =

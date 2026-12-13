@@ -2,7 +2,7 @@
 title: "testing"
 tier: "PerContext"
 keywords: ["test","vitest","mock","setup"]
-intent: "When writing or changing tests: layout, global setup and mocks, and what service, action, data-layer, MCP tool and AI tests assert."
+intent: "When writing or changing tests: layout, global setup and mocks, and what service, action, data-layer and AI tests assert."
 editable: true
 ---
 # Testing conventions
@@ -28,7 +28,6 @@ Vitest is the runner; its API is in the official docs. Only this project's conve
 - Services own the domain rules, so rules are tested there. Services throw: assert with `rejects.toThrow` or `rejects.toMatchObject({ code })`. A service taking `tx` gets a hand-built transaction of `vi.fn()` delegates, including those it must NOT touch, to assert they were not called.
 - Action tests mock the service and assert parsing, delegation with the actor, the invalidation helper call and the returned result (`{ success: false, error }`). Mock `next/navigation` when the action redirects.
 - Data-layer tests provide read delegates only.
-- MCP tool tests mock services and data layer and assert the returned invalidation requests; the tool wrapper has its own tests.
 - AI: mock `generateStructured` in service and action tests. A test reaching `generateStructured` mocks `ai` keeping the real exports (`importOriginal`), because strict mode uses them. Pass a zero retry delay.
 - Time: no fake timers; time-dependent rules take a `now` argument; build dates relative to `Date.now()`.
 - Network: stub `fetch`; never call a real database, network or AI provider.

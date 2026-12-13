@@ -2,7 +2,7 @@ import type { Route } from "next";
 
 /**
  * Every page URL of the app, written once. Links, redirects, breadcrumbs,
- * cache revalidation and the MCP deep links build their URLs from here.
+ * cache revalidation and assistant links build their URLs from here.
  *
  * Safe to import from both server and client code.
  */
@@ -61,7 +61,6 @@ export const routes = {
 
   profile: () => route("/dashboard/profile"),
   profileEdit: () => route("/dashboard/profile/edit"),
-  settingsMcp: () => route("/dashboard/settings/mcp"),
 
   recruiting: () => route("/recruiting"),
   publicPosition: (id: string) => route(`/recruiting/positions/${id}`),

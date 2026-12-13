@@ -2,7 +2,6 @@
 
 import {
   createAgent,
-  registerTools,
   type AgentAction,
 } from "@ui-sdk/react/agent";
 import { createHistory } from "@ui-sdk/react/history";
@@ -126,17 +125,6 @@ export function getUiSdkHistory(): UiSdkHistoryInstance | null {
     }
   }
   return historyInstance;
-}
-
-/**
- * Registers UI SDK's `snapshot`, `query`, and `act` tools with the browser's
- * WebMCP (`document.modelContext`) when supported.
- */
-export function registerUiSdkWebMcpTools(): () => void {
-  const agent = getUiSdkAgent();
-  if (!agent) return () => {};
-  // Bridge's own allow handler already prompts for data-agent-confirm steps.
-  return registerTools(agent, { allow: () => true });
 }
 
 /**

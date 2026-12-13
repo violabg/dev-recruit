@@ -1289,7 +1289,7 @@ export async function getOwnerWaitingForFeedback(
 }
 
 /**
- * "Le mie azioni" of one user, shared by the dashboard home and MCP. Not
+ * "Le mie azioni" of one user, used by the dashboard and assistant. Not
  * cached: it filters the cached getActionCenterData in memory with the given
  * user. Owner rows are the user's positions; interviewer rows are all pending
  * sessions they take part in, in-progress first then soonest first.

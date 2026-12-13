@@ -14,7 +14,6 @@ import {
 import {
   getUiSdkAgent,
   getUiSdkHistory,
-  registerUiSdkWebMcpTools,
   setAgentApprovalHandler,
 } from "@/lib/ui-sdk-agent";
 import type { AgentAction } from "@ui-sdk/react/agent";
@@ -33,15 +32,9 @@ export function UiSdkAgent() {
   const [askApproval] = useState(() => createConfirm<ApprovalPayload>());
 
   useEffect(() => {
-    const unregisterWebMcp = registerUiSdkWebMcpTools();
-    const unregisterApproval = setAgentApprovalHandler((step, { signal }) =>
+    return setAgentApprovalHandler((step, { signal }) =>
       askApproval({ step }, { signal }),
     );
-
-    return () => {
-      unregisterApproval();
-      unregisterWebMcp();
-    };
   }, [askApproval]);
 
   return (

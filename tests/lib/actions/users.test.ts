@@ -33,10 +33,6 @@ vi.mock("@/lib/utils/cache-utils", () => ({
   invalidateUserCache: vi.fn(),
 }));
 
-vi.mock("@/lib/services/mcp-access", () => ({
-  revokeAllMcpTokensForUser: vi.fn(),
-}));
-
 vi.mock("@/lib/services/users", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/services/users")>();
   return {
@@ -74,7 +70,6 @@ import {
 import { auth } from "@/lib/auth";
 import { requireAdmin } from "@/lib/auth-server";
 import prisma from "@/lib/prisma";
-import { revokeAllMcpTokensForUser } from "@/lib/services/mcp-access";
 import { UserError } from "@/lib/services/user-error";
 import {
   banUser,
@@ -460,20 +455,7 @@ describe("banUserAction", () => {
     expect((auth.api as any).banUser).toBeUndefined();
   });
 
-  it("revokes every MCP token of the user after the ban", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(target());
-
-    await banUserAction("u-2", { reason: "abuso" });
-
-    expect(revokeAllMcpTokensForUser).toHaveBeenCalledWith(prisma, "u-2");
-    expect(
-      vi.mocked(banUser).mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      vi.mocked(revokeAllMcpTokensForUser).mock.invocationCallOrder[0],
-    );
-  });
-
-  it("revokes nothing when the service refuses", async () => {
+  it("leaves the cache untouched when the service refuses", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(target());
     vi.mocked(banUser).mockRejectedValueOnce(
       new UserError("Elemento non trovato"),
@@ -482,7 +464,7 @@ describe("banUserAction", () => {
     const result = await banUserAction("u-2", { reason: "abuso" });
 
     expect(result).toEqual({ success: false, error: "Elemento non trovato" });
-    expect(revokeAllMcpTokensForUser).not.toHaveBeenCalled();
+    expect(invalidateUserCache).not.toHaveBeenCalled();
   });
 });
 

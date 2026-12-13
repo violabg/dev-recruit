@@ -2,14 +2,14 @@
 title: "ai generation"
 tier: "PerContext"
 keywords: ["AI","generateStructured","LLM","Groq","prompt","evaluation","model","streaming","transcription"]
-intent: "When touching AI generation or evaluation (position description, exercises and questions, phase preparation, personalized questions, CV triage summary, exercise evaluation), prompts and untrusted text, AI output schemas, model selection, streaming, transcription, or what MCP tool results may contain."
+intent: "When touching AI generation or evaluation (position description, exercises and questions, phase preparation, personalized questions, CV triage summary, exercise evaluation), prompts and untrusted text, AI output schemas, model selection, streaming, transcription, or what assistant results may contain."
 editable: true
 ---
 # AI generation and evaluation
 
 Vercel AI SDK (documented elsewhere): Vercel AI Gateway first, Groq as fallback and for transcription. Model ids, retries, timeouts, temperatures and length caps are not written here: read them from the AI layer.
 
-Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. An evaluation (CV triage summary, exercise evaluation) is stored by the server but never changes a stage or records an outcome; its recommendation may propose a next step in the dashboard and never reaches MCP.
+Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. An evaluation (CV triage summary, exercise evaluation) is stored by the server but never changes a stage or records an outcome; its recommendation may propose a next step in the dashboard.
 
 ## Entry points
 
@@ -45,11 +45,11 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 - CV triage summary: requires an existing application; written once.
 - Exercise evaluation: written once.
 
-## MCP
+## In-app assistant
 
-- Through MCP the external model generates; the app's AI layer is not called. Its output is validated with the dashboard schemas and written through the same services, only when a person confirms in the widget. The position draft is the only direct write, and it stays a draft.
+- The assistant reads application and session details through the dashboard visibility filters.
 - Results may contain ids, what the dashboard shows the same actor, and flow state already recorded (stage, phase status, exercise outcome), within the actor's view. They never contain a suggested outcome, a decision's content or reason, AI scores or recommendations, or the CV URL. CV text comes only on request, redacted and sanitized.
-- Candidate text in results is wrapped as untrusted data with the same tags as prompts, its closing tag escaped.
+- CV text in results is wrapped as untrusted data with the same tags as prompts, its closing tag escaped.
 - Interviewer results follow the domain model's independence rule.
 
 ## Prohibitions

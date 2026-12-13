@@ -1,5 +1,4 @@
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
-import { positionFormWidget } from "@/lib/mcp/widgets/position-form";
 import prisma from "@/lib/prisma";
 import { describe, expect, it } from "vitest";
 
@@ -15,7 +14,7 @@ const rows: Record<string, string[]> = {
 };
 
 describe("position reference data", () => {
-  it("offers the AI skills to the dashboard and the MCP position form", async () => {
+  it("offers the AI skills to the dashboard position form", async () => {
     (prisma.referenceData.findMany as any).mockImplementation(
       async ({ where }: { where: { category: string } }) =>
         (rows[where.category] ?? []).map((label, order) => ({
@@ -40,9 +39,7 @@ describe("position reference data", () => {
       category: "Competenze AI",
     });
 
-    const widget = positionFormWidget(options, {});
-
-    expect(widget.options.allSkills).toContainEqual({
+    expect(options.allSkills).toContainEqual({
       label: "Prompt engineering",
       value: "Prompt engineering",
       category: "Competenze AI",

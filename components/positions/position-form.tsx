@@ -24,8 +24,6 @@ import {
   positionCreateSchema,
   positionEditSchema,
   type PositionDescriptionInput,
-  type PositionEditData,
-  type PositionFormData,
 } from "@/lib/schemas";
 import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -36,7 +34,6 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   useForm,
   useWatch,
-  type Control,
   type Resolver,
 } from "react-hook-form";
 import { toast } from "@/components/ui/toast";
@@ -45,6 +42,7 @@ import {
   PositionContractField,
   PositionDescriptionField,
   PositionTitleField,
+  type PositionFormValues,
 } from "./position-fields";
 import type { PositionFieldOptions } from "@/lib/data/reference-data";
 
@@ -64,7 +62,6 @@ function ReferenceDataLink() {
   );
 }
 
-type PositionFormValues = PositionEditData & { pathTemplateId?: string };
 
 /** Sentinel value when the user chooses to build phases from scratch */
 const NO_PATH_TEMPLATE = "__none__";
@@ -161,8 +158,6 @@ export function PositionForm({
   });
 
   const { control, handleSubmit, getValues, setValue } = form;
-  // The shared position fields are typed on the historical form shape
-  const legacyControl = control as unknown as Control<PositionFormData>;
 
   useEffect(() => {
     form.reset(defaultValues);
@@ -309,7 +304,7 @@ export function PositionForm({
             </CardHeader>
             <CardContent className="gap-6 grid grid-cols-1 @3xl/page:grid-cols-2">
               <div className="@3xl/page:col-span-2">
-                <PositionTitleField control={legacyControl} />
+                <PositionTitleField control={control} />
               </div>
 
               {!isEditing && (
@@ -414,7 +409,7 @@ export function PositionForm({
                   </SelectField>
 
                   <PositionContractField
-                    control={legacyControl}
+                    control={control}
                     contractTypes={contractTypes}
                   />
                   <ReferenceDataLink />
@@ -484,7 +479,7 @@ export function PositionForm({
             </CardHeader>
             <CardContent className="z-10 relative flex flex-col gap-4 pt-4">
               <PositionDescriptionField
-                control={legacyControl}
+                control={control}
                 className="bg-background/50 backdrop-blur-sm min-h-48"
               />
               <div className="flex justify-end">

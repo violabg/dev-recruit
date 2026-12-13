@@ -63,7 +63,7 @@ const INTERVIEWER_QUEUES: readonly QueueKey[] = [
   "upcomingSessions",
 ];
 
-/** The queues of an actor, in board order (shared with the MCP widget) */
+/** The queues of an actor, in board order */
 export function queuesForActor(
   actor: ActorType,
   data?: {

@@ -163,9 +163,11 @@ it("saves a draft without an outcome and submits the SDK-selected personal outco
     ],
   });
   expect(result.error).toBeUndefined();
-  expect(screen.getByRole("radio", { name: "Parziale" })).toBeChecked();
+  await waitFor(() => expect(screen.getByRole("radio", { name: "Parziale" })).toBeChecked());
   const send = screen.getByRole("button", { name: "Invia" });
   expect(send).toHaveAttribute("data-agent-confirm");
+  // The draft save may still be pending: the button takes the click once it is free
+  await waitFor(() => expect(send).toBeEnabled());
   fireEvent.click(send);
   await waitFor(() =>
     expect(submitSessionFeedbackAction).toHaveBeenCalledWith(

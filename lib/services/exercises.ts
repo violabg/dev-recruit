@@ -1,8 +1,8 @@
 /**
  * Exercises
  *
- * The single save path of an exercise with its ordered questions, shared by the
- * dashboard and MCP. Domain logic only: no Next.js import and no cache call.
+ * The single save path of an exercise with its ordered questions.
+ * Domain logic only: no Next.js import and no cache call.
  * It throws UserError for expected failures; the callers invalidate the
  * cache.
  */

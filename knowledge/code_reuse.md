@@ -23,7 +23,7 @@ Every concept the app repeats has one home. Code that writes a concept a second 
 
 ## Where the shared pieces live
 
-- Domain rules, lookups and writes: `lib/services/` (actions and MCP tools stay thin shells). A "load it or refuse" uses `findOrThrow`; the application loaders live in the applications service.
+- Domain rules, lookups and writes: `lib/services/` (actions stay thin shells). A "load it or refuse" uses `findOrThrow`; the application loaders live in the applications service.
 - Cached reads and paging: `lib/data/` and its pagination helpers.
 - Cache invalidation: the plans and composite helpers of the cache utils.
 - Page URLs: `lib/routes.ts`, typed as `Route`; never a hand-written path or an `as never` cast.

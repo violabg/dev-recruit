@@ -26,7 +26,6 @@ const ADMIN_TILE_DESCRIPTION: Partial<Record<SectionKey, string>> = {
   adminHistory: "Correzioni con motivo, prima e dopo; annullamento",
   presets: "Ricette riutilizzabili per generare domande con AI",
   settings: "Linguaggi, framework, livelli di esperienza e contratti",
-  mcp: "Accesso e token per l'integrazione MCP",
 };
 
 /**

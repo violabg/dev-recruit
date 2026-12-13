@@ -54,7 +54,7 @@
  *
  * Limits: one application with two phases and one session each; the pages
  * themselves are not rendered (they read only these functions); the admin
- * area, MCP and the Assistant are out of scope; the exercise score of the
+ * area and the Assistant are out of scope; the exercise score of the
  * live test (decision 13) is not judged.
  */
 import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";

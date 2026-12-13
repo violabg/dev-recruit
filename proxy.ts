@@ -2,11 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "./lib/auth";
 
-/**
- * Reached without a session: sign-in, the candidate's pages, the guide and
- * the OAuth metadata documents.
- */
-const PUBLIC_PREFIXES = ["/auth", "/recruiting", "/guida", "/.well-known"];
+/** Sign-in, candidate pages and the guide are public. */
+const PUBLIC_PREFIXES = ["/auth", "/recruiting", "/guida"];
 
 export async function proxy(request: NextRequest) {
   const session = await auth.api.getSession({

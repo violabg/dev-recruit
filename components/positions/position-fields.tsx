@@ -1,25 +1,20 @@
 "use client";
 
-/**
- * Fields of the position form, shared by the dashboard form (PositionForm)
- * and the MCP App position form widget (mcp-apps/react). No Next.js import:
- * the widget bundle runs outside the app.
- */
-
 import { SelectItem } from "@/components/ui/select";
 import type { PositionFieldOptions } from "@/lib/data/reference-data";
-import type { PositionFormData } from "@/lib/schemas";
+import type { PositionEditData } from "@/lib/schemas";
 import type { Control } from "react-hook-form";
 import { InputField } from "../ui/rhf-inputs/input-field";
-import { MultiSelectField } from "../ui/rhf-inputs/multi-select-field";
 import { SelectField } from "../ui/rhf-inputs/select-field";
 import { TextareaField } from "../ui/rhf-inputs/textarea-field";
 
-type FieldsProps = { control: Control<PositionFormData> };
+export type PositionFormValues = PositionEditData & { pathTemplateId?: string };
+
+type FieldsProps = { control: Control<PositionFormValues> };
 
 export function PositionTitleField({ control }: FieldsProps) {
   return (
-    <InputField<PositionFormData>
+    <InputField<PositionFormValues>
       name="title"
       control={control}
       label="Titolo della posizione"
@@ -35,7 +30,7 @@ export function PositionContractField({
   contractTypes,
 }: FieldsProps & Pick<PositionFieldOptions, "contractTypes">) {
   return (
-    <SelectField<PositionFormData>
+    <SelectField<PositionFormValues>
       control={control}
       name="contractType"
       label="Tipo di contratto"
@@ -52,36 +47,13 @@ export function PositionContractField({
   );
 }
 
-export function PositionLevelField({
-  control,
-  experienceLevels,
-}: FieldsProps & Pick<PositionFieldOptions, "experienceLevels">) {
-  return (
-    <SelectField<PositionFormData>
-      control={control}
-      name="experienceLevel"
-      label="Livello di esperienza"
-      required
-      description="Indica il livello di esperienza richiesto"
-      placeholder="Seleziona un livello"
-      triggerProps={{ className: "w-full" }}
-    >
-      {experienceLevels.map((level) => (
-        <SelectItem key={level} value={level}>
-          {level}
-        </SelectItem>
-      ))}
-    </SelectField>
-  );
-}
-
 export function PositionDescriptionField({
   control,
   description = "Descrivi dettagliatamente la posizione. L'IA può aiutarti.",
   className,
 }: FieldsProps & { description?: string; className?: string }) {
   return (
-    <TextareaField<PositionFormData>
+    <TextareaField<PositionFormValues>
       control={control}
       name="description"
       label="Job Description"
@@ -89,36 +61,5 @@ export function PositionDescriptionField({
       placeholder="Descrivi la posizione, le responsabilità e i requisiti..."
       className={className}
     />
-  );
-}
-
-export function PositionSkillsFields({
-  control,
-  allSkills,
-  allSoftSkills,
-}: FieldsProps & Pick<PositionFieldOptions, "allSkills" | "allSoftSkills">) {
-  return (
-    <>
-      <MultiSelectField<PositionFormData>
-        control={control}
-        name="skills"
-        label="Tech Stack"
-        required
-        description="Competenze tecniche richieste"
-        options={allSkills}
-        placeholder="Seleziona tech..."
-        grouped
-        showClear
-      />
-      <MultiSelectField<PositionFormData>
-        control={control}
-        name="softSkills"
-        label="Soft Skills"
-        description="Competenze traversali"
-        options={allSoftSkills}
-        placeholder="Seleziona soft skills..."
-        showClear
-      />
-    </>
   );
 }

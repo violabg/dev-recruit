@@ -2,7 +2,7 @@
 title: "domain model"
 tier: "MustHave"
 keywords: ["domain model","entities","exercise","question","candidate","application","stage","exercise attempt","position status","evaluation","preset","migration","business rules"]
-intent: "Always: aggregates, business rules and invariants of the selection flow (path and phase preparation, phase readiness, sessions and feedbacks, triage, advance/stop, final decision, exercises and exercise attempts, evaluations), access with the three permission checks, actors (MCP included), users, admin corrections, schema changes, environments and Italian UI vocabulary."
+intent: "Always: aggregates, business rules and invariants of the selection flow (path and phase preparation, phase readiness, sessions and feedbacks, triage, advance/stop, final decision, exercises and exercise attempts, evaluations), access with the three permission checks, actors, users, admin corrections, schema changes, environments and Italian UI vocabulary."
 editable: true
 ---
 # Domain model and business rules
@@ -28,16 +28,14 @@ editable: true
   2. only a panel member writes and submits their own feedback of that session;
   3. only the responsible of the position triages, gives advance/stop and records the final decision.
   Everything else (positions, phases, preparations, exercises, questions, presets, reference data, scheduling, personalized questions, practical information) is open to every enabled user, Intervistatore included.
-- Not permission checks, and allowed: account state (verified, not banned, MCP enabled) and eligibility of a target user (default interviewers of a phase must have the `interviewer` actor; banned users are never offered).
-- The actor shapes views only (sidebar, home, "Le mie azioni", agenda filter, MCP payloads). Hiding an entry is presentation, never a check.
+- Not permission checks, and allowed: account state (verified, not banned) and eligibility of a target user (default interviewers of a phase must have the `interviewer` actor; banned users are never offered).
+- The actor shapes views only (sidebar, home, "Le mie azioni", agenda filter). Hiding an entry is presentation, never a check.
 - Independence is a view rule: for a session an interviewer sees only CV, application form, phase preparation, the session's personalized questions, exercise and meeting link. Never the application stage or final decision, previous phases' feedbacks, outcomes, reasons, triage note or recorded practical information, and never another interviewer's feedback before submitting their own.
-- MCP: a call acts as the OAuth token's user, with that user's actor (Intervistatore included), never as the cookie session or the POC selection. Every tool is open to every actor; the actor only shapes what reads return, and checks 2–3 still apply because tools call the same services. A token scope limits the token, not a role.
-- MCP never records triage, advance/stop or a final decision, never deletes, never messages candidates: the model prepares drafts and a person confirms them.
 
 ## Users
 
 - Email and password accounts. No email is ever sent: an administrator verifies emails and resets passwords.
-- Users are never deleted: they are banned (permanent; ends their sessions and MCP tokens).
+- Users are never deleted: they are banned (permanent; ends their sessions).
 - At least one active administrator always exists. An administrator never bans themself and never changes their own actor or email verification.
 - Seeded demo users have no password: they are chosen only through the selector.
 
@@ -64,7 +62,7 @@ editable: true
 ## Phase preparation
 
 - Shared by every candidate of the phase: NEVER holds anything derived from one candidate.
-- A phase is prepared when it has at least one checklist item and at least one default interviewer; questions and exercise are optional. One shared readiness rule feeds every "da preparare" view (position, "Le mie azioni" of responsible and interviewers, MCP). An unprepared phase warns with the link "Prepara la fase", never blocks scheduling.
+- A phase is prepared when it has at least one checklist item and at least one default interviewer; questions and exercise are optional. One shared readiness rule feeds every "da preparare" view (position, "Le mie azioni" of responsible and interviewers). An unprepared phase warns with the link "Prepara la fase", never blocks scheduling.
 - Saved whole with an optimistic version: items and interviewers are replaced, not merged.
 - Personalized questions belong to one session, come only from that candidate's CV and its gaps, and are editable only while the session is scheduled.
 

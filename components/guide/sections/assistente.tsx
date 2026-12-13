@@ -141,32 +141,6 @@ export function AssistenteSection() {
           l&apos;assistente possa premere il pulsante.
         </GuideCallout>
       </GuideSubsection>
-
-      <GuideSubsection
-        id="assistente-tre-canali"
-        title="Assistente DevRecruit, WebMCP e assistente esterno: che differenza c'è"
-      >
-        <GuideTable
-          head={["Canale", "Dove vive", "A cosa serve"]}
-          rows={[
-            [
-              <strong key="ui">Assistente DevRecruit (⌘J)</strong>,
-              "Dentro la dashboard",
-              "Consulta in sola lettura attività, posizioni, candidature e sessioni, compila form in anteprima, guida filtri, naviga per nome e trascrive la tua voce",
-            ],
-            [
-              <strong key="webmcp">WebMCP (browser)</strong>,
-              "Esposto automaticamente al browser",
-              "Permette ad agenti integrati in browser compatibili con WebMCP di leggere e azionare gli stessi controlli della pagina con le stesse conferme di sicurezza",
-            ],
-            [
-              <strong key="mcp">Assistente esterno (MCP)</strong>,
-              "Fuori dall'app (es. Claude)",
-              "Interroga i dati della selezione e prepara bozze di posizioni, esercizi o sessioni senza dover aprire la pagina",
-            ],
-          ]}
-        />
-      </GuideSubsection>
     </GuideSection>
   );
 }

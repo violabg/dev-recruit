@@ -2,7 +2,7 @@
 title: "question schemas"
 tier: "PerContext"
 keywords: ["zod","schema","question","flexible","strict","dbId","question type"]
-intent: "When touching question shapes, exercise editor validation, AI or MCP question output, database to form mapping, or adding a question type."
+intent: "When touching question shapes, exercise editor validation, AI question output, database to form mapping, or adding a question type."
 editable: true
 ---
 # Question schemas
@@ -15,10 +15,10 @@ editable: true
 
 ## Flexible vs strict
 
-- `flexible` (`FlexibleQuestion`): one partial object that keeps `dbId` and `isFavorite`. Used by the editor, the save path, MCP drafts and AI output validation. It checks little: never assume a flexible question is complete.
+- `flexible` (`FlexibleQuestion`): one partial object that keeps `dbId` and `isFavorite`. Used by the editor, the save path and AI output validation. It checks little: never assume a flexible question is complete.
 - `strict` (`Question`): discriminated union with every required field; parsing strips `dbId` and `isFavorite`. Used only to normalize AI output: the service fills placeholder defaults and parses strict before the editor sees it.
 - The database id is `dbId`, never `id`: `useFieldArray` adds its own `id`. Anything that must keep the database link stays flexible (`SavedQuestion` requires `dbId`).
-- The model receives one output variant per type, exactly that type's fields, no ids. A change to a type's fields updates the validation schemas, the output variants and the MCP draft description together.
+- The model receives one output variant per type, exactly that type's fields, no ids. A change to a type's fields updates the validation schemas and output variants together.
 
 ## Database ↔ form
 
@@ -33,7 +33,7 @@ editable: true
 
 ## Adding a question type
 
-Per-type branches are spread across schemas, AI prompts and output variants, MCP schemas and widgets, presets, editor, displays, the exercise attempt, evaluation and tests: search every occurrence of an existing type name and cover each.
+Per-type branches are spread across schemas, AI prompts and output variants, presets, editor, displays, the exercise attempt, evaluation and tests: search every occurrence of an existing type name and cover each.
 
 ## Prohibitions
 

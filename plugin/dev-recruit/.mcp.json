@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "dev-recruit": {
-      "type": "http",
-      "url": "https://dev-recruit-rho.vercel.app/api/mcp"
-    }
-  }
-}

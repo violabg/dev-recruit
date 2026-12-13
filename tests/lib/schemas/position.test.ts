@@ -7,7 +7,6 @@ import {
   positionCreateSchema,
   positionDescriptionSchema,
   positionEditSchema,
-  positionFormSchema,
   positionStatusSchema,
   updatePositionStatusSchema,
 } from "@/lib/schemas/position";
@@ -117,81 +116,6 @@ describe("positionCreateSchema: the four creation fields", () => {
       positionCreateSchema.safeParse({ ...valid, engagementType: "unknown" })
         .success,
     ).toBe(false);
-  });
-});
-
-describe("positionFormSchema: the draft form of the MCP widget", () => {
-  it("requires title, description, level and skills", () => {
-    expect(
-      positionFormSchema.safeParse({
-        title: "Senior Developer",
-        description: "We are looking for a senior developer",
-        experienceLevel: "senior",
-        skills: ["React", "TypeScript"],
-      }).success,
-    ).toBe(true);
-  });
-
-  it("accepts optional soft skills and contract type", () => {
-    const result = positionFormSchema.safeParse({
-      title: "Developer",
-      description: "Description here",
-      experienceLevel: "mid",
-      skills: ["JavaScript"],
-      softSkills: ["Communication", "Teamwork"],
-      contractType: "full-time",
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("refuses a short title with the Italian message", () => {
-    const result = positionFormSchema.safeParse({
-      title: "A",
-      description: "Description",
-      experienceLevel: "mid",
-      skills: ["React"],
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe(
-      "Il titolo deve contenere almeno 2 caratteri.",
-    );
-  });
-
-  it("refuses an empty experience level with the Italian message", () => {
-    const result = positionFormSchema.safeParse({
-      title: "Developer",
-      description: "Description",
-      experienceLevel: "",
-      skills: ["React"],
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe(
-      "Seleziona un livello di esperienza.",
-    );
-  });
-
-  it("refuses an empty skills array with the Italian message", () => {
-    const result = positionFormSchema.safeParse({
-      title: "Developer",
-      description: "Description",
-      experienceLevel: "mid",
-      skills: [],
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe(
-      "Seleziona almeno una competenza.",
-    );
-  });
-
-  it("drops a status sent with the form", () => {
-    const parsed = positionFormSchema.parse({
-      title: "Developer",
-      description: "Description",
-      experienceLevel: "senior",
-      skills: ["React"],
-      status: "open",
-    } as never);
-    expect(parsed).not.toHaveProperty("status");
   });
 });
 

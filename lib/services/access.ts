@@ -3,8 +3,7 @@
  *
  * Who may write what, decided from the user's actor and their relation to the
  * position, the phase or the session. Every service that writes selection
- * data calls one of these guards before any write, so the dashboard and MCP
- * get the same answer. Domain logic only: no Next.js import.
+ * data calls one of these guards before any write. Domain logic only: no Next.js import.
  *
  * - organize: the position's responsible or an admin (position, path,
  *   default interviewers, official practical info, session planning).

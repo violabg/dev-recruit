@@ -1,7 +1,4 @@
-/*
- * Theme tokens shared by the dashboard (app/globals.css) and the MCP App
- * widgets (mcp-apps/react): Tailwind theme, light and dark values, base layer.
- */
+/* Dashboard theme tokens, light and dark values, and base layer. */
 
 @custom-variant dark (&:is(.dark *));
 

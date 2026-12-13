@@ -2,7 +2,7 @@
 title: "cache invalidation"
 tier: "PerContext"
 keywords: ["cache","use cache","cacheTag","invalidate","CacheTags","entityTag","data layer"]
-intent: "When adding or changing a cached read in the data layer, any write that must invalidate cache (server action, route handler or MCP tool), a delete or a relation's onDelete, or passing server data to client components."
+intent: "When adding or changing a cached read in the data layer, any write that must invalidate cache (server action), a delete or a relation's onDelete, or passing server data to client components."
 editable: true
 ---
 # Cache tagging and invalidation
@@ -13,7 +13,7 @@ Cache Components and Partial Prefetching are on; `"use cache"`, `cacheLife`, `ca
 
 - `"use cache"` only in the data layer (one module per entity). Pages and components call it and never call Prisma.
 - `cacheLife("hours")`, or `cacheLife("minutes")` for short-lived data. No other profile.
-- Never cached: reads that depend on the current user or are live (live session, feedback page, unsubmitted feedbacks, MCP administration, user activity and sessions). The caller of such a read first awaits a request value (`await connection()`, or `searchParams` it already receives); awaiting only static params runs it at prerender and the route fails.
+- Never cached: reads that depend on the current user or are live (live session, feedback page, unsubmitted feedbacks, user activity and sessions). The caller of such a read first awaits a request value (`await connection()`, or `searchParams` it already receives); awaiting only static params runs it at prerender and the route fails.
 - The current actor is a request value: NEVER read it inside `"use cache"`. Pass it in and filter outside the cached read.
 
 ## Tags
@@ -38,9 +38,8 @@ export async function getThingDetail(id: string) {
 ## Invalidation
 
 - Every write calls the matching `invalidate*Cache` helper with every id it touched, never `updateTag`, `revalidateTag` or `revalidatePath` directly: the helpers also refresh the dashboard paths, built from `routes`. A write with no fitting helper extends the helpers.
-- Each entity has one invalidation plan (its tags and paths); a helper and its `…InRouteHandler` variant apply the same plan, so they never drift. A change that always touches several entities (application progress, a session change, a feedback change) has a composite helper that merges their plans: use it instead of listing the single helpers in each action.
-- Server actions use the standard helper (`updateTag`, read-your-own-writes). Route handlers use the `…InRouteHandler` variant (`revalidateTag(tag, { expire: 0 })`), because `updateTag` throws outside a server action.
-- MCP tools never call a helper: a tool returns `InvalidationRequest` entries that the MCP wrapper applies with the route-handler variants after the tool succeeds. A new MCP write adds a request kind.
+- Each entity has one invalidation plan (its tags and paths); the matching helper applies it. A change that always touches several entities (application progress, a session change, a feedback change) has a composite helper that merges their plans: use it instead of listing the single helpers in each action.
+- Server actions use the standard helper (`updateTag`, read-your-own-writes).
 - Services and the data layer never invalidate; the caller does. The admin-corrections service is the exception, and admin corrections expire what the flow action they override expires.
 - A page with uncached, untagged data is refreshed by path only.
 
@@ -56,7 +55,7 @@ NEVER fetch lists in a client component (`useEffect`, or an action on mount). Fe
 
 ## Route handlers
 
-- They exist only for authentication and OAuth, MCP, email confirmation and the three AI streams (assistant, CV triage summary, position description). Every dashboard write is a server action.
+- They exist only for authentication, email confirmation and the three AI streams (assistant, CV triage summary, position description). Every dashboard write is a server action.
 - The email confirmation route redirects only to a same-origin URL.
 
 ## Prohibitions
@@ -64,4 +63,4 @@ NEVER fetch lists in a client component (`useEffect`, or an action on mount). Fe
 - NEVER delete without `deleted: true`.
 - NEVER write to an application without its id and its candidate and position ids.
 - NEVER cache an unsubmitted feedback, a live note or a live session read, or read the actor inside `"use cache"`.
-- NEVER call a standard helper from a route handler or an MCP tool.
+- NEVER call a standard helper from a route handler.

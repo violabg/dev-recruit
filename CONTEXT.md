@@ -134,15 +134,15 @@ Reference data categories: `programmingLanguage` Linguaggi · `framework` Framew
 | `app/recruiting/` | Public candidate pages: apply form and single-position apply, exercise attempt by token |
 | `app/auth/` | Login, sign-up and password pages |
 | `app/api/` | Route handlers: auth library, resume-evaluation stream, position-description stream |
-| `proxy.ts` | Redirects every visitor without a session to `/auth/login?callbackUrl=…`, except `/auth`, `/recruiting`, `/guida`, `/.well-known`; same in both modes |
+| `proxy.ts` | Redirects every visitor without a session to `/auth/login?callbackUrl=…`, except `/auth`, `/recruiting`, `/guida`; same in both modes |
 | `lib/data/` | Cached reads, one module per entity; `pagination.ts` (`toPaging`, `pageMeta`, `paginate`, `parsePageParam`) |
 | `lib/actions/` | Server actions, one module per entity, plus `run-action.ts` |
 | `lib/services/` | Domain logic without Next.js: positions and paths, candidates, applications and phases, sessions and feedback, decisions, exercises, questions, presets, reference data, exercise attempts and evaluations, exercise-question sync, reasons, R2 storage, logger, `UserError`, `findOrThrow` |
 | `lib/services/ai/` | AI layer: `generate.ts`, `models.ts`, `core.ts`, `prompts.ts`, `evaluation-prompts.ts`, `streaming.ts`, `transcription.ts`, `retry.ts`, `sanitize.ts`, `types.ts` |
 | `lib/schemas/` | Zod schemas and inferred types (barrel `index.ts`) |
 | `lib/utils/` | `action-result.ts`, `cache-utils.ts` (invalidation plans), `dates.ts` (every displayed date format), `exercise-attempt-utils.ts`, `application-stage.ts`, `application-story.ts`, `question-utils.ts`, `question-prompt-helpers.ts`, `exercise-form-utils.tsx`, `exercise-picker.ts`, `preset-icons.ts`, `token.ts`, `session-status.ts` |
-| `lib/presentation/` | Presentation modules: labels, options and badge tints of every state (stage, phase, position status, session, decision, actor, MCP, action queues), `fullName` |
-| `lib/routes.ts` | Every page URL (`routes.*`), typed as `Route`; links, redirects, breadcrumbs, revalidation and MCP deep links build on it |
+| `lib/presentation/` | Presentation modules: labels, options and badge tints of every state (stage, phase, position status, session, decision, actor, action queues), `fullName` |
+| `lib/routes.ts` | Every page URL (`routes.*`), typed as `Route`; links, redirects, breadcrumbs, revalidation and assistant links build on it |
 | `lib/` root | `auth.ts`, `auth-server.ts` (`getCurrentUser`, `requireUser`, `requireAdmin`, `requireAdminPage`), `poc.ts` (`isPocMode`, `POC_USER_COOKIE`), `prisma.ts`, `utils.ts` (`getInitials`), `zod-config.ts`, `constants/` |
 | `lib/prisma/` | Generated Prisma client — do not edit |
 | `prisma/` | `schema.prisma`, `migrations/` (baseline `0_init` and the procedure `README.md`), `seed.ts` and `load-env.ts` |
