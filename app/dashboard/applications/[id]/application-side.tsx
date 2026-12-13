@@ -1,5 +1,8 @@
 import { routes } from "@/lib/routes";
-import { PracticalInfoEditor } from "@/components/applications/practical-info-editor";
+import {
+  PracticalInfoEditor,
+  type ReportedPracticalInfo,
+} from "@/components/applications/practical-info-editor";
 import {
   Card,
   CardContent,
@@ -8,9 +11,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
-import { getApplicationDetail } from "@/lib/data/applications";
+import { getApplicationFor } from "@/lib/data/applications";
+import { viewerOf } from "@/lib/services/visibility";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
-import type { PracticalInfo } from "@/lib/schemas";
 import Link from "next/link";
 import { connection } from "next/server";
 
@@ -24,22 +27,27 @@ const fileNameOf = (url: string) => url.split("/").pop() ?? "CV";
 export async function ApplicationSide({ params }: Props) {
   const { id } = await params;
   await connection();
-  const [detail, user] = await Promise.all([
-    getApplicationDetail(id),
-    getCurrentUser(),
-  ]);
+  const user = await getCurrentUser();
+  const detail = await getApplicationFor(id, viewerOf(user));
 
   if (!detail) return null;
 
-  const isInterviewer = user?.actor === "interviewer";
+  const isInterviewer = detail.access === "interviewer";
   const { candidate, position } = detail;
 
-  const reported: PracticalInfo[] = isInterviewer
-    ? []
-    : detail.phases.flatMap((phase) =>
+  const reported: ReportedPracticalInfo[] =
+    detail.access === "interviewer"
+      ? []
+      : detail.phases.flatMap((phase) =>
         phase.sessions.flatMap((session) =>
           session.feedbacks.flatMap((feedback) =>
-            feedback.practicalInfo ? [feedback.practicalInfo] : [],
+            feedback.practicalInfo
+              ? [{
+                feedbackId: feedback.id,
+                interviewerName: feedback.interviewerName,
+                info: feedback.practicalInfo,
+              }]
+              : [],
           ),
         ),
       );
@@ -52,15 +60,19 @@ export async function ApplicationSide({ params }: Props) {
         </CardHeader>
         <CardContent>
           <dl className="gap-x-4 gap-y-2 grid grid-cols-[auto_1fr] text-sm">
-            <dt className="text-muted-foreground">Email</dt>
-            <dd className="break-all">
-              <a
-                href={`mailto:${candidate.email}`}
-                className="text-primary hover:underline"
-              >
-                {candidate.email}
-              </a>
-            </dd>
+            {detail.access !== "interviewer" && (
+              <>
+                <dt className="text-muted-foreground">Email</dt>
+                <dd className="break-all">
+                  <a
+                    href={`mailto:${detail.candidate.email}`}
+                    className="text-primary hover:underline"
+                  >
+                    {detail.candidate.email}
+                  </a>
+                </dd>
+              </>
+            )}
             <dt className="text-muted-foreground">CV</dt>
             <dd className="break-all">
               {candidate.resumeUrl ? (
@@ -77,14 +89,14 @@ export async function ApplicationSide({ params }: Props) {
               )}
             </dd>
           </dl>
-          {!isInterviewer && candidate.doNotContact && (
+          {detail.access !== "interviewer" && detail.candidate.doNotContact && (
             <div className="mt-3 flex flex-col gap-1 border-destructive/30 border-t pt-3 text-sm">
               <span className="font-medium text-destructive">
                 Non ricontattare
               </span>
-              {candidate.doNotContactNote && (
+              {detail.candidate.doNotContactNote && (
                 <span className="text-muted-foreground">
-                  {candidate.doNotContactNote}
+                  {detail.candidate.doNotContactNote}
                 </span>
               )}
             </div>
@@ -92,7 +104,7 @@ export async function ApplicationSide({ params }: Props) {
         </CardContent>
       </Card>
 
-      {!isInterviewer && (
+      {detail.access !== "interviewer" && (
         <Card>
           <CardHeader>
             <CardTitle>Informazioni pratiche</CardTitle>
@@ -105,7 +117,7 @@ export async function ApplicationSide({ params }: Props) {
             <PracticalInfoEditor
               applicationId={detail.id}
               initial={detail.practicalInfo}
-              engagementType={position.engagementType}
+              engagementType={detail.position.engagementType}
               reported={reported}
             />
           </CardContent>

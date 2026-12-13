@@ -5,7 +5,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Timeline } from "@/components/ui/timeline";
 import { getCurrentUser } from "@/lib/auth-server";
-import { getApplicationDetail } from "@/lib/data/applications";
+import { getApplicationFor } from "@/lib/data/applications";
+import { viewerOf } from "@/lib/services/visibility";
 import { getActiveReasons } from "@/lib/data/reasons";
 import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import { routes } from "@/lib/routes";
@@ -33,32 +34,21 @@ type Props = {
 export async function ApplicationStory({ params, searchParams }: Props) {
   const { id } = await params;
   await connection();
-  const [{ tab }, detail, reasons, user] = await Promise.all([
+  const [{ tab }, reasons, user] = await Promise.all([
     searchParams,
-    getApplicationDetail(id),
     getActiveReasons(),
     getCurrentUser(),
   ]);
+  const detail = await getApplicationFor(id, viewerOf(user));
 
   if (!detail) return null;
 
   const viewerId = user?.id ?? "";
 
-  // Independence view rule: an interviewer sees only their own sessions,
-  // never triage, previous phase outcomes/feedbacks, reasons or decisions.
-  if (user?.actor === "interviewer") {
-    const mySessions = detail.phases.flatMap((phase) =>
-      phase.sessions
-        .filter((session) =>
-          session.interviewers.some((person) => person.userId === viewerId),
-        )
-        .map((session) => ({
-          id: session.id,
-          phaseName: phase.name,
-          status: session.status,
-          scheduledAt: session.scheduledAt,
-        })),
-    );
+  // An interviewer reads only their own sessions: never triage, phase
+  // outcomes, feedbacks, reasons or decisions
+  if (detail.access === "interviewer") {
+    const mySessions = detail.sessions;
 
     return (
       <Card>

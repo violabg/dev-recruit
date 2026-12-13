@@ -1,6 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { CorrectionReasonField } from "@/components/admin/correction-confirm";
 import { EXERCISE_OUTCOME_LABEL } from "@/lib/presentation/session";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -27,6 +29,7 @@ export function FeedbackAdminForm({
   };
 }) {
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
   const form = useForm<
     z.input<typeof adminFeedbackFormSchema>,
     unknown,
@@ -41,8 +44,8 @@ export function FeedbackAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    run(() => adminUpdateFeedbackAction(feedback.id, values), {
-      success: "Riscontri aggiornati",
+    run(() => adminUpdateFeedbackAction(feedback.id, values, reason), {
+      success: "Riscontri aggiornati", onSuccess: () => setReason(""),
     });
   });
 
@@ -86,8 +89,9 @@ export function FeedbackAdminForm({
               description="Tornano in bozza e si possono modificare nell'area di lavoro"
             />
           )}
+          <CorrectionReasonField value={reason} onChange={setReason} />
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || !reason.trim()}>
               {isPending && <Loader2 className="size-4 animate-spin" />}
               Salva
             </Button>

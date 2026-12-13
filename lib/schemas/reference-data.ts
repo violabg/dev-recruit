@@ -5,9 +5,14 @@ export const referenceDataFormSchema = z.object({
   category: z.enum(referenceCategories, {
     error: "Categoria non valida",
   }),
-  label: z.string().min(1, { error: "L'etichetta è obbligatoria" }),
+  label: z.string().trim().min(1, { error: "L'etichetta è obbligatoria" }),
   isActive: z.boolean().default(true),
   order: z.number().int().default(0),
+});
+
+/** A new item: `confirmed` adds a known other name or a close spelling of an item */
+export const createReferenceDataSchema = referenceDataFormSchema.extend({
+  confirmed: z.boolean().default(false),
 });
 
 export const updateReferenceDataFormSchema = referenceDataFormSchema

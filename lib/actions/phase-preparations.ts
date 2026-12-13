@@ -5,6 +5,7 @@ import {
   phasePreparationFormSchema,
   type PhasePreparationFormData,
 } from "../schemas";
+import { assertPhasePreparer } from "../services/access";
 import { toActor } from "../services/actor";
 import { generatePhasePreparation } from "../services/ai/phase-preparation";
 import { savePhasePreparation } from "../services/phase-preparations";
@@ -31,7 +32,8 @@ export async function savePhasePreparationAction(
  */
 export async function generatePhasePreparationAction(positionPhaseId: string) {
   return runAction("generatePhasePreparationAction", async () => {
-    await requireUser();
+    const user = await requireUser();
+    await assertPhasePreparer(prisma, toActor(user), positionPhaseId);
 
     const phase = await prisma.positionPhase.findUnique({
       where: { id: positionPhaseId },

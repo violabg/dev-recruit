@@ -7,9 +7,10 @@ import PageHeader from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
-  getApplicationDetail,
+  getApplicationFor,
   getCandidateApplicationPositionIds,
 } from "@/lib/data/applications";
+import { viewerOf } from "@/lib/services/visibility";
 import { getOpenPositionsForSelect } from "@/lib/data/positions";
 import { applicationTrail } from "@/components/breadcrumbs";
 import { cn } from "cn";
@@ -26,7 +27,11 @@ type Props = {
 /** Header band of the application: candidate, position and the allowed actions. */
 export async function ApplicationHeader({ params }: Props) {
   const { id } = await params;
-  const detail = await getApplicationDetail(id);
+  // The viewer is a request value: what they read and "tu" for the responsible
+  await connection();
+  const user = await getCurrentUser();
+  const viewerId = user?.id ?? "";
+  const detail = await getApplicationFor(id, viewerOf(user));
 
   if (!detail) {
     return (
@@ -43,13 +48,9 @@ export async function ApplicationHeader({ params }: Props) {
   }
 
   const candidateName = fullName(detail.candidate);
-  // The viewer is a request value: "tu" when the viewer is the responsible
-  await connection();
-  const user = await getCurrentUser();
-  const viewerId = user?.id ?? "";
 
-  // Independence view rule: an interviewer never sees stage, turn or candidate profile/decisions
-  if (user?.actor === "interviewer") {
+  // An interviewer reads the candidate and their own sessions only
+  if (detail.access === "interviewer") {
     return (
       <PageHeader
         title={candidateName}

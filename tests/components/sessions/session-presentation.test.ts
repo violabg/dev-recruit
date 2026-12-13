@@ -59,6 +59,7 @@ describe("preparation origins and work modes", () => {
   it("labels the origins of a preparation item", () => {
     expect(PREPARATION_ITEM_ORIGIN_LABEL).toEqual({
       manual: "Manuale",
+      live: "Aggiunta in sessione",
       position: "Dalla posizione",
       cv: "CV",
       resume_gap: "Lacuna CV",

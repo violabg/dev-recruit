@@ -18,6 +18,17 @@ export const QUEUE_TITLES = {
 
 export type QueueKey = keyof typeof QUEUE_TITLES;
 
+export const QUEUE_ANCHOR: Record<QueueKey, string> = {
+  triage: "coda-triage",
+  readyForDecision: "coda-avanti-stop",
+  withoutSession: "coda-senza-sessione",
+  phasesToPrepare: "coda-fasi",
+  finalDecisions: "coda-decisioni",
+  waitingForFeedback: "coda-in-attesa-riscontri",
+  upcomingSessions: "coda-sessioni",
+  feedbackToWrite: "coda-riscontri",
+};
+
 /** Short explanation of each queue, shown in a contextual tooltip. */
 export const QUEUE_HELP: Record<QueueKey, string> = {
   triage:

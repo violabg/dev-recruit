@@ -2,12 +2,18 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { PrismaClient } from "@/lib/prisma/client";
 import { uploadResumeToR2 } from "@/lib/services/r2-storage";
+import {
+  HR_DEMO_MAIN_POSITION_ID,
+  HR_DEMO_MAIN_TITLE,
+  HR_DEMO_SECONDARY_POSITION_ID,
+  HR_DEMO_SECONDARY_TITLE,
+  SOFIA_APPLICATION_ID,
+} from "./scenario-info";
 import type { HrDemoHealth } from "./walkthrough";
 
 export type { HrDemoHealth };
 
-export const HR_DEMO_MAIN_POSITION_ID = "hr-demo-backend";
-export const HR_DEMO_SECONDARY_POSITION_ID = "hr-demo-integration";
+export { HR_DEMO_MAIN_POSITION_ID, HR_DEMO_SECONDARY_POSITION_ID };
 export const HR_DEMO_POSITION_IDS = [
   HR_DEMO_MAIN_POSITION_ID,
   HR_DEMO_SECONDARY_POSITION_ID,
@@ -202,7 +208,7 @@ async function insertHrDemoRecords(
       createdBy: ownerId,
       status: "open",
       engagementType: "internal",
-      title: "Backend Engineer · Piattaforma ordini (Demo HR)",
+      title: HR_DEMO_MAIN_TITLE,
       description:
         "Assunzione interna per un progetto di logistica. Svilupperai API TypeScript e PostgreSQL, curando affidabilità, test e confronto con il team cliente. Lavoro ibrido a Milano. Posizione dimostrativa, non inviare dati reali.",
       experienceLevel: "Senior",
@@ -409,7 +415,7 @@ async function insertHrDemoRecords(
       createdBy: ownerId,
       status: "open",
       engagementType: "external",
-      title: "Consulente integrazioni API (Demo HR)",
+      title: HR_DEMO_SECONDARY_TITLE,
       description:
         "Progetto di sei mesi per integrare i sistemi di magazzino e trasporto. Posizione dimostrativa, non inviare dati reali.",
       experienceLevel: "Senior",
@@ -679,7 +685,7 @@ export async function inspectHrDemoState(
     );
   }
 
-  const sofia = appById.get("hr-demo-app-sofia");
+  const sofia = appById.get(SOFIA_APPLICATION_ID);
   if (sofia && sofia.stage !== "triage") {
     reasons.push("Sofia Riva non è più in triage.");
   }
@@ -697,6 +703,7 @@ export async function inspectHrDemoState(
     reasons.push("Pietro Villa ha già una sessione pianificata o stato modificato.");
   }
 
+  let pastAppointment = false;
   const marta = appById.get("hr-demo-app-marta");
   const martaSession = marta?.phases
     .flatMap((p) => p.sessions)
@@ -711,7 +718,7 @@ export async function inspectHrDemoState(
     ) {
       reasons.push("La sessione tecnica di Marta Neri è già stata avviata o modificata.");
     } else if (martaSession.scheduledAt.getTime() < now.getTime()) {
-      reasons.push("La data della sessione di Marta Neri è nel passato (scenario datato).");
+      pastAppointment = true;
     }
   }
 
@@ -753,6 +760,16 @@ export async function inspectHrDemoState(
   if (matteo && matteo.stage !== "hired") {
     reasons.push("Lo stato concluso di Matteo Landi è stato modificato.");
   }
+
+  // Marta is background data. Her appointment alone never requires a reset.
+  if (pastAppointment && reasons.length === 0) {
+    return {
+      state: "clean",
+      reasons: [],
+      notice: "La sessione di Marta Neri è passata. Puoi seguire Sofia senza ripristinare i dati.",
+    };
+  }
+  if (pastAppointment) reasons.push("La sessione di Marta Neri è passata.");
 
   return {
     state: reasons.length === 0 ? "clean" : "dirty",

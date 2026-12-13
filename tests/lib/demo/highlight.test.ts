@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { target } from "@/lib/demo/targets";
 import { clearDemoHighlight, highlightDemoTarget } from "@/lib/demo/highlight";
 
 vi.mock("@/lib/ui-sdk-agent", () => ({ getUiSdkAgent: () => null }));
@@ -134,5 +135,77 @@ describe("highlightDemoTarget", () => {
     expect(document.querySelector("[data-demo-highlighted]")?.tagName).toBe(
       "SUMMARY",
     );
+  });
+
+  it("distinguishes a summary link, its queue heading and the specific application row", () => {
+    document.body.innerHTML = `
+      <a href="#coda-triage">5 CV da valutare</a>
+      <section id="coda-triage">
+        <h2 id="coda-triage-title">CV da valutare 5</h2>
+        <a href="/other">Sofia Riva · Altra posizione</a>
+        <a href="/dashboard/applications/hr-demo-app-sofia">Sofia Riva · Backend</a>
+      </section>
+    `;
+    highlightDemoTarget(target("CV da valutare", "triageCount").slice(1, -1));
+    expect(highlighted()).toEqual(["5 CV da valutare"]);
+    highlightDemoTarget(target("CV da valutare", "triage").slice(1, -1));
+    expect(highlighted()).toEqual(["CV da valutare 5"]);
+    highlightDemoTarget(target("Sofia Riva", "triageSofia").slice(1, -1));
+    expect(highlighted()).toEqual(["Sofia Riva · Backend"]);
+    expect(highlightDemoTarget("Sofia Riva|waitingSofia")).toBe(false);
+  });
+
+  it("only highlights an apply button inside the requested open vacancy", () => {
+    const label = "Candidati per questa posizione";
+    document.body.innerHTML = `
+      <button>${label}</button>
+      <button data-apply-position="hr-demo-backend">${label}</button>
+      <div hidden><button data-apply-position="hr-demo-integration">${label}</button></div>
+    `;
+    expect(highlightDemoTarget(label + "|applyBackend")).toBe(true);
+    expect(document.querySelector("[data-demo-highlighted]")).toHaveAttribute(
+      "data-apply-position", "hr-demo-backend",
+    );
+    expect(highlightDemoTarget(label + "|applyIntegration")).toBe(false);
+    expect(highlighted()).toEqual([]);
+  });
+
+  it("matches the session in the intended queue even when names repeat", () => {
+    document.body.innerHTML = `
+      <div id="coda-sessioni">
+        <a href="/wrong">Sofia Riva</a>
+        <a data-application-id="hr-demo-app-sofia" href="/session">Sofia Riva</a>
+      </div>
+      <div id="coda-riscontri">
+        <a data-application-id="hr-demo-app-sofia" href="/feedback">Sofia Riva</a>
+      </div>
+    `;
+    for (const [key, href] of [["upcomingSofia", "/session"], ["feedbackSofia", "/feedback"]]) {
+      expect(highlightDemoTarget("Sofia Riva|" + key)).toBe(true);
+      expect(document.querySelector("[data-demo-highlighted]")).toHaveAttribute("href", href);
+    }
+  });
+
+  it("never substitutes a longer action or a historical status for an unavailable action", () => {
+    document.body.innerHTML = `
+      <a href="/schedule">Pianifica sessione</a>
+      <button>Invia candidatura</button>
+      <span>Avanti</span>
+      <button>Aggiungi le selezionate (3)</button>
+    `;
+    expect(highlightDemoTarget("Pianifica")).toBe(false);
+    expect(highlightDemoTarget("Invia")).toBe(false);
+    expect(highlightDemoTarget("Avanti|advance")).toBe(false);
+    expect(highlightDemoTarget("Aggiungi le selezionate")).toBe(true);
+    expect(highlighted()).toEqual(["Aggiungi le selezionate (3)"]);
+  });
+
+  it("allows the guide to point to the assistant without exposing other hidden controls", () => {
+    document.body.innerHTML = `
+      <div data-agent-hidden><button aria-label="Assistente AI">Assistente</button></div>
+    `;
+    expect(highlightDemoTarget("Assistente")).toBe(false);
+    expect(highlightDemoTarget("Assistente|assistant")).toBe(true);
+    expect(highlightDemoTarget("Assistente|button")).toBe(false);
   });
 });

@@ -3,7 +3,9 @@ import prisma from "@/lib/prisma";
 import type { EngagementType, PhaseType } from "@/lib/prisma/client";
 import { Prisma } from "@/lib/prisma/client";
 import {
+  answerEvaluationsSchema,
   practicalInfoSchema,
+  type AnswerEvaluations,
   type PracticalInfo,
   type SavedQuestion,
   type SessionFeedbackStatus,
@@ -16,6 +18,11 @@ import { mapExerciseQuestionsToFlexible } from "@/lib/utils/question-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import type { UserOption } from "./users";
 import { toPaging, pageMeta, type PageMeta } from "./pagination";
+import {
+  seesColleagueFeedback,
+  sessionFor,
+  type Viewer,
+} from "@/lib/services/visibility";
 
 /**
  * Session reads. The preparation is cached; the live and feedback reads are
@@ -31,6 +38,10 @@ const parsePracticalInfo = (
   const parsed = practicalInfoSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 };
+
+/** An interviewer's own points of the exercise; null when none was saved */
+const parseAnswerEvaluations = (raw: Prisma.JsonValue | null): AnswerEvaluations | null =>
+  answerEvaluationsSchema.safeParse(raw).data ?? null;
 
 export type SchedulingData = {
   applicationPhaseId: string;
@@ -137,7 +148,8 @@ export type SessionPreparationView = {
     lastName: string;
     resumeUrl: string | null;
   };
-  applicationForm: { email: string };
+  /** The candidate's email: null for an interviewer */
+  applicationForm: { email: string | null };
   position: {
     id: string;
     title: string;
@@ -364,6 +376,9 @@ export type SessionLiveView = SessionPreparationView & {
     notes: string | null;
     exerciseOutcome: ExerciseOutcome | null;
     practicalInfo: PracticalInfo | null;
+    /** The viewer's own points of the exercise, editable until sent */
+    exerciseScores: AnswerEvaluations | null;
+    exerciseScore: number | null;
     items: {
       id: string;
       source: "phase" | "session";
@@ -395,6 +410,8 @@ export type SessionLiveView = SessionPreparationView & {
     notes: string | null;
     exerciseOutcome: ExerciseOutcome | null;
     practicalInfo: PracticalInfo | null;
+    exerciseScores: AnswerEvaluations | null;
+    exerciseScore: number | null;
     items: { text: string; checked: boolean; note: string | null }[];
   }[];
 };
@@ -402,10 +419,14 @@ export type SessionLiveView = SessionPreparationView & {
 /** Live session: uncached, current data and only the viewer's own draft. */
 export async function getSessionLive(
   sessionId: string,
-  userId: string,
+  viewer: Viewer,
 ): Promise<SessionLiveView | null> {
-  const preparation = await readSessionPreparation(sessionId);
+  const preparation = sessionFor(
+    await readSessionPreparation(sessionId),
+    viewer,
+  );
   if (!preparation) return null;
+  const { userId } = viewer;
 
   const [myFeedbackRow, exerciseAttemptRow] = await Promise.all([
     prisma.sessionFeedback.findUnique({
@@ -419,6 +440,8 @@ export async function getSessionLive(
         notes: true,
         exerciseOutcome: true,
         practicalInfo: true,
+        exerciseScores: true,
+        exerciseScore: true,
         items: {
           orderBy: { order: "asc" },
           select: {
@@ -468,6 +491,8 @@ export async function getSessionLive(
         notes: myFeedbackRow.notes,
         exerciseOutcome: myFeedbackRow.exerciseOutcome,
         practicalInfo: parsePracticalInfo(myFeedbackRow.practicalInfo),
+        exerciseScores: parseAnswerEvaluations(myFeedbackRow.exerciseScores),
+        exerciseScore: myFeedbackRow.exerciseScore,
         items: myFeedbackRow.items.map((item) => ({
           ...item,
           source: item.source as "phase" | "session",
@@ -476,8 +501,11 @@ export async function getSessionLive(
       }
     : null;
 
-  const others =
-    myFeedback?.status === "submitted"
+  const others = seesColleagueFeedback(
+    preparation,
+    viewer,
+    myFeedback?.status === "submitted",
+  )
       ? await prisma.sessionFeedback.findMany({
           where: {
             sessionId,
@@ -490,6 +518,8 @@ export async function getSessionLive(
             notes: true,
             exerciseOutcome: true,
             practicalInfo: true,
+            exerciseScores: true,
+            exerciseScore: true,
             submittedAt: true,
             interviewer: { select: { name: true } },
             items: {
@@ -537,6 +567,8 @@ export async function getSessionLive(
               notes: feedback.notes,
               exerciseOutcome: feedback.exerciseOutcome,
               practicalInfo: parsePracticalInfo(feedback.practicalInfo ?? null),
+              exerciseScores: parseAnswerEvaluations(feedback.exerciseScores),
+              exerciseScore: feedback.exerciseScore,
               items: feedback.items,
             },
           ],
@@ -547,9 +579,17 @@ export async function getSessionLive(
 /** Feedback page: same uncached read as the live page. */
 export async function getSessionFeedbackPage(
   sessionId: string,
-  userId: string,
+  viewer: Viewer,
 ): Promise<SessionLiveView | null> {
-  return getSessionLive(sessionId, userId);
+  return getSessionLive(sessionId, viewer);
+}
+
+/** The session preparation as the viewer may read it; uncached over the cached read. */
+export async function getSessionPreparationFor(
+  sessionId: string,
+  viewer: Viewer,
+): Promise<SessionPreparationView | null> {
+  return sessionFor(await getSessionPreparation(sessionId), viewer);
 }
 
 /** Whether the given interviewer already submitted their feedback for a session. Uncached. */
@@ -833,6 +873,8 @@ export async function getAdminSessionDetail(
   (AdminSessionListItem & {
     durationMinutes: number;
     meetingUrl: string | null;
+    /** The final evaluation of the session's exercise, when there is one */
+    evaluationId: string | null;
   }) | null
 > {
   const row = await prisma.phaseSession.findUnique({
@@ -841,6 +883,7 @@ export async function getAdminSessionDetail(
       ...adminSessionSelect,
       durationMinutes: true,
       meetingUrl: true,
+      exerciseAttempt: { select: { evaluation: { select: { id: true } } } },
     },
   });
 
@@ -850,6 +893,7 @@ export async function getAdminSessionDetail(
     ...toAdminSessionItem(row),
     durationMinutes: row.durationMinutes,
     meetingUrl: row.meetingUrl,
+    evaluationId: row.exerciseAttempt?.evaluation?.id ?? null,
   };
 }
 

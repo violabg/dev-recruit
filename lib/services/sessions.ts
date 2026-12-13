@@ -31,6 +31,11 @@ import { cancelSessionExercise } from "./session-exercises";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
+import {
+  assertConductor,
+  assertOrganizer,
+  assertSessionMember,
+} from "./access";
 
 export type SessionWithContext = {
   id: string;
@@ -147,7 +152,6 @@ export async function scheduleSession(
   ApplicationRef & { sessionId: string; applicationPhaseId: string }
 > {
   const payload = scheduleSessionSchema.parse(input);
-  void actor;
 
   return prisma.$transaction(async (tx) => {
     const phase = await tx.applicationPhase.findUnique({
@@ -174,6 +178,7 @@ export async function scheduleSession(
     ) {
       throw new UserError("Candidatura non trovata o chiusa");
     }
+    await assertOrganizer(tx, actor, phase.application.positionId);
 
     const active = await tx.phaseSession.findFirst({
       where: {
@@ -226,10 +231,10 @@ export async function rescheduleSession(
   ApplicationRef & { sessionId: string; applicationPhaseId: string }
 > {
   const payload = rescheduleSessionSchema.parse(input);
-  void actor;
 
   return prisma.$transaction(async (tx) => {
     const session = await loadSession(tx, payload.sessionId);
+    await assertOrganizer(tx, actor, session.positionId);
     assertSessionStatus(session, SESSION_TRANSITIONS.reschedule);
     await assertInterviewersExist(tx, payload.interviewerIds);
 
@@ -283,6 +288,7 @@ export async function rescheduleSession(
 }
 
 async function closeScheduledSession(
+  actor: Actor,
   input: SessionIdInput,
   status: "cancelled" | "no_show",
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
@@ -290,6 +296,11 @@ async function closeScheduledSession(
 
   return prisma.$transaction(async (tx) => {
     const session = await loadSession(tx, sessionId);
+    if (status === "cancelled") {
+      await assertOrganizer(tx, actor, session.positionId);
+    } else {
+      await assertSessionMember(tx, actor, session);
+    }
     assertSessionStatus(
       session,
       status === "cancelled"
@@ -312,22 +323,20 @@ async function closeScheduledSession(
   });
 }
 
-/** scheduled -> cancelled; the old session stays as history */
+/** scheduled -> cancelled (responsible or admin); the old session stays as history */
 export async function cancelSession(
   actor: Actor,
   input: SessionIdInput,
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
-  void actor;
-  return closeScheduledSession(input, "cancelled");
+  return closeScheduledSession(actor, input, "cancelled");
 }
 
-/** scheduled -> no_show; the old session stays as history */
+/** scheduled -> no_show (panel, responsible or admin); the old session stays as history */
 export async function markSessionNoShow(
   actor: Actor,
   input: SessionIdInput,
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
-  void actor;
-  return closeScheduledSession(input, "no_show");
+  return closeScheduledSession(actor, input, "no_show");
 }
 
 /**
@@ -339,10 +348,10 @@ export async function startSession(
   input: SessionIdInput,
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
   const { sessionId } = sessionIdSchema.parse(input);
-  void actor;
 
   return prisma.$transaction(async (tx) => {
     const session = await loadSession(tx, sessionId);
+    await assertConductor(tx, actor, session);
     assertSessionStatus(session, SESSION_TRANSITIONS.start);
 
     await tx.phaseSession.update({
@@ -374,10 +383,10 @@ export async function completeSession(
   }
 > {
   const { sessionId } = sessionIdSchema.parse(input);
-  void actor;
 
   return prisma.$transaction(async (tx) => {
     const session = await loadSession(tx, sessionId);
+    await assertConductor(tx, actor, session);
     assertSessionStatus(session, SESSION_TRANSITIONS.complete);
 
     await tx.phaseSession.update({
@@ -423,10 +432,9 @@ export async function saveSessionQuestions(
 ): Promise<
   ApplicationRef & { sessionId: string; applicationPhaseId: string }
 > {
-  void actor;
-
   return prisma.$transaction(async (tx) => {
     const session = await loadSession(tx, input.sessionId);
+    await assertSessionMember(tx, actor, session);
     assertSessionStatus(
       session,
       ["scheduled"],
@@ -446,6 +454,71 @@ export async function saveSessionQuestions(
           origin: question.origin,
           sourceRef: question.sourceRef ?? null,
         })),
+      });
+    }
+
+    return {
+      ...toRef(session),
+      sessionId: session.id,
+      applicationPhaseId: session.applicationPhaseId,
+    };
+  });
+}
+
+export const LIVE_QUESTION_STATUS_MESSAGE =
+  "Le domande si aggiungono durante la sessione";
+export const EMPTY_QUESTION_MESSAGE = "Scrivi la domanda";
+
+/**
+ * A panel member adds a question while the session is in progress: it
+ * becomes the session's last question, shared with the whole panel, and the
+ * last item of every panel member's feedback. The questions prepared before
+ * the start do not change.
+ */
+export async function addLiveSessionQuestion(
+  actor: Actor,
+  input: { sessionId: string; text: string },
+): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
+  const text = input.text.trim();
+  return prisma.$transaction(async (tx) => {
+    const session = await loadSession(tx, input.sessionId);
+    await assertConductor(tx, actor, session);
+    await requireSessionInterviewer(tx, session.id, actor.userId);
+    assertSessionStatus(session, ["in_progress"], LIVE_QUESTION_STATUS_MESSAGE);
+    if (!text) throw new UserError(EMPTY_QUESTION_MESSAGE);
+
+    const last = await tx.sessionPreparationItem.findFirst({
+      where: { sessionId: session.id },
+      orderBy: { order: "desc" },
+      select: { order: true },
+    });
+    const question = await tx.sessionPreparationItem.create({
+      data: {
+        sessionId: session.id,
+        text,
+        order: (last?.order ?? -1) + 1,
+        origin: "live",
+      },
+      select: { id: true },
+    });
+
+    const feedbacks = await tx.sessionFeedback.findMany({
+      where: { sessionId: session.id },
+      select: {
+        id: true,
+        items: { orderBy: { order: "desc" }, take: 1, select: { order: true } },
+      },
+    });
+    for (const feedback of feedbacks) {
+      await tx.sessionFeedbackItem.create({
+        data: {
+          feedbackId: feedback.id,
+          source: "session",
+          sourceItemId: question.id,
+          kind: "question",
+          text,
+          order: (feedback.items[0]?.order ?? -1) + 1,
+        },
       });
     }
 

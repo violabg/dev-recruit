@@ -3,6 +3,8 @@
 import { routes } from "@/lib/routes";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth-server";
+import { toActor } from "@/lib/services/actor";
+import type { Correction } from "@/lib/services/history";
 import prisma from "@/lib/prisma";
 import { baseSchemas } from "@/lib/schemas/base";
 import {
@@ -61,12 +63,16 @@ import {
   invalidateFeedbackChange,
   invalidateApplicationProgress,
 } from "@/lib/utils/cache-utils";
-import { runAction, UserError } from "../run-action";
+import { runAction } from "../run-action";
 
 // Admin corrections: administrators only (requireAdmin right after the session
-// check, before parsing input). They write any field of any entity in any
-// state and delete any entity except users, then invalidate the same caches as
-// the flow action they override.
+// check, before parsing input), each with the reason the history records. They
+// write any field of any entity in any state and delete any entity except
+// users, then invalidate the same caches as the flow action they override.
+
+function correctionBy(user: { id: string; role?: string | null }, reason: string): Correction {
+  return { actor: toActor(user), reason: String(reason ?? "") };
+}
 
 // ====================
 // POSITIONS
@@ -75,25 +81,29 @@ import { runAction, UserError } from "../run-action";
 export async function adminUpdatePositionAction(
   positionId: string,
   values: AdminPositionFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdatePositionAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const id = baseSchemas.id.parse(positionId);
     const payload = adminPositionFormSchema.parse(values);
 
-    await adminUpdatePosition(id, payload);
+    await prisma.$transaction((tx) =>
+      adminUpdatePosition(tx, by, id, payload),
+    );
     invalidatePositionCache(id);
   });
 }
 
 export async function adminDeletePositionAction(
   positionId: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeletePositionAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const id = baseSchemas.id.parse(positionId);
 
-    await adminDeletePosition(id);
+    await prisma.$transaction((tx) => adminDeletePosition(tx, by, id));
     invalidatePositionCache(id, { deleted: true });
 
     redirect(routes.admin.positions());
@@ -103,42 +113,32 @@ export async function adminDeletePositionAction(
 export async function adminUpdatePositionPhaseAction(
   phaseId: string,
   values: PositionPhaseFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdatePositionPhaseAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const id = baseSchemas.id.parse(phaseId);
     const payload = positionPhaseFormSchema.parse(values);
 
-    const phase = await prisma.positionPhase.findUnique({
-      where: { id },
-      select: { positionId: true },
-    });
-    if (!phase) {
-      throw new UserError("Elemento non trovato");
-    }
-
-    await adminUpdatePositionPhase(id, payload);
-    invalidatePositionPhaseCache(phase.positionId, id);
+    const { positionId } = await prisma.$transaction((tx) =>
+      adminUpdatePositionPhase(tx, by, id, payload),
+    );
+    invalidatePositionPhaseCache(positionId, id);
   });
 }
 
 export async function adminDeletePositionPhaseAction(
   phaseId: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeletePositionPhaseAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const id = baseSchemas.id.parse(phaseId);
 
-    const phase = await prisma.positionPhase.findUnique({
-      where: { id },
-      select: { positionId: true },
-    });
-    if (!phase) {
-      throw new UserError("Elemento non trovato");
-    }
-
-    await adminDeletePositionPhase(id);
-    invalidatePositionPhaseCache(phase.positionId, id, { deleted: true });
+    const { positionId } = await prisma.$transaction((tx) =>
+      adminDeletePositionPhase(tx, by, id),
+    );
+    invalidatePositionPhaseCache(positionId, id, { deleted: true });
 
     redirect(routes.admin.positions());
   });
@@ -151,14 +151,15 @@ export async function adminDeletePositionPhaseAction(
 export async function adminUpdateCandidateAction(
   id: string,
   values: AdminCandidateFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdateCandidateAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const candidateId = baseSchemas.id.parse(id);
     const payload = adminCandidateFormSchema.parse(values);
 
     const { positionIds } = await prisma.$transaction((tx) =>
-      adminUpdateCandidate(tx, candidateId, payload),
+      adminUpdateCandidate(tx, by, candidateId, payload),
     );
 
     invalidateCandidateCache({ candidateId, positionIds });
@@ -167,13 +168,14 @@ export async function adminUpdateCandidateAction(
 
 export async function adminDeleteCandidateAction(
   id: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeleteCandidateAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const candidateId = baseSchemas.id.parse(id);
 
     const { positionIds, resumeUrl } = await prisma.$transaction((tx) =>
-      adminDeleteCandidate(tx, candidateId),
+      adminDeleteCandidate(tx, by, candidateId),
     );
 
     // The stored resume goes too; a storage failure never blocks the delete
@@ -201,14 +203,15 @@ export async function adminDeleteCandidateAction(
 export async function adminUpdateApplicationAction(
   id: string,
   values: AdminApplicationFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdateApplicationAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const applicationId = baseSchemas.id.parse(id);
     const payload = adminApplicationFormSchema.parse(values);
 
     const { candidateId, positionId } = await prisma.$transaction((tx) =>
-      adminUpdateApplication(tx, applicationId, payload),
+      adminUpdateApplication(tx, by, applicationId, payload),
     );
 
     invalidateApplicationProgress({ applicationId, candidateId, positionId });
@@ -217,13 +220,14 @@ export async function adminUpdateApplicationAction(
 
 export async function adminDeleteApplicationAction(
   id: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeleteApplicationAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const applicationId = baseSchemas.id.parse(id);
 
     const { candidateId, positionId } = await prisma.$transaction((tx) =>
-      adminDeleteApplication(tx, applicationId),
+      adminDeleteApplication(tx, by, applicationId),
     );
 
     invalidateApplicationProgress({
@@ -240,14 +244,15 @@ export async function adminDeleteApplicationAction(
 export async function adminUpdateDecisionAction(
   applicationId: string,
   values: AdminDecisionFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdateDecisionAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const id = baseSchemas.id.parse(applicationId);
     const payload = adminDecisionFormSchema.parse(values);
 
     const { candidateId, positionId } = await prisma.$transaction((tx) =>
-      adminUpdateDecision(tx, id, payload),
+      adminUpdateDecision(tx, by, id, payload),
     );
 
     invalidateApplicationProgress({
@@ -265,14 +270,15 @@ export async function adminUpdateDecisionAction(
 export async function adminUpdateExerciseAction(
   id: string,
   values: AdminExerciseFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdateExerciseAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const exerciseId = baseSchemas.id.parse(id);
     const payload = adminExerciseFormSchema.parse(values);
 
     const { positionId } = await prisma.$transaction((tx) =>
-      adminUpdateExercise(tx, exerciseId, payload),
+      adminUpdateExercise(tx, by, exerciseId, payload),
     );
 
     invalidateExerciseCache({ exerciseId, positionId: positionId ?? undefined });
@@ -281,13 +287,14 @@ export async function adminUpdateExerciseAction(
 
 export async function adminDeleteExerciseAction(
   id: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeleteExerciseAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const exerciseId = baseSchemas.id.parse(id);
 
     const { positionId } = await prisma.$transaction((tx) =>
-      adminDeleteExercise(tx, exerciseId),
+      adminDeleteExercise(tx, by, exerciseId),
     );
 
     invalidateExerciseCache({
@@ -302,13 +309,14 @@ export async function adminDeleteExerciseAction(
 
 export async function adminDeleteQuestionAction(
   id: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeleteQuestionAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const questionId = baseSchemas.id.parse(id);
 
     const { exerciseIds, archiveUrl } = await prisma.$transaction((tx) =>
-      adminDeleteQuestion(tx, questionId),
+      adminDeleteQuestion(tx, by, questionId),
     );
 
     if (archiveUrl) {
@@ -331,14 +339,15 @@ export async function adminDeleteQuestionAction(
 export async function adminUpdateApplicationPhaseAction(
   id: string,
   values: AdminApplicationPhaseFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdateApplicationPhaseAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const applicationPhaseId = baseSchemas.id.parse(id);
     const payload = adminApplicationPhaseFormSchema.parse(values);
 
     const result = await prisma.$transaction((tx) =>
-      adminUpdateApplicationPhase(tx, applicationPhaseId, payload),
+      adminUpdateApplicationPhase(tx, by, applicationPhaseId, payload),
     );
 
     invalidateApplicationProgress(result);
@@ -347,13 +356,14 @@ export async function adminUpdateApplicationPhaseAction(
 
 export async function adminDeleteApplicationPhaseAction(
   id: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeleteApplicationPhaseAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const applicationPhaseId = baseSchemas.id.parse(id);
 
     const result = await prisma.$transaction((tx) =>
-      adminDeleteApplicationPhase(tx, applicationPhaseId),
+      adminDeleteApplicationPhase(tx, by, applicationPhaseId),
     );
 
     invalidateApplicationProgress(result);
@@ -365,14 +375,15 @@ export async function adminDeleteApplicationPhaseAction(
 export async function adminUpdateSessionAction(
   id: string,
   values: AdminSessionFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdateSessionAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const sessionId = baseSchemas.id.parse(id);
     const payload = adminSessionFormSchema.parse(values);
 
     const result = await prisma.$transaction((tx) =>
-      adminUpdateSession(tx, sessionId, payload),
+      adminUpdateSession(tx, by, sessionId, payload),
     );
 
     invalidateSessionChange(result);
@@ -381,13 +392,14 @@ export async function adminUpdateSessionAction(
 
 export async function adminDeleteSessionAction(
   id: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeleteSessionAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const sessionId = baseSchemas.id.parse(id);
 
     const result = await prisma.$transaction((tx) =>
-      adminDeleteSession(tx, sessionId),
+      adminDeleteSession(tx, by, sessionId),
     );
 
     invalidateSessionChange(result, { deleted: true });
@@ -399,14 +411,15 @@ export async function adminDeleteSessionAction(
 export async function adminUpdateFeedbackAction(
   id: string,
   values: AdminFeedbackFormData,
+  reason: string,
 ): Promise<ActionResult> {
   return runAction("adminUpdateFeedbackAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const feedbackId = baseSchemas.id.parse(id);
     const payload = adminFeedbackFormSchema.parse(values);
 
     const result = await prisma.$transaction((tx) =>
-      adminUpdateFeedback(tx, feedbackId, payload),
+      adminUpdateFeedback(tx, by, feedbackId, payload),
     );
 
     invalidateFeedbackChange(result);
@@ -415,13 +428,14 @@ export async function adminUpdateFeedbackAction(
 
 export async function adminDeleteFeedbackAction(
   id: string,
+  reason: string,
 ): Promise<ActionResult | void> {
   return runAction("adminDeleteFeedbackAction", async () => {
-    await requireAdmin();
+    const by = correctionBy(await requireAdmin(), reason);
     const feedbackId = baseSchemas.id.parse(id);
 
     const result = await prisma.$transaction((tx) =>
-      adminDeleteFeedback(tx, feedbackId),
+      adminDeleteFeedback(tx, by, feedbackId),
     );
 
     invalidateFeedbackChange(result);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { CorrectionReasonField } from "@/components/admin/correction-confirm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField, NumberField } from "@/components/ui/rhf-inputs";
@@ -11,6 +12,7 @@ import {
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 type ExerciseFormValues = {
@@ -25,6 +27,7 @@ export function ExerciseAdminForm({
   exercise: { id: string; title: string; timeLimit: number | null };
 }) {
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
 
   const form = useForm<ExerciseFormValues>({
     resolver: zodResolver(adminExerciseFormSchema) as never,
@@ -43,9 +46,9 @@ export function ExerciseAdminForm({
           : values.timeLimit,
     };
 
-    run(() => adminUpdateExerciseAction(exercise.id, payload), {
+    run(() => adminUpdateExerciseAction(exercise.id, payload, reason), {
 
-      success: "Esercizio aggiornato",
+      success: "Esercizio aggiornato", onSuccess: () => setReason(""),
 
     });
   };
@@ -78,8 +81,9 @@ export function ExerciseAdminForm({
             disabled={isPending}
             emptyValue={null}
           />
+          <CorrectionReasonField value={reason} onChange={setReason} />
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || !reason.trim()}>
               {isPending && <Loader2 className="size-4 animate-spin" />}
               Salva
             </Button>

@@ -89,10 +89,13 @@ it("keeps the CV source when an assistant edits a generated question before savi
       items={[]}
       sessionId="session"
       editable
+      cv={{ usable: true, kind: "pdf" }}
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Genera dal CV" }));
   await screen.findByDisplayValue("Come hai gestito il progetto?");
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi le selezionate (1)" }));
+  await waitFor(() => expect(screen.queryByText("Proposta dal CV")).toBeNull());
   const result = await createAgent().act({
     steps: [
       {
@@ -116,6 +119,22 @@ it("keeps the CV source when an assistant edits a generated question before savi
       ],
     }),
   );
+});
+
+it("turns off the CV proposal and says why when the CV cannot be read", () => {
+  render(
+    <SessionQuestionsEditor
+      title="Solo per Elena"
+      shared={<p>Domande comuni</p>}
+      items={[]}
+      sessionId="session"
+      editable
+      cv={{ usable: false, reason: "Il candidato non ha un CV: inserisci le domande a mano." }}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Genera dal CV" })).toBeDisabled();
+  expect(screen.getByText("Il candidato non ha un CV: inserisci le domande a mano.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Aggiungi domanda" })).toBeEnabled();
 });
 
 it("saves a draft without an outcome and submits the SDK-selected personal outcome separately", async () => {

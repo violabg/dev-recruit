@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/services/resume-evaluation", () => ({
-  extractTextFromPDF: vi.fn(),
+  extractResumeText: vi.fn(),
 }));
 
 vi.mock("@/lib/services/ai/sanitize", async (importOriginal) => {
@@ -17,7 +17,7 @@ import { loadCandidateCvText, wrapUntrusted } from "@/lib/mcp/untrusted";
 import prisma from "@/lib/prisma";
 import { MAX_RESUME_CHARS } from "@/lib/services/ai/evaluation-prompts";
 import { redactBirthDate, sanitizeInput } from "@/lib/services/ai/sanitize";
-import { extractTextFromPDF } from "@/lib/services/resume-evaluation";
+import { extractResumeText } from "@/lib/services/resume-evaluation";
 
 beforeEach(() => {
   vi.mocked(prisma.candidate.findUnique).mockResolvedValue({
@@ -46,7 +46,7 @@ describe("wrapUntrusted", () => {
 
 describe("loadCandidateCvText", () => {
   it("redacts the birth date BEFORE sanitizing, with the resume cap", async () => {
-    vi.mocked(extractTextFromPDF).mockResolvedValue("Data di nascita: 01/02/1990\nReact");
+    vi.mocked(extractResumeText).mockResolvedValue("Data di nascita: 01/02/1990\nReact");
 
     const text = await loadCandidateCvText("cand-1");
 
@@ -60,12 +60,12 @@ describe("loadCandidateCvText", () => {
   });
 
   it("never returns the resume URL", async () => {
-    vi.mocked(extractTextFromPDF).mockResolvedValue("React");
+    vi.mocked(extractResumeText).mockResolvedValue("React");
 
     const text = await loadCandidateCvText("cand-1");
 
     expect(text).not.toContain("r2.example.com");
-    expect(extractTextFromPDF).toHaveBeenCalledWith("https://r2.example.com/cv.pdf");
+    expect(extractResumeText).toHaveBeenCalledWith("https://r2.example.com/cv.pdf");
   });
 
   it("reads a CV stored as a bare R2 key through its public URL", async () => {
@@ -73,11 +73,11 @@ describe("loadCandidateCvText", () => {
     vi.mocked(prisma.candidate.findUnique).mockResolvedValueOnce({
       resumeUrl: "resumes/cv.pdf",
     } as any);
-    vi.mocked(extractTextFromPDF).mockResolvedValue("React");
+    vi.mocked(extractResumeText).mockResolvedValue("React");
 
     await loadCandidateCvText("cand-1");
 
-    expect(extractTextFromPDF).toHaveBeenCalledWith(
+    expect(extractResumeText).toHaveBeenCalledWith(
       "https://cdn.example.com/resumes/cv.pdf",
     );
     vi.unstubAllEnvs();
@@ -87,10 +87,10 @@ describe("loadCandidateCvText", () => {
     vi.mocked(prisma.candidate.findUnique).mockResolvedValueOnce({ resumeUrl: null } as any);
     await expect(loadCandidateCvText("cand-1")).resolves.toBeNull();
 
-    vi.mocked(extractTextFromPDF).mockResolvedValueOnce("   ");
+    vi.mocked(extractResumeText).mockResolvedValueOnce("   ");
     await expect(loadCandidateCvText("cand-1")).resolves.toBeNull();
 
-    vi.mocked(extractTextFromPDF).mockRejectedValueOnce(new Error("bad pdf"));
+    vi.mocked(extractResumeText).mockRejectedValueOnce(new Error("bad pdf"));
     await expect(loadCandidateCvText("cand-1")).resolves.toBeNull();
   });
 });

@@ -1,8 +1,9 @@
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { FeedbackAdminForm } from "@/components/admin/feedback-admin-form";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
 import { adminDeleteFeedbackAction } from "@/lib/actions/admin/entities";
+import { adminReopenFeedbackAction } from "@/lib/actions/admin/history";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getAdminFeedbackDetail } from "@/lib/data/sessions";
 import { sectionTrail } from "@/components/breadcrumbs";
@@ -36,14 +37,26 @@ async function FeedbackContent({ params }: FeedbackPageProps) {
         description={feedback.positionTitle}
         breadcrumbs={sectionTrail(SECTIONS.adminFeedbacks, { label: title })}
         actionBtns={
-          <DeleteWithConfirm
-            deleteAction={adminDeleteFeedbackAction.bind(null, feedback.id)}
-            title="Elimina i riscontri?"
-            description="Elimina i riscontri di questa sessione."
-            label="Elimina riscontri"
-            successMessage="Riscontri eliminati"
-            variant="outline"
-          />
+          <>
+            {feedback.status === "submitted" && (
+              <CorrectionConfirm
+                action={adminReopenFeedbackAction.bind(null, feedback.id)}
+                title="Riaprire il riscontro?"
+                description="Il riscontro torna in bozza senza data d'invio e la fase torna in attesa. Se la fase è già stata decisa, annulla prima la decisione della fase."
+                label="Riapri riscontro"
+                successMessage="Riscontro riaperto"
+              />
+            )}
+            <CorrectionConfirm
+              action={adminDeleteFeedbackAction.bind(null, feedback.id)}
+              title="Elimina i riscontri?"
+              description="Elimina i riscontri di questa sessione."
+              label="Elimina riscontri"
+              successMessage="Riscontri eliminati"
+              variant="destructive"
+              destructive
+            />
+          </>
         }
       />
       <FeedbackAdminForm

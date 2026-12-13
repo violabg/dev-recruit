@@ -2,7 +2,9 @@ import { routes } from "@/lib/routes";
 import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { buttonVariants } from "@/components/ui/button";
-import { getApplicationDetail } from "@/lib/data/applications";
+import { getCurrentUser } from "@/lib/auth-server";
+import { getApplicationFor } from "@/lib/data/applications";
+import { viewerOf } from "@/lib/services/visibility";
 import { canRecordFinalDecision } from "@/lib/utils/application-story";
 import Link from "next/link";
 
@@ -15,9 +17,9 @@ type Props = {
 /** Decisione stop body: the outcomes of the phases and the final decision. */
 export async function DecisionStopBody({ params, ownerName }: Props) {
   const { id } = await params;
-  const detail = await getApplicationDetail(id);
+  const detail = await getApplicationFor(id, viewerOf(await getCurrentUser()));
 
-  if (!detail) return null;
+  if (!detail || detail.access === "interviewer") return null;
 
   const canDecide = canRecordFinalDecision(detail);
 

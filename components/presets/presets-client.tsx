@@ -3,8 +3,9 @@ import type { Preset } from "@/lib/data/presets";
 
 type PresetsClientProps = {
   presets: Preset[];
+  canManage: boolean;
 };
 
-export function PresetsClient({ presets }: PresetsClientProps) {
-  return <PresetsTable presets={presets} />;
+export function PresetsClient({ presets, canManage }: PresetsClientProps) {
+  return <PresetsTable presets={presets} canManage={canManage} />;
 }

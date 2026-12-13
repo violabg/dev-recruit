@@ -2,7 +2,7 @@
 
 import { requireUser } from "@/lib/auth-server";
 import {
-  referenceDataFormSchema,
+  createReferenceDataSchema,
   reorderReferenceDataSchema,
   updateReferenceDataFormSchema,
 } from "@/lib/schemas/reference-data";
@@ -12,37 +12,43 @@ import {
   reorderReferenceData,
   updateReferenceData,
 } from "@/lib/services/reference-data";
+import { toActor } from "@/lib/services/actor";
 import { invalidateReferenceDataCache } from "@/lib/utils/cache-utils";
 import { runAction } from "./run-action";
+import type { UnconfirmedLabel } from "@/lib/utils/reference-labels";
 
 export async function createReferenceDataAction(values: unknown) {
-  return runAction("createReferenceDataAction", async () => {
-    await requireUser();
-    const payload = referenceDataFormSchema.parse(values);
-    invalidateReferenceDataCache(await createReferenceData(payload));
+  return runAction<{ unconfirmed?: UnconfirmedLabel }>("createReferenceDataAction", async () => {
+    const user = await requireUser();
+    const { confirmed, ...payload } = createReferenceDataSchema.parse(values);
+    const { category, unconfirmed } = await createReferenceData(toActor(user), payload, confirmed);
+    if (unconfirmed) return { unconfirmed };
+    invalidateReferenceDataCache(category);
   });
 }
 
 export async function updateReferenceDataAction(values: unknown) {
   return runAction("updateReferenceDataAction", async () => {
-    await requireUser();
+    const user = await requireUser();
     const { id, ...data } = updateReferenceDataFormSchema.parse(values);
-    invalidateReferenceDataCache(await updateReferenceData(id, data));
+    invalidateReferenceDataCache(
+      await updateReferenceData(toActor(user), id, data),
+    );
   });
 }
 
 export async function deleteReferenceDataAction(id: string) {
   return runAction("deleteReferenceDataAction", async () => {
-    await requireUser();
-    invalidateReferenceDataCache(await deleteReferenceData(id));
+    const user = await requireUser();
+    invalidateReferenceDataCache(await deleteReferenceData(toActor(user), id));
   });
 }
 
 export async function reorderReferenceDataAction(values: unknown) {
   return runAction("reorderReferenceDataAction", async () => {
-    await requireUser();
+    const user = await requireUser();
     const { category, itemIds } = reorderReferenceDataSchema.parse(values);
-    await reorderReferenceData(itemIds);
+    await reorderReferenceData(toActor(user), itemIds);
     invalidateReferenceDataCache(category);
   });
 }

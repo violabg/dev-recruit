@@ -78,6 +78,7 @@ import type { Observation, Verdict } from "@tanstack/oracles";
 import fc from "fast-check";
 import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
+import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
 vi.mock("@/lib/prisma", async () => ({
   default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
@@ -551,6 +552,9 @@ function model(plan: Plan): Expected {
 
 const NAMES: Record<string, string> = { owner: "Anna", u1: "Marco", u2: "Giulia", u3: "Luca" };
 const actorOf = (userId: string) => ({ userId, role: "user" as const });
+/** The admin who makes the corrections, with the reason every correction needs */
+const ADMIN = "adm";
+const CORRECTION = { actor: { userId: ADMIN, role: "admin" as const }, reason: "Correzione dell'amministratore" };
 const POSITION = "pos1";
 let clock = 0;
 
@@ -558,7 +562,10 @@ function seed(history: History) {
   clock = 0;
   const inTriage = (i: number) => history.triage[i] || history.phases === 0;
   memoryPrisma.load({
-    user: Object.entries(NAMES).map(([id, name]) => ({ id, name, banned: false })),
+    user: [
+      ...Object.entries(NAMES).map(([id, name]) => ({ id, name, banned: false, emailVerified: true })),
+      { id: ADMIN, name: "Ada", actor: "admin", banned: false, emailVerified: true },
+    ],
     candidate: APPS.map((_, i) => ({ id: `c${i + 1}`, firstName: ["Carla", "Dario"][i], lastName: "Neri", doNotContact: false })),
     reason: [{ id: "r1", label: "Non adatto", isActive: true }],
     position: [{ id: POSITION, title: "Dev", ownerId: OWNER, engagementType: "internal", status: "open" }],
@@ -603,14 +610,16 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
   const { phase, sessions } = currentPhaseRow(db, appId);
   const latest = sessions.at(-1);
   const owner = actorOf(OWNER);
+  // Start and complete belong to the panel (decision 11, 2026-12-12): the first interviewer runs them
+  const conductor = actorOf((db.sessionInterviewer?.find((row) => row.sessionId === latest?.id)?.userId as string | undefined) ?? OWNER);
   const admin = memoryPrisma.client as unknown as Parameters<typeof adminDeleteSession>[0];
   switch (command.op) {
     case "schedule":
       return phase ? attempt(() => scheduleSession(owner, { applicationPhaseId: phase.id as string, scheduledAt: nextWhen(), durationMinutes: 60, interviewerIds: command.panel })) : SKIPPED;
     case "start":
-      return latest ? attempt(() => startSession(owner, { sessionId: latest.id as string })) : SKIPPED;
+      return latest ? attempt(() => startSession(conductor, { sessionId: latest.id as string })) : SKIPPED;
     case "complete":
-      return latest ? attempt(() => completeSession(owner, { sessionId: latest.id as string })) : SKIPPED;
+      return latest ? attempt(() => completeSession(conductor, { sessionId: latest.id as string })) : SKIPPED;
     case "cancel":
       return latest ? attempt(() => cancelSession(owner, { sessionId: latest.id as string })) : SKIPPED;
     case "noShow":
@@ -638,9 +647,9 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
       if (!target) return SKIPPED;
       const id = target.id as string;
       return command.op === "adminDelete"
-        ? attempt(() => adminDeleteSession(admin, id))
+        ? attempt(() => adminDeleteSession(admin, CORRECTION, id))
         : attempt(() =>
-            adminUpdateSession(admin, id, {
+            adminUpdateSession(admin, CORRECTION, id, {
               scheduledAt: (target.scheduledAt as Date).toISOString(),
               durationMinutes: target.durationMinutes as number,
               meetingUrl: (target.meetingUrl as string | null) ?? null,
@@ -656,8 +665,8 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
       if (!feedback) return SKIPPED;
       const id = feedback.id as string;
       return command.op === "adminReopen"
-        ? attempt(() => adminUpdateFeedback(admin, id, { notes: null, exerciseOutcome: null, reopen: true }))
-        : attempt(() => adminDeleteFeedback(admin, id));
+        ? attempt(() => adminUpdateFeedback(admin, CORRECTION, id, { notes: null, exerciseOutcome: null, reopen: true }))
+        : attempt(() => adminDeleteFeedback(admin, CORRECTION, id));
     }
   }
 }
@@ -1003,5 +1012,34 @@ describe("whose turn on an application", () => {
           })),
       },
     ],
+  });
+});
+
+describe("reads of turn", () => {
+  oracleProperty({
+    owns: [
+      "lib/data/applications.ts#getActionCenterData",
+      "lib/data/applications.ts#getApplicationsByPosition",
+      "lib/services/admin-corrections.ts#adminDeleteFeedback",
+      "lib/services/admin-corrections.ts#adminDeleteSession",
+      "lib/services/admin-corrections.ts#adminUpdateFeedback",
+      "lib/services/admin-corrections.ts#adminUpdateSession",
+      "lib/services/application-decisions.ts#recordFinalDecision",
+      "lib/services/application-phases.ts#advanceApplicationPhase",
+      "lib/services/application-phases.ts#refreshPhaseStatus",
+      "lib/services/application-phases.ts#stopApplication",
+      "lib/services/applications.ts#triageApplication",
+      "lib/services/position-phases.ts#addPositionPhase",
+      "lib/services/sessions.ts#scheduleSession",
+      "lib/utils/next-turn.ts#nextTurn",
+    ],
+    ...projectedReads({
+      id: "turn/projected-reads",
+      histories,
+      resolve,
+      driver,
+      wholeRows: { "lib/services/history.ts#rowsOf": "records every column of the rows a correction can change, so undo can restore them" },
+    }),
+    check: checkProjectedReads,
   });
 });

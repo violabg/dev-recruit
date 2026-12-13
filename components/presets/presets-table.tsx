@@ -32,9 +32,11 @@ const QUESTION_TYPE_LABELS: Record<string, string> = Object.fromEntries(
 
 type PresetsTableProps = {
   presets: Preset[];
+  /** Edit and delete: an admin only */
+  canManage?: boolean;
 };
 
-export function PresetsTable({ presets }: PresetsTableProps) {
+export function PresetsTable({ presets, canManage = false }: PresetsTableProps) {
   return (
     <>
       <div className="border rounded-lg">
@@ -121,8 +123,8 @@ export function PresetsTable({ presets }: PresetsTableProps) {
                       <EntityActionsMenu
                         entityId={preset.id!}
                         entityLabel={preset.label}
-                        editHref={routes.presetEdit(preset.id)}
-                        deleteAction={deletePresetAction.bind(null, preset.id!)}
+                        editHref={canManage ? routes.presetEdit(preset.id) : undefined}
+                        deleteAction={canManage ? deletePresetAction.bind(null, preset.id!) : undefined}
                         deleteSuccessMessage="Preset eliminato con successo"
                         deleteErrorMessage="Errore nell'eliminazione del preset"
                         deleteDescription="Sei sicuro di voler eliminare questo preset? Questa azione è irreversibile."

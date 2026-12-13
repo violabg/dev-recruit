@@ -2,6 +2,7 @@
 
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { InputField } from "@/components/ui/rhf-inputs";
 import {
   createReferenceDataAction,
@@ -52,11 +53,32 @@ export function ReferenceDataForm({
     return () => onDirtyChange?.(false);
   }, [isDirty, onDirtyChange]);
 
+  const create = async (data: ReferenceDataFormData, confirmed = false) => {
+    const result = await run(() => createReferenceDataAction({ ...data, confirmed }), {
+      success: (done) => (done.unconfirmed ? "" : "Elemento creato"),
+    });
+    if (!result) return;
+    if (!result.unconfirmed) {
+      onSuccess?.();
+      return;
+    }
+    const { kind, label } = result.unconfirmed;
+    const confirm = await confirmDialog({
+      title: kind === "alias" ? `«${label}» è già nell'elenco` : `Forse intendi «${label}»?`,
+      description:
+        kind === "alias"
+          ? `«${data.label}» è un altro nome di «${label}», che è già nell'elenco. Aggiungilo solo se indica una cosa diversa.`
+          : `«${data.label}» è molto simile a «${label}», che è già nell'elenco. Aggiungilo solo se indica una cosa diversa.`,
+      confirmLabel: "Aggiungi comunque",
+      destructive: false,
+    });
+    if (confirm) await create(data, true);
+  };
+
   const onSubmit = (data: ReferenceDataFormData) => {
-    run(() => (itemId
-        ? updateReferenceDataAction({ ...data, id: itemId })
-        : createReferenceDataAction(data)), {
-      success: itemId ? "Elemento aggiornato" : "Elemento creato",
+    if (!itemId) return create(data);
+    run(() => updateReferenceDataAction({ ...data, id: itemId }), {
+      success: "Elemento aggiornato",
       onSuccess: () => onSuccess?.(),
     });
   };

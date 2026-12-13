@@ -9,8 +9,12 @@ import {
   baseSchemas,
   recalculateAnswerEvaluationsSchema,
   resumeEvaluationRequestSchema,
+  saveExerciseScoresSchema,
 } from "../schemas";
+import { toActor } from "../services/actor";
+import { saveExerciseScores } from "../services/exercise-scores";
 import {
+  assertAttemptConductor,
   completeExerciseAttemptEvaluation,
   evaluateExerciseAttemptAnswer,
   recalculateAnswerEvaluations,
@@ -18,6 +22,7 @@ import {
 import {
   invalidateCandidateCache,
   invalidateEvaluationCache,
+  invalidateFeedbackChange,
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
@@ -30,10 +35,12 @@ export async function evaluateExerciseAttemptAnswerAction(
   questionId: string,
 ) {
   return runAction("evaluateExerciseAttemptAnswerAction", async () => {
-    await requireUser();
+    const user = await requireUser();
+    const attemptId = baseSchemas.id.parse(exerciseAttemptId);
+    await assertAttemptConductor(prisma, toActor(user), attemptId);
 
     const evaluation = await evaluateExerciseAttemptAnswer(
-      baseSchemas.id.parse(exerciseAttemptId),
+      attemptId,
       baseSchemas.id.parse(questionId),
     );
 
@@ -50,6 +57,7 @@ export async function completeExerciseAttemptEvaluationAction(input: unknown) {
     const user = await requireUser();
     const { exerciseAttemptId, questionEvaluations } =
       exerciseAttemptEvaluationInputSchema.parse(input);
+    await assertAttemptConductor(prisma, toActor(user), exerciseAttemptId);
 
     const result = await completeExerciseAttemptEvaluation({
       exerciseAttemptId,
@@ -117,9 +125,10 @@ export async function syncResumeEvaluationAction(input: unknown) {
  */
 export async function recalculateAnswerEvaluationsAction(input: unknown) {
   return runAction("recalculateAnswerEvaluationsAction", async () => {
-    await requireUser();
+    const user = await requireUser();
     const { exerciseAttemptId, questionEvaluations } =
       recalculateAnswerEvaluationsSchema.parse(input);
+    await assertAttemptConductor(prisma, toActor(user), exerciseAttemptId);
 
     const result = await recalculateAnswerEvaluations({
       exerciseAttemptId,
@@ -132,5 +141,22 @@ export async function recalculateAnswerEvaluationsAction(input: unknown) {
     });
 
     return result;
+  });
+}
+
+/**
+ * Saves the user's own points of the session's exercise in their feedback,
+ * until they send it.
+ */
+export async function saveExerciseScoresAction(input: unknown) {
+  return runAction("saveExerciseScoresAction", async () => {
+    const user = await requireUser();
+    const payload = saveExerciseScoresSchema.parse(input);
+
+    const refs = await prisma.$transaction((tx) =>
+      saveExerciseScores(tx, toActor(user), payload),
+    );
+
+    invalidateFeedbackChange(refs);
   });
 }

@@ -1,8 +1,9 @@
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { SessionAdminForm } from "@/components/admin/session-admin-form";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
 import { adminDeleteSessionAction } from "@/lib/actions/admin/entities";
+import { adminReopenEvaluationAction } from "@/lib/actions/admin/history";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getAdminSessionDetail } from "@/lib/data/sessions";
 import { sectionTrail } from "@/components/breadcrumbs";
@@ -32,14 +33,26 @@ async function SessionContent({ params }: SessionPageProps) {
           label: `${session.candidateName} — Sessione`,
         })}
         actionBtns={
-          <DeleteWithConfirm
-            deleteAction={adminDeleteSessionAction.bind(null, session.id)}
-            title="Elimina la sessione?"
-            description="Elimina la sessione con i suoi riscontri."
-            label="Elimina sessione"
-            successMessage="Sessione eliminata"
-            variant="outline"
-          />
+          <>
+            {session.evaluationId && (
+              <CorrectionConfirm
+                action={adminReopenEvaluationAction.bind(null, session.evaluationId)}
+                title="Riaprire la valutazione dell'esercizio?"
+                description="La valutazione finale dell'esercizio si elimina (resta nella cronologia) e gli intervistatori possono completarla di nuovo. I punti di ciascun intervistatore restano nei suoi riscontri. Se la fase è già stata decisa, annulla prima la decisione della fase."
+                label="Riapri valutazione"
+                successMessage="Valutazione riaperta"
+              />
+            )}
+            <CorrectionConfirm
+              action={adminDeleteSessionAction.bind(null, session.id)}
+              title="Elimina la sessione?"
+              description="Elimina la sessione con i suoi riscontri."
+              label="Elimina sessione"
+              successMessage="Sessione eliminata"
+              variant="destructive"
+              destructive
+            />
+          </>
         }
       />
       <SessionAdminForm

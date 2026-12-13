@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import {
   createDemoBridgeChannel,
@@ -19,21 +19,25 @@ import {
  */
 export function DemoBridgeListener() {
   const pathname = usePathname();
+  const params = useSearchParams();
   const router = useRouter();
+  const isGuide = pathname === "/demo";
   const pathnameRef = useRef(pathname);
   const channelRef = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
     pathnameRef.current = pathname;
-    if (pathname === "/demo") return;
+    clearDemoHighlight();
+    if (isGuide) return;
     channelRef.current?.postMessage({
       type: "location",
       pathname,
+      search: window.location.search,
     } satisfies DemoBridgeMessage);
-  }, [pathname]);
+  }, [pathname, params, isGuide]);
 
   useEffect(() => {
-    if (pathnameRef.current === "/demo") return;
+    if (isGuide) return;
     const channel = createDemoBridgeChannel();
     if (!channel) return;
     channelRef.current = channel;
@@ -47,6 +51,7 @@ export function DemoBridgeListener() {
           type: "pong",
           id: msg.id,
           pathname: pathnameRef.current,
+          search: window.location.search,
         } satisfies DemoBridgeMessage);
         return;
       }
@@ -102,6 +107,7 @@ export function DemoBridgeListener() {
     channel.postMessage({
       type: "location",
       pathname: pathnameRef.current,
+      search: window.location.search,
     } satisfies DemoBridgeMessage);
 
     return () => {
@@ -114,7 +120,7 @@ export function DemoBridgeListener() {
         channelRef.current = null;
       }
     };
-  }, [router]);
+  }, [router, isGuide]);
 
   return null;
 }

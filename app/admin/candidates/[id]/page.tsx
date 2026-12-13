@@ -2,7 +2,7 @@ import { fullName } from "@/lib/presentation/person";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { CandidateAdminForm } from "@/components/admin/candidate-admin-form";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
 import { adminDeleteCandidateAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
@@ -35,13 +35,14 @@ async function CandidateContent({ params }: CandidatePageProps) {
           label: candidateName,
         })}
         actionBtns={
-          <DeleteWithConfirm
-            deleteAction={adminDeleteCandidateAction.bind(null, candidate.id)}
+          <CorrectionConfirm
+            action={adminDeleteCandidateAction.bind(null, candidate.id)}
             title="Elimina il candidato?"
             description="Elimina il candidato, le sue candidature e il suo CV."
             label="Elimina candidato"
             successMessage="Candidato eliminato"
-            variant="outline"
+            variant="destructive"
+            destructive
           />
         }
       />

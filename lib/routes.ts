@@ -63,6 +63,7 @@ export const routes = {
   profileEdit: () => route("/dashboard/profile/edit"),
   settingsMcp: () => route("/dashboard/settings/mcp"),
 
+  recruiting: () => route("/recruiting"),
   publicPosition: (id: string) => route(`/recruiting/positions/${id}`),
 
   admin: {
@@ -92,5 +93,6 @@ export const routes = {
     pathTemplates: () => route("/admin/path-templates"),
     newPathTemplate: () => route("/admin/path-templates/new"),
     pathTemplate: (id: string) => route(`/admin/path-templates/${id}`),
+    history: () => route("/admin/history"),
   },
 } as const;

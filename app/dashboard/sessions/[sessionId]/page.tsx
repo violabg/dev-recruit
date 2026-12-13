@@ -16,17 +16,19 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
 import {
-  getSessionPreparation,
+  getSessionPreparationFor,
   hasSubmittedFeedback,
 } from "@/lib/data/sessions";
 import { getUserOptions } from "@/lib/data/users";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
+import { resumeSupport } from "@/lib/utils/file-validation";
 import { formatArchiveSize, isSafeHttpUrl } from "@/lib/utils/codebase-url";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import { WorkSection } from "@/components/work-section";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { viewerOf } from "@/lib/services/visibility";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { SessionPageSkeleton } from "./fallbacks";
@@ -46,11 +48,8 @@ async function SessionContent({ params }: Props) {
   await connection();
 
   const { sessionId } = await params;
-  const [session, user, users] = await Promise.all([
-    getSessionPreparation(sessionId),
-    getCurrentUser(),
-    getUserOptions(),
-  ]);
+  const [user, users] = await Promise.all([getCurrentUser(), getUserOptions()]);
+  const session = await getSessionPreparationFor(sessionId, viewerOf(user));
 
   if (!session) notFound();
 
@@ -58,7 +57,6 @@ async function SessionContent({ params }: Props) {
   const isInterviewer = session.interviewers.some(
     (interviewer) => interviewer.userId === viewerId,
   );
-  if (user?.actor === "interviewer" && !isInterviewer) notFound();
   const myFeedbackSubmitted =
     session.status === "completed" && isInterviewer
       ? await hasSubmittedFeedback(session.id, viewerId)
@@ -175,12 +173,14 @@ async function SessionContent({ params }: Props) {
             </CardHeader>
             <CardContent className="flex flex-col gap-2 text-sm">
               <span>{candidateName}</span>
-              <a
-                href={`mailto:${session.applicationForm.email}`}
-                className="text-primary hover:underline"
-              >
-                {session.applicationForm.email}
-              </a>
+              {session.applicationForm.email && (
+                <a
+                  href={`mailto:${session.applicationForm.email}`}
+                  className="text-primary hover:underline"
+                >
+                  {session.applicationForm.email}
+                </a>
+              )}
               {session.candidate.resumeUrl ? (
                 <a
                   href={resumePublicUrl(session.candidate.resumeUrl)}
@@ -202,6 +202,7 @@ async function SessionContent({ params }: Props) {
           items={session.personalizedQuestions}
           editable={editable}
           title={sessionQuestionsLabel(session.candidate.firstName)}
+          cv={resumeSupport(session.candidate.resumeUrl)}
           shared={
             <WorkSection
               title={phaseQuestionsLabel(session.phase.name)}

@@ -43,6 +43,8 @@ const baseSession = (
     notes: "",
     exerciseOutcome: null,
     practicalInfo: null,
+    exerciseScores: null,
+    exerciseScore: null,
     items: [],
   },
   isInterviewer: true,

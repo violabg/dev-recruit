@@ -14,6 +14,7 @@ import {
   phasePreparationFormSchema,
   type PhasePreparationFormData,
 } from "@/lib/schemas/phase-preparation";
+import { assertOrganizer, assertPhasePreparer } from "./access";
 import type { Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
@@ -25,13 +26,15 @@ const INVALID_INTERVIEWER_MESSAGE = "Intervistatore non valido";
 /**
  * Replaces the items and the predefined interviewers of a phase preparation,
  * incrementing its version. Any non-banned user can be a predefined
- * interviewer, a Responsabile included.
+ * interviewer, a Responsabile included. A save that keeps the predefined
+ * interviewers is a preparation (responsible, predefined interviewers,
+ * admin); one that changes them is the responsible's or an admin's, and is
+ * refused whole to anyone else.
  */
 export async function savePhasePreparation(
   actor: Actor,
   input: PhasePreparationFormData,
 ): Promise<{ version: number; positionId: string }> {
-  void actor;
   const payload = phasePreparationFormSchema.parse(input);
 
   const phase = await findOrThrow(
@@ -44,8 +47,18 @@ export async function savePhasePreparation(
 
   const stored = await prisma.phasePreparation.findUnique({
     where: { positionPhaseId: payload.positionPhaseId },
-    select: { version: true },
+    select: { version: true, interviewers: { select: { userId: true } } },
   });
+
+  const current = new Set(stored?.interviewers.map((row) => row.userId));
+  const wanted = new Set(payload.interviewerIds);
+  const keepsInterviewers =
+    current.size === wanted.size && [...wanted].every((id) => current.has(id));
+  if (keepsInterviewers) {
+    await assertPhasePreparer(prisma, actor, payload.positionPhaseId);
+  } else {
+    await assertOrganizer(prisma, actor, phase.positionId);
+  }
 
   const storedVersion = stored?.version ?? 0;
 

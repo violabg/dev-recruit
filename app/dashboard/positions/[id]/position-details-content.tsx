@@ -1,5 +1,8 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PositionTransferHistory } from "@/components/positions/position-transfer-history";
+import { getCurrentUser } from "@/lib/auth-server";
+import { getPositionTransfers } from "@/lib/data/history";
 import { getPositionById } from "@/lib/data/positions";
 
 type Props = {
@@ -8,11 +11,19 @@ type Props = {
 
 export async function PositionDetailsContent({ params }: Props) {
   const { id } = await params;
-  const position = await getPositionById(id);
+  const [position, user] = await Promise.all([
+    getPositionById(id),
+    getCurrentUser(),
+  ]);
 
   if (!position) {
     return null;
   }
+
+  const transfers =
+    user && user.actor !== "interviewer"
+      ? await getPositionTransfers(id)
+      : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -70,6 +81,7 @@ export async function PositionDetailsContent({ params }: Props) {
           )}
         </div>
       </div>
+      <PositionTransferHistory transfers={transfers} />
     </div>
   );
 }

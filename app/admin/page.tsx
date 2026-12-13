@@ -23,6 +23,7 @@ const ADMIN_TILE_DESCRIPTION: Partial<Record<SectionKey, string>> = {
   adminExercises: "Esercizi tecnici collegati alle fasi o in libreria",
   adminQuestions: "Archivio domande riutilizzabili e preferite",
   adminReasons: "Causali obbligatorie per scarto, stop e rifiuto finale",
+  adminHistory: "Correzioni con motivo, prima e dopo; annullamento",
   presets: "Ricette riutilizzabili per generare domande con AI",
   settings: "Linguaggi, framework, livelli di esperienza e contratti",
   mcp: "Accesso e token per l'integrazione MCP",

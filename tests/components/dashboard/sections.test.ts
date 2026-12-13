@@ -87,6 +87,7 @@ describe("sidebar per actor", () => {
       "adminExercises",
       "adminQuestions",
       "adminReasons",
+      "adminHistory",
     ]);
     expect(groups[1].label).toBe("Configurazione");
     expect(groups[1].items.map((item) => item.key)).toEqual([

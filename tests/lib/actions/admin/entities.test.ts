@@ -51,6 +51,7 @@ vi.mock("@/lib/utils/cache-utils", () => cache);
 const storage = vi.hoisted(() => ({ deleteResumeFromR2: vi.fn() }));
 vi.mock("@/lib/services/r2-storage", () => storage);
 vi.mock("@/lib/services/logger", () => ({
+  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
   storageLogger: { error: vi.fn() },
 }));
 
@@ -87,13 +88,16 @@ const ref = {
   feedbackId: "fb-1",
 };
 
+const reason = "Motivo di test";
+
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireAdmin).mockResolvedValue(undefined as never);
+  vi.mocked(requireAdmin).mockResolvedValue({ id: "adm-1", role: "admin" } as never);
   prismaMock.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
     fn({}),
   );
-  prismaMock.positionPhase.findUnique.mockResolvedValue({ positionId: "pos-1" });
+  services.adminUpdatePositionPhase.mockResolvedValue({ positionId: "pos-1" });
+  services.adminDeletePositionPhase.mockResolvedValue({ positionId: "pos-1" });
 });
 
 describe("admin area guard", () => {
@@ -101,13 +105,17 @@ describe("admin area guard", () => {
     vi.mocked(requireAdmin).mockRejectedValue(
       new Error("UNAUTHENTICATED"),
     );
-    const result = await adminUpdatePositionAction("pos-1", {
-      title: "Backend",
-      description: null,
-      ownerId: "user-1",
-      status: "open",
-      engagementType: "internal",
-    });
+    const result = await adminUpdatePositionAction(
+      "pos-1",
+      {
+        title: "Backend",
+        description: null,
+        ownerId: "user-1",
+        status: "open",
+        engagementType: "internal",
+      },
+      reason,
+    );
     expect(result.success).toBe(false);
     expect(services.adminUpdatePosition).not.toHaveBeenCalled();
   });
@@ -115,19 +123,23 @@ describe("admin area guard", () => {
 
 describe("positions", () => {
   it("updates and invalidates", async () => {
-    const result = await adminUpdatePositionAction("pos-1", {
-      title: "Backend",
-      description: null,
-      ownerId: "user-1",
-      status: "open",
-      engagementType: "internal",
-    });
+    const result = await adminUpdatePositionAction(
+      "pos-1",
+      {
+        title: "Backend",
+        description: null,
+        ownerId: "user-1",
+        status: "open",
+        engagementType: "internal",
+      },
+      reason,
+    );
     expect(result).toEqual({ success: true });
     expect(cache.invalidatePositionCache).toHaveBeenCalledWith("pos-1");
   });
 
   it("deletes and redirects", async () => {
-    await adminDeletePositionAction("pos-1");
+    await adminDeletePositionAction("pos-1", reason);
     expect(cache.invalidatePositionCache).toHaveBeenCalledWith("pos-1", {
       deleted: true,
     });
@@ -135,10 +147,14 @@ describe("positions", () => {
   });
 
   it("updates a phase and invalidates its position", async () => {
-    await adminUpdatePositionPhaseAction("phase-1", {
-      name: "Tecnico",
-      type: "technical",
-    });
+    await adminUpdatePositionPhaseAction(
+      "phase-1",
+      {
+        name: "Tecnico",
+        type: "technical",
+      },
+      reason,
+    );
     expect(cache.invalidatePositionPhaseCache).toHaveBeenCalledWith(
       "pos-1",
       "phase-1",
@@ -146,17 +162,23 @@ describe("positions", () => {
   });
 
   it("refuses a phase that no longer exists", async () => {
-    prismaMock.positionPhase.findUnique.mockResolvedValue(null);
+    services.adminUpdatePositionPhase.mockRejectedValue(
+      new UserError("Elemento non trovato"),
+    );
     expect(
-      await adminUpdatePositionPhaseAction("phase-1", {
-        name: "Tecnico",
-        type: "technical",
-      }),
+      await adminUpdatePositionPhaseAction(
+        "phase-1",
+        {
+          name: "Tecnico",
+          type: "technical",
+        },
+        reason,
+      ),
     ).toEqual({ success: false, error: "Elemento non trovato" });
   });
 
   it("deletes a phase and redirects", async () => {
-    await adminDeletePositionPhaseAction("phase-1");
+    await adminDeletePositionPhaseAction("phase-1", reason);
     expect(cache.invalidatePositionPhaseCache).toHaveBeenCalledWith(
       "pos-1",
       "phase-1",
@@ -169,13 +191,17 @@ describe("positions", () => {
 describe("candidates", () => {
   it("updates and invalidates the candidate positions", async () => {
     services.adminUpdateCandidate.mockResolvedValue({ positionIds: ["pos-1"] });
-    const result = await adminUpdateCandidateAction("cand-1", {
-      firstName: "Elena",
-      lastName: "Ricci",
-      email: "elena@example.com",
-      doNotContact: false,
-      doNotContactNote: null,
-    });
+    const result = await adminUpdateCandidateAction(
+      "cand-1",
+      {
+        firstName: "Elena",
+        lastName: "Ricci",
+        email: "elena@example.com",
+        doNotContact: false,
+        doNotContactNote: null,
+      },
+      reason,
+    );
     expect(result).toEqual({ success: true });
     expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
@@ -188,7 +214,7 @@ describe("candidates", () => {
       positionIds: ["pos-1"],
       resumeUrl: "cand-1/cv.pdf",
     });
-    await adminDeleteCandidateAction("cand-1");
+    await adminDeleteCandidateAction("cand-1", reason);
     expect(storage.deleteResumeFromR2).toHaveBeenCalledWith("cand-1/cv.pdf");
     expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
@@ -204,7 +230,7 @@ describe("candidates", () => {
       resumeUrl: "cand-1/cv.pdf",
     });
     storage.deleteResumeFromR2.mockRejectedValue(new Error("r2"));
-    await adminDeleteCandidateAction("cand-1");
+    await adminDeleteCandidateAction("cand-1", reason);
     expect(redirect).toHaveBeenCalledWith("/admin/candidates");
   });
 });
@@ -212,12 +238,16 @@ describe("candidates", () => {
 describe("applications and decisions", () => {
   it("updates an application and invalidates phase and candidate", async () => {
     services.adminUpdateApplication.mockResolvedValue(ref);
-    const result = await adminUpdateApplicationAction("app-1", {
-      stage: "triage",
-      triageReasonId: null,
-      triageNote: null,
-      practicalInfo: null,
-    });
+    const result = await adminUpdateApplicationAction(
+      "app-1",
+      {
+        stage: "triage",
+        triageReasonId: null,
+        triageNote: null,
+        practicalInfo: null,
+      },
+      reason,
+    );
     expect(result).toEqual({ success: true });
     expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith({
       applicationId: "app-1",
@@ -228,7 +258,7 @@ describe("applications and decisions", () => {
 
   it("deletes an application and redirects", async () => {
     services.adminDeleteApplication.mockResolvedValue(ref);
-    await adminDeleteApplicationAction("app-1");
+    await adminDeleteApplicationAction("app-1", reason);
     expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
       expect.objectContaining({ applicationId: "app-1", deleted: true }),
     );
@@ -246,11 +276,12 @@ describe("applications and decisions", () => {
       decisionDailyRate: null,
       decisionDurationMonths: null,
     };
-    expect(await adminUpdateDecisionAction("app-1", values)).toEqual({
+    expect(await adminUpdateDecisionAction("app-1", values, reason)).toEqual({
       success: true,
     });
     expect(services.adminUpdateDecision).toHaveBeenCalledWith(
       expect.anything(),
+      { actor: { userId: "adm-1", role: "admin" }, reason },
       "app-1",
       values,
     );
@@ -261,12 +292,16 @@ describe("applications and decisions", () => {
       new UserError("Elemento non trovato"),
     );
     expect(
-      await adminUpdateApplicationAction("app-1", {
-        stage: "triage",
-        triageReasonId: null,
-        triageNote: null,
-        practicalInfo: null,
-      }),
+      await adminUpdateApplicationAction(
+        "app-1",
+        {
+          stage: "triage",
+          triageReasonId: null,
+          triageNote: null,
+          practicalInfo: null,
+        },
+        reason,
+      ),
     ).toEqual({ success: false, error: "Elemento non trovato" });
   });
 });
@@ -277,7 +312,11 @@ describe("exercises and questions", () => {
       exerciseId: "exercise-1",
       positionId: "pos-1",
     });
-    await adminUpdateExerciseAction("exercise-1", { title: "Test", timeLimit: null });
+    await adminUpdateExerciseAction(
+      "exercise-1",
+      { title: "Test", timeLimit: null },
+      reason,
+    );
     expect(cache.invalidateExerciseCache).toHaveBeenCalledWith({
       exerciseId: "exercise-1",
       positionId: "pos-1",
@@ -289,7 +328,7 @@ describe("exercises and questions", () => {
       exerciseId: "exercise-1",
       positionId: "pos-1",
     });
-    await adminDeleteExerciseAction("exercise-1");
+    await adminDeleteExerciseAction("exercise-1", reason);
     expect(cache.invalidateExerciseCache).toHaveBeenCalledWith(
       expect.objectContaining({ deleted: true }),
     );
@@ -301,7 +340,7 @@ describe("exercises and questions", () => {
       questionId: "q-1",
       exerciseIds: ["exercise-1", "exercise-2"],
     });
-    await adminDeleteQuestionAction("q-1");
+    await adminDeleteQuestionAction("q-1", reason);
     expect(cache.invalidateQuestionCache).toHaveBeenCalledWith({
       questionId: "q-1",
     });
@@ -313,12 +352,16 @@ describe("exercises and questions", () => {
 describe("application phases, sessions and feedbacks", () => {
   it("updates an application phase", async () => {
     services.adminUpdateApplicationPhase.mockResolvedValue(ref);
-    const result = await adminUpdateApplicationPhaseAction("ap-1", {
-      status: "pending",
-      outcome: null,
-      reasonId: null,
-      note: null,
-    });
+    const result = await adminUpdateApplicationPhaseAction(
+      "ap-1",
+      {
+        status: "pending",
+        outcome: null,
+        reasonId: null,
+        note: null,
+      },
+      reason,
+    );
     expect(result).toEqual({ success: true });
     expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -332,7 +375,7 @@ describe("application phases, sessions and feedbacks", () => {
 
   it("deletes an application phase and returns to the application", async () => {
     services.adminDeleteApplicationPhase.mockResolvedValue(ref);
-    await adminDeleteApplicationPhaseAction("ap-1");
+    await adminDeleteApplicationPhaseAction("ap-1", reason);
     expect(redirect).toHaveBeenCalledWith("/admin/applications/app-1");
   });
 
@@ -344,7 +387,7 @@ describe("application phases, sessions and feedbacks", () => {
       meetingUrl: null,
       status: "scheduled" as const,
     };
-    expect(await adminUpdateSessionAction("sess-1", values)).toEqual({
+    expect(await adminUpdateSessionAction("sess-1", values, reason)).toEqual({
       success: true,
     });
     expect(cache.invalidateSessionChange).toHaveBeenCalledWith(
@@ -360,7 +403,7 @@ describe("application phases, sessions and feedbacks", () => {
 
   it("deletes a session and redirects", async () => {
     services.adminDeleteSession.mockResolvedValue(ref);
-    await adminDeleteSessionAction("sess-1");
+    await adminDeleteSessionAction("sess-1", reason);
     expect(cache.invalidateSessionChange).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: "sess-1" }),
       { deleted: true },
@@ -370,11 +413,15 @@ describe("application phases, sessions and feedbacks", () => {
 
   it("updates a feedback", async () => {
     services.adminUpdateFeedback.mockResolvedValue(ref);
-    const result = await adminUpdateFeedbackAction("fb-1", {
-      notes: null,
-      exerciseOutcome: null,
-      reopen: true,
-    });
+    const result = await adminUpdateFeedbackAction(
+      "fb-1",
+      {
+        notes: null,
+        exerciseOutcome: null,
+        reopen: true,
+      },
+      reason,
+    );
     expect(result).toEqual({ success: true });
     expect(cache.invalidateFeedbackChange).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -387,7 +434,7 @@ describe("application phases, sessions and feedbacks", () => {
 
   it("deletes a feedback and redirects", async () => {
     services.adminDeleteFeedback.mockResolvedValue(ref);
-    await adminDeleteFeedbackAction("fb-1");
+    await adminDeleteFeedbackAction("fb-1", reason);
     expect(cache.invalidateFeedbackChange).toHaveBeenCalled();
     expect(redirect).toHaveBeenCalledWith("/admin/feedbacks");
   });

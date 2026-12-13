@@ -56,6 +56,7 @@ import type { Observation, Verdict } from "@tanstack/oracles";
 import fc from "fast-check";
 import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
+import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
 vi.mock("@/lib/prisma", async () => ({
   default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
@@ -79,6 +80,7 @@ const OUTCOMES = ["positive", "partial", "negative", "not_taken"] as const;
 const LINKS = [null, "", "https://meet.example.com/abc"] as const;
 const OFFSETS = [-300, 0, 60, 330] as const;
 const NOT_FOUND = "Elemento non trovato";
+const ADMIN = "adm";
 
 type SessionRow = { scheduledAt: number; durationMinutes: number; meetingUrl: string | null; status: string };
 type FeedbackRow = { notes: string | null; exerciseOutcome: string | null; status: string; submitted: boolean };
@@ -318,7 +320,10 @@ function model(plan: Plan): Expected {
 
 function seed() {
   memoryPrisma.load({
-    user: ["owner", "u1", "u2"].map((id) => ({ id, name: id, banned: false })),
+    user: [
+      ...["owner", "u1", "u2"].map((id) => ({ id, name: id, banned: false })),
+      { id: ADMIN, name: "Ada", actor: "admin", banned: false, emailVerified: true },
+    ],
     candidate: ["c1", "c2"].map((id) => ({ id, firstName: id, lastName: "Neri", doNotContact: false })),
     position: ["pos1", "pos2"].map((id) => ({ id, title: id, ownerId: "owner", engagementType: "internal", status: "open" })),
     positionPhase: ["pos1", "pos2"].map((positionId, i) => ({ id: `p${i + 1}`, positionId, name: "Tecnico", type: "technical", order: 1 })),
@@ -357,17 +362,19 @@ function readRows(): Rows {
 }
 
 const admin = memoryPrisma.client as unknown as Parameters<typeof adminDeleteSession>[0];
+/** Every correction is an admin's, with a reason (judged by history.oracle.test.ts) */
+const CORRECTION = { actor: { userId: ADMIN, role: "admin" as const }, reason: "Correzione" };
 
 async function apply(c: Correction): Promise<unknown> {
   switch (c.kind) {
     case "updateSession":
-      return adminUpdateSession(admin, c.id, c.input);
+      return adminUpdateSession(admin, CORRECTION, c.id, c.input);
     case "deleteSession":
-      return adminDeleteSession(admin, c.id);
+      return adminDeleteSession(admin, CORRECTION, c.id);
     case "updateFeedback":
-      return adminUpdateFeedback(admin, c.id, c.input);
+      return adminUpdateFeedback(admin, CORRECTION, c.id, c.input);
     case "deleteFeedback":
-      return adminDeleteFeedback(admin, c.id);
+      return adminDeleteFeedback(admin, CORRECTION, c.id);
   }
 }
 
@@ -493,5 +500,24 @@ describe("admin corrections of sessions and feedback", () => {
         corrupt: (trace) => editStep(trace, 0, (seen) => ({ ...seen, refs: { ...(seen.refs as Refs), applicationId: "app1", candidateId: "c1", positionId: "pos1", applicationPhaseId: "ap1" } })),
       },
     ],
+  });
+});
+
+describe("reads of admin-corrections", () => {
+  oracleProperty({
+    owns: [
+      "lib/services/admin-corrections.ts#adminDeleteFeedback",
+      "lib/services/admin-corrections.ts#adminDeleteSession",
+      "lib/services/admin-corrections.ts#adminUpdateFeedback",
+      "lib/services/admin-corrections.ts#adminUpdateSession",
+    ],
+    ...projectedReads({
+      id: "admin-corrections/projected-reads",
+      histories,
+      resolve,
+      driver,
+      wholeRows: { "lib/services/history.ts#rowsOf": "records every column of the rows a correction can change, so undo can restore them" },
+    }),
+    check: checkProjectedReads,
   });
 });

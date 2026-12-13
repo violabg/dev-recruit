@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Prisma } from "../prisma/client";
 import type { FlexibleQuestion } from "../schemas";
 import {
@@ -11,7 +12,9 @@ import {
  *
  * The single place that writes the ExerciseQuestion join table:
  * - non-codebase questions are stored first and any codebase question last;
- * - a question with a `dbId` that still exists is updated in place and linked;
+ * - a question with a `dbId` that still exists is linked: updated in place,
+ *   or, when another exercise also uses it and the content changed, copied
+ *   into a new question so the other exercises keep theirs;
  * - any other question is created and linked;
  * - questions previously linked to this exercise and no longer in the set are
  *   deleted, unless they are favorites or still used by another exercise.
@@ -37,45 +40,41 @@ export async function syncExerciseQuestions(
     },
   });
 
-  if (previousLinks.length > 0) {
-    await tx.exerciseQuestion.deleteMany({ where: { exerciseId } });
-
-    const keptIds = new Set(
-      orderedQuestions.map((q) => q.dbId).filter(Boolean),
-    );
-    const droppedLinks = previousLinks.filter(
-      (link) => !keptIds.has(link.questionId),
-    );
-    const droppedIds = droppedLinks.map((link) => link.questionId);
-
-    for (const link of droppedLinks) {
-      if (link.question.archiveUrl) {
-        candidateArchiveUrls.push(link.question.archiveUrl);
-      }
-    }
-
-    if (droppedIds.length > 0) {
-      await tx.question.deleteMany({
-        where: {
-          id: { in: droppedIds },
-          isFavorite: false,
-          exerciseQuestions: { none: {} },
-        },
-      });
+  const keptIds = new Set(orderedQuestions.map((q) => q.dbId).filter(Boolean));
+  const droppedLinks = previousLinks.filter(
+    (link) => !keptIds.has(link.questionId),
+  );
+  for (const link of droppedLinks) {
+    if (link.question.archiveUrl) {
+      candidateArchiveUrls.push(link.question.archiveUrl);
     }
   }
 
+  await tx.exerciseQuestion.deleteMany({ where: { exerciseId } });
+  await tx.question.deleteMany({
+    where: {
+      id: { in: droppedLinks.map((link) => link.questionId) },
+      isFavorite: false,
+      exerciseQuestions: { none: {} },
+    },
+  });
+
   for (const [order, question] of orderedQuestions.entries()) {
     const existing = question.dbId
-      ? await tx.question.findUnique({
-          where: { id: question.dbId },
-          select: { id: true, archiveUrl: true },
-        })
+      ? await tx.question.findUnique({ where: { id: question.dbId } })
       : null;
+    const nextData = prepareQuestionForUpdate(question);
+    const copy =
+      existing !== null &&
+      (await tx.exerciseQuestion.count({ where: { questionId: existing.id } })) > 0 &&
+      Object.entries(nextData).some(
+        ([key, value]) =>
+          value !== undefined &&
+          !isDeepStrictEqual(existing[key as keyof typeof existing] ?? null, value ?? null),
+      );
 
     let questionId: string;
-    if (existing) {
-      const nextData = prepareQuestionForUpdate(question);
+    if (existing && !copy) {
       if (
         existing.archiveUrl &&
         existing.archiveUrl !== nextData.archiveUrl
@@ -89,7 +88,7 @@ export async function syncExerciseQuestions(
       questionId = existing.id;
     } else {
       const created = await tx.question.create({
-        data: prepareQuestionForCreate(question, userId),
+        data: { ...prepareQuestionForCreate(question, userId), ...(copy ? { isFavorite: false } : {}) },
         select: { id: true },
       });
       questionId = created.id;

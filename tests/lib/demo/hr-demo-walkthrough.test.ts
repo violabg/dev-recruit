@@ -149,7 +149,7 @@ async function advance(expectedPhase: string) {
 describe("HR demo guide, played on the seeded scenario", () => {
   beforeAll(async () => {
     memoryPrisma.load({
-      user: Object.values(USERS).map((u) => ({ ...u, banned: false, role: "user" })),
+      user: Object.values(USERS).map((u) => ({ ...u, banned: false, emailVerified: true, role: "user" })),
       reason: [],
     });
     const seeded = await seedHrDemoIfMissing(memoryPrisma.client as never, { now });

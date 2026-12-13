@@ -1,7 +1,7 @@
 import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
 import { buttonVariants } from "@/components/ui/button";
 import { adminDeleteQuestionAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
@@ -54,13 +54,14 @@ async function QuestionContent({ params }: QuestionPageProps) {
             : question.question,
         })}
         actionBtns={
-          <DeleteWithConfirm
-            deleteAction={adminDeleteQuestionAction.bind(null, question.id)}
+          <CorrectionConfirm
+            action={adminDeleteQuestionAction.bind(null, question.id)}
             title="Elimina la domanda?"
             description="La domanda esce da ogni esercizio che la contiene."
             label="Elimina domanda"
             successMessage="Domanda eliminata"
-            variant="outline"
+            variant="destructive"
+            destructive
           />
         }
       />

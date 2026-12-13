@@ -1,3 +1,12 @@
+import { QUEUE_TITLES as queues } from "@/lib/presentation/action-queues";
+import { routes } from "@/lib/routes";
+import {
+  HR_DEMO_MAIN_POSITION_ID,
+  HR_DEMO_MAIN_TITLE,
+  HR_DEMO_SECONDARY_TITLE,
+} from "./scenario-info";
+import { SOFIA_APPLICATION, target } from "./targets";
+
 export const HR_DEMO_SOFIA_PDF_PUBLIC =
   "/demo/DevRecruit-CV-Sofia-Riva-demo.pdf";
 export const HR_DEMO_IRENE_DOCX_PUBLIC =
@@ -6,6 +15,7 @@ export const HR_DEMO_IRENE_DOCX_PUBLIC =
 export type HrDemoHealth = {
   state: "clean" | "dirty" | "missing";
   reasons: string[];
+  notice?: string;
 };
 
 export type DemoPersona = {
@@ -74,15 +84,22 @@ export type DemoPhaseGroup = {
 
 /** The story the whole demo follows, shown above the cards. */
 export const HR_DEMO_STORY =
-  "Anna Conti (Responsabile) cerca un Backend Engineer per un cliente di logistica. Segui una sola candidata, Sofia Riva, dal CV fino all'assunzione: tre colloqui (Conoscitivo, Prova tecnica, Incontro con il cliente) e la decisione finale. Cambi persona quando serve: Anna decide, Giulia, Marco e Luca fanno i colloqui. Gli altri candidati della posizione servono solo a rendere la pagina realistica.";
+  "Anna Conti cerca un Backend Engineer per un cliente di logistica. Nella Parte 1 provi due modi per ricevere un CV. Dalla Parte 2 segui Sofia Riva, già presente nel sistema, fino alla decisione di Anna. Giulia, Marco e Luca conducono le tre sessioni.";
 
-/** Hint repeated where a session is scheduled. */
 const SCHEDULE_WHEN =
-  "Scegli una «Data» e un'«Ora» (entrambi obbligatori). Se vuoi aggiungi un link della riunione.";
+  "Scegli una «Data» futura dal calendario e inserisci ore e minuti in «Ora» (es. 10:30). Lascia 60 minuti di durata e il link vuoto. Puoi iniziare subito la simulazione.";
 
-/** Where an interviewer finds a session scheduled in the demo. */
 const FIND_SESSION =
-  "In «Sessioni in arrivo» apri la riga di «Sofia Riva» (la trovi anche in «Agenda»).";
+  `In ${target(queues.upcomingSessions, "sessions")} clicca la riga di ${target("Sofia Riva", "upcomingSofia")} con il pulsante Apri. Se manca, verifica di aver pianificato la sessione nel passo precedente.`;
+
+const END_SESSION =
+  "Attendi che compaia Salvato, poi clicca «Termina la sessione» e «Conferma». Si apre la pagina Riscontri.";
+
+const SEND_FEEDBACK =
+  "Rileggi le note e clicca «Invia». Dopo l’invio il riscontro non è più modificabile.";
+
+const FEEDBACK_SENT =
+  "Vedi «Il tuo riscontro» in sola lettura e il messaggio che ora tocca ad Anna decidere.";
 
 export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
   {
@@ -95,17 +112,18 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "public-apply",
         title: "Un candidato si propone dal sito",
         persona: null,
-        href: "/recruiting",
+        href: routes.recruiting(),
         actionLabel: "Apri la pagina delle posizioni",
         context:
-          "Fai finta di essere un candidato che visita il sito dell'azienda. Non serve nessun accesso.",
+          "Prova il sito pubblico con dati di fantasia. Usa solo le due posizioni con la dicitura Demo HR.",
         actions: [
-          "Apri (se chiusa) «Backend Engineer · Piattaforma ordini (Demo HR)», clicca «Candidati per questa posizione» e poi «Continua».",
-          "Scrivi nome, cognome ed email inventati (per esempio prova@example.com) e allega uno dei CV di prova qui sopra (servono solo come allegati di test; Sofia Riva è già nel sistema).",
-          "Clicca «Aggiungi altre posizioni», apri «Consulente integrazioni API (Demo HR)», clicca «Candidati per questa posizione» e poi «Continua».",
-          "Nota che nome, email e allegato sono ancora compilati. Clicca «Invia candidatura».",
+          `Apri «${HR_DEMO_MAIN_TITLE}» se i dettagli sono chiusi. Al suo interno clicca ${target("Candidati per questa posizione", "applyBackend")}.`,
+          "Quando leggi 1 posizione scelta, clicca «Continua». Controlla il titolo sotto «Ti candidi per».",
+          "Compila «Nome», «Cognome» ed «Email» (es. Emma Test, emma.prova@example.com). In «Curriculum» allega il PDF di Sofia come file di prova.",
+          `Clicca «Aggiungi altre posizioni». Apri «${HR_DEMO_SECONDARY_TITLE}» e clicca ${target("Candidati per questa posizione", "applyIntegration")} dentro questa seconda posizione.`,
+          "Con 2 posizioni scelte clicca «Continua». Verifica entrambi i titoli, i dati e il PDF, poi clicca «Invia candidatura».",
         ],
-        doneWhen: "Compare la conferma dell'invio.",
+        doneWhen: "Compare «Candidatura inviata».",
         highlightText:
           "Con un solo modulo il candidato si propone per più posizioni, senza perdere quello che ha già scritto.",
       },
@@ -113,16 +131,16 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "manual-candidate",
         title: "Anna inserisce un CV arrivato per email",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard/candidates/new?positionId=hr-demo-backend",
+        href: routes.newCandidate(HR_DEMO_MAIN_POSITION_ID),
         actionLabel: "Apri Nuovo candidato",
         context:
-          "Da qui in poi l'app è usata da persone dell'azienda. Ora sei Anna Conti, la responsabile della posizione: le è arrivato un CV per email.",
+          "Ora sei Anna Conti. Registra un secondo profilo usando il CV arrivato per email.",
         actions: [
-          "Compila «Nome», «Cognome» ed «Email» con dati inventati diversi dal passo 1 (per esempio Irene Moretti, irene.prova@example.com).",
-          "In «Curriculum Vitae» allega il file Word di Irene Moretti (scaricalo qui sopra).",
-          "In «Posizioni» c'è già il Backend Engineer. Clicca «Crea candidato».",
+          "Inserisci Irene in «Nome», Moretti in «Cognome» e un indirizzo nuovo in «Email» (es. irene.prova@example.com).",
+          "In «Curriculum Vitae» allega il file Word di Irene Moretti.",
+          `Verifica che ${target("Posizioni", "positions")} contenga già ${HR_DEMO_MAIN_TITLE}, poi clicca «Crea candidato».`,
         ],
-        doneWhen: "Si apre il profilo del nuovo candidato, già candidato alla posizione.",
+        doneWhen: "Nel profilo di Irene, sotto «Candidature», vedi la posizione in Triage.",
         highlightText:
           "I CV arrivati per email o da segnalazioni entrano nello stesso percorso delle candidature dal sito.",
       },
@@ -138,34 +156,32 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "anna-action-center",
         title: "Le mie azioni di Anna",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard",
+        href: routes.home(),
         actionLabel: "Apri Le mie azioni di Anna",
         context:
-          "Sei Anna Conti. La sua giornata parte da «Le mie azioni»: qui c'è tutto quello che aspetta lei, su tutte le sue posizioni, nell'ordine della selezione.",
+          "Da ora segui solo Sofia Riva. Le mie azioni riunisce il lavoro di Anna su tutte le posizioni.",
         actions: [
-          "In alto i numeri riassumono le code: «CV da valutare», «Pronte per avanti/stop», «Senza sessione», «Fasi da preparare» e «Decisioni finali». Clicca un numero per scendere alla sua coda.",
-          "In «CV da valutare» trovi Sofia Riva, insieme ai candidati appena arrivati nella Parte 1.",
-          "Le altre code mostrano candidati in altri punti del percorso, per esempio Elisa Fontana in «Decisioni finali». Servono a rendere la pagina realistica: la demo segue solo Sofia.",
-          "Ogni riga porta alla pagina dove si fa l'azione. Prima di aprire Sofia, guarda la sua posizione nel passo seguente.",
+          `In alto trovi i conteggi per ${target(queues.triage, "triageCount")}, ${target(queues.readyForDecision, "readyCount")}, ${target(queues.withoutSession, "unscheduledCount")}, ${target(queues.phasesToPrepare, "preparationCount")} e ${target(queues.finalDecisions, "decisionCount")}.`,
+          `Clicca il numero di ${target(queues.triage, "triageCount")}. Nella sezione ${target(queues.triage, "triage")} cerca ${target("Sofia Riva", "triageSofia")} per Backend Engineer. Lascia chiusa la riga.`,
+          `Scorri fino a ${target(queues.finalDecisions, "decisions")}. Elisa Fontana è già alla fine del percorso. Non aprirla.`,
         ],
-        doneWhen: "Hai trovato Sofia Riva in «CV da valutare».",
+        doneWhen: "Hai individuato la riga di Sofia con il pulsante Triage. Passa alla posizione con il pulsante della prossima tappa.",
         highlightText:
-          "Nessuno deve cercare cosa fare: ognuno apre l'app e trova le proprie attività in ordine, ognuna con il link alla pagina giusta.",
+          "Ogni numero porta alla sezione corrispondente. Ogni riga apre la pagina dove svolgere l’attività.",
       },
       {
         id: "position-overview",
         title: "La posizione a colpo d'occhio",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard/positions/hr-demo-backend",
+        href: routes.position(HR_DEMO_MAIN_POSITION_ID),
         actionLabel: "Apri la posizione",
         context:
-          "Dalla pagina della posizione Backend Engineer Anna vede tutti i candidati di questa ricerca, divisi per punto del percorso.",
+          "Anna vede le candidature per Backend Engineer divise per fase.",
         actions: [
-          "Nella scheda «Candidati» guarda le colonne: Triage, poi una colonna per fase (Conoscitivo, Prova tecnica, Incontro con il cliente), infine Chiuse.",
-          "Le card con «Tocca a te» aspettano Anna; le altre dicono a chi tocca, per esempio a un intervistatore.",
-          "Apri la scheda «Percorso» per mostrare le tre fasi, ognuna con i suoi intervistatori e le sue domande, poi torna su «Candidati».",
+          `Nel tab ${target("Candidati", "candidatesTab")} trova ${target("Sofia Riva", "boardSofia")} nella colonna Triage. Il badge ${target("Tocca a te", "sofiaBadge")} indica che Anna deve valutare il CV.`,
+          `Apri «Percorso». Controlla le tre fasi e gli intervistatori assegnati, poi torna su ${target("Candidati", "candidatesTab")}.`,
         ],
-        doneWhen: "Hai trovato la card di Sofia Riva nella colonna Triage: è la candidata che seguirai fino alla fine.",
+        doneWhen: "Vedi di nuovo Sofia in Triage. Apri la candidatura nella prossima tappa.",
         highlightText:
           "Ogni posizione ha il suo percorso, e la pagina dice subito chi deve fare cosa.",
       },
@@ -173,16 +189,16 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "sofia-triage",
         title: "Prima lettura del CV",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard/applications/hr-demo-app-sofia",
+        href: SOFIA_APPLICATION,
         actionLabel: "Apri Sofia Riva",
         context:
-          "Sofia si è candidata dal sito. Anna decide se farla entrare nel percorso (triage). Se sei ancora sulla posizione, puoi anche cliccare la card di Sofia nella colonna Triage.",
+          "Anna legge il CV di Sofia e decide se ammetterla alla prima fase.",
         actions: [
-          "Clicca «Apri il CV» per leggere il PDF (si apre in una nuova scheda: poi torna all'app).",
-          "Clicca «Genera sintesi AI del CV»: in pochi secondi compaiono punteggio, punti di forza e aspetti da verificare.",
-          "Clicca «In selezione».",
+          "Clicca «Apri il CV» per leggere il PDF, poi torna alla finestra dell’app.",
+          "Clicca «Genera sintesi AI del CV» e attendi il risultato. Mostra i punti di forza e gli aspetti da verificare. Se l’AI non è disponibile puoi proseguire con la lettura del CV.",
+          "Clicca «In selezione» e attendi che si apra la fase Conoscitivo.",
         ],
-        doneWhen: "Il triage risulta concluso e Sofia è nella fase Conoscitivo, con il colloquio da pianificare.",
+        doneWhen: "Nella fase Conoscitivo compare «Pianifica sessione».",
         highlightText:
           "Il punteggio dell'AI è solo un aiuto alla lettura: chi entra in selezione lo decide sempre Anna.",
       },
@@ -190,15 +206,16 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "sofia-schedule-screening",
         title: "Fissare il colloquio conoscitivo",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard/applications/hr-demo-app-sofia",
+        href: SOFIA_APPLICATION,
         actionLabel: "Apri Sofia Riva",
-        context: "Sei ancora Anna, sulla pagina di Sofia.",
+        context:
+          "Resta sulla candidatura di Sofia come Anna. Se l’hai chiusa, riaprila qui.",
         actions: [
-          "Nella fase Conoscitivo clicca «Pianifica sessione»: si apre il modulo di pianificazione.",
+          "In Conoscitivo clicca «Pianifica sessione».",
           SCHEDULE_WHEN,
-          "L'intervistatrice Giulia Bianchi è già proposta dalla fase. Clicca «Pianifica».",
+          "Verifica che in Intervistatori ci sia Giulia Bianchi e clicca «Pianifica».",
         ],
-        doneWhen: "Si apre la pagina della sessione pianificata; con «.ics» o «Copia riepilogo» Anna può mandare l'invito.",
+        doneWhen: "Si apre la sessione Conoscitivo con Giulia Bianchi. Mostra «.ics» e «Copia riepilogo» senza inviare inviti.",
         highlightText:
           "Intervistatori, checklist e domande arrivano già dalla fase: Anna sceglie solo quando.",
       },
@@ -214,37 +231,36 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "sofia-screening-session",
         title: "Giulia fa il colloquio",
         persona: DEMO_PERSONAS.giulia,
-        href: "/dashboard",
+        href: routes.home(),
         actionLabel: "Apri Le mie azioni di Giulia",
         context:
-          "Ora sei Giulia Bianchi, intervistatrice. Nota che il menu è più semplice: vede solo il suo lavoro.",
+          "Come Giulia Bianchi simula la prima sessione, Conoscitivo.",
         actions: [
           FIND_SESSION,
-          "Clicca «Inizia la sessione»: si apre la vista da usare durante la call.",
-          "Scrivi due righe in «Note libere» (si salvano da sole), poi clicca «Termina la sessione» e «Conferma».",
-          "Nella pagina dei riscontri spunta la checklist e compila «Informazioni pratiche»: RAL attesa, preavviso, modalità e luogo.",
-          "Clicca «Invia»: il riscontro parte subito e non si può più modificare.",
+          "Clicca «Inizia la sessione». In «Note libere» scrivi ad esempio “Disponibile fra 30 giorni, preferisce Milano”.",
+          END_SESSION,
+          "In «Checklist e note» spunta la voce sulla disponibilità. In «Informazioni pratiche» inserisci ad esempio 50000 per la RAL attesa, 30 giorni di preavviso, Ibrido e Milano.",
+          SEND_FEEDBACK,
         ],
-        doneWhen: "La pagina mostra «Il tuo riscontro» in sola lettura, con la riga su chi decide ora.",
+        doneWhen: FEEDBACK_SENT,
         highlightText:
-          "Le note della call diventano il riscontro senza riscriverle, e le informazioni pratiche arrivano già pronte per la decisione finale.",
+          "Le note passano dalla sessione al riscontro. Anna può leggere i dati raccolti da Giulia e scegliere quali importare nella candidatura.",
       },
       {
         id: "sofia-advance-screening",
         title: "Anna fa avanzare Sofia",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard/applications/hr-demo-app-sofia",
+        href: SOFIA_APPLICATION,
         actionLabel: "Apri Sofia Riva come Anna",
         context:
-          "Torni Anna. Il riscontro di Giulia è arrivato: tocca ad Anna decidere se proseguire.",
+          "Come Anna, verifica il riscontro di Giulia e pianifica la Prova tecnica.",
         actions: [
-          "Nella fase Conoscitivo leggi il riscontro di Giulia.",
-          "Clicca «Avanti»: Sofia passa subito alla Prova tecnica.",
-          "Nella fase Prova tecnica clicca «Pianifica sessione».",
+          `In Conoscitivo leggi il riscontro di Giulia. Clicca il pulsante ${target("Avanti", "advance")} accanto a Stop.`,
+          "Attendi che si apra Prova tecnica e clicca «Pianifica sessione».",
           SCHEDULE_WHEN,
-          "Marco Rossi e Luca Ferri sono già proposti. Clicca «Pianifica».",
+          "Verifica che ci siano sia Marco Rossi sia Luca Ferri. Clicca «Pianifica».",
         ],
-        doneWhen: "Sofia è nella Prova tecnica con la sessione pianificata.",
+        doneWhen: "La sessione Prova tecnica è pianificata con entrambi gli intervistatori.",
         highlightText:
           "La decisione di passare alla fase successiva resta sempre ad Anna.",
       },
@@ -260,55 +276,56 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "sofia-technical-session",
         title: "Marco conduce la prova tecnica",
         persona: DEMO_PERSONAS.marco,
-        href: "/dashboard",
+        href: routes.home(),
         actionLabel: "Apri Le mie azioni di Marco",
-        context: "Ora sei Marco Rossi, intervistatore tecnico.",
+        context:
+          "Come Marco Rossi prepara le domande prima di avviare la Prova tecnica.",
         actions: [
           FIND_SESSION,
-          "Clicca «Apri il CV» (si apre in una nuova scheda), poi torna all'app. Nel riquadro «Solo per Sofia» clicca «Genera dal CV»: l'AI propone domande sui punti del CV da approfondire. Puoi modificarle o cancellarle; poi clicca «Salva domande».",
-          "Clicca «Inizia la sessione».",
-          "Clicca «Apri esercizio»: compare il link da incollare nella chat della riunione per la candidata (non serve aprirlo per la demo).",
-          "Scrivi due righe in «Note libere», poi clicca «Termina la sessione» e «Conferma».",
-          "Nella pagina dei riscontri scegli un'opzione in «Esito dell'esercizio» (per esempio Positivo), spunta la checklist e clicca «Invia».",
+          "Clicca «Apri il CV», poi torna all’app. In «Solo per Sofia» clicca «Genera dal CV» e attendi la finestra Proposta dal CV.",
+          "Lascia selezionata almeno una domanda, clicca «Aggiungi le selezionate» e poi «Salva domande». Se l’AI non risponde puoi usare «Aggiungi domanda», scriverne una e salvarla.",
+          "Dopo il salvataggio clicca «Inizia la sessione», poi «Apri esercizio». Mostra il link senza condividerlo. In «Note libere» scrivi ad esempio “Gestisce gli ordini duplicati”.",
+          END_SESSION,
+          "In «Esito dell'esercizio» scegli «Positivo» per simulare una prova superata. Spunta le voci in «Checklist e note» e clicca «Invia».",
         ],
-        doneWhen: "La pagina mostra «Il tuo riscontro» e «In attesa dei riscontri di Luca Ferri»: la decisione aspetta anche lui.",
+        doneWhen: "Sotto «Il tuo riscontro» leggi «In attesa dei riscontri di Luca Ferri».",
         highlightText:
           "L'intervistatore ha in una pagina sola CV, domande personalizzate e prova pratica.",
       },
       {
         id: "sofia-blocked",
-        title: "Chi sta bloccando?",
+        title: "Di chi manca il riscontro?",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard",
+        href: routes.home(),
         actionLabel: "Apri Le mie azioni di Anna",
         secondaryLink: {
-          href: "/dashboard/applications/hr-demo-app-sofia",
+          href: SOFIA_APPLICATION,
           label: "Vai diretto a Sofia",
         },
         context:
-          "Torni Anna. La prova tecnica si è svolta, ma Anna non può ancora decidere: lo vede subito già dalla sua home.",
+          "Come Anna verifica perché Sofia non può ancora avanzare.",
         actions: [
-          "In «In attesa di riscontri» trovi «Sofia Riva» con indicato chi manca (Luca Ferri): clicca la sua riga.",
-          "Nella pagina di Sofia, sotto il nome compare «Tocca a Luca Ferri · riscontro» e nella Prova tecnica vedi che Marco ha inviato il riscontro mentre Luca Ferri no.",
+          `In ${target(queues.waitingForFeedback, "waiting")} cerca ${target("Sofia Riva", "waitingSofia")} per Prova tecnica. Anche Diego attende Luca. Apri la riga di Sofia.`,
+          "Sotto il nome di Sofia leggi «Tocca a Luca Ferri · riscontro». In Prova tecnica è arrivato solo il riscontro di Marco.",
         ],
-        doneWhen: "È chiaro che manca solo il riscontro di Luca: lo sblocchi nel passo seguente.",
+        doneWhen: "Vedi 1 di 2 riscontri inviati. Passa a Luca nella prossima tappa.",
         highlightText:
-          "Anna vede già da Le mie azioni dove si è fermata una candidatura e chi deve muoversi, senza aprire ogni posizione o chiedere in giro.",
+          "Anna vede chi deve ancora rispondere direttamente dalla pagina Le mie azioni.",
       },
       {
         id: "sofia-luca-feedback",
         title: "Luca invia il suo riscontro",
         persona: DEMO_PERSONAS.luca,
-        href: "/dashboard",
+        href: routes.home(),
         actionLabel: "Apri Le mie azioni di Luca",
         context:
-          "Ora sei Luca Ferri, secondo intervistatore della prova tecnica.",
+          "Come Luca Ferri completa il secondo riscontro per la Prova tecnica.",
         actions: [
-          "In «Riscontri da scrivere» apri la riga di «Sofia Riva».",
-          "Scegli un'opzione in «Esito dell'esercizio» (obbligatorio), spunta la checklist e scrivi una nota.",
-          "Clicca «Invia»: il riscontro parte subito e non si può più modificare.",
+          `In ${target(queues.feedbackToWrite, "feedback")} clicca la riga di ${target("Sofia Riva", "feedbackSofia")} con il pulsante Scrivi i riscontri.`,
+          "In «Esito dell'esercizio» scegli «Positivo». Scrivi un commento in «Note» e spunta le voci in «Checklist e note».",
+          SEND_FEEDBACK,
         ],
-        doneWhen: "La pagina mostra «Il tuo riscontro» e ora Luca vede anche il riscontro di Marco.",
+        doneWhen: "Sotto «Riscontri degli altri intervistatori» puoi leggere anche il riscontro di Marco.",
         highlightText:
           "Ogni intervistatore scrive il proprio riscontro senza vedere quello degli altri finché non ha inviato il suo: nessuno si fa influenzare.",
       },
@@ -316,16 +333,17 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "sofia-advance-technical",
         title: "Anna fa avanzare Sofia all'incontro con il cliente",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard/applications/hr-demo-app-sofia",
+        href: SOFIA_APPLICATION,
         actionLabel: "Apri Sofia Riva come Anna",
-        context: "Torni Anna: ora tutti i riscontri della prova tecnica sono arrivati.",
+        context:
+          "Come Anna, leggi entrambi i riscontri e pianifica l’ultima sessione.",
         actions: [
-          "Nella fase Prova tecnica leggi i riscontri di Marco e Luca, poi clicca «Avanti».",
-          "Nella fase Incontro con il cliente clicca «Pianifica sessione».",
+          `In Prova tecnica verifica che Marco e Luca abbiano inviato i riscontri, poi clicca il pulsante ${target("Avanti", "advance")} accanto a Stop.`,
+          "Attendi che si apra Incontro con il cliente e clicca «Pianifica sessione».",
           SCHEDULE_WHEN,
-          "Giulia Bianchi è già proposta: raccoglierà il parere del referente cliente. Clicca «Pianifica».",
+          "Verifica che ci sia Giulia Bianchi e clicca «Pianifica».",
         ],
-        doneWhen: "Sofia è nell'Incontro con il cliente con la sessione pianificata.",
+        doneWhen: "La sessione Incontro con il cliente è pianificata con Giulia Bianchi.",
         highlightText:
           "Anche i colloqui con il cliente fanno parte dello stesso percorso e restano tracciati.",
       },
@@ -341,17 +359,17 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "sofia-client-session",
         title: "Giulia raccoglie il parere del cliente",
         persona: DEMO_PERSONAS.giulia,
-        href: "/dashboard",
+        href: routes.home(),
         actionLabel: "Apri Le mie azioni di Giulia",
         context:
-          "Sei di nuovo Giulia. Partecipa all'incontro tra Sofia e il referente del cliente.",
+          "Come Giulia raccogli il parere del referente durante l’Incontro con il cliente.",
         actions: [
           FIND_SESSION,
-          "Clicca «Inizia la sessione».",
-          "In «Note libere» scrivi il parere del cliente (per esempio: il referente è soddisfatto e chiede un affiancamento iniziale), poi clicca «Termina la sessione» e «Conferma».",
-          "Spunta la checklist e clicca «Invia».",
+          "Clicca «Inizia la sessione». In «Note libere» scrivi ad esempio “Il cliente è soddisfatto e chiede un affiancamento iniziale”.",
+          END_SESSION,
+          "In «Checklist e note» spunta la voce sul parere del referente. Clicca «Invia».",
         ],
-        doneWhen: "La pagina mostra «Il tuo riscontro» in sola lettura, con la riga su chi decide ora.",
+        doneWhen: FEEDBACK_SENT,
         highlightText:
           "Il parere del cliente arriva ad Anna insieme a tutti gli altri riscontri.",
       },
@@ -359,17 +377,18 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "sofia-final-decision",
         title: "Anna prende la decisione finale",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard/applications/hr-demo-app-sofia",
+        href: SOFIA_APPLICATION,
         actionLabel: "Apri Sofia Riva come Anna",
-        context: "Torni Anna: Sofia ha completato tutto il percorso.",
+        context:
+          "Come Anna chiudi l’ultima fase e registra l’assunzione di Sofia.",
         actions: [
-          "Nella fase Incontro con il cliente leggi il riscontro di Giulia e clicca «Avanti».",
-          "Clicca «Decisione finale».",
-          "In «Esito delle fasi» puoi aprire i «Riscontri inviati» di ogni fase e rileggere le informazioni pratiche raccolte da Giulia nel primo colloquio.",
-          "In «Esito» scegli «Assunto», inserisci «RAL (€)» e «Tipo di contratto», poi clicca «Registra la decisione».",
-          "Leggi il riepilogo e clicca «Conferma decisione».",
+          `Nella fase Incontro con il cliente leggi il parere raccolto da Giulia e clicca il pulsante ${target("Avanti", "advance")} accanto a Stop.`,
+          "Nella sezione Decisione clicca «Decisione finale».",
+          "In «Esito delle fasi» apri «Riscontri inviati» sotto Conoscitivo per rileggere le informazioni pratiche di Giulia.",
+          "Apri il menu «Esito» e scegli «Assunto». Inserisci 50000 in «RAL (€)» e scegli Tempo indeterminato in «Tipo di contratto».",
+          "Clicca «Registra la decisione». Verifica nome, importo e contratto nel riepilogo prima di cliccare «Conferma decisione».",
         ],
-        doneWhen: "Compare «Decisione registrata». Cliccando «Vai alla candidatura» vedi la storia completa di Sofia dal triage al contratto.",
+        doneWhen: "Vedi «Decisione registrata» e l’esito Assunto. Clicca «Vai alla candidatura» per mostrare il percorso completo.",
         highlightText:
           "Tutto quello che serve per decidere è in una pagina, la conferma esplicita evita errori e dal CV al contratto resta tutto tracciato.",
       },
@@ -385,20 +404,20 @@ export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
         id: "assistant-draft",
         title: "Preparare una nuova posizione parlando con l'assistente",
         persona: DEMO_PERSONAS.anna,
-        href: "/dashboard/positions/new",
+        href: routes.newPosition(),
         actionLabel: "Apri Nuova posizione",
         context:
-          "Sei Anna e vuoi aprire una nuova posizione senza compilare il modulo a mano.",
+          "Prova a preparare una bozza senza creare una posizione.",
         actions: [
-          "Apri l'assistente con il pulsante «Assistente» in alto a destra (oppure Cmd/Ctrl+J).",
-          "Clicca Copia nel riquadro qui sotto, incolla il testo nell'assistente e invia. Puoi anche dettarlo a voce.",
-          "Guarda i campi del modulo compilarsi ed evidenziarsi. Controllali, ma non salvare.",
+          `Clicca Copia accanto al testo di esempio in questa guida. Nell’app apri ${target("Assistente", "assistant")} in alto a destra (oppure Cmd/Ctrl+J).`,
+          "Incolla la richiesta nel campo in basso e premi Invio. Attendi l’anteprima.",
+          "Controlla il titolo e la Job Description. Usa Ripristina nell’assistente per scartare l’anteprima. Non cliccare Crea posizione.",
         ],
-        doneWhen: "Il modulo è compilato e Anna può accettare o annullare le modifiche.",
+        doneWhen: "Hai visto i campi compilati in anteprima e rimosso la proposta senza creare una posizione.",
         highlightText:
           "L'assistente prepara una bozza, ma a salvare è sempre una persona.",
         copyPrompt:
-          "Precompila senza salvare una posizione per Backend Engineer senior a Milano, lavoro ibrido, TypeScript e PostgreSQL, progetto ordini",
+          "Compila in anteprima il titolo e la Job Description per un Backend Engineer senior a Milano, lavoro ibrido, TypeScript e PostgreSQL, progetto ordini. Non salvare.",
       },
     ],
   },

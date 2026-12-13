@@ -228,7 +228,7 @@ function PositionRow({
               Togli dalla candidatura
             </Button>
           ) : (
-            <Button onClick={onToggle} disabled={!canAdd}>
+            <Button data-apply-position={position.id} onClick={onToggle} disabled={!canAdd}>
               <Plus />
               Candidati per questa posizione
             </Button>

@@ -18,6 +18,7 @@ import {
   type ReferenceCategory,
 } from "@/lib/constants/reference-categories";
 import { getReferenceDataByCategory } from "@/lib/data/reference-data";
+import { getCurrentUser, isAdmin } from "@/lib/auth-server";
 import { GripVertical, Plus } from "lucide-react";
 import { Suspense } from "react";
 
@@ -115,7 +116,7 @@ async function ReferenceDataSection({
 }: {
   category: ReferenceCategory;
 }) {
-  const data = await getReferenceDataByCategory(category);
+  const [data, user] = await Promise.all([getReferenceDataByCategory(category), getCurrentUser()]);
 
-  return <ReferenceDataTable data={data} category={category} />;
+  return <ReferenceDataTable data={data} category={category} canManage={isAdmin(user)} />;
 }

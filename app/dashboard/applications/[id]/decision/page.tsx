@@ -12,8 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
 import {
   getCandidateApplicationPositionIds,
-  getFinalDecisionPage,
+  getFinalDecisionFor,
 } from "@/lib/data/applications";
+import { viewerOf } from "@/lib/services/visibility";
 import { getOpenPositionsForSelect } from "@/lib/data/positions";
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getActiveReasons } from "@/lib/data/reasons";
@@ -47,48 +48,18 @@ export default function DecisionPage({ params }: { params: DecisionParams }) {
 async function DecisionContent({ params }: { params: DecisionParams }) {
   const { id } = await params;
   await connection();
-  const [detail, reasons, fieldOptions, user] = await Promise.all([
-    getFinalDecisionPage(id),
+  const [reasons, fieldOptions, user] = await Promise.all([
     getActiveReasons(),
     getPositionFieldOptions(),
     getCurrentUser(),
   ]);
+  const detail = await getFinalDecisionFor(id, viewerOf(user));
 
   if (!detail) notFound();
 
   const candidateName = fullName(detail.candidate);
 
-  // Independence view rule: an interviewer never sees phase outcomes or the final decision
-  if (user?.actor === "interviewer") {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader
-          title="Decisione"
-          description={`${candidateName} · ${detail.position.title}`}
-          breadcrumbs={[
-            { label: "Posizioni", href: routes.positions() },
-            {
-              label: detail.position.title,
-              href: routes.position(detail.position.id, "percorso"),
-            },
-            { label: "Decisione" },
-          ]}
-        />
-        <p className="text-muted-foreground text-sm">
-          La decisione finale è visibile solo al responsabile della posizione.
-        </p>
-        <div>
-          <Link
-            href={routes.home()}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Le mie azioni
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
+  // An interviewer reads nothing of it: getFinalDecisionFor answers null
   const isOwner = user?.id === detail.position.ownerId;
   const availablePositions =
     detail.decision?.outcome === "rejected"

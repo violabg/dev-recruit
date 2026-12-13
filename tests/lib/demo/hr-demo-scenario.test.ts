@@ -113,6 +113,14 @@ describe("inspectHrDemoState", () => {
     expect(health).toEqual({ state: "clean", reasons: [] });
   });
 
+  it("keeps Sofia ready when only Marta’s example appointment has elapsed", async () => {
+    const { db, now } = makeInspectDb();
+    const later = new Date(now.getTime() + 30 * 86_400_000);
+    const health = await inspectHrDemoState(db as never, later);
+    expect(health.state).toBe("clean");
+    expect(health.notice).toContain("Marta Neri");
+  });
+
   it("reports missing when one or both demo positions do not exist", async () => {
     const { db, now } = makeInspectDb({
       positions: [{ id: "hr-demo-backend", status: "open" }],

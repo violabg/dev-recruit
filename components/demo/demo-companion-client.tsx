@@ -31,7 +31,6 @@ import {
   HR_DEMO_PHASES,
   HR_DEMO_SOFIA_PDF_PUBLIC,
   HR_DEMO_STORY,
-  type DemoPersona,
   type DemoStep,
   type HrDemoHealth,
 } from "@/lib/demo/walkthrough";
@@ -57,14 +56,12 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 const STORAGE_KEY = "dr-hr-demo-completed-steps";
 
-/** Pages match on their path: the app window reports no query string. */
-function samePage(a: string | null, b: string): boolean {
-  return a !== null && a.split("?")[0] === b.split("?")[0];
-}
+const noopSubscribe = () => () => {};
 
 type HighlightApi = {
   /** Highlight in the app window the control a label names; null clears. */
@@ -77,27 +74,28 @@ const HighlightContext = createContext<HighlightApi | null>(null);
 
 /** A «UI label»: bold, and with the app connected, hovering or focusing it
  * outlines the matching control in the app window. */
-function UiLabel({ label }: { label: string }) {
+function UiLabel({ token }: { token: string }) {
   const api = useContext(HighlightContext);
+  const [label] = token.split("|");
   if (!api) {
     return <strong className="font-semibold text-foreground">{label}</strong>;
   }
-  const missing = api.missing.has(label);
+  const missing = api.missing.has(token);
   return (
     <strong
       tabIndex={0}
       title={
         missing
-          ? "Non è nella pagina aperta: forse serve il passo precedente"
+          ? "Elemento non visibile. Completa il passaggio precedente e riprova."
           : "Evidenzia nell'app"
       }
       className={cn(
         "cursor-help rounded-sm font-semibold text-foreground underline decoration-dotted decoration-warning underline-offset-4 outline-none hover:bg-warning/15 focus-visible:bg-warning/15",
         missing && "decoration-muted-foreground text-muted-foreground",
       )}
-      onMouseEnter={() => api.show(label)}
+      onMouseEnter={() => api.show(token)}
       onMouseLeave={() => api.show(null)}
-      onFocus={() => api.show(label)}
+      onFocus={() => api.show(token)}
       onBlur={() => api.show(null)}
     >
       {label}
@@ -111,7 +109,7 @@ function GuideText({ text }: { text: string }) {
     .split(/(«[^»]+»)/)
     .map((part, i) =>
       part.startsWith("«") ? (
-        <UiLabel key={i} label={part.slice(1, -1)} />
+        <UiLabel key={i} token={part.slice(1, -1)} />
       ) : (
         part
       ),
@@ -149,11 +147,12 @@ export function DemoCompanionClient({
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
   const [navigatingStepId, setNavigatingStepId] = useState<string | null>(null);
   const [copiedStepId, setCopiedStepId] = useState<string | null>(null);
-  const [completedSteps, setCompletedSteps] = useState<string[]>(() =>
-    readStoredSteps(),
-  );
+  // The server renders an empty checklist. Preserve stored progress during hydration.
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const [storedSteps, setStoredSteps] = useState(readStoredSteps);
+  const completedSteps = hydrated ? storedSteps : [];
   const [appConnected, setAppConnected] = useState(false);
-  const [appPathname, setAppPathname] = useState<string | null>(null);
+  const [appHref, setAppHref] = useState<string | null>(null);
   const [activePersonaEmail, setActivePersonaEmail] = useState<string | null>(
     initialPersonaEmail,
   );
@@ -163,14 +162,29 @@ export function DemoCompanionClient({
 
   const channelRef = useRef<BroadcastChannel | null>(null);
   const appConnectedRef = useRef(false);
+  const pendingNavigation = useRef<{
+    step: DemoStep;
+    href: string;
+    timeout: number;
+  } | null>(null);
+
+  const completePreviousSteps = useCallback((step: DemoStep) => {
+    const index = ALL_HR_DEMO_STEPS.indexOf(step);
+    if (index <= 0) return;
+    setStoredSteps((previous) =>
+      ALL_HR_DEMO_STEPS
+        .filter((item, i) => i < index || previous.includes(item.id))
+        .map((item) => item.id),
+    );
+  }, []);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(completedSteps));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(storedSteps));
     } catch {
       // Ignore storage quota / private mode failures.
     }
-  }, [completedSteps]);
+  }, [storedSteps]);
 
   useEffect(() => {
     const channel = createDemoBridgeChannel();
@@ -183,14 +197,22 @@ export function DemoCompanionClient({
       if (msg.type === "pong" || msg.type === "location") {
         appConnectedRef.current = true;
         setAppConnected(true);
-        setAppPathname(msg.pathname);
+        const href = msg.pathname + (msg.search ?? "");
+        setAppHref(href);
+        const pending = pendingNavigation.current;
+        if (pending?.href === href) {
+          window.clearTimeout(pending.timeout);
+          pendingNavigation.current = null;
+          completePreviousSteps(pending.step);
+          setNavigatingStepId(null);
+        }
         // A new page: every label may be found again
         setMissingLabels(new Set());
       }
       if (msg.type === "disconnect") {
         appConnectedRef.current = false;
         setAppConnected(false);
-        setAppPathname(null);
+        setAppHref(null);
         setMissingLabels(new Set());
         // Probe in case another app tab is still open
         channel.postMessage({
@@ -216,13 +238,15 @@ export function DemoCompanionClient({
     } satisfies DemoBridgeMessage);
 
     return () => {
+      window.clearTimeout(pendingNavigation.current?.timeout);
+      pendingNavigation.current = null;
       channel.removeEventListener("message", onMessage);
       channel.close();
       if (channelRef.current === channel) {
         channelRef.current = null;
       }
     };
-  }, []);
+  }, [completePreviousSteps]);
 
   const refreshHealth = useCallback(async () => {
     setIsCheckingHealth(true);
@@ -232,6 +256,7 @@ export function DemoCompanionClient({
         const nextHealth: HrDemoHealth = {
           state: result.state,
           reasons: result.reasons,
+          notice: result.notice,
         };
         setHealth(nextHealth);
         if (nextHealth.state === "clean") {
@@ -258,50 +283,53 @@ export function DemoCompanionClient({
     return () => window.removeEventListener("focus", onFocus);
   }, [refreshHealth]);
 
-  const navigateApp = useCallback(
-    async (
-      stepKey: string,
-      href: string,
-      persona: DemoPersona | null,
-    ) => {
-      setNavigatingStepId(stepKey);
-      try {
-        let switchedPersona = false;
-        if (persona) {
-          const switched = await switchDemoPersonaAction(persona.email);
-          if (!switched.success) {
-            toast.error(switched.error);
-            return;
-          }
-          switchedPersona = true;
-          setActivePersonaEmail(persona.email);
-        }
-
-        const channel = channelRef.current;
-        if (channel && appConnectedRef.current) {
-          channel.postMessage({
-            type: "navigate",
-            href,
-            hardReload: switchedPersona,
-          } satisfies DemoBridgeMessage);
-          setAppPathname(href);
-          toast.success(
-            persona
-              ? `Aperto nell'app come ${persona.name}`
-              : "Pagina aperta nell'app",
-          );
+  const navigateApp = async (step: DemoStep, href = step.href) => {
+    setNavigatingStepId(step.id);
+    try {
+      if (step.persona) {
+        const switched = await switchDemoPersonaAction(step.persona.email);
+        if (!switched.success) {
+          toast.error(switched.error);
           return;
         }
-
-        // Fallback if the user opened /demo directly without an active app tab.
-        const win = window.open(href, DEMO_APP_WINDOW_NAME);
-        win?.focus();
-      } finally {
-        setNavigatingStepId(null);
+        setActivePersonaEmail(step.persona.email);
       }
-    },
-    [],
-  );
+
+      const channel = channelRef.current;
+      if (channel && appConnectedRef.current) {
+        channel.postMessage({
+          type: "navigate",
+          href,
+          hardReload: true,
+        } satisfies DemoBridgeMessage);
+      } else {
+        const win = window.open(href, DEMO_APP_WINDOW_NAME);
+        if (!win) {
+          toast.error("Consenti i popup e riprova ad aprire l’app.");
+          return;
+        }
+        win.focus();
+        if (!channel) {
+          completePreviousSteps(step);
+          return;
+        }
+      }
+
+      // A persona change briefly disconnects the app. Wait for the requested
+      // page before advancing the checklist or allowing another navigation.
+      pendingNavigation.current = {
+        step,
+        href,
+        timeout: window.setTimeout(() => {
+          pendingNavigation.current = null;
+          setNavigatingStepId(null);
+          toast.error("Pagina non confermata. Controlla la finestra dell’app e riprova.");
+        }, 15000),
+      };
+    } finally {
+      if (!pendingNavigation.current) setNavigatingStepId(null);
+    }
+  };
 
   const showInApp = useCallback((label: string | null) => {
     const channel = channelRef.current;
@@ -330,7 +358,7 @@ export function DemoCompanionClient({
       setStartedClean(result.health.state === "clean");
       setDismissedWarning(false);
       setActivePersonaEmail(DEMO_PERSONAS.anna.email);
-      setCompletedSteps([]);
+      setStoredSteps([]);
 
       const channel = channelRef.current;
       if (channel && appConnectedRef.current) {
@@ -349,7 +377,7 @@ export function DemoCompanionClient({
   }, []);
 
   const toggleStep = (stepId: string) => {
-    setCompletedSteps((prev) =>
+    setStoredSteps((prev) =>
       prev.includes(stepId)
         ? prev.filter((id) => id !== stepId)
         : [...prev, stepId],
@@ -374,9 +402,9 @@ export function DemoCompanionClient({
     completedSteps.includes(step.id),
   ).length;
   const totalSteps = ALL_HR_DEMO_STEPS.length;
-  const nextStepId = ALL_HR_DEMO_STEPS.find(
+  const nextStep = ALL_HR_DEMO_STEPS.find(
     (step) => !completedSteps.includes(step.id),
-  )?.id;
+  );
   const showStaleBanner =
     health.state === "missing" ||
     (health.state === "dirty" && !startedClean && !dismissedWarning);
@@ -389,9 +417,9 @@ export function DemoCompanionClient({
           <AlertDialogHeader>
             <AlertDialogTitle>Ripristinare i dati della demo?</AlertDialogTitle>
             <AlertDialogDescription>
-              Verranno riportate allo stato iniziale solo le due posizioni Demo
-              HR, le relative candidature (incluse eventuali prove inserite) e
-              le valutazioni collegate. Il profilo attivo tornerà su Anna Conti.
+              Le due posizioni Demo HR e le loro fasi verranno ricreate.
+              Perderai le personalizzazioni, le candidature di prova e le
+              valutazioni collegate. Il profilo attivo tornerà su Anna Conti.
               Gli altri dati presenti nel database non vengono toccati.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -418,9 +446,23 @@ export function DemoCompanionClient({
               <h1 className="font-display text-lg font-bold leading-tight text-heading truncate">
                 Guida Demo HR
               </h1>
-              <Badge variant="outline" className="text-xs">
+              <Badge variant="outline" className="text-xs" aria-live="polite">
                 {completedCount}/{totalSteps}
               </Badge>
+              {nextStep && (
+                <button
+                  type="button"
+                  className="text-sm font-medium text-primary-ink hover:underline"
+                  onClick={() => {
+                    const card = document.getElementById(nextStep.id);
+                    card?.focus({ preventScroll: true });
+                    card?.scrollIntoView({ block: "start" });
+                  }}
+                  title={nextStep.title}
+                >
+                  {completedCount ? "Riprendi" : "Inizia"}
+                </button>
+              )}
             </div>
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
               <span
@@ -430,9 +472,11 @@ export function DemoCompanionClient({
                   appConnected ? "bg-success" : "bg-muted-foreground/50",
                 )}
               />
-              {appConnected
-                ? "Collegata alla finestra dell'app"
-                : "I pulsanti aprono una finestra dedicata dell'app"}
+              {navigatingStepId
+                ? "Apertura della pagina in corso…"
+                : appConnected
+                  ? "Collegata alla finestra dell'app"
+                  : "I pulsanti aprono una finestra dedicata dell'app"}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -456,7 +500,7 @@ export function DemoCompanionClient({
               type="button"
               variant="outline"
               size="sm"
-              disabled={isResetting}
+              disabled={isResetting || navigatingStepId !== null}
               onClick={() => setConfirmResetOpen(true)}
             >
               {isResetting ? (
@@ -491,7 +535,7 @@ export function DemoCompanionClient({
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                   {health.state === "missing"
                     ? "Lo scenario dimostrativo non è presente nel database. Caricalo prima di iniziare."
-                    : "Sembra che una demo precedente non sia stata ripristinata oppure che la data del colloquio sia scaduta. Ripristina ora per partire da uno stato pulito."}
+                    : "Per riprendere la stessa prova scegli Continua con i dati attuali. Ripristina solo se vuoi ricominciare e perdere le modifiche allo scenario."}
                 </p>
                 {health.reasons.length > 0 && (
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-foreground/90">
@@ -504,8 +548,8 @@ export function DemoCompanionClient({
                   <Button
                     type="button"
                     size="sm"
-                    disabled={isResetting}
-                    onClick={() => void handleResetDemo()}
+                    disabled={isResetting || navigatingStepId !== null}
+                    onClick={() => setConfirmResetOpen(true)}
                   >
                     {isResetting ? (
                       <Loader2 className="size-3.5 animate-spin" />
@@ -521,7 +565,7 @@ export function DemoCompanionClient({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      disabled={isResetting}
+                      disabled={isResetting || navigatingStepId !== null}
                       onClick={() => setDismissedWarning(true)}
                     >
                       Continua con i dati attuali
@@ -539,8 +583,8 @@ export function DemoCompanionClient({
                 aria-hidden="true"
               />
               <span>
-                <strong>Dati demo puliti</strong> · pronti per iniziare una
-                nuova presentazione.
+                <strong>Dati demo puliti</strong> ·{" "}
+                {health.notice ?? "Pronti per iniziare una nuova presentazione."}
               </span>
             </div>
           </div>
@@ -605,8 +649,8 @@ export function DemoCompanionClient({
                 <span>CV di fantasia pronti per il test</span>
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Solo per provare l&apos;upload nella Parte 1 (Sofia Riva è già
-                nel sistema).
+                Scarica entrambi i file prima di iniziare. Usa il PDF sul sito e
+                il Word per l’inserimento manuale.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -643,26 +687,24 @@ export function DemoCompanionClient({
           <p className="mt-1.5 text-foreground">{HR_DEMO_STORY}</p>
           <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
             <li>
-              Tieni questa finestra accanto all&apos;app e segui le schede
-              dall&apos;alto: quella da fare adesso ha il badge{" "}
-              <strong className="text-foreground">Prossimo</strong>.
+              Affianca questa guida all’app. Usa <strong>Inizia</strong> o{" "}
+              <strong>Riprendi</strong> per trovare la prima tappa da completare.
             </li>
             <li>
-              Clicca il pulsante blu della scheda: l&apos;app si apre sulla
-              pagina giusta e con la persona giusta (indicata in alto a destra
-              nella scheda). Non serve cambiare utente a mano.
+              Premi <strong>Apri</strong> per impostare pagina e persona, poi
+              segui le istruzioni senza riaprire la tappa. Se leggi{" "}
+              “In vista”, puoi iniziare dal punto 1.
             </li>
             <li>
-              Esegui i passi numerati; le parole in{" "}
-              <strong className="text-foreground">grassetto</strong> sono i
-              pulsanti e i titoli che trovi sullo schermo. Passaci sopra con
-              il mouse: nell&apos;app l&apos;elemento si illumina in arancione.
-              Se resta grigio, non è nella pagina aperta.
+              Segui i numeri nell’app. Passa il mouse sulle parole sottolineate
+              qui o raggiungile con Tab per evidenziare il punto in arancione.
+              Se una parola diventa grigia, completa prima l’azione precedente
+              e riprova.
             </li>
             <li>
-              Quando vedi quanto scritto in{" "}
-              <strong className="text-foreground">Fatto quando</strong>, spunta
-              la casella e passa alla scheda successiva.
+              Verifica <strong>Fatto quando</strong>. Quando apri una tappa,
+              la guida spunta quelle precedenti. Puoi correggere le spunte a
+              mano. Alla fine spunta anche l’ultima tappa.
             </li>
           </ol>
         </section>
@@ -694,7 +736,7 @@ export function DemoCompanionClient({
               <div className="flex flex-col gap-2.5">
                 {phase.steps.map((step) => {
                   const isDone = completedSteps.includes(step.id);
-                  const isNext = step.id === nextStepId;
+                  const isNext = step.id === nextStep?.id;
                   const personaMatches =
                     step.persona === null ||
                     activePersonaEmail === null ||
@@ -704,16 +746,18 @@ export function DemoCompanionClient({
                     isNext &&
                     !isDone &&
                     personaMatches &&
-                    (samePage(appPathname, step.href) ||
-                      (step.secondaryLink &&
-                        samePage(appPathname, step.secondaryLink.href)));
+                    (appHref === step.href ||
+                      appHref === step.secondaryLink?.href);
                   const isNavigating = navigatingStepId === step.id;
 
                   return (
                     <article
                       key={step.id}
+                      id={step.id}
+                      tabIndex={-1}
+                      aria-labelledby={`title-${step.id}`}
                       className={cn(
-                        "rounded-xl border bg-card p-3.5 transition-colors",
+                        "scroll-mt-32 first:scroll-mt-44 rounded-xl border bg-card p-3.5 transition-colors focus:outline-none",
                         (isCurrent || isNext) &&
                           "border-primary/60 ring-1 ring-primary/20",
                         isDone && "opacity-75",
@@ -730,6 +774,7 @@ export function DemoCompanionClient({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
                             <h3
+                              id={`title-${step.id}`}
                               className={cn(
                                 "text-base font-semibold text-foreground",
                                 isDone && "line-through text-muted-foreground",
@@ -779,6 +824,40 @@ export function DemoCompanionClient({
                           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                             <GuideText text={step.context} />
                           </p>
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={isCurrent ? "secondary" : "default"}
+                              disabled={navigatingStepId !== null || isResetting}
+                              onClick={() => void navigateApp(step)}
+                            >
+                              {isNavigating ? (
+                                <Loader2 className="size-3 animate-spin" />
+                              ) : step.copyPrompt ? (
+                                <Sparkles className="size-3" />
+                              ) : (
+                                <ArrowUpRight className="size-3" />
+                              )}
+                              {step.actionLabel}
+                            </Button>
+
+                            {step.secondaryLink && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={navigatingStepId !== null || isResetting}
+                                onClick={() =>
+                                  void navigateApp(step, step.secondaryLink?.href)
+                                }
+                              >
+                                <ArrowUpRight className="size-3" />
+                                {step.secondaryLink.label}
+                              </Button>
+                            )}
+                          </div>
+
                           <ol className="mt-2 list-decimal space-y-1 pl-4 text-sm leading-relaxed text-foreground marker:text-muted-foreground">
                             {step.actions.map((action) => (
                               <li key={action}>
@@ -827,53 +906,6 @@ export function DemoCompanionClient({
                               </div>
                             </div>
                           )}
-
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={isCurrent ? "secondary" : "default"}
-                              disabled={isNavigating || isResetting}
-                              onClick={() =>
-                                void navigateApp(
-                                  step.id,
-                                  step.href,
-                                  step.persona,
-                                )
-                              }
-                            >
-                              {isNavigating ? (
-                                <Loader2 className="size-3 animate-spin" />
-                              ) : step.copyPrompt ? (
-                                <Sparkles className="size-3" />
-                              ) : (
-                                <ArrowUpRight className="size-3" />
-                              )}
-                              {step.actionLabel}
-                            </Button>
-
-                            {step.secondaryLink && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={
-                                  navigatingStepId === `${step.id}-secondary` ||
-                                  isResetting
-                                }
-                                onClick={() =>
-                                  void navigateApp(
-                                    `${step.id}-secondary`,
-                                    step.secondaryLink!.href,
-                                    step.persona,
-                                  )
-                                }
-                              >
-                                <ArrowUpRight className="size-3" />
-                                {step.secondaryLink.label}
-                              </Button>
-                            )}
-                          </div>
                         </div>
                       </div>
                     </article>
@@ -899,7 +931,7 @@ export function DemoCompanionClient({
               type="button"
               variant="destructive"
               size="sm"
-              disabled={isResetting}
+              disabled={isResetting || navigatingStepId !== null}
               onClick={() => setConfirmResetOpen(true)}
             >
               {isResetting ? (

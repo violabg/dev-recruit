@@ -3,7 +3,7 @@
 import { PhaseEditDialog } from "@/components/positions/phase-edit-dialog";
 import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
 import {
   adminDeletePositionPhaseAction,
   adminUpdatePositionPhaseAction,
@@ -42,14 +42,17 @@ export function PositionPhaseAdminList({
               <PhaseEditDialog
                 phase={phase}
                 save={adminUpdatePositionPhaseAction}
+                withReason
               />
-              <DeleteWithConfirm
-                deleteAction={() =>
-                  adminDeletePositionPhaseAction(phase.id)
+              <CorrectionConfirm
+                action={(reason) =>
+                  adminDeletePositionPhaseAction(phase.id, reason)
                 }
                 title="Eliminare la fase?"
-                description="La preparazione e l'esercizio della fase vengono eliminati con essa."
+                description="La preparazione e l'esercizio della fase vengono eliminati con essa, e le fasi delle candidature che l'avevano raggiunta. L'eliminazione resta nello storico ma non si può annullare."
                 label="Elimina"
+                variant="destructive"
+                destructive
                 successMessage="Fase eliminata"
                 onSuccess={() => router.refresh()}
               />

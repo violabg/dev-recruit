@@ -132,6 +132,15 @@ html {
   animation: demo-highlight-pulse 1.2s ease-in-out infinite;
 }
 
+/* QueueList clips its rounded edges. Keep the highlight inside the row
+   so it stays visible even when the row fills the entire list. */
+[data-slot="queue-row"][data-demo-highlighted] {
+  outline-offset: -4px;
+  background-color: color-mix(in oklch, var(--warning) 12%, var(--card));
+  box-shadow: none;
+  animation: none;
+}
+
 @keyframes demo-highlight-pulse {
   50% {
     box-shadow: 0 0 0 3px color-mix(in oklch, var(--warning) 22%, transparent);

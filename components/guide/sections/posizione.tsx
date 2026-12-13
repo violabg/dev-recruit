@@ -54,8 +54,13 @@ export function PosizioneSection() {
                 l&apos;esito finale. Il <strong>responsabile</strong> è chi crea
                 la posizione, modificabile; si sceglie tra Responsabili e
                 Amministratori, mai tra gli intervistatori, perché è lui a fare
-                il triage e a decidere. Gli elenchi del form si gestiscono dal
-                link <strong>Gestisci dati di riferimento</strong>.
+                il triage e a decidere. Tutti i Responsabili vedono le
+                posizioni, ma solo il responsabile o un Amministratore le
+                modifica, le chiude o le passa a un altro responsabile; il
+                trasferimento chiede conferma e resta registrato nello{" "}
+                <strong>Storico trasferimenti</strong> del tab Dettagli. Gli
+                elenchi del form si gestiscono dal link{" "}
+                <strong>Gestisci dati di riferimento</strong>.
               </>
             ),
           },
@@ -70,8 +75,9 @@ export function PosizioneSection() {
                 <strong>Finale</strong>. Il tab Percorso mostra le fasi in
                 ordine, ognuna con il suo stato di preparazione e i pulsanti{" "}
                 <strong>Prepara la fase</strong> o{" "}
-                <strong>Modifica la preparazione</strong>; il responsabile può
-                aggiungere, modificare, riordinare ed eliminare fasi.
+                <strong>Modifica la preparazione</strong>; solo il responsabile
+                o un Amministratore può aggiungere, modificare, riordinare ed
+                eliminare fasi.
                 <GuideList>
                   <li>
                     Una fase già raggiunta da almeno una candidatura{" "}
@@ -108,6 +114,9 @@ export function PosizioneSection() {
                 <strong>Salva la preparazione</strong>. Il riepilogo sopra la
                 checklist indica cosa manca. La barra di salvataggio resta visibile
                 per le sezioni 1–3. L’esercizio si salva a parte.
+                La preparano il responsabile, gli intervistatori predefiniti
+                della fase o un Amministratore; gli intervistatori predefiniti
+                li sceglie solo il responsabile o un Amministratore.
                 Le domande che riguardano
                 un solo candidato non vanno qui: stanno nella sua sessione.
               </>

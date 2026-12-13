@@ -2,31 +2,14 @@
 
 import { elementOf } from "@ui-sdk/core/observe";
 import { getUiSdkAgent } from "@/lib/ui-sdk-agent";
+import { DEMO_TARGETS } from "./targets";
 
 const ATTRIBUTE = "data-demo-highlighted";
-
-/** Interactive controls prioritized over headings and static text. */
-const INTERACTIVE_SELECTOR = [
-  "button",
-  "a[href]",
-  "[role=button]",
-  "[role=tab]",
-  "summary",
-].join(",");
-
-/** Headings and form labels, matched after interactive controls. */
-const HEADING_SELECTOR = [
-  "label",
-  "legend",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "[data-slot=card-title]",
-].join(",");
-
-/** Any element that can hold a short visible text, for status lines. */
-const TEXT_SELECTOR = "p,span,div,li,dd,dt,strong,td,th";
+const SIDEBAR = "[data-slot=sidebar]";
+const CONTROLS =
+  "button,a[href],[role=button],[role=tab],[role=option],[role=radiogroup],[role=radiogroup] label,summary";
+const HEADINGS = "label,legend,h1,h2,h3,h4,[data-slot=card-title]";
+const TEXT = "p,span,div,li,dd,dt,strong,td,th";
 
 function normalize(text: string | null | undefined): string {
   return (text ?? "")
@@ -41,7 +24,7 @@ function isVisible(el: Element): el is HTMLElement {
     el instanceof HTMLElement &&
     el.getClientRects().length > 0 &&
     getComputedStyle(el).visibility !== "hidden" &&
-    !el.closest("[inert],[aria-hidden=true],[data-agent-hidden]")
+    !el.closest("[hidden],[inert],[aria-hidden=true]")
   );
 }
 
@@ -49,113 +32,113 @@ function visibleTextOf(el: HTMLElement): string {
   return normalize(el.innerText ?? el.textContent);
 }
 
-function ariaLabelOf(el: HTMLElement): string {
-  return normalize(el.getAttribute("aria-label"));
-}
-
 function exactMatches(el: HTMLElement, label: string): boolean {
-  return visibleTextOf(el) === label || ariaLabelOf(el) === label;
+  return (
+    visibleTextOf(el) === label ||
+    normalize(el.getAttribute("aria-label")) === label
+  );
 }
 
-/** UI SDK components (fields, selects, dialogs) found by their label. */
+function pageElement(el: Element): el is HTMLElement {
+  return isVisible(el) && !el.closest(`${SIDEBAR},[data-agent-hidden]`);
+}
+
+/** The SDK knows the labels of composite fields such as date and time. */
 function findAgentComponent(label: string): HTMLElement | null {
   const agent = getUiSdkAgent();
   if (!agent) return null;
   try {
-    const match = agent
-      .snapshot()
-      .find((component) => normalize(component.label) === label);
-    const el = match ? elementOf(match.ref) : null;
-    return el && isVisible(el) ? el : null;
+    for (const component of agent.snapshot()) {
+      if (normalize(component.label) !== label) continue;
+      const el = elementOf(component.ref);
+      if (el && pageElement(el)) return el;
+    }
   } catch {
     return null;
   }
+  return null;
 }
 
-function findInList(
-  interactive: HTMLElement[],
-  headings: HTMLElement[],
-  texts: HTMLElement[],
-  label: string,
-): HTMLElement | null {
-  const exactInteractive = interactive.find((el) => exactMatches(el, label));
-  if (exactInteractive) return exactInteractive;
-
-  const exactHeading = headings.find((el) => exactMatches(el, label));
-  if (exactHeading) return exactHeading;
-
-  // A card or row link starts with the visible name it shows (for example a candidate).
-  // Never prefix-match aria-label, so short verbs like "Apri" cannot hijack chrome buttons.
-  const prefix = interactive.find(
-    (el) =>
-      el.matches("a[href],button,[role=button],summary") &&
-      visibleTextOf(el).startsWith(label),
-  );
-  if (prefix) return prefix;
-
-  const matchingTexts = texts.filter((el) => exactMatches(el, label));
-  return (
-    matchingTexts.find(
-      (el) => !matchingTexts.some((other) => other !== el && el.contains(other)),
-    ) ?? null
-  );
-}
-
-/**
- * Finds the best visible match for `label`, searching page/dialog content
- * before falling back to the sidebar so page tabs and rows beat nav links.
- */
 function findByText(label: string): HTMLElement | null {
-  const inSidebar = (el: HTMLElement) => Boolean(el.closest("[data-slot=sidebar]"));
-
-  const allInteractive = Array.from(
-    document.querySelectorAll(INTERACTIVE_SELECTOR),
-  ).filter(isVisible);
-  const allHeadings = Array.from(
-    document.querySelectorAll(HEADING_SELECTOR),
-  ).filter(isVisible);
-  const allTexts = Array.from(document.querySelectorAll(TEXT_SELECTOR)).filter(
-    isVisible,
+  const controls = Array.from(document.querySelectorAll(CONTROLS)).filter(
+    pageElement,
   );
+  const control = controls.find((el) => exactMatches(el, label));
+  if (control) return control;
 
-  const pageMatch = findInList(
-    allInteractive.filter((el) => !inSidebar(el)),
-    allHeadings.filter((el) => !inSidebar(el)),
-    allTexts.filter((el) => !inSidebar(el)),
-    label,
+  const field = findAgentComponent(label);
+  if (field) return field;
+
+  // Allow card names and labels with counts, never "Pianifica" for
+  // "Pianifica sessione" or "Invia" for "Invia candidatura".
+  const named = controls.find((el) => {
+    const text = visibleTextOf(el);
+    return (
+      text.startsWith(label + " (") ||
+      (label.includes(" ") &&
+        el.matches("a[href],summary,[aria-expanded]") &&
+        text.startsWith(label + " "))
+    );
+  });
+  if (named) return named;
+
+  const heading = Array.from(document.querySelectorAll(HEADINGS))
+    .filter(pageElement)
+    .find((el) => exactMatches(el, label));
+  if (heading) return heading;
+
+  const texts = Array.from(document.querySelectorAll(TEXT))
+    .filter(pageElement)
+    .filter((el) => exactMatches(el, label));
+  const inner = texts.find(
+    (el) => !texts.some((other) => other !== el && el.contains(other)),
   );
-  if (pageMatch) return pageMatch;
+  if (inner) return inner;
 
-  return findInList(
-    allInteractive.filter(inSidebar),
-    allHeadings.filter(inSidebar),
-    allTexts.filter(inSidebar),
-    label,
+  return (
+    Array.from(document.querySelectorAll(`${SIDEBAR} a[href]`))
+      .filter(isVisible)
+      .find((el) => !el.closest("[data-agent-hidden]") && exactMatches(el, label)) ?? null
   );
 }
 
-let clearCurrent: (() => void) | null = null;
+let current: HTMLElement | null = null;
 
-/** Removes the highlight placed by `highlightDemoTarget`, if any. */
 export function clearDemoHighlight(): void {
-  clearCurrent?.();
-  clearCurrent = null;
+  current?.removeAttribute(ATTRIBUTE);
+  current = null;
 }
 
-/**
- * Outlines on the page the control or text a guide card names, and scrolls it
- * into view. Returns whether it was found.
- */
-export function highlightDemoTarget(label: string): boolean {
+/** An explicit target is resolved locally, never as a selector from another tab. */
+export function highlightDemoTarget(token: string): boolean {
   clearDemoHighlight();
+  const [label, key] = token.split("|");
   const wanted = normalize(label);
   if (!wanted) return false;
 
-  const el = findAgentComponent(wanted) ?? findByText(wanted);
-  if (!el) return false;
+  if (key) {
+    if (!Object.hasOwn(DEMO_TARGETS, key)) return false;
+    const selector = DEMO_TARGETS[key as keyof typeof DEMO_TARGETS];
+    current =
+      Array.from(document.querySelectorAll(selector))
+        .filter(isVisible)
+        .find((el) => {
+          if (key === "assistant" || key === "positions") return true;
+          if (key === "advance" || key === "candidatesTab") {
+            return exactMatches(el, wanted);
+          }
+          return visibleTextOf(el).includes(wanted);
+        }) ?? null;
+  } else {
+    current = findByText(wanted);
+  }
+  if (!current) return false;
 
-  el.setAttribute(ATTRIBUTE, "");
-  el.scrollIntoView({ block: "center", behavior: "smooth" });
-  clearCurrent = () => el.removeAttribute(ATTRIBUTE);
+  current.setAttribute(ATTRIBUTE, "");
+  current.scrollIntoView({
+    block: "center",
+    inline: "nearest",
+    behavior: "instant",
+  });
   return true;
 }

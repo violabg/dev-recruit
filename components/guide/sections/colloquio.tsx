@@ -48,7 +48,9 @@ export function ColloquioSection() {
                 <strong>Data e ora</strong>, <strong>Durata (minuti)</strong>,{" "}
                 <strong>Link della riunione</strong> e{" "}
                 <strong>Intervistatori</strong> (quelli predefiniti della fase,
-                modificabili). Una fase ha al massimo una sessione attiva. Se la
+                modificabili). Pianificano, riprogrammano e annullano la
+                sessione solo il responsabile della posizione o un
+                Amministratore. Una fase ha al massimo una sessione attiva. Se la
                 fase non è preparata compare l&apos;avviso con il link{" "}
                 <strong>Prepara la fase</strong>, senza bloccare. La sessione si
                 può riprogrammare con <strong>Riprogramma la sessione</strong>.
@@ -76,7 +78,23 @@ export function ColloquioSection() {
                 <strong>Modifica nella fase</strong>, e{" "}
                 <strong>Solo per &lt;candidato&gt;</strong>, che partono solo dal
                 suo CV e dalle sue lacune (<strong>Genera dal CV</strong>) e si
-                modificano finché la sessione è pianificata. Usa <strong>Salva domande</strong> nella barra in basso prima di iniziare. Nelle breadcrumbs il
+                modificano finché la sessione è pianificata: le preparano il
+                responsabile, gli intervistatori della sessione o un
+                Amministratore. <strong>Genera dal CV</strong> legge CV in PDF
+                o Word (.docx); se il CV manca, ha un altro formato o non
+                contiene testo leggibile (una scansione) il pulsante è
+                disattivato e dice perché, e le domande si scrivono a mano con{" "}
+                <strong>Nuova domanda</strong>. La proposta dell&apos;AI si apre
+                in anteprima (<strong>Proposta dal CV</strong>): le domande già
+                presenti restano, scegli quali aggiungere e modificale prima di
+                confermare; quelle uguali a una esistente sono segnate{" "}
+                <strong>Già presente</strong>. <strong>Sostituisci tutte</strong>{" "}
+                cancella le domande personalizzate esistenti e chiede conferma.
+                Usa <strong>Salva domande</strong> nella barra in basso prima di
+                iniziare: se ci sono modifiche non salvate,{" "}
+                <strong>Inizia la sessione</strong> chiede se{" "}
+                <strong>Salva e inizia</strong>, <strong>Scarta e inizia</strong>{" "}
+                o <strong>Resta sulla pagina</strong>. Nelle breadcrumbs il
                 nome della fase apre la sua preparazione. Non mostra i riscontri delle fasi
                 precedenti, le decisioni, i motivi, la nota del triage né le
                 informazioni pratiche già registrate. C&apos;è il promemoria
@@ -88,13 +106,21 @@ export function ColloquioSection() {
             title: "Durante la call",
             body: (
               <>
-                <strong>Inizia la sessione</strong> apre la modalità live:{" "}
+                <strong>Inizia la sessione</strong>,{" "}
+                <strong>Apri esercizio</strong> e{" "}
+                <strong>Termina la sessione</strong> sono degli intervistatori
+                della sessione (il responsabile solo se è tra loro) o di un
+                Amministratore. <strong>Inizia la sessione</strong> apre la
+                modalità live:{" "}
                 <strong>Checklist e note</strong> e <strong>Domande</strong>{" "}
                 (<strong>Per tutti i candidati di &lt;fase&gt;</strong> e{" "}
                 <strong>Solo per &lt;candidato&gt;</strong>), ogni voce con spunta
                 e nota, fissate all&apos;inizio della sessione, e{" "}
                 <strong>Note libere</strong>, scritte o dettate a voce. Salvano
-                da sole. Prima di aprire i riscontri o terminare la sessione,
+                da sole. Con <strong>Domanda in più</strong> gli intervistatori
+                della sessione aggiungono a mano una domanda fatta in call:
+                compare a tutto il panel, mentre le domande preparate non
+                cambiano; durante la sessione non c&apos;è generazione AI. Prima di aprire i riscontri o terminare la sessione,
                 la pagina aspetta il salvataggio. In caso di errore usa{" "}
                 <strong>Riprova</strong> senza uscire. Se la fase ha un esercizio,{" "}
                 <strong>Apri esercizio</strong> crea il link da incollare nella
@@ -107,9 +133,14 @@ export function ColloquioSection() {
                 oppure usa <strong>Valuta con AI</strong> e controlla la proposta.
                 Anche le risposte a scelta multipla mostrano la stessa scala,
                 in sola lettura. In <strong>Punteggio esercizio</strong>, durante
-                la call o nei riscontri, usa <strong>Completa la valutazione</strong>
-                prima di lasciare la pagina. Si attiva quando tutte le risposte
-                hanno un voto. Il totale in centesimi esclude le domande senza risposta. Se l&apos;esercizio
+                la call o nei riscontri, ogni intervistatore della sessione dà i
+                propri punti e li salva con <strong>Salva i miei punti</strong>:
+                restano modificabili fino all&apos;invio del suo riscontro e gli
+                altri li vedono solo dopo aver inviato il proprio.{" "}
+                <strong>Completa la valutazione</strong> registra la valutazione
+                finale dell&apos;esercizio, una per sessione: si attiva quando
+                tutte le risposte hanno un voto. Il totale in centesimi esclude
+                le domande senza risposta. Se l&apos;esercizio
                 include una domanda <strong>Codebase</strong> (repository Git o
                 archivio ZIP), viene sempre presentata al termine delle altre
                 domande come seconda fase pratica con un proprio timer
@@ -120,8 +151,10 @@ export function ColloquioSection() {
                 call (porta direttamente ai Riscontri) sia nella pagina della
                 sessione e nei Riscontri finché la sessione è in corso. Se il
                 candidato non si presenta o la sessione salta,{" "}
-                <strong>Non presentato</strong> e <strong>Annulla sessione</strong>{" "}
-                riportano la fase a Da pianificare: la sessione resta nello
+                <strong>Non presentato</strong> (intervistatori della sessione,
+                responsabile o Amministratore) e{" "}
+                <strong>Annulla sessione</strong> (responsabile o
+                Amministratore) riportano la fase a Da pianificare: la sessione resta nello
                 storico e si può pianificarne un&apos;altra.
               </>
             ),
@@ -136,8 +169,9 @@ export function ColloquioSection() {
                 <strong>Il tuo riscontro</strong> raccoglie il giudizio personale,
                 distinto dal punteggio dell’esercizio. <strong>Salva bozza</strong>
                 e <strong>Invia</strong> restano visibili in basso e riguardano
-                solo i riscontri. Se hai assegnato punti senza completare la
-                valutazione, l’app chiede conferma prima di inviare senza salvarli.
+                solo i riscontri. Se hai punti non salvati, l’app chiede
+                conferma prima di inviare senza salvarli (<strong>Invia senza
+                punti</strong>) o ti riporta alla valutazione.
                 Puoi rivedere <strong>Checklist e note</strong>,
                 <strong> Domande</strong>{" "}
                 (raggruppate per fase e per candidato), <strong>Note</strong>,{" "}
@@ -148,8 +182,14 @@ export function ColloquioSection() {
                 <strong>Termina la sessione</strong>. Dopo <strong>Invia</strong>{" "}
                 si vede <strong>Il tuo riscontro</strong>, chi manca ancora tra
                 gli intervistatori e i{" "}
-                <strong>Riscontri degli altri intervistatori</strong>; prima
-                dell&apos;invio quelli degli altri non sono visibili. Quando
+                <strong>Riscontri degli altri intervistatori</strong>, con i punti
+                dell&apos;esercizio di ciascuno e, se sono più di uno, la loro
+                media (solo informativa: la valutazione finale resta quella
+                completata); prima
+                dell&apos;invio quelli degli altri non sono visibili, qualunque
+                sia il tuo ruolo (anche il responsabile, se è nel panel). Chi
+                non è nel panel, responsabili e amministratori, li legge man
+                mano che arrivano; tutti vedono chi ha già inviato. Quando
                 tutti hanno inviato, la fase è <strong>In attesa</strong> e il
                 responsabile può dare Avanti o Stop.
               </>

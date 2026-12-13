@@ -65,10 +65,11 @@ export const EXERCISE_OUTCOME_TINT: Record<ExerciseOutcome, string> = {
 };
 
 export const PREPARATION_ITEM_ORIGIN_LABEL: Record<
-  "manual" | "position" | "cv" | "resume_gap",
+  "manual" | "position" | "cv" | "resume_gap" | "live",
   string
 > = {
   manual: "Manuale",
+  live: "Aggiunta in sessione",
   position: "Dalla posizione",
   cv: "CV",
   resume_gap: "Lacuna CV",

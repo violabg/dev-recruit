@@ -7,10 +7,12 @@ import prisma from "../prisma";
 import {
   addApplicationToPositionSchema,
   addCandidatesToPositionSchema,
+  importPracticalInfoValueSchema,
   triageApplicationSchema,
   updatePracticalInfoSchema,
   type AddApplicationToPositionInput,
   type AddCandidatesToPositionInput,
+  type ImportPracticalInfoValueInput,
   type ApplicationStage,
   type TriageApplicationInput,
   type UpdatePracticalInfoInput,
@@ -19,6 +21,7 @@ import { toActor } from "../services/actor";
 import {
   addApplicationToPosition,
   addCandidatesToPosition,
+  importPracticalInfoValue,
   otherResponsibleNames,
   triageApplication,
   updateApplicationPracticalInfo,
@@ -143,6 +146,24 @@ export async function updateApplicationPracticalInfoAction(
       toActor(user),
       payload,
     );
+
+    invalidateCandidateCache({
+      candidateId: result.candidateId,
+      positionId: result.positionId,
+      applicationId: result.applicationId,
+    });
+  });
+}
+
+/** Copies one value of a sent feedback into the official practical information. */
+export async function importPracticalInfoValueAction(
+  input: ImportPracticalInfoValueInput,
+): Promise<ActionResult> {
+  return runAction("importPracticalInfoValueAction", async () => {
+    const user = await requireUser();
+    const payload = importPracticalInfoValueSchema.parse(input);
+
+    const result = await importPracticalInfoValue(prisma, toActor(user), payload);
 
     invalidateCandidateCache({
       candidateId: result.candidateId,

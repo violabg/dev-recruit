@@ -2,6 +2,7 @@ import { ExerciseEvaluation } from "@/components/sessions/exercise-evaluation";
 import {
   completeExerciseAttemptEvaluationAction,
   evaluateExerciseAttemptAnswerAction,
+  saveExerciseScoresAction,
 } from "@/lib/actions/evaluations";
 import { exerciseAttemptEvaluationInputSchema } from "@/lib/schemas/evaluation";
 import { createAgent } from "@ui-sdk/core/agent";
@@ -19,6 +20,7 @@ vi.mock("@/lib/actions/evaluations", () => ({
   completeExerciseAttemptEvaluationAction: vi.fn(async () => ({
     success: true,
   })),
+  saveExerciseScoresAction: vi.fn(async () => ({ success: true })),
   evaluateExerciseAttemptAnswerAction: vi.fn(async () => ({
     success: true,
     evaluation: {
@@ -68,7 +70,7 @@ const attempt = {
 
 describe("ExerciseEvaluation", () => {
   it("uses the same SDK scale for manual and AI scores and submits a valid payload", async () => {
-    render(<ExerciseEvaluation attempt={attempt} editable />);
+    render(<ExerciseEvaluation sessionId="s1" attempt={attempt} ownScores={null} editable />);
     const agent = createAgent();
     const [automatic, open, code] = screen.getAllByRole("radiogroup");
     expect(screen.getAllByRole("radiogroup")).toHaveLength(3);
@@ -77,7 +79,9 @@ describe("ExerciseEvaluation", () => {
     });
     expect(complete).toBeDisabled();
     fireEvent.click(within(automatic).getByRole("radio", { name: "2" }));
-    expect(within(automatic).getByRole("radio", { name: "10" })).toBeChecked();
+    await waitFor(() =>
+      expect(within(automatic).getByRole("radio", { name: "10" })).toBeChecked(),
+    );
     fireEvent.click(
       screen.getByRole("button", { name: /Valuta con AI · domanda 2/ }),
     );
@@ -91,14 +95,18 @@ describe("ExerciseEvaluation", () => {
     fireEvent.keyDown(within(open).getByRole("radio", { name: "6" }), {
       key: "ArrowRight",
     });
-    expect(within(open).getByRole("radio", { name: "7" })).toBeChecked();
+    await waitFor(() =>
+      expect(within(open).getByRole("radio", { name: "7" })).toBeChecked(),
+    );
     const result = await agent.act({
       steps: [
         { ref: "Punti domanda 3: Ordina", action: "setValue", args: ["0"] },
       ],
     });
     expect(result.error).toBeUndefined();
-    expect(within(code).getByRole("radio", { name: "0" })).toBeChecked();
+    await waitFor(() =>
+      expect(within(code).getByRole("radio", { name: "0" })).toBeChecked(),
+    );
     fireEvent.click(complete);
     await waitFor(() =>
       expect(completeExerciseAttemptEvaluationAction).toHaveBeenCalledOnce(),
@@ -114,10 +122,12 @@ describe("ExerciseEvaluation", () => {
   });
 });
 
-it("renders persisted scores as read-only for people and agents", async () => {
+it("renders the final scores as read-only once the own feedback is sent", async () => {
   render(
     <ExerciseEvaluation
-      editable
+      sessionId="s1"
+      ownScores={null}
+      editable={false}
       attempt={{
         ...attempt,
         evaluation: {
@@ -142,7 +152,35 @@ it("renders persisted scores as read-only for people and agents", async () => {
   expect(within(open).getByRole("radio", { name: "8" })).toBeChecked();
   expect(
     screen.queryByRole("button", {
-      name: /Valuta con AI|Completa la valutazione/,
+      name: /Valuta con AI|Completa la valutazione|Salva i miei punti/,
     }),
   ).not.toBeInTheDocument();
+});
+
+it("starts from the own saved points and saves them, still editable after the final evaluation", async () => {
+  render(
+    <ExerciseEvaluation
+      sessionId="s1"
+      editable
+      ownScores={{ open: { score: 4, strengths: [], weaknesses: ["Breve"] } }}
+      attempt={{
+        ...attempt,
+        evaluation: { exerciseScore: 80, evaluation: "Completata", answerEvaluations: null },
+      }}
+    />,
+  );
+  const open = screen.getByRole("radiogroup", { name: "Punti domanda 2: Spiega" });
+  expect(within(open).getByRole("radio", { name: "4" })).toBeChecked();
+  expect(screen.queryByRole("button", { name: "Completa la valutazione" })).not.toBeInTheDocument();
+  fireEvent.click(within(open).getByRole("radio", { name: "9" }));
+  fireEvent.click(screen.getByRole("button", { name: "Salva i miei punti" }));
+  await waitFor(() =>
+    expect(saveExerciseScoresAction).toHaveBeenCalledWith({
+      sessionId: "s1",
+      scores: {
+        mc: { score: 10, strengths: [], weaknesses: [] },
+        open: { score: 9, strengths: [], weaknesses: ["Breve"] },
+      },
+    }),
+  );
 });

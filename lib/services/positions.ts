@@ -18,7 +18,9 @@ import {
   type PositionEditData,
   type PositionFormData,
 } from "@/lib/schemas";
+import { assertOrganizer } from "./access";
 import { assertActorEnabled, type Actor } from "./actor";
+import { recordTransfer } from "./history";
 import { assertPositionOwnerEligible } from "./position-owner";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
@@ -124,20 +126,20 @@ export async function createPosition(
 /**
  * Updates the position. The engagement type can change only while the
  * position has no application; the responsible and the optional fields are
- * always editable.
+ * always editable, and a new responsible is recorded as a transfer.
  */
 export async function updatePosition(
   actor: Actor,
   positionId: string,
   input: PositionEditData,
 ): Promise<void> {
-  await assertActorEnabled(prisma, actor);
   const payload = positionEditSchema.parse(input);
+  await assertOrganizer(prisma, actor, positionId);
 
   const existing = await findOrThrow(
     prisma.position.findUnique({
       where: { id: positionId },
-      select: { engagementType: true },
+      select: { engagementType: true, ownerId: true },
     }),
     "Posizione non trovata",
   );
@@ -159,26 +161,34 @@ export async function updatePosition(
     }
   }
 
-  await prisma.position.update({
-    where: { id: positionId },
-    data: {
-      title: payload.title,
-      description: payload.description?.trim() || null,
-      ownerId: payload.ownerId,
-      ...(payload.engagementType
-        ? { engagementType: payload.engagementType }
-        : {}),
-      ...(payload.experienceLevel !== undefined
-        ? { experienceLevel: payload.experienceLevel }
-        : {}),
-      ...(payload.skills !== undefined ? { skills: payload.skills } : {}),
-      ...(payload.softSkills !== undefined
-        ? { softSkills: payload.softSkills }
-        : {}),
-      ...(payload.contractType !== undefined
-        ? { contractType: payload.contractType.trim() || null }
-        : {}),
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.position.update({
+      where: { id: positionId },
+      data: {
+        title: payload.title,
+        description: payload.description?.trim() || null,
+        ownerId: payload.ownerId,
+        ...(payload.engagementType
+          ? { engagementType: payload.engagementType }
+          : {}),
+        ...(payload.experienceLevel !== undefined
+          ? { experienceLevel: payload.experienceLevel }
+          : {}),
+        ...(payload.skills !== undefined ? { skills: payload.skills } : {}),
+        ...(payload.softSkills !== undefined
+          ? { softSkills: payload.softSkills }
+          : {}),
+        ...(payload.contractType !== undefined
+          ? { contractType: payload.contractType.trim() || null }
+          : {}),
+      },
+    });
+    await recordTransfer(tx, {
+      positionId,
+      fromId: existing.ownerId,
+      toId: payload.ownerId,
+      authorId: actor.userId,
+    });
   });
 }
 
@@ -190,8 +200,6 @@ export async function deletePosition(
   actor: Actor,
   positionId: string,
 ): Promise<void> {
-  await assertActorEnabled(prisma, actor);
-
   const position = await findOrThrow(
     prisma.position.findUnique({
       where: { id: positionId },
@@ -199,6 +207,7 @@ export async function deletePosition(
     }),
     "Posizione non trovata",
   );
+  await assertOrganizer(prisma, actor, position.id);
 
   const applications = await prisma.application.count({
     where: { positionId },
@@ -277,7 +286,6 @@ export async function updatePositionStatus(
   positionId: string,
   status: PositionStatus,
 ): Promise<{ status: PositionStatus }> {
-  await assertActorEnabled(prisma, actor);
 
   const position = await findOrThrow(
     prisma.position.findUnique({
@@ -287,6 +295,7 @@ export async function updatePositionStatus(
     "Posizione non trovata",
   );
 
+  await assertOrganizer(prisma, actor, positionId);
   const current = position.status as PositionStatus;
 
   if (current === status) {

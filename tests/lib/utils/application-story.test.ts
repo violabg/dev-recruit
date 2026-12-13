@@ -16,6 +16,7 @@ const session = (
   scheduledAt: new Date("2026-11-18T10:00:00.000Z"),
   meetingUrl: null,
   interviewers: [],
+  submittedBy: [],
   exerciseOutcomeSummary: [],
   feedbacks: [],
   exerciseAttempt: null,

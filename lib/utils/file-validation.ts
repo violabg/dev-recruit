@@ -100,8 +100,25 @@ export function validateResumeFile(file: File): {
 }
 
 export const CV_AI_HINT =
-  "Per la sintesi AI e le domande personalizzate serve un PDF con testo selezionabile. I file Word si consultano manualmente.";
+  "Per la sintesi AI e le domande personalizzate serve un PDF con testo selezionabile o un file Word .docx. I file .doc si consultano manualmente.";
 
-export function isWordResume(url: string) {
-  return /\.docx?(?:[?#]|$)/i.test(url);
+export const CV_MISSING_REASON =
+  "Il candidato non ha un CV: inserisci le domande a mano.";
+export const CV_FORMAT_REASON =
+  "Il CV non è un PDF né un file Word .docx: aprilo e inserisci le domande a mano.";
+export const CV_NO_TEXT_REASON =
+  "Il CV non contiene testo leggibile (forse è una scansione): inserisci le domande a mano.";
+
+export type ResumeSupport =
+  | { usable: true; kind: "pdf" | "docx" }
+  | { usable: false; reason: string };
+
+/** Whether the AI can read the CV at this link, and why not when it cannot */
+export function resumeSupport(url: string | null | undefined): ResumeSupport {
+  if (!url) return { usable: false, reason: CV_MISSING_REASON };
+  const [, extension = ""] = /\.([a-z0-9]+)(?:[?#]|$)/i.exec(url) ?? [];
+  const kind = extension.toLowerCase();
+  return kind === "pdf" || kind === "docx"
+    ? { usable: true, kind }
+    : { usable: false, reason: CV_FORMAT_REASON };
 }

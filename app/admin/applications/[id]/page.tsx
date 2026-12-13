@@ -6,9 +6,13 @@ import {
   ApplicationAdminForm,
   ApplicationPhaseAdminForm,
 } from "@/components/admin/application-admin-form";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
 import { buttonVariants } from "@/components/ui/button";
 import { adminDeleteApplicationAction } from "@/lib/actions/admin/entities";
+import {
+  adminBackToPhaseAction,
+  adminUndoPhaseStopAction,
+} from "@/lib/actions/admin/history";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getApplicationDetail } from "@/lib/data/applications";
 import { getActiveReasons } from "@/lib/data/reasons";
@@ -57,13 +61,14 @@ async function ApplicationContent({ params }: ApplicationPageProps) {
                 Apri la decisione
               </Link>
             )}
-            <DeleteWithConfirm
-              deleteAction={adminDeleteApplicationAction.bind(null, application.id)}
+            <CorrectionConfirm
+              action={adminDeleteApplicationAction.bind(null, application.id)}
               title="Elimina la candidatura?"
               description="Elimina la candidatura con i suoi esercizi e le sue sessioni."
               label="Elimina candidatura"
               successMessage="Candidatura eliminata"
-              variant="outline"
+              variant="destructive"
+              destructive
             />
           </>
         }
@@ -86,12 +91,41 @@ async function ApplicationContent({ params }: ApplicationPageProps) {
             key={phase.applicationPhaseId}
             phase={{
               id: phase.applicationPhaseId,
+              name: phase.name,
               status: phase.status,
               outcome: phase.outcome,
               reasonId: phase.reasonId,
               note: phase.note,
             }}
             reasons={reasons}
+            guidedActions={
+              <>
+                {phase.status === "stopped" && (
+                  <CorrectionConfirm
+                    action={adminUndoPhaseStopAction.bind(
+                      null,
+                      phase.applicationPhaseId,
+                    )}
+                    title="Annullare lo stop?"
+                    description="La fase torna in attesa dei riscontri o della decisione in base alle sue sessioni, e la candidatura torna in selezione."
+                    label="Annulla lo stop"
+                    successMessage="Stop annullato"
+                  />
+                )}
+                {phase.status === "advanced" && !application.decision && (
+                  <CorrectionConfirm
+                    action={adminBackToPhaseAction.bind(
+                      null,
+                      phase.applicationPhaseId,
+                    )}
+                    title="Tornare a questa fase?"
+                    description="Elimina le fasi successive con le loro sessioni e i riscontri (salvati nello storico) e riapre questa fase."
+                    label="Torna a questa fase"
+                    successMessage="Candidatura riportata alla fase"
+                  />
+                )}
+              </>
+            }
           />
         ))}
       </div>

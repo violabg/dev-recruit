@@ -28,7 +28,7 @@ vi.mock("@/lib/services/r2-storage", () => ({
 }));
 
 import {
-  extractTextFromPDF,
+  extractResumeText,
   prepareResumeEvaluation,
   ResumeEvaluationError,
   saveResumeEvaluation,
@@ -64,9 +64,9 @@ beforeEach(() => {
   prismaMock.evaluation.findFirst.mockResolvedValue(null);
 });
 
-describe("extractTextFromPDF", () => {
+describe("extractResumeText", () => {
   it("returns the text of the pdf", async () => {
-    await expect(extractTextFromPDF("https://r2.example.com/cv.pdf")).resolves.toBe(
+    await expect(extractResumeText("https://r2.example.com/cv.pdf")).resolves.toBe(
       "x".repeat(120),
     );
     expect(fetchMock).toHaveBeenCalledWith("https://r2.example.com/cv.pdf");
@@ -74,7 +74,7 @@ describe("extractTextFromPDF", () => {
 
   it("throws an Italian error on a failed download", async () => {
     fetchMock.mockResolvedValue({ ok: false, statusText: "Not Found" });
-    await expect(extractTextFromPDF("https://r2.example.com/cv.pdf")).rejects.toThrow(
+    await expect(extractResumeText("https://r2.example.com/cv.pdf")).rejects.toThrow(
       "Impossibile leggere il curriculum",
     );
   });
@@ -127,7 +127,7 @@ describe("prepareResumeEvaluation", () => {
     fetchMock.mockResolvedValue({ ok: false, statusText: "Forbidden" });
     await expect(prepareResumeEvaluation("cand-1", "pos-1")).rejects.toMatchObject({
       message:
-        "Il curriculum non è raggiungibile: carica di nuovo il PDF dal profilo del candidato.",
+        "Il curriculum non è raggiungibile: carica di nuovo il file dal profilo del candidato.",
       status: 400,
     });
   });

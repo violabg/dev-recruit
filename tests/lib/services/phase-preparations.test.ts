@@ -6,6 +6,16 @@ const tx = {
   phasePreparationInterviewer: { deleteMany: vi.fn(), createMany: vi.fn() },
 };
 
+// Who may write is the access oracle's (access.oracle.test.ts): here every guard lets the call through
+vi.mock("@/lib/services/access", () => ({
+  assertAdmin: vi.fn(),
+  assertOrganizer: vi.fn(),
+  assertPhasePreparer: vi.fn(),
+  assertExerciseEditor: vi.fn(),
+  assertSessionMember: vi.fn(),
+  assertConductor: vi.fn(),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   default: {
     positionPhase: { findUnique: vi.fn() },
@@ -59,6 +69,7 @@ beforeEach(() => {
   } as never);
   vi.mocked(prisma.phasePreparation.findUnique).mockResolvedValue({
     version: 0,
+    interviewers: [],
   } as never);
   vi.mocked(prisma.user.findMany).mockResolvedValue([
     { id: "user-1", banned: false, actor: "interviewer" },
@@ -117,6 +128,7 @@ describe("savePhasePreparation", () => {
   it("increments the stored version", async () => {
     vi.mocked(prisma.phasePreparation.findUnique).mockResolvedValueOnce({
       version: 2,
+    interviewers: [],
     } as never);
 
     const result = await savePhasePreparation(actor, { ...values, version: 2 });
@@ -133,6 +145,7 @@ describe("savePhasePreparation", () => {
   it("refuses a stale version with the Italian message", async () => {
     vi.mocked(prisma.phasePreparation.findUnique).mockResolvedValueOnce({
       version: 2,
+    interviewers: [],
     } as never);
 
     await expect(savePhasePreparation(actor, values)).rejects.toThrow(

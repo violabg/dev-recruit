@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionBar, WorkSection } from "@/components/work-section";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,8 +19,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
-import { toast } from "@/components/ui/toast";
 import type { z } from "zod";
+import type { ResumeSupport } from "@/lib/utils/file-validation";
+import type { SessionQuestion } from "@/lib/utils/session-questions";
+import { QuestionProposalDialog } from "./question-proposal-dialog";
+import { setQuestionsGuard } from "./unsaved-questions";
 
 type Item = {
   id: string;
@@ -29,20 +32,27 @@ type Item = {
   sourceRef: string | null;
 };
 
-/** Personalized questions of the session: generated from the CV, edited, saved. */
+/**
+ * Personalized questions of the session: proposed from the CV in a preview,
+ * edited, saved. "Genera dal CV" is off, with the reason, when the CV cannot
+ * be read; writing questions by hand is always possible.
+ */
 export function SessionQuestionsEditor({
   sessionId,
   items,
   editable,
   title,
   shared,
+  cv,
 }: {
   sessionId: string;
   items: Item[];
   editable: boolean;
   title: string;
   shared: ReactNode;
+  cv: ResumeSupport;
 }) {
+  const [proposal, setProposal] = useState<SessionQuestion[] | null>(null);
   const router = useRouter();
   const { run, isPending } = useAction();
   const form = useForm<
@@ -68,22 +78,11 @@ export function SessionQuestionsEditor({
 
   const generate = () => {
     run(() => generateSessionQuestionsAction({ sessionId }), {
-      onSuccess: (result) => {
-        form.setValue(
-          "questions",
-          result.questions.map((question) => ({
-            text: question.text,
-            origin: question.origin,
-            sourceRef: question.sourceRef,
-          })),
-          { shouldDirty: true },
-        );
-        toast.success("Proposta generata: correggila e salva");
-      },
+      onSuccess: (result) => setProposal(result.questions),
     });
   };
 
-  const save = form.handleSubmit((values) => {
+  const persist = (values: SaveSessionQuestionsInput) =>
     run(() => saveSessionQuestionsAction(values), {
       success: "Domande personalizzate salvate",
       onSuccess: () => {
@@ -91,6 +90,24 @@ export function SessionQuestionsEditor({
         router.refresh();
       },
     });
+  const save = form.handleSubmit((values) => persist(values));
+
+  // "Inizia la sessione" asks what to do with unsaved edits
+  const dirty = form.formState.isDirty;
+  useEffect(() => {
+    if (!editable) return;
+    setQuestionsGuard(sessionId, {
+      dirty,
+      save: () =>
+        new Promise((resolve) => {
+          void form.handleSubmit(
+            async (values) => resolve((await persist(values)) !== null),
+            () => resolve(false),
+          )();
+        }),
+      discard: () => form.reset(),
+    });
+    return () => setQuestionsGuard(sessionId, null);
   });
 
   return (
@@ -160,7 +177,8 @@ export function SessionQuestionsEditor({
                 type="button"
                 variant="outline"
                 onClick={generate}
-                disabled={isPending}
+                disabled={isPending || !cv.usable}
+                title={cv.usable ? undefined : cv.reason}
               >
                 {isPending ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -179,8 +197,30 @@ export function SessionQuestionsEditor({
                 <Plus className="size-4" />
                 Aggiungi domanda
               </Button>
+              {!cv.usable && (
+                <p className="basis-full text-muted-foreground text-sm">
+                  {cv.reason}
+                </p>
+              )}
             </div>
           )}
+          <QuestionProposalDialog
+            proposal={proposal}
+            existing={form.getValues("questions") as SessionQuestion[]}
+            onClose={() => setProposal(null)}
+            onConfirm={(questions) => {
+              form.setValue(
+                "questions",
+                questions.map((question) => ({
+                  text: question.text,
+                  origin: question.origin as "cv" | "resume_gap" | "manual",
+                  sourceRef: question.sourceRef,
+                })),
+                { shouldDirty: true },
+              );
+              setProposal(null);
+            }}
+          />
         </WorkSection>
       </div>
       {editable && (

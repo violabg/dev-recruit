@@ -7,7 +7,8 @@
  */
 
 import { currentResumeFilter, resumePromptVersion } from "./resume-version";
-import { CV_AI_HINT, isWordResume } from "../utils/file-validation";
+import { CV_AI_HINT, resumeSupport } from "../utils/file-validation";
+import { docxText } from "../utils/docx-text";
 import prisma from "../prisma";
 import type { ResumeEvaluationResult } from "../schemas";
 import {
@@ -28,23 +29,29 @@ export class ResumeEvaluationError extends Error {
   }
 }
 
-/** Extract text from a PDF using unpdf (serverless-compatible) */
-export async function extractTextFromPDF(pdfUrl: string): Promise<string> {
+/**
+ * Text of a CV file: a PDF through unpdf (serverless-compatible), a Word
+ * .docx through docxText. Any other format is refused before the download.
+ */
+export async function extractResumeText(resumeUrl: string): Promise<string> {
+  const support = resumeSupport(resumeUrl);
+  if (!support.usable) throw new Error(support.reason);
   try {
-    const response = await fetch(pdfUrl);
+    const response = await fetch(resumeUrl);
     if (!response.ok) {
-      throw new Error(`Failed to fetch PDF: ${response.statusText}`);
+      throw new Error(`Failed to fetch the CV: ${response.statusText}`);
     }
 
-    const arrayBuffer = await response.arrayBuffer();
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (support.kind === "docx") return docxText(bytes);
 
     const { extractText, getDocumentProxy } = await import("unpdf");
-    const pdf = await getDocumentProxy(new Uint8Array(arrayBuffer));
+    const pdf = await getDocumentProxy(bytes);
     const { text } = await extractText(pdf, { mergePages: true });
 
     return text || "";
   } catch (error) {
-    aiLogger.error("Failed to extract text from PDF", { error });
+    aiLogger.error("Failed to extract text from the CV", { error });
     throw new Error(
       `Impossibile leggere il curriculum: ${
         error instanceof Error ? error.message : "Errore sconosciuto"
@@ -63,11 +70,11 @@ async function readResumeText(
   resumeUrl: string,
 ): Promise<string> {
   try {
-    return await extractTextFromPDF(resumePublicUrl(resumeUrl));
+    return await extractResumeText(resumePublicUrl(resumeUrl));
   } catch (error) {
     aiLogger.error("Failed to read the resume", { error, candidateId });
     throw new ResumeEvaluationError(
-      "Il curriculum non è raggiungibile: carica di nuovo il PDF dal profilo del candidato.",
+      "Il curriculum non è raggiungibile: carica di nuovo il file dal profilo del candidato.",
       400,
     );
   }
@@ -138,12 +145,12 @@ export async function prepareResumeEvaluation(
     );
   }
 
-  if (isWordResume(candidate.resumeUrl)) throw new ResumeEvaluationError(CV_AI_HINT, 400);
+  if (!resumeSupport(candidate.resumeUrl).usable) throw new ResumeEvaluationError(CV_AI_HINT, 400);
   const resumeText = await readResumeText(candidate.id, candidate.resumeUrl);
 
   if (!resumeText || resumeText.trim().length < 50) {
     throw new ResumeEvaluationError(
-      "Impossibile estrarre testo sufficiente dal curriculum. Assicurati che il PDF contenga testo selezionabile.",
+      "Impossibile estrarre testo sufficiente dal curriculum. Assicurati che il file contenga testo selezionabile.",
       400,
     );
   }

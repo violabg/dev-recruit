@@ -18,6 +18,7 @@ import {
 } from "./applications";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
+import { assertConductor } from "./access";
 
 /**
  * Opens the exercise attempt of the session, or returns the same one on a second press.
@@ -35,14 +36,13 @@ export async function openSessionExercise(
     created: boolean;
   }
 > {
-  void actor;
-
   const session = await findOrThrow(
     prisma.phaseSession.findUnique({
       where: { id: input.sessionId },
       select: {
         id: true,
         status: true,
+        interviewers: { select: { userId: true } },
         applicationPhase: {
           select: {
             positionPhaseId: true,
@@ -55,6 +55,10 @@ export async function openSessionExercise(
     }),
     "Sessione non trovata",
   );
+  await assertConductor(prisma, actor, {
+    positionId: session.applicationPhase.application.positionId,
+    interviewerIds: session.interviewers.map((row) => row.userId),
+  });
 
   if (session.status !== "in_progress") {
     throw new UserError("L'esercizio si apre solo durante la sessione");

@@ -309,6 +309,7 @@ export function QueueSummary({ items }: { items: QueueSummaryItem[] }) {
 
 /** Row of a stop's list: the whole row is the link, `verb` looks like a button. */
 export function QueueRow({
+  applicationId,
   href,
   title,
   context,
@@ -316,6 +317,7 @@ export function QueueRow({
   verb,
   primary = false,
 }: {
+  applicationId?: string;
   href: Route;
   title: string;
   /** Secondary line under the title (e.g. the position) */
@@ -328,6 +330,8 @@ export function QueueRow({
   return (
     <li>
       <Link
+        data-slot="queue-row"
+        data-application-id={applicationId}
         href={href}
         className="group items-center gap-x-4 gap-y-1 grid grid-cols-[minmax(0,1fr)_auto] @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] hover:bg-muted/60 focus-visible:bg-muted/60 px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-colors"
       >

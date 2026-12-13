@@ -9,7 +9,9 @@
 
 import prisma from "@/lib/prisma";
 import { deleteUnreferencedCodebaseArchives } from "./codebase-archive";
+import type { Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
+import { assertExerciseEditor } from "./access";
 
 const NOT_FOUND_MESSAGE = "Domanda non trovata";
 
@@ -36,9 +38,18 @@ export async function toggleQuestionFavorite(questionId: string) {
  * it, otherwise only this exercise's link.
  */
 export async function removeQuestionFromExercise(
+  actor: Actor,
   exerciseId: string,
   questionId: string,
 ) {
+  const exercise = await findOrThrow(
+    prisma.exercise.findUnique({
+      where: { id: exerciseId },
+      select: { positionId: true, positionPhaseId: true },
+    }),
+    "Esercizio non trovato",
+  );
+  await assertExerciseEditor(prisma, actor, exercise);
   const question = await findQuestion(questionId);
 
   const links = await prisma.exerciseQuestion.findMany({

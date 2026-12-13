@@ -18,6 +18,7 @@ import { type Preset } from "@/lib/data/presets";
 import { Plus, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { getCurrentUser, isAdmin } from "@/lib/auth-server";
 import { PresetsListSkeleton } from "./fallbacks";
 import { parsePageParam } from "@/lib/data/pagination";
 import { UrlSearchBar } from "@/components/url-filters";
@@ -48,6 +49,7 @@ async function PresetsContent({
     page,
     pageSize: DEFAULT_PAGE_SIZE,
   });
+  const canManage = isAdmin(await getCurrentUser());
 
   return (
     <>
@@ -87,7 +89,7 @@ async function PresetsContent({
         </Card>
       ) : (
         <>
-          <PresetsClient presets={presets as Preset[]} />
+          <PresetsClient presets={presets as Preset[]} canManage={canManage} />
           <UrlPagination
             pagination={{
               currentPage,

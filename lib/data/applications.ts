@@ -27,6 +27,12 @@ import {
 } from "@/lib/schemas";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { canRecordFinalDecision } from "@/lib/utils/application-story";
+import {
+  applicationFor,
+  type ApplicationView,
+  type FullApplicationView,
+  type Viewer,
+} from "@/lib/services/visibility";
 import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
@@ -198,6 +204,8 @@ export type StoryPhase = {
     scheduledAt: Date;
     meetingUrl: string | null;
     interviewers: { userId: string; name: string }[];
+    /** Who already sent their feedback: everyone may know it, whatever they read of the feedback */
+    submittedBy: string[];
     exerciseOutcomeSummary: ExerciseOutcome[];
     feedbacks: {
       id: string;
@@ -207,6 +215,8 @@ export type StoryPhase = {
       notes: string | null;
       exerciseOutcome: ExerciseOutcome | null;
       practicalInfo: PracticalInfo | null;
+      /** The interviewer's own 0-100 points of the exercise */
+      exerciseScore: number | null;
       items: { text: string; kind: string; checked: boolean; note: string | null }[];
     }[];
     exerciseAttempt: {
@@ -398,6 +408,7 @@ export async function getApplicationDetail(
                   notes: true,
                   exerciseOutcome: true,
                   practicalInfo: true,
+                  exerciseScore: true,
                   interviewerId: true,
                   interviewer: { select: { name: true } },
                   items: {
@@ -482,6 +493,9 @@ export async function getApplicationDetail(
         userId: interviewer.userId,
         name: interviewer.user.name,
       })),
+      submittedBy: session.feedbacks.flatMap((feedback) =>
+        feedback.submittedAt ? [feedback.interviewerId] : [],
+      ),
       exerciseOutcomeSummary: session.feedbacks.flatMap((feedback) =>
         feedback.exerciseOutcome ? [feedback.exerciseOutcome] : [],
       ),
@@ -496,6 +510,7 @@ export async function getApplicationDetail(
                 notes: feedback.notes,
                 exerciseOutcome: feedback.exerciseOutcome,
                 practicalInfo: parsePracticalInfo(feedback.practicalInfo),
+                exerciseScore: feedback.exerciseScore,
                 items: feedback.items,
               },
             ]
@@ -587,6 +602,26 @@ export async function getFinalDecisionPage(
   if (!detail) return null;
 
   return { ...detail, canDecide: canRecordFinalDecision(detail) };
+}
+
+/** The application as the viewer may read it; uncached over the cached detail. */
+export async function getApplicationFor(
+  id: string,
+  viewer: Viewer,
+): Promise<ApplicationView | null> {
+  return applicationFor(await getApplicationDetail(id), viewer);
+}
+
+/** The final decision page as the viewer may read it. */
+export async function getFinalDecisionFor(
+  applicationId: string,
+  viewer: Viewer,
+): Promise<(FullApplicationView & { canDecide: boolean }) | null> {
+  const page = await getFinalDecisionPage(applicationId);
+  const view = applicationFor(page, viewer);
+  // An interviewer reads nothing of the final decision
+  if (!page || !view || view.access === "interviewer") return null;
+  return { ...view, canDecide: page.canDecide };
 }
 
 // ====================

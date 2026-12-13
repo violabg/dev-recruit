@@ -78,7 +78,12 @@ const sessionRow = (overrides: Record<string, unknown> = {}) => ({
         resumeUrl: "cand-1/cv.pdf",
         email: "elena@example.com",
       },
-      position: { id: "pos-1", title: "Backend", engagementType: "internal" },
+      position: {
+        id: "pos-1",
+        title: "Backend",
+        engagementType: "internal",
+        owner: { id: "user-owner", name: "Anna Conti" },
+      },
     },
   },
   ...overrides,
@@ -184,7 +189,12 @@ describe("getSessionPreparation", () => {
         resumeUrl: "cand-1/cv.pdf",
       },
       applicationForm: { email: "elena@example.com" },
-      position: { id: "pos-1", title: "Backend", engagementType: "internal" },
+      position: {
+        id: "pos-1",
+        title: "Backend",
+        engagementType: "internal",
+        owner: { id: "user-owner", name: "Anna Conti" },
+      },
       phase: { name: "Tecnico", type: "technical" },
       checklist: [{ id: "pi-1", text: "Verifica il CV", order: 0 }],
       questions: [{ id: "pi-2", text: "Racconta un progetto", order: 1 }],
@@ -216,10 +226,12 @@ describe("getSessionPreparation", () => {
   });
 });
 
+const INTERVIEWER = { userId: "user-1", actor: "interviewer" } as const;
+
 describe("getSessionLive", () => {
   it("returns null for an unknown session", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(null);
-    expect(await getSessionLive("missing", "user-1")).toBeNull();
+    expect(await getSessionLive("missing", INTERVIEWER)).toBeNull();
   });
 
   it("reads the viewer's own draft and hides other feedbacks until submission", async () => {
@@ -244,7 +256,7 @@ describe("getSessionLive", () => {
     });
     prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
 
-    const result = await getSessionLive("sess-1", "user-1");
+    const result = await getSessionLive("sess-1", INTERVIEWER);
 
     expect(result?.myFeedback).toMatchObject({ id: "fb-1", status: "draft" });
     expect(result?.otherFeedbacks).toEqual([]);
@@ -269,6 +281,8 @@ describe("getSessionLive", () => {
         notes: "Riscontro",
         exerciseOutcome: "positive",
         practicalInfo: null,
+        exerciseScores: { q1: { score: 7, strengths: [], weaknesses: [] } },
+        exerciseScore: 70,
         submittedAt: when,
         interviewer: { name: "Giulia Bianchi" },
         items: [{ text: "Voce", checked: true, note: null }],
@@ -284,7 +298,7 @@ describe("getSessionLive", () => {
       },
     ]);
 
-    const result = await getSessionLive("sess-1", "user-1");
+    const result = await getSessionLive("sess-1", INTERVIEWER);
 
     expect(result?.otherFeedbacks).toEqual([
       {
@@ -294,6 +308,8 @@ describe("getSessionLive", () => {
         notes: "Riscontro",
         exerciseOutcome: "positive",
         practicalInfo: null,
+        exerciseScores: { q1: { score: 7, strengths: [], weaknesses: [] } },
+        exerciseScore: 70,
         items: [{ text: "Voce", checked: true, note: null }],
       },
     ]);
@@ -302,9 +318,11 @@ describe("getSessionLive", () => {
   it("marks a viewer outside the panel", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
     prismaMock.sessionFeedback.findUnique.mockResolvedValue(null);
+    // A responsible off the panel reads the submitted feedback as it arrives
+    prismaMock.sessionFeedback.findMany.mockResolvedValue([]);
     prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
 
-    const result = await getSessionLive("sess-1", "other-user");
+    const result = await getSessionLive("sess-1", { userId: "other-user", actor: "owner" });
 
     expect(result?.isInterviewer).toBe(false);
   });
@@ -370,7 +388,7 @@ describe("getSessionLive extra", () => {
       evaluation: null,
     });
 
-    const result = await getSessionLive("sess-1", "user-1");
+    const result = await getSessionLive("sess-1", INTERVIEWER);
 
     expect(result?.exerciseAttempt).toMatchObject({
       id: "ass-1",
@@ -385,7 +403,7 @@ describe("getSessionLive extra", () => {
 describe("getSessionFeedbackPage", () => {
   it("returns the same read as the live page", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(null);
-    expect(await getSessionFeedbackPage("missing", "user-1")).toBeNull();
+    expect(await getSessionFeedbackPage("missing", INTERVIEWER)).toBeNull();
   });
 });
 

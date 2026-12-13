@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Who may write is the access oracle's (access.oracle.test.ts): here every guard lets the call through
+vi.mock("@/lib/services/access", () => ({
+  assertAdmin: vi.fn(),
+  assertOrganizer: vi.fn(),
+  assertPhasePreparer: vi.fn(),
+  assertExerciseEditor: vi.fn(),
+  assertSessionMember: vi.fn(),
+  assertConductor: vi.fn(),
+}));
+
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   unstable_rethrow: vi.fn(),
@@ -25,7 +35,7 @@ const services = vi.hoisted(() => ({
   saveSessionQuestions: vi.fn(),
   openSessionExercise: vi.fn(),
   generateSessionQuestions: vi.fn(),
-  extractTextFromPDF: vi.fn(),
+  extractResumeText: vi.fn(),
   resumePublicUrl: vi.fn((key: string) => `https://r2.example.com/${key}`),
 }));
 
@@ -48,7 +58,7 @@ vi.mock("@/lib/services/ai/session-questions", () => ({
   generateSessionQuestions: services.generateSessionQuestions,
 }));
 vi.mock("@/lib/services/resume-evaluation", () => ({
-  extractTextFromPDF: services.extractTextFromPDF,
+  extractResumeText: services.extractResumeText,
 }));
 vi.mock("@/lib/services/r2-storage", () => ({
   resumePublicUrl: services.resumePublicUrl,
@@ -204,23 +214,23 @@ describe("generateSessionQuestionsAction", () => {
   it("refuses a candidate without a CV", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue({ resumeUrl: null });
     const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
-    expect(result).toEqual({ success: false, error: "Il candidato non ha un CV" });
+    expect(result).toEqual({ success: false, error: "Il candidato non ha un CV: inserisci le domande a mano." });
   });
 
   it("refuses an unreadable CV", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue({
       resumeUrl: "cand-1/cv.pdf",
     });
-    services.extractTextFromPDF.mockRejectedValue(new Error("pdf"));
+    services.extractResumeText.mockRejectedValue(new Error("pdf"));
     const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
-    expect(result).toEqual({ success: false, error: "Il CV non è leggibile" });
+    expect(result).toEqual({ success: false, error: "Il CV non è leggibile: inserisci le domande a mano" });
   });
 
   it("refuses a missing phase", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue({
       resumeUrl: "cand-1/cv.pdf",
     });
-    services.extractTextFromPDF.mockResolvedValue("Esperienza nello sviluppo di API REST e test di integrazione con TypeScript");
+    services.extractResumeText.mockResolvedValue("Esperienza nello sviluppo di API REST e test di integrazione con TypeScript");
     prismaMock.positionPhase.findUnique.mockResolvedValue(null);
     prismaMock.phasePreparation.findUnique.mockResolvedValue(null);
     const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
@@ -231,7 +241,7 @@ describe("generateSessionQuestionsAction", () => {
     prismaMock.candidate.findUnique.mockResolvedValue({
       resumeUrl: "cand-1/cv.pdf",
     });
-    services.extractTextFromPDF.mockResolvedValue("Esperienza nello sviluppo di API REST e test di integrazione con TypeScript");
+    services.extractResumeText.mockResolvedValue("Esperienza nello sviluppo di API REST e test di integrazione con TypeScript");
     prismaMock.positionPhase.findUnique.mockResolvedValue({
       name: "Tecnico",
       type: "technical",

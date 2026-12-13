@@ -2,7 +2,7 @@ import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { ExerciseAdminForm } from "@/components/admin/exercise-admin-form";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
 import { buttonVariants } from "@/components/ui/button";
 import { adminDeleteExerciseAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
@@ -45,13 +45,14 @@ async function ExerciseContent({ params }: ExercisePageProps) {
             >
               Modifica le domande
             </Link>
-            <DeleteWithConfirm
-              deleteAction={adminDeleteExerciseAction.bind(null, exercise.id)}
+            <CorrectionConfirm
+              action={adminDeleteExerciseAction.bind(null, exercise.id)}
               title="Elimina l'esercizio?"
               description="Elimina l'esercizio con le sue domande collegate e i suoi svolgimenti."
               label="Elimina esercizio"
               successMessage="Esercizio eliminato"
-              variant="outline"
+              variant="destructive"
+              destructive
             />
           </>
         }

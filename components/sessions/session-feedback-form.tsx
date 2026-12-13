@@ -32,6 +32,7 @@ import {
   submitSessionFeedbackAction,
 } from "@/lib/actions/session-feedback";
 import type { EngagementType } from "@/lib/prisma/client";
+import type { AnswerEvaluations } from "@/lib/schemas/evaluation";
 import {
   sessionFeedbackFormSchema,
   type SaveSessionFeedbackInput,
@@ -60,6 +61,7 @@ export function SessionFeedbackForm({
   sessionStatus,
   hasExercise,
   attempt,
+  exerciseScores,
   engagementType,
   phaseName,
   candidateFirstName,
@@ -72,6 +74,8 @@ export function SessionFeedbackForm({
   sessionStatus: string;
   hasExercise: boolean;
   attempt?: ScoringAttempt | null;
+  /** The viewer's own saved points of the exercise */
+  exerciseScores?: AnswerEvaluations | null;
   engagementType: EngagementType;
   phaseName: string;
   candidateFirstName: string;
@@ -88,7 +92,7 @@ export function SessionFeedbackForm({
 }) {
   const router = useRouter();
   const [scoresDirty, setScoresDirty] = useState(false);
-  const unsavedPoints = scoresDirty && !attempt?.evaluation;
+  const unsavedPoints = scoresDirty;
   const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof sessionFeedbackFormSchema>,
@@ -119,7 +123,7 @@ export function SessionFeedbackForm({
         const confirmed = await confirmDialog({
           title: "Inviare senza salvare i punti?",
           description:
-            "I punti inseriti andranno persi. Per salvarli, torna all’esercizio e scegli «Completa la valutazione».",
+            "I punti inseriti andranno persi e dopo l’invio non si modificano più. Per salvarli, torna all’esercizio e scegli «Salva i miei punti».",
           confirmLabel: "Invia senza punti",
           cancelLabel: "Torna alla valutazione",
           agentConfirm: "Inviare i riscontri e perdere i punti non salvati?",
@@ -192,8 +196,10 @@ export function SessionFeedbackForm({
         {attempt && (
           <ExerciseEvaluation
             key={attempt.id}
+            sessionId={sessionId}
             editable
             attempt={attempt}
+            ownScores={exerciseScores ?? null}
             onDirtyChange={setScoresDirty}
           />
         )}
@@ -342,7 +348,7 @@ export function SessionFeedbackForm({
           <>
             {unsavedPoints && (
               <strong className="block text-warning">
-                Punti non salvati · Completa la valutazione
+                Punti non salvati · Salva i miei punti
               </strong>
             )}
             {form.formState.isDirty && (

@@ -60,7 +60,15 @@ export function MappaSection() {
           <strong>Libreria</strong> della <strong>sidebar</strong>, per il responsabile. Chi intervista vede solo Esercizi in questo gruppo. Dal form dell&apos;esercizio, il
           pannello dei preset AI ha il link <strong>Gestisci preset</strong>;
           dal form della posizione c&apos;è{" "}
-          <strong>Gestisci dati di riferimento</strong>.
+          <strong>Gestisci dati di riferimento</strong>. Tutti creano nuovi
+          preset e aggiungono dati di riferimento; modificarli, riordinarli ed
+          eliminarli, come eliminare definitivamente un esercizio, spetta a un
+          Amministratore. Una voce uguale a una già presente (maiuscole, spazi
+          e punteggiatura a parte: C, C++ e C# restano diverse) non si
+          aggiunge; un altro nome della stessa cosa (JS per JavaScript) o una
+          grafia molto simile chiede conferma prima di aggiungerla. Modificare
+          una domanda usata anche da altri esercizi ne crea una copia per
+          questo esercizio: gli altri tengono la loro.
         </GuideText>
       </GuideSubsection>
 

@@ -54,10 +54,15 @@ export function DecisioneSection() {
         <strong>Decisione finale</strong> nella prossima azione). Dopo
         l&apos;ultima fase avanzata la pagina mostra <strong>Esito delle fasi</strong>{" "}
         e il form per il responsabile della posizione. Il responsabile può aprire
-        i riscontri inviati di ogni fase e confrontare le informazioni pratiche
-        della candidatura con le condizioni proposte. Chi non è il responsabile
-        vede <strong>La decisione finale la registra …, responsabile della posizione</strong>,
-        mentre l&apos;intervistatore non vede esiti né decisione:
+        i riscontri inviati di ogni fase, con i punti dell&apos;esercizio dati
+        da ciascun intervistatore e la loro media (solo informativa), e
+        confrontare le informazioni pratiche della candidatura con le
+        condizioni proposte. Chi non è il responsabile
+        vede <strong>La decisione finale la registra …, responsabile della posizione</strong>;
+        gli altri responsabili vedono della decisione solo esito, data e
+        autore (motivo, note e condizioni economiche restano al responsabile e
+        agli amministratori), mentre l&apos;intervistatore non vede esiti né
+        decisione e non apre la pagina:
       </GuideText>
 
       <GuideList>

@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Who may write is the access oracle's (access.oracle.test.ts): here every guard lets the call through
+vi.mock("@/lib/services/access", () => ({
+  assertAdmin: vi.fn(),
+  assertOrganizer: vi.fn(),
+  assertPhasePreparer: vi.fn(),
+  assertExerciseEditor: vi.fn(),
+  assertSessionMember: vi.fn(),
+  assertConductor: vi.fn(),
+}));
+
 vi.mock("@/lib/utils/cache-utils", () => ({
   invalidateQuestionCache: vi.fn(),
   invalidateExerciseCache: vi.fn(),
@@ -18,6 +28,10 @@ import {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireUser).mockResolvedValue({ id: "user-123" } as any);
+  vi.mocked(prisma.exercise.findUnique).mockResolvedValue({
+    positionId: "pos-1",
+    positionPhaseId: null,
+  } as any);
   vi.mocked(prisma.question.findUnique).mockResolvedValue({
     id: "q1",
     isFavorite: false,

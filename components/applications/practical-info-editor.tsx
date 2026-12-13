@@ -12,7 +12,11 @@ import {
   WORK_MODE_LABEL,
   compensationLabel,
 } from "@/lib/presentation/session";
-import { updateApplicationPracticalInfoAction } from "@/lib/actions/applications";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  importPracticalInfoValueAction,
+  updateApplicationPracticalInfoAction,
+} from "@/lib/actions/applications";
 import type { EngagementType } from "@/lib/prisma/client";
 import {
   practicalInfoSchema,
@@ -24,13 +28,38 @@ import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
+/** Practical information a sent feedback reports, with who sent it. */
+export type ReportedPracticalInfo = {
+  feedbackId: string;
+  interviewerName: string;
+  info: PracticalInfo;
+};
+
+const FIELD_LABEL: Record<keyof PracticalInfo, string> = {
+  expectedCompensation: "Retribuzione",
+  noticePeriod: "Preavviso",
+  availableFrom: "Disponibile dal",
+  workMode: "Modalità",
+  location: "Luogo",
+};
+
+const FIELDS = Object.keys(FIELD_LABEL) as (keyof PracticalInfo)[];
+
+const valueText = (info: PracticalInfo, field: keyof PracticalInfo) =>
+  field === "workMode" && info.workMode
+    ? WORK_MODE_LABEL[info.workMode]
+    : field === "expectedCompensation"
+      ? `${info.expectedCompensation} €`
+      : String(info[field]);
+
 const WORK_MODE_OPTIONS = (
   ["onsite", "hybrid", "remote"] as const
 ).map((value) => ({ value, label: WORK_MODE_LABEL[value] }));
 
 /**
  * Practical information of the application: the owner edits it seeing what
- * the submitted feedbacks report; nothing is copied automatically.
+ * the submitted feedbacks report, and imports a reported value with
+ * confirmation; nothing is copied automatically.
  */
 export function PracticalInfoEditor({
   applicationId,
@@ -41,7 +70,7 @@ export function PracticalInfoEditor({
   applicationId: string;
   initial: PracticalInfo | null;
   engagementType: EngagementType;
-  reported: PracticalInfo[];
+  reported: ReportedPracticalInfo[];
 }) {
   const router = useRouter();
   const { run, isPending } = useAction();
@@ -84,6 +113,31 @@ export function PracticalInfoEditor({
       },
     );
   });
+
+  const importValue = (
+    report: ReportedPracticalInfo,
+    field: keyof PracticalInfo,
+  ) => {
+    void confirmDialog({
+      title: `Importare ${FIELD_LABEL[field].toLowerCase()}?`,
+      description: `Il valore "${valueText(report.info, field)}" indicato da ${report.interviewerName} sostituisce quello attuale. Gli altri valori restano invariati.`,
+      confirmLabel: "Importa",
+      destructive: false,
+      action: () =>
+        run(
+          () =>
+            importPracticalInfoValueAction({
+              applicationId,
+              feedbackId: report.feedbackId,
+              field,
+            }),
+          {
+            success: "Valore importato",
+            onSuccess: () => router.refresh(),
+          },
+        ),
+    });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -128,16 +182,31 @@ export function PracticalInfoEditor({
       {reported.length > 0 && (
         <div className="flex flex-col gap-2 border-t pt-3">
           <h3 className="font-medium text-sm">Dai riscontri inviati</h3>
-          {reported.map((info, index) => (
-            <ul key={index} className="text-muted-foreground text-xs">
-              {info.expectedCompensation != null && (
-                <li>Retribuzione: {info.expectedCompensation} €</li>
-              )}
-              {info.noticePeriod && <li>Preavviso: {info.noticePeriod}</li>}
-              {info.availableFrom && <li>Disponibile dal: {info.availableFrom}</li>}
-              {info.workMode && <li>Modalità: {WORK_MODE_LABEL[info.workMode]}</li>}
-              {info.location && <li>Luogo: {info.location}</li>}
-            </ul>
+          {reported.map((report) => (
+            <div key={report.feedbackId} className="flex flex-col gap-1">
+              <p className="font-medium text-xs">{report.interviewerName}</p>
+              <ul className="flex flex-col gap-1 text-muted-foreground text-xs">
+                {FIELDS.filter(
+                  (field) => report.info[field] != null && report.info[field] !== "",
+                ).map((field) => (
+                  <li key={field} className="flex items-center justify-between gap-2">
+                    <span>
+                      {FIELD_LABEL[field]}: {valueText(report.info, field)}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isPending}
+                      onClick={() => importValue(report, field)}
+                      aria-label={`Importa ${FIELD_LABEL[field].toLowerCase()} da ${report.interviewerName}`}
+                    >
+                      Importa
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </div>
       )}

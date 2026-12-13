@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Who may write is the access oracle's (access.oracle.test.ts): here every guard lets the call through
+vi.mock("@/lib/services/access", () => ({
+  assertAdmin: vi.fn(),
+  assertOrganizer: vi.fn(),
+  assertPhasePreparer: vi.fn(),
+  assertExerciseEditor: vi.fn(),
+  assertSessionMember: vi.fn(),
+  assertConductor: vi.fn(),
+}));
+
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   unstable_rethrow: vi.fn(),

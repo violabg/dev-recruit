@@ -22,6 +22,8 @@ import { CalendarPlus, ClipboardCheck, Copy, Loader2, Radio } from "lucide-react
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toast";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
+import { questionsGuard } from "./unsaved-questions";
 
 /** Actions of the session page by status, with the .ics and the summary. */
 export function SessionActions({
@@ -73,6 +75,37 @@ export function SessionActions({
     toast.success("Riepilogo copiato");
   };
 
+  /** Unsaved question edits: save them, or discard them, before starting; or stay */
+  const start = async () => {
+    const guard = questionsGuard(session.id);
+    if (guard?.dirty) {
+      const saveFirst = await confirmDialog({
+        title: "Domande non salvate",
+        description:
+          "Hai modificato le domande personalizzate senza salvarle. Salvale prima di iniziare? Con «Scarta» la sessione inizia con le domande salvate; chiudi per restare qui.",
+        confirmLabel: "Salva e inizia",
+        cancelLabel: "Scarta e inizia",
+      });
+      if (saveFirst) {
+        if (!(await guard.save())) return;
+      } else {
+        const discard = await confirmDialog({
+          title: "Scartare le modifiche?",
+          description: "Le modifiche non salvate alle domande andranno perse.",
+          confirmLabel: "Scarta e inizia",
+          cancelLabel: "Resta sulla pagina",
+          destructive: true,
+        });
+        if (!discard) return;
+        guard.discard();
+      }
+    }
+    run(
+      () => startSessionAction({ sessionId: session.id }),
+      routes.sessionLive(session.id),
+    );
+  };
+
   const run = (action: () => Promise<ActionResult | void>, next?: Route) =>
     runAction(action, {
       success: "Sessione aggiornata",
@@ -90,12 +123,7 @@ export function SessionActions({
             type="button"
             variant={isInterviewer ? "default" : "outline"}
             disabled={isPending}
-            onClick={() =>
-              run(
-                () => startSessionAction({ sessionId: session.id }),
-                routes.sessionLive(session.id),
-              )
-            }
+            onClick={start}
           >
             {isPending ? (
               <Loader2 className="size-4 animate-spin" />

@@ -28,7 +28,19 @@ export function SubmittedFeedbacks({
     );
   }
 
+  const scores = feedbacks.flatMap((feedback) =>
+    feedback.exerciseScore == null ? [] : [feedback.exerciseScore],
+  );
+
   return (
+    <div className="flex flex-col gap-3">
+    {scores.length > 1 && (
+      <p className="text-sm">
+        Media dei punti dell&apos;esercizio:{" "}
+        <strong>{Math.round(scores.reduce((sum, n) => sum + n, 0) / scores.length)}/100</strong>{" "}
+        <span className="text-muted-foreground">(solo informativa)</span>
+      </p>
+    )}
     <ul className="flex flex-col gap-3">
       {feedbacks.map((feedback) => (
         <li key={feedback.id} className="flex flex-col gap-2 bg-card p-3 border rounded-lg">
@@ -43,6 +55,9 @@ export function SubmittedFeedbacks({
             <p className="text-sm">
               Esito dell&apos;esercizio: {EXERCISE_OUTCOME_LABEL[feedback.exerciseOutcome]}
             </p>
+          )}
+          {feedback.exerciseScore != null && (
+            <p className="text-sm">Punti dell&apos;esercizio: {feedback.exerciseScore}/100</p>
           )}
 
           {feedback.items.some((item) => item.checked || item.note) && (
@@ -71,6 +86,7 @@ export function SubmittedFeedbacks({
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 

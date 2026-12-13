@@ -517,6 +517,7 @@ enum SessionItemOrigin {
   cv
   resume_gap
   manual
+  live // added by a panel member during the session
 }
 
 enum FeedbackItemSource {
@@ -588,6 +589,9 @@ model SessionFeedback {
   status          SessionFeedbackStatus @default(draft)
   notes           String?
   exerciseOutcome ExerciseOutcome?
+  // The interviewer's own score of each answer of the exercise ({ questionId: { score, strengths, weaknesses } }) and its 0-100 total
+  exerciseScores  Json?
+  exerciseScore   Int?
   practicalInfo   Json?
   submittedAt     DateTime?
   createdAt       DateTime              @default(now())
@@ -981,4 +985,51 @@ model AppSetting {
   updatedAt DateTime @updatedAt
 
   @@map("app_settings")
+}
+
+// HISTORY
+// Kept without foreign keys: an entry outlives the position, the application
+// and the users it names (their names are copied).
+
+// One row per change of a position's responsible
+model PositionTransfer {
+  id         String   @id @default(cuid())
+  positionId String
+  fromId     String
+  fromName   String
+  toId       String
+  toName     String
+  authorId   String
+  authorName String
+  createdAt  DateTime @default(now())
+
+  @@index([positionId, createdAt])
+  @@map("position_transfers")
+}
+
+// One row per admin correction, raw or guided, and per undo of one
+model AdminCorrection {
+  id            String    @id @default(cuid())
+  authorId      String
+  authorName    String
+  createdAt     DateTime  @default(now())
+  reason        String
+  // update | delete | undo_stop | undo_decision | reopen_feedback | back_to_phase | undo
+  action        String
+  // The corrected entity: position, positionPhase, candidate, application, applicationPhase, decision, exercise, question, session, feedback
+  entity        String
+  entityId      String
+  positionId    String?
+  applicationId String?
+  // { [model]: { [id]: row | null } }: the rows the correction changed, before and after
+  before        Json
+  after         Json
+  // The entry this one undoes; an entry is undone at most once
+  undoOfId      String?   @unique
+  // When the position's responsible marked the notice as seen
+  seenAt        DateTime?
+
+  @@index([createdAt])
+  @@index([positionId, seenAt])
+  @@map("admin_corrections")
 }

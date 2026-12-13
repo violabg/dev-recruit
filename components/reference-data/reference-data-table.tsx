@@ -45,11 +45,14 @@ interface Item {
 interface ReferenceDataTableProps {
   data: Item[];
   category: ReferenceCategory | string;
+  /** Edit, reorder and delete: an admin only */
+  canManage?: boolean;
 }
 
 export function ReferenceDataTable({
   data,
   category,
+  canManage = false,
 }: ReferenceDataTableProps) {
   const [editor] = useState(() => createDialogController<Item>());
   const editorDirtyRef = useRef(false);
@@ -100,15 +103,15 @@ export function ReferenceDataTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-12" />
+            {canManage && <TableHead className="w-12" />}
             <TableHead>Etichetta</TableHead>
-            <TableHead className="w-32">Azioni</TableHead>
+            {canManage && <TableHead className="w-32">Azioni</TableHead>}
           </TableRow>
         </TableHeader>
         <SortableList
           value={itemIds}
           onValueChange={handleReorder}
-          disabled={isPending}
+          disabled={isPending || !canManage}
           render={<TableBody />}
         >
           {({ order }) =>
@@ -123,6 +126,7 @@ export function ReferenceDataTable({
                     <TableRow className="data-dragging:relative data-dragging:z-10 data-dragging:bg-background data-dragging:shadow-md data-moving:ring-2 data-moving:ring-ring data-dragging:[translate:var(--drag-x,0)_var(--drag-y,0)]" />
                   }
                 >
+                  {canManage && (
                   <TableCell>
                     <SortableHandle
                       value={item.id}
@@ -132,7 +136,9 @@ export function ReferenceDataTable({
                       <GripVertical className="size-4" aria-hidden="true" />
                     </SortableHandle>
                   </TableCell>
+                  )}
                   <TableCell>{item.label}</TableCell>
+                  {canManage && (
                   <TableCell>
                     <div className="flex gap-2">
                       <DialogTrigger
@@ -166,6 +172,7 @@ export function ReferenceDataTable({
                       </DeleteWithConfirm>
                     </div>
                   </TableCell>
+                  )}
                 </SortableItem>
               );
             })

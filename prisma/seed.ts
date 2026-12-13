@@ -50,6 +50,7 @@ import {
   softSkills,
   tools,
 } from "../components/positions/data";
+import { classifyLabel } from "../lib/utils/reference-labels";
 
 async function seedReferenceData() {
   console.log("Starting reference data seeding...");
@@ -65,7 +66,19 @@ async function seedReferenceData() {
   ];
 
   for (const { category, items } of referenceDataSeed) {
+    // Items users added that the default list does not have: a default item
+    // that repeats one of them (same, another name, close spelling) is skipped
+    const added = (
+      await prisma.referenceData.findMany({ where: { category }, select: { label: true } })
+    )
+      .map((item) => item.label)
+      .filter((label) => !items.includes(label));
     for (let i = 0; i < items.length; i++) {
+      const match = classifyLabel(items[i], added);
+      if (match.kind !== "new") {
+        console.log(`  skipped ${category} "${items[i]}": ${match.kind} of "${match.label}"`);
+        continue;
+      }
       await prisma.referenceData.upsert({
         where: { category_label: { category, label: items[i] } },
         update: {},

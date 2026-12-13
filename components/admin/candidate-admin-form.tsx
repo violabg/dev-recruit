@@ -1,6 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { CorrectionReasonField } from "@/components/admin/correction-confirm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputField, SwitchField, TextareaField } from "@/components/ui/rhf-inputs";
@@ -11,6 +12,7 @@ import {
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 /** Plain edit of a candidate's own fields. */
@@ -27,6 +29,7 @@ export function CandidateAdminForm({
   };
 }) {
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
 
   const form = useForm<AdminCandidateFormData>({
     resolver: zodResolver(adminCandidateFormSchema),
@@ -46,8 +49,8 @@ export function CandidateAdminForm({
           ...values,
           doNotContactNote:
             values.doNotContactNote === "" ? null : values.doNotContactNote,
-        }),
-      { success: "Candidato aggiornato" },
+        }, reason),
+      { success: "Candidato aggiornato", onSuccess: () => setReason(""), },
     );
   };
 
@@ -99,8 +102,9 @@ export function CandidateAdminForm({
             label="Nota sul contatto"
             disabled={isPending}
           />
+          <CorrectionReasonField value={reason} onChange={setReason} />
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || !reason.trim()}>
               {isPending && <Loader2 className="size-4 animate-spin" />}
               Salva
             </Button>

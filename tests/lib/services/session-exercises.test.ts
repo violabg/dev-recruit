@@ -10,6 +10,16 @@ const prismaMock = vi.hoisted(() => ({
   },
 }));
 
+// Who may write is the access oracle's (access.oracle.test.ts): here every guard lets the call through
+vi.mock("@/lib/services/access", () => ({
+  assertAdmin: vi.fn(),
+  assertOrganizer: vi.fn(),
+  assertPhasePreparer: vi.fn(),
+  assertExerciseEditor: vi.fn(),
+  assertSessionMember: vi.fn(),
+  assertConductor: vi.fn(),
+}));
+
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 
 const generateExerciseAttemptToken = vi.hoisted(() => vi.fn());
@@ -28,6 +38,7 @@ const actor = { userId: "user-1", role: "user" as const };
 const sessionRow = (overrides: Record<string, unknown> = {}) => ({
   id: "sess-1",
   status: "in_progress",
+  interviewers: [],
   applicationPhase: {
     positionPhaseId: "phase-1",
     application: { id: "app-1", candidateId: "cand-1", positionId: "pos-1" },

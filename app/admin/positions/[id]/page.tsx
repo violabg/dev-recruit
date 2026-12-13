@@ -2,9 +2,11 @@ import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { PositionAdminForm } from "@/components/admin/position-admin-form";
 import { PositionPhaseAdminList } from "@/components/admin/position-phase-admin-list";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
+import { PositionTransferHistory } from "@/components/positions/position-transfer-history";
 import { adminDeletePositionAction } from "@/lib/actions/admin/entities";
 import { requireAdminPage } from "@/lib/auth-server";
+import { getPositionTransfers } from "@/lib/data/history";
 import { getPositionPhases } from "@/lib/data/position-phases";
 import { getPathTemplates } from "@/lib/data/path-templates";
 import { getPositionById } from "@/lib/data/positions";
@@ -26,11 +28,12 @@ async function PositionAdminContent({ params }: PositionPageProps) {
   await connection();
   await requireAdminPage();
 
-  const [position, phases, users, templates] = await Promise.all([
+  const [position, phases, users, templates, transfers] = await Promise.all([
     getPositionById(id),
     getPositionPhases(id),
     getPositionOwnerOptions(),
     getPathTemplates(),
+    getPositionTransfers(id),
   ]);
 
   if (!position) {
@@ -50,13 +53,14 @@ async function PositionAdminContent({ params }: PositionPageProps) {
           label: position.title,
         })}
         actionBtns={
-          <DeleteWithConfirm
-            deleteAction={adminDeletePositionAction.bind(null, position.id)}
+          <CorrectionConfirm
+            action={adminDeletePositionAction.bind(null, position.id)}
             title="Elimina la posizione?"
             description="Elimina la posizione con le sue fasi, le preparazioni, gli esercizi, le candidature e le sessioni."
             label="Elimina posizione"
             successMessage="Posizione eliminata"
-            variant="outline"
+            variant="destructive"
+            destructive
           />
         }
       />
@@ -77,6 +81,7 @@ async function PositionAdminContent({ params }: PositionPageProps) {
         users={users.map((user) => ({ id: user.id, name: user.name }))}
       />
       <PositionPhaseAdminList phases={phases} />
+      <PositionTransferHistory transfers={transfers} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { CorrectionReasonField } from "@/components/admin/correction-confirm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -21,6 +22,7 @@ import {
 import type { PositionStatus } from "@/lib/prisma/client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 const STATUS_OPTIONS = (
@@ -51,6 +53,7 @@ export function PositionAdminForm({
   users: { id: string; name: string }[];
 }) {
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
 
   const form = useForm<AdminPositionFormData>({
     resolver: zodResolver(adminPositionFormSchema),
@@ -68,8 +71,8 @@ export function PositionAdminForm({
   });
 
   const onSubmit = (values: AdminPositionFormData) => {
-    run(() => adminUpdatePositionAction(position.id, values), {
-      success: "Posizione aggiornata",
+    run(() => adminUpdatePositionAction(position.id, values, reason), {
+      success: "Posizione aggiornata", onSuccess: () => setReason(""),
     });
   };
 
@@ -160,8 +163,9 @@ export function PositionAdminForm({
               quelle copiate alla creazione.
             </span>
           </div>
+          <CorrectionReasonField value={reason} onChange={setReason} />
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || !reason.trim()}>
               {isPending && <Loader2 className="size-4 animate-spin" />}
               Salva
             </Button>

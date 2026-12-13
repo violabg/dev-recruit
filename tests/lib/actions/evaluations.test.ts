@@ -8,6 +8,7 @@ const prismaMock = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 
 const services = vi.hoisted(() => ({
+  assertAttemptConductor: vi.fn(),
   evaluateExerciseAttemptAnswer: vi.fn(),
   completeExerciseAttemptEvaluation: vi.fn(),
   recalculateAnswerEvaluations: vi.fn(),
@@ -35,6 +36,22 @@ beforeEach(() => {
 });
 
 describe("evaluateExerciseAttemptAnswerAction", () => {
+  it("is refused off the session's panel, before any AI call", async () => {
+    services.assertAttemptConductor.mockRejectedValueOnce(
+      new UserError("Solo gli intervistatori della sessione o un amministratore possono farlo"),
+    );
+    expect(await evaluateExerciseAttemptAnswerAction("ass-1", "q1")).toEqual({
+      success: false,
+      error: "Solo gli intervistatori della sessione o un amministratore possono farlo",
+    });
+    expect(services.assertAttemptConductor).toHaveBeenCalledWith(
+      prismaMock,
+      expect.objectContaining({ userId: "user-1" }),
+      "ass-1",
+    );
+    expect(services.evaluateExerciseAttemptAnswer).not.toHaveBeenCalled();
+  });
+
   it("returns the score of one answer", async () => {
     services.evaluateExerciseAttemptAnswer.mockResolvedValue({
       score: 8,

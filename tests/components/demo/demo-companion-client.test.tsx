@@ -126,6 +126,11 @@ describe("DemoCompanionClient", () => {
       screen.getByRole("button", { name: "Ripristina prima di iniziare" }),
     );
 
+    expect(mockResetDemo).not.toHaveBeenCalled();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Ripristina scenario demo" }),
+    );
+
     await waitFor(() => {
       expect(mockResetDemo).toHaveBeenCalledTimes(1);
     });
@@ -285,5 +290,86 @@ describe("DemoCompanionClient", () => {
     expect(giuliaCard).toHaveTextContent("Prossimo");
 
     appPeer.close();
+  });
+
+  it("resumes at the next card and waits for the preselected position before showing In vista", async () => {
+    const peer = new FakeBroadcastChannel("devrecruit-demo-bridge");
+    window.localStorage.setItem("dr-hr-demo-completed-steps", '["public-apply"]');
+    render(
+      <DemoCompanionClient
+        initialHealth={{ state: "clean", reasons: [] }}
+        initialPersonaEmail="anna.conti@example.com"
+      />,
+    );
+
+    const next = screen.getByRole("article", { name: /Anna inserisce/ });
+    next.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole("button", { name: "Riprendi" }));
+    expect(next).toHaveFocus();
+    expect(next.scrollIntoView).toHaveBeenCalled();
+    const location = { type: "location", pathname: "/dashboard/candidates/new" };
+    act(() => peer.postMessage(location));
+    expect(next).toHaveTextContent("Prossimo");
+
+    const open = screen.getByRole("button", { name: "Apri Nuovo candidato" });
+    fireEvent.click(open);
+    await screen.findByText(/Apertura della pagina/);
+    await waitFor(() => expect(mockSwitchPersona).toHaveBeenCalled());
+    act(() => peer.postMessage({ type: "disconnect" }));
+    expect(open).toBeDisabled();
+    act(() => peer.postMessage({ ...location, search: "?positionId=hr-demo-backend" }));
+    expect(next).toHaveTextContent("In vista");
+    expect(open).toBeEnabled();
+    peer.close();
+  });
+
+  it("checks missed steps only after navigation, persists the count and keeps progress on a revisit", async () => {
+    const peer = new FakeBroadcastChannel("devrecruit-demo-bridge");
+    const requests: string[] = [];
+    peer.addEventListener("message", ({ data }) => {
+      if (data.type === "navigate") requests.push(data.href);
+    });
+    render(
+      <DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />,
+    );
+    const location = (pathname: string) =>
+      act(() => peer.postMessage({ type: "location", pathname }));
+    location("/recruiting");
+
+    fireEvent.click(screen.getByRole("button", { name: "Apri la posizione" }));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0]).toBe("/dashboard/positions/hr-demo-backend");
+    location("/dashboard");
+    expect(screen.getByText("0/15")).toBeInTheDocument();
+
+    location(requests[0]);
+    expect(screen.getByText("3/15")).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: /colpo d.occhio/ })).toHaveTextContent("In vista");
+    expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(3);
+    expect(JSON.parse(window.localStorage.getItem("dr-hr-demo-completed-steps")!))
+      .toEqual(["public-apply", "manual-candidate", "anna-action-center"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Apri Nuovo candidato" }));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    act(() => peer.postMessage({
+      type: "location",
+      pathname: "/dashboard/candidates/new",
+      search: "?positionId=hr-demo-backend",
+    }));
+    expect(screen.getByText("3/15")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Anna inserisce/ }));
+    expect(screen.getByText("2/15")).toBeInTheDocument();
+    peer.close();
+  });
+
+  it("does not tick a step when the persona switch fails", async () => {
+    mockSwitchPersona.mockResolvedValueOnce({ success: false, error: "Profilo non disponibile" });
+    render(
+      <DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />,
+    );
+    const open = screen.getByRole("button", { name: "Apri Nuovo candidato" });
+    fireEvent.click(open);
+    await waitFor(() => expect(open).toBeEnabled());
+    expect(screen.getByText("0/15")).toBeInTheDocument();
   });
 });

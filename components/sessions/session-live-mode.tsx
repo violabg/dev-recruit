@@ -24,9 +24,10 @@ import {
   startSessionAction,
 } from "@/lib/actions/sessions";
 import { saveSessionFeedbackDraftAction } from "@/lib/actions/session-feedback";
+import { addLiveSessionQuestionAction } from "@/lib/actions/sessions";
 import type { SessionLiveView } from "@/lib/data/sessions";
 import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
-import { Copy, Loader2, Play } from "lucide-react";
+import { Copy, Loader2, Play, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -104,6 +105,26 @@ export function SessionLiveMode({
       kind: item.kind,
     })) ?? [],
   );
+  // A question a panel member adds arrives with the refresh: append it, keep the local edits
+  const serverItems = session.myFeedback?.items ?? [];
+  const [knownIds, setKnownIds] = useState(() => serverItems.map((item) => item.id).join());
+  const serverIds = serverItems.map((item) => item.id).join();
+  if (serverIds !== knownIds) {
+    setKnownIds(serverIds);
+    setItems((current) => [
+      ...current,
+      ...serverItems
+        .filter((item) => !current.some((row) => row.id === item.id))
+        .map((item) => ({
+          id: item.id,
+          text: item.text,
+          checked: item.checked,
+          note: item.note,
+          source: item.source,
+          kind: item.kind,
+        })),
+    ]);
+  }
   const [scoresDirty, setScoresDirty] = useState(false);
   const [notes, setNotes] = useState(session.myFeedback?.notes ?? "");
   const [exerciseUrl, setExerciseUrl] = useState<string | null>(null);
@@ -275,6 +296,16 @@ export function SessionLiveMode({
         </WorkSection>
       )}
 
+      {editable && session.status === "in_progress" && (
+        <LiveQuestionForm
+          sessionId={session.id}
+          onAdded={async () => {
+            await flush();
+            router.refresh();
+          }}
+        />
+      )}
+
       {(isInterviewer || notes.trim().length > 0) && (
         <WorkSection title="Note libere">
           <Textarea
@@ -301,7 +332,9 @@ export function SessionLiveMode({
       {session.exerciseAttempt && (
         <ExerciseEvaluation
           key={session.exerciseAttempt.id}
+          sessionId={session.id}
           attempt={session.exerciseAttempt}
+          ownScores={session.myFeedback?.exerciseScores ?? null}
           onDirtyChange={setScoresDirty}
           editable={editable}
         />
@@ -391,5 +424,50 @@ export function SessionLiveMode({
         </Button>
       </ActionBar>
     </div>
+  );
+}
+
+/** A question asked during the session: shared with the whole panel, prepared questions untouched */
+function LiveQuestionForm({
+  sessionId,
+  onAdded,
+}: {
+  sessionId: string;
+  onAdded: () => Promise<void>;
+}) {
+  const { run, isPending } = useAction();
+  const [text, setText] = useState("");
+  const add = () =>
+    run(() => addLiveSessionQuestionAction({ sessionId, text }), {
+      success: "Domanda aggiunta per tutto il panel",
+      onSuccess: async () => {
+        setText("");
+        await onAdded();
+      },
+    });
+  return (
+    <WorkSection
+      title="Domanda in più"
+      description="Visibile a tutto il panel e nei riscontri di ognuno. Le domande preparate non cambiano."
+    >
+      <div className="flex flex-col gap-2 @2xl/page:flex-row @2xl/page:items-start">
+        <Textarea
+          value={text}
+          maxLength={500}
+          aria-label="Nuova domanda"
+          placeholder="Scrivi la domanda che stai facendo"
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isPending || !text.trim()}
+          onClick={add}
+        >
+          <Plus className="size-4" />
+          Aggiungi
+        </Button>
+      </div>
+    </WorkSection>
   );
 }

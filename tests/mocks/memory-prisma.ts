@@ -5,9 +5,12 @@
  * `gt`/`gte`/`lt`/`lte`, compound unique keys, to-one relation filters,
  * `some`/`none`/`every`), select with nested relations, `where`/`orderBy` on
  * to-many selects and `_count`, orderBy on a field or a to-one relation's
- * field, `distinct`, nested `create` (to-many and to-one), `{ increment }`, and `$transaction`,
- * which rolls back when its callback throws. A delete cascades as the
- * schema's `onDelete: Cascade` relations do.
+ * field, `distinct`, nested `create` (to-many and to-one), `{ increment }`, `upsert`,
+ * `createMany`, `@updatedAt` stamps, and `$transaction`, which rolls back when its callback throws (the array
+ * form runs its operations in order and keeps what they wrote). A delete cascades as the
+ * schema's `onDelete: Cascade` relations do. Prisma's `DbNull`, `JsonNull` and
+ * `AnyNull` write a plain null, as a read of the database returns it; a plain
+ * null written to a Json column is refused, as Prisma refuses it.
  *
  * Only the models and relations declared in RELATIONS exist; a relation it
  * does not know is an error, never a silent empty answer.
@@ -31,8 +34,12 @@ const reverseOne = (model: string, foreign: string): Relation => ({ model, kind:
 
 const RELATIONS: Record<string, Record<string, Relation>> = {
   user: {},
-  candidate: {},
-  evaluation: {},
+  candidate: {
+    applications: many("application", "candidateId"),
+  },
+  evaluation: {
+    exerciseAttempt: one("exerciseAttempt", "exerciseAttemptId"),
+  },
   reason: {},
   position: {
     owner: one("user", "ownerId"),
@@ -41,6 +48,7 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
   },
   positionPhase: {
     position: one("position", "positionId"),
+    exercises: many("exercise", "positionPhaseId"),
     preparation: reverseOne("phasePreparation", "positionPhaseId"),
     applicationPhases: many("applicationPhase", "positionPhaseId"),
   },
@@ -57,16 +65,26 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
     exercise: one("exercise", "exerciseId"),
     question: one("question", "questionId"),
   },
-  question: {},
+  question: {
+    exerciseQuestions: many("exerciseQuestion", "questionId"),
+  },
+  preset: {},
+  referenceData: {},
   application: {
     candidate: one("candidate", "candidateId"),
     position: one("position", "positionId"),
     phases: many("applicationPhase", "applicationId"),
+    triageReason: one("reason", "triageReasonId"),
+    decisionReason: one("reason", "decisionReasonId"),
+    triager: one("user", "triagedBy"),
+    decider: one("user", "decidedBy"),
   },
   applicationPhase: {
     application: one("application", "applicationId"),
     positionPhase: one("positionPhase", "positionPhaseId"),
     sessions: many("phaseSession", "applicationPhaseId"),
+    reason: one("reason", "reasonId"),
+    decider: one("user", "decidedBy"),
   },
   phaseSession: {
     applicationPhase: one("applicationPhase", "applicationPhaseId"),
@@ -86,30 +104,61 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
     items: many("sessionFeedbackItem", "feedbackId"),
   },
   sessionFeedbackItem: {},
-  exerciseAttempt: {},
+  exerciseAttempt: {
+    phaseSession: one("phaseSession", "phaseSessionId"),
+    exercise: one("exercise", "exerciseId"),
+    evaluation: reverseOne("evaluation", "exerciseAttemptId"),
+  },
+  positionTransfer: {},
+  adminCorrection: {},
 };
 
 /** Rows a delete removes with its parent: the `onDelete: Cascade` relations of prisma/schema.prisma among the models above */
 const CASCADES: Record<string, Array<[model: string, foreign: string]>> = {
-  candidate: [["application", "candidateId"], ["exerciseAttempt", "candidateId"]],
+  candidate: [["application", "candidateId"], ["exerciseAttempt", "candidateId"], ["evaluation", "candidateId"]],
   position: [["positionPhase", "positionId"], ["application", "positionId"], ["exercise", "positionId"]],
   positionPhase: [["applicationPhase", "positionPhaseId"], ["phasePreparation", "positionPhaseId"], ["exercise", "positionPhaseId"]],
   phasePreparation: [["phasePreparationItem", "preparationId"], ["phasePreparationInterviewer", "preparationId"]],
-  exercise: [["exerciseAttempt", "exerciseId"]],
+  exercise: [["exerciseAttempt", "exerciseId"], ["exerciseQuestion", "exerciseId"]],
+  question: [["exerciseQuestion", "questionId"]],
   application: [["applicationPhase", "applicationId"]],
   applicationPhase: [["phaseSession", "applicationPhaseId"]],
   phaseSession: [["sessionInterviewer", "sessionId"], ["sessionPreparationItem", "sessionId"], ["sessionFeedback", "sessionId"], ["exerciseAttempt", "phaseSessionId"]],
   sessionFeedback: [["sessionFeedbackItem", "feedbackId"]],
+  exerciseAttempt: [["evaluation", "exerciseAttemptId"]],
 };
 
 /** Column defaults a create fills in, as the schema declares them */
 const DEFAULTS: Record<string, () => Row> = {
   applicationPhase: () => ({ status: "pending", outcome: null, reasonId: null, note: null, decidedBy: null, decidedAt: null, enteredAt: new Date() }),
   phaseSession: () => ({ status: "scheduled", sequence: 0, startedAt: null, endedAt: null, meetingUrl: null, createdAt: new Date() }),
-  sessionFeedback: () => ({ status: "draft", notes: null, exerciseOutcome: null, practicalInfo: null, submittedAt: null, createdAt: new Date() }),
+  sessionFeedback: () => ({ status: "draft", notes: null, exerciseOutcome: null, exerciseScores: null, exerciseScore: null, practicalInfo: null, submittedAt: null, createdAt: new Date() }),
   sessionFeedbackItem: () => ({ checked: false, note: null }),
   application: () => ({ stage: "triage", decision: null, createdAt: new Date(), stageChangedAt: new Date() }),
+  positionTransfer: () => ({ createdAt: new Date() }),
+  adminCorrection: () => ({ createdAt: new Date(), positionId: null, applicationId: null, undoOfId: null, seenAt: null }),
 };
+
+/** Models with an `@updatedAt` column: every write stamps it, as Prisma does */
+const UPDATED_AT = new Set(["user", "phaseSession", "sessionFeedback", "question", "evaluation", "preset", "referenceData", "reason", "phasePreparation"]);
+
+/** Json columns of the models above: Prisma refuses a plain null there and takes `Prisma.DbNull` */
+const JSON_COLUMNS: Record<string, string[]> = {
+  application: ["practicalInfo"],
+  sessionFeedback: ["practicalInfo", "exerciseScores"],
+  exerciseAttempt: ["answers"],
+  evaluation: ["answerEvaluations"],
+  adminCorrection: ["before", "after"],
+};
+
+/** Prisma's null sentinels for Json columns: the database stores them as null */
+const NULL_SENTINELS = new Set(["DbNull", "JsonNull", "AnyNull"]);
+function stored(model: string, key: string, value: unknown): unknown {
+  if (value === null && JSON_COLUMNS[model]?.includes(key)) {
+    throw new Error(`memory-prisma: ${model}.${key} is a Json column: write Prisma.DbNull, not null`);
+  }
+  return typeof value === "object" && value !== null && NULL_SENTINELS.has(value.constructor?.name ?? "") ? null : value;
+}
 
 const isPlainObject = (value: unknown): value is Row =>
   typeof value === "object" && value !== null && !(value instanceof Date) && !Array.isArray(value);
@@ -132,11 +181,25 @@ export type MemoryPrisma = {
   /** Replaces every table; the client keeps answering from the new rows */
   load: (tables: Tables) => void;
   snapshot: () => Tables;
+  /**
+   * Every read the app's code (a file under lib/ or app/) made since the
+   * last `clearReads`, sorted: `file#function: model.method`, and
+   * `… > relation` for a relation it reads, each marked `whole` when it
+   * fetched every column (no `select`) at least once. Reads by the test
+   * itself are left out.
+   */
+  reads: () => Array<{ read: string; whole: boolean }>;
+  clearReads: () => void;
 };
 
 export function createMemoryPrisma(): MemoryPrisma {
   let tables: Tables = {};
   let nextId = 1;
+  let stamps = 0;
+  const reads = new Map<string, boolean>();
+  const note = (read: string, whole: boolean) => reads.set(read, (reads.get(read) ?? false) || whole);
+  /** A distinct `updatedAt` for every write, the same in every run of a history */
+  const stamp = () => new Date(Date.UTC(2030, 0, 1) + ++stamps);
 
   const rows = (model: string) => {
     if (!(model in RELATIONS)) throw new Error(`memory-prisma: unknown model ${model}`);
@@ -236,10 +299,13 @@ export function createMemoryPrisma(): MemoryPrisma {
     });
   }
 
-  function project(model: string, row: Row, select: Row | undefined, include?: Row): Row {
+  /** `read` names the read being answered, so its columns are noted; a write's returned row has none */
+  function project(model: string, row: Row, select: Row | undefined, include?: Row, read?: string): Row {
+    if (read) note(read, !select);
+    checkSelect(model, select);
     if (!select) {
       const out: Row = { ...row };
-      if (include) Object.assign(out, project(model, row, include));
+      if (include) Object.assign(out, project(model, row, include, undefined, read));
       return out;
     }
     const out: Row = {};
@@ -261,11 +327,11 @@ export function createMemoryPrisma(): MemoryPrisma {
         const args = spec === true ? {} : (spec as Row);
         let targets = related(row, relation).filter((t) => matches(relation.model, t, args.where as Row | undefined));
         if (relation.kind === "one") {
-          out[key] = targets[0] ? project(relation.model, targets[0], args.select as Row | undefined, args.include as Row | undefined) : null;
+          out[key] = targets[0] ? project(relation.model, targets[0], args.select as Row | undefined, args.include as Row | undefined, read && `${read} > ${key}`) : null;
         } else {
           targets = sortRows(relation.model, targets, args.orderBy);
           if (typeof args.take === "number") targets = targets.slice(0, args.take);
-          out[key] = targets.map((t) => project(relation.model, t, args.select as Row | undefined, args.include as Row | undefined));
+          out[key] = targets.map((t) => project(relation.model, t, args.select as Row | undefined, args.include as Row | undefined, read && `${read} > ${key}`));
         }
         continue;
       }
@@ -292,7 +358,7 @@ export function createMemoryPrisma(): MemoryPrisma {
   }
 
   function insert(model: string, data: Row, parent?: { relation: Relation; row: Row }): Row {
-    const row: Row = { id: `${model}-${nextId++}`, ...(DEFAULTS[model]?.() ?? {}) };
+    const row: Row = { id: `${model}-${nextId++}`, ...(DEFAULTS[model]?.() ?? {}), ...(UPDATED_AT.has(model) ? { updatedAt: stamp() } : {}) };
     if (parent) row[parent.relation.foreign] = parent.row[parent.relation.local];
     const nested: Array<[Relation, unknown]> = [];
     for (const [key, value] of Object.entries(data)) {
@@ -309,7 +375,7 @@ export function createMemoryPrisma(): MemoryPrisma {
         nested.push([relation, value.create]);
         continue;
       }
-      if (value !== undefined) row[key] = value;
+      if (value !== undefined) row[key] = stored(model, key, value);
     }
     rows(model).push(row);
     for (const [relation, create] of nested) {
@@ -320,7 +386,8 @@ export function createMemoryPrisma(): MemoryPrisma {
     return row;
   }
 
-  function write(row: Row, data: Row) {
+  function write(model: string, row: Row, data: Row) {
+    if (UPDATED_AT.has(model)) row.updatedAt = stamp();
     for (const [key, value] of Object.entries(data)) {
       if (value === undefined) continue;
       if (isPlainObject(value) && "increment" in value) {
@@ -328,23 +395,41 @@ export function createMemoryPrisma(): MemoryPrisma {
       } else if (isPlainObject(value) && "set" in value) {
         row[key] = value.set;
       } else {
-        row[key] = value;
+        row[key] = stored(model, key, value);
       }
     }
   }
 
+  /** The app's function that called the client, as `lib/x.ts#name`, from the stack */
+  function callerOf(): string | undefined {
+    for (const line of new Error().stack?.split("\n") ?? []) {
+      const frame = /at (?:async )?(?:[\w$]+\.)*([\w$]+) \(.*?\/((?:lib|app)\/[^:)]+)/.exec(line);
+      if (frame) return `${frame[2]}#${frame[1]}`;
+    }
+    return undefined;
+  }
+
+  /** Prisma refuses a select that picks nothing: `{}`, or only false values */
+  function checkSelect(model: string, select: Row | undefined) {
+    if (select && !Object.values(select).some(Boolean)) {
+      throw new Error(`memory-prisma: the select of ${model} needs at least one truthy value`);
+    }
+  }
+
+  /** A read: its columns are noted even when it finds no row; the test's own reads are not */
+  function readRows(model: string, method: string, args: Row): Row[] {
+    const caller = callerOf();
+    const read = caller && `${caller}: ${model}.${method}`;
+    if (read) note(read, !args.select);
+    checkSelect(model, args.select as Row | undefined);
+    return find(model, args).map((row) => project(model, row, args.select as Row | undefined, args.include as Row | undefined, read));
+  }
+
   function delegate(model: string) {
     return {
-      findUnique: async (args: Row) => {
-        const found = find(model, args)[0];
-        return found ? project(model, found, args.select as Row | undefined, args.include as Row | undefined) : null;
-      },
-      findFirst: async (args: Row = {}) => {
-        const found = find(model, args)[0];
-        return found ? project(model, found, args.select as Row | undefined, args.include as Row | undefined) : null;
-      },
-      findMany: async (args: Row = {}) =>
-        find(model, args).map((row) => project(model, row, args.select as Row | undefined, args.include as Row | undefined)),
+      findUnique: async (args: Row) => readRows(model, "findUnique", args)[0] ?? null,
+      findFirst: async (args: Row = {}) => readRows(model, "findFirst", args)[0] ?? null,
+      findMany: async (args: Row = {}) => readRows(model, "findMany", args),
       count: async (args: Row = {}) => find(model, args).length,
       create: async (args: Row) => {
         const row = insert(model, args.data as Row);
@@ -353,12 +438,23 @@ export function createMemoryPrisma(): MemoryPrisma {
       update: async (args: Row) => {
         const row = find(model, { where: args.where })[0];
         if (!row) throw new Error(`memory-prisma: ${model}.update found no row`);
-        write(row, args.data as Row);
+        write(model, row, args.data as Row);
         return project(model, row, args.select as Row | undefined, args.include as Row | undefined);
+      },
+      upsert: async (args: Row) => {
+        const found = find(model, { where: args.where })[0];
+        const row = found ?? insert(model, args.create as Row);
+        if (found) write(model, found, args.update as Row);
+        return project(model, row, args.select as Row | undefined, args.include as Row | undefined);
+      },
+      createMany: async (args: Row) => {
+        const list = args.data as Row[];
+        for (const data of list) insert(model, data);
+        return { count: list.length };
       },
       updateMany: async (args: Row) => {
         const list = find(model, { where: args.where });
-        for (const row of list) write(row, args.data as Row);
+        for (const row of list) write(model, row, args.data as Row);
         return { count: list.length };
       },
       delete: async (args: Row) => {
@@ -384,7 +480,8 @@ export function createMemoryPrisma(): MemoryPrisma {
         if (prop === "then") return undefined;
         if (prop === "$transaction") {
           return async (callback: unknown) => {
-            if (typeof callback !== "function") throw new Error("memory-prisma: only interactive transactions");
+            if (Array.isArray(callback)) return Promise.all(callback);
+            if (typeof callback !== "function") throw new Error("memory-prisma: $transaction takes a callback or an array");
             const saved = snapshot();
             try {
               return await callback(client);
@@ -406,6 +503,7 @@ export function createMemoryPrisma(): MemoryPrisma {
     },
     load: (next) => {
       tables = structuredClone(next);
+      stamps = 0;
       // Ids continue from the rows loaded, so a replayed history gets the same ids
       nextId =
         1 +
@@ -417,6 +515,8 @@ export function createMemoryPrisma(): MemoryPrisma {
         );
     },
     snapshot,
+    clearReads: () => reads.clear(),
+    reads: () => [...reads].map(([read, whole]) => ({ read, whole })).sort((a, b) => a.read.localeCompare(b.read)),
   };
 }
 

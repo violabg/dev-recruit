@@ -20,6 +20,7 @@ import {
   Tags,
   UserCog,
   Users,
+  History,
 } from "lucide-react";
 
 /**
@@ -52,7 +53,8 @@ export type SectionKey =
   | "adminDecisions"
   | "adminExercises"
   | "adminQuestions"
-  | "adminReasons";
+  | "adminReasons"
+  | "adminHistory";
 
 export type Section = {
   key: SectionKey;
@@ -261,6 +263,15 @@ export const SECTIONS: Record<SectionKey, Section> = {
     tile: "bg-section-settings/12 ring-section-settings/20",
     rule: "bg-section-settings",
   },
+  adminHistory: {
+    key: "adminHistory",
+    label: "Storico correzioni",
+    href: routes.admin.history(),
+    icon: History,
+    text: "text-section-settings",
+    tile: "bg-section-settings/12 ring-section-settings/20",
+    rule: "bg-section-settings",
+  },
 };
 
 export type NavGroup = { label?: string; items: Section[] };
@@ -309,6 +320,7 @@ export const NAV_BY_ACTOR: Record<ActorType, NavGroup[]> = {
         SECTIONS.adminExercises,
         SECTIONS.adminQuestions,
         SECTIONS.adminReasons,
+        SECTIONS.adminHistory,
       ],
     },
     {

@@ -1,6 +1,6 @@
 "use client";
 
-import { CV_AI_HINT, isWordResume } from "@/lib/utils/file-validation";
+import { CV_AI_HINT, resumeSupport } from "@/lib/utils/file-validation";
 import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
 import { ReasonDialog } from "@/components/applications/reason-dialog";
@@ -182,7 +182,7 @@ export function TriagePanel({
             </Meter>
           )}
         </div>
-      ) : resumeHref && isWordResume(resumeHref) ? (
+      ) : resumeHref && !resumeSupport(resumeHref).usable ? (
         <p className="text-sm text-muted-foreground">{CV_AI_HINT}</p>
       ) : (
         <StreamingSummary

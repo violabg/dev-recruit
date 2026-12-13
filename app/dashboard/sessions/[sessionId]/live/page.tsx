@@ -2,6 +2,7 @@ import { SessionLiveMode } from "@/components/sessions/session-live-mode";
 import { SessionPageHeader } from "@/components/sessions/session-page-header";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getSessionLive } from "@/lib/data/sessions";
+import { viewerOf } from "@/lib/services/visibility";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -23,10 +24,9 @@ async function SessionLiveContent({ params }: Props) {
 
   const { sessionId } = await params;
   const user = await getCurrentUser();
-  const session = await getSessionLive(sessionId, user?.id ?? "");
+  const session = await getSessionLive(sessionId, viewerOf(user));
 
-  if (!session || (user?.actor === "interviewer" && !session.isInterviewer)) notFound();
-
+  if (!session) notFound();
 
   return (
     <div className="flex flex-col gap-6">

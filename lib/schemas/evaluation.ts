@@ -51,6 +51,14 @@ export const answerEvaluationSchema = z.object({
   weaknesses: z.array(z.string()),
 });
 
+/** An interviewer's own points of the session's exercise, by question id */
+export const saveExerciseScoresSchema = z.object({
+  sessionId: baseSchemas.id,
+  scores: z.record(z.string(), answerEvaluationSchema),
+});
+
+export type SaveExerciseScoresInput = z.infer<typeof saveExerciseScoresSchema>;
+
 export const answerEvaluationsSchema = z.record(
   z.string(),
   answerEvaluationSchema,

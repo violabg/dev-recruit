@@ -25,7 +25,11 @@ import {
   OVERALL_EVALUATION_SYSTEM_PROMPT,
 } from "./ai/evaluation-prompts";
 import { generateStructured } from "./ai/generate";
+import { assertConductor } from "./access";
+import type { Actor } from "./actor";
+import type { DbClient } from "./applications";
 import { findOrThrow } from "./find-or-throw";
+import { loadSession } from "./sessions";
 import { UserError } from "./user-error";
 
 /** Maximum score of a single question */
@@ -46,6 +50,25 @@ export function computeExerciseScore(
   const total = evaluations.reduce((sum, item) => sum + item.score, 0);
   const max = evaluations.length * QUESTION_MAX_SCORE;
   return Math.round((total / max) * 100);
+}
+
+/**
+ * The AI scoring and the final evaluation of an exercise: the session's panel
+ * or an admin.
+ */
+export async function assertAttemptConductor(
+  db: DbClient,
+  actor: Actor,
+  exerciseAttemptId: string,
+): Promise<void> {
+  const { phaseSessionId } = await findOrThrow(
+    db.exerciseAttempt.findUnique({
+      where: { id: exerciseAttemptId },
+      select: { phaseSessionId: true },
+    }),
+    "Esercizio non trovato",
+  );
+  await assertConductor(db, actor, await loadSession(db, phaseSessionId));
 }
 
 async function loadExerciseAttempt(exerciseAttemptId: string) {

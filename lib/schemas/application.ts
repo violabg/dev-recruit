@@ -105,6 +105,16 @@ export type UpdatePracticalInfoInput = z.infer<
   typeof updatePracticalInfoSchema
 >;
 
+export const importPracticalInfoValueSchema = z.object({
+  applicationId: baseSchemas.id,
+  feedbackId: baseSchemas.id,
+  field: practicalInfoSchema.keyof(),
+});
+
+export type ImportPracticalInfoValueInput = z.infer<
+  typeof importPracticalInfoValueSchema
+>;
+
 // ====================
 // DECISION SCHEMAS
 // ====================

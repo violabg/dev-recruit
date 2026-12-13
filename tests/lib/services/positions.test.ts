@@ -1,14 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Who may write is the access oracle's (access.oracle.test.ts): here every guard lets the call through
+vi.mock("@/lib/services/access", () => ({
+  assertAdmin: vi.fn(),
+  assertOrganizer: vi.fn(),
+  assertPhasePreparer: vi.fn(),
+  assertExerciseEditor: vi.fn(),
+  assertSessionMember: vi.fn(),
+  assertConductor: vi.fn(),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   default: {
-    user: { findUnique: vi.fn() },
+    user: { findUnique: vi.fn(), findMany: vi.fn() },
     position: {
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
+    positionTransfer: { create: vi.fn() },
     application: { count: vi.fn() },
     positionPhase: { count: vi.fn() },
     $transaction: vi.fn(),
@@ -71,9 +82,11 @@ beforeEach(() => {
     banned: false,
     actor: "owner",
   } as never);
+  vi.mocked(prisma.user.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.position.create).mockResolvedValue({ id: "pos-123" } as never);
   vi.mocked(prisma.position.findUnique).mockResolvedValue({
     id: "pos-123",
+    ownerId: "owner-1",
     engagementType: "internal",
     status: "draft",
   } as never);
@@ -502,15 +515,6 @@ describe("updatePositionStatus", () => {
     await expect(
       updatePositionStatus(actor, "nope", "open"),
     ).rejects.toThrow("Posizione non trovata");
-    expect(prisma.position.update).not.toHaveBeenCalled();
-  });
-
-  it("refuses a disabled actor", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null);
-
-    await expect(
-      updatePositionStatus(actor, "pos-123", "open"),
-    ).rejects.toThrow("Sessione scaduta. Accedi di nuovo per continuare.");
     expect(prisma.position.update).not.toHaveBeenCalled();
   });
 });

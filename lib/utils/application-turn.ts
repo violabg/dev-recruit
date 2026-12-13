@@ -16,7 +16,7 @@ export function storyTurnSession(
       id: interviewer.userId,
       name: interviewer.name,
     })),
-    submittedIds: session.feedbacks.map((feedback) => feedback.interviewerId),
+    submittedIds: session.submittedBy,
   };
 }
 

@@ -9,12 +9,17 @@
 
 import prisma from "@/lib/prisma";
 import { saveExerciseSchema, type SaveExerciseInput } from "@/lib/schemas";
-import { assertActorEnabled, type Actor } from "./actor";
+import type { Actor } from "./actor";
 import { deleteUnreferencedCodebaseArchives } from "./codebase-archive";
 import { ExerciseErrorCode, ExerciseSystemError } from "./error-handler";
 import { syncExerciseQuestions } from "./exercise-questions";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
+import {
+  assertAdmin,
+  assertExerciseEditor,
+  assertPhasePreparer,
+} from "./access";
 
 /**
  * Create or update an exercise together with its ordered question set.
@@ -25,7 +30,6 @@ export async function saveExercise(
   actor: Actor,
   input: SaveExerciseInput,
 ): Promise<{ exerciseId: string; positionId: string; created: boolean }> {
-  await assertActorEnabled(prisma, actor);
 
   const parsed = saveExerciseSchema.safeParse(input);
   if (!parsed.success) {
@@ -39,10 +43,11 @@ export async function saveExercise(
     const exercise = await findOrThrow(
       prisma.exercise.findUnique({
         where: { id: exerciseId },
-        select: { positionId: true },
+        select: { positionId: true, positionPhaseId: true },
       }),
       "Esercizio non trovato o accesso negato.",
     );
+    await assertExerciseEditor(prisma, actor, exercise);
 
     const { candidateArchiveUrls } = await prisma.$transaction(async (tx) => {
       await tx.exercise.update({
@@ -73,6 +78,7 @@ export async function saveExercise(
     }),
     "Fase non trovata",
   );
+  await assertPhasePreparer(prisma, actor, phase.id);
 
   const existing = await prisma.exercise.findUnique({
     where: { positionPhaseId: phase.id },
@@ -115,7 +121,6 @@ export async function detachExerciseFromPhase(
   actor: Actor,
   exerciseId: string,
 ): Promise<{ positionId: string; positionPhaseId: string }> {
-  await assertActorEnabled(prisma, actor);
 
   const exercise = await findOrThrow(
     prisma.exercise.findUnique({
@@ -128,6 +133,7 @@ export async function detachExerciseFromPhase(
   if (!exercise.positionPhaseId) {
     throw new UserError("L'esercizio non è collegato a una fase.");
   }
+  await assertPhasePreparer(prisma, actor, exercise.positionPhaseId);
 
   await prisma.exercise.update({
     where: { id: exerciseId },
@@ -144,7 +150,8 @@ export async function detachExerciseFromPhase(
  * Deletes an exercise; its questions are unlinked by cascade. Returns the
  * position, for the caller's cache invalidation.
  */
-export async function deleteExercise(id: string) {
+export async function deleteExercise(actor: Actor, id: string) {
+  await assertAdmin(prisma, actor);
   const exercise = await prisma.exercise.findUnique({
     where: { id },
     select: { positionId: true },

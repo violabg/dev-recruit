@@ -91,11 +91,14 @@ export async function generateNewQuestionAction(
 
 export async function deleteExerciseAction(exerciseId: string) {
   return runAction("deleteExerciseAction", async () => {
-    await requireUser();
+    const user = await requireUser();
 
     const id = baseSchemas.id.parse(exerciseId);
 
-    invalidateExerciseCache({ ...(await deleteExercise(id)), deleted: true });
+    invalidateExerciseCache({
+      ...(await deleteExercise(toActor(user), id)),
+      deleted: true,
+    });
     redirect(routes.exercises());
   });
 }

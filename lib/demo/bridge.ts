@@ -4,8 +4,8 @@ export const DEMO_GUIDE_WINDOW_NAME = "devrecruit-demo-guide";
 
 export type DemoBridgeMessage =
   | { type: "ping"; id: string }
-  | { type: "pong"; id: string; pathname: string }
-  | { type: "location"; pathname: string }
+  | { type: "pong"; id: string; pathname: string; search?: string }
+  | { type: "location"; pathname: string; search?: string }
   | { type: "disconnect" }
   | { type: "navigate"; href: string; hardReload?: boolean }
   | { type: "refresh"; fallbackHref?: string }

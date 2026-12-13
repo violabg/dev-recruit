@@ -14,6 +14,7 @@ import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import { deletePresetAction } from "@/lib/actions/presets";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { getPresetData } from "@/lib/data/presets";
+import { getCurrentUser, isAdmin } from "@/lib/auth-server";
 import { getRecentPresetIds } from "@/lib/data/presets";
 import { questionTypes } from "@/lib/utils/exercise-form-utils";
 import { sectionTrail } from "@/components/breadcrumbs";
@@ -69,7 +70,7 @@ async function PresetDetailContent({
   params,
 }: PresetDetailPageProps) {
   const { id } = await params;
-  const preset = await getPresetData(id);
+  const [preset, user] = await Promise.all([getPresetData(id), getCurrentUser()]);
 
   if (!preset) {
     notFound();
@@ -142,6 +143,7 @@ async function PresetDetailContent({
         description={preset.description || "Nessuna descrizione fornita."}
         breadcrumbs={sectionTrail(SECTIONS.presets, { label: preset.name })}
         actionBtns={
+          isAdmin(user) && (
           <>
             <Link
               href={
@@ -162,6 +164,7 @@ async function PresetDetailContent({
               errorMessage="Errore nell'eliminazione del preset"
             />
           </>
+          )
         }
       />
       <FactStrip>

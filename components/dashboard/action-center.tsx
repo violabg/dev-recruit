@@ -9,11 +9,14 @@ import {
 } from "@/components/flow";
 import { buttonVariants } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
+import { CorrectionNotices } from "@/components/dashboard/correction-notices";
 import type { ActionCenterData } from "@/lib/data/applications";
+import type { CorrectionNotice } from "@/lib/data/history";
 import type { ActorType } from "@/lib/prisma/client";
 import { formatDate } from "@/lib/utils/dates";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import {
+  QUEUE_ANCHOR,
   QUEUE_HELP,
   QUEUE_TITLES,
   queuesForActor,
@@ -21,17 +24,6 @@ import {
 } from "@/lib/presentation/action-queues";
 import Link from "next/link";
 import type { ReactNode } from "react";
-
-const QUEUE_ANCHOR: Record<QueueKey, string> = {
-  triage: "coda-triage",
-  readyForDecision: "coda-avanti-stop",
-  withoutSession: "coda-senza-sessione",
-  phasesToPrepare: "coda-fasi",
-  finalDecisions: "coda-decisioni",
-  waitingForFeedback: "coda-in-attesa-riscontri",
-  upcomingSessions: "coda-sessioni",
-  feedbackToWrite: "coda-riscontri",
-};
 
 function queueCounts(data: ActionCenterData): Record<QueueKey, number> {
   return {
@@ -74,9 +66,11 @@ export function ActionSummary({
 export function ActionCenter({
   data,
   actor,
+  notices = [],
 }: {
   data: ActionCenterData;
   actor: ActorType;
+  notices?: CorrectionNotice[];
 }) {
   const counts = queueCounts(data);
   const keys = queuesForActor(actor, data);
@@ -119,6 +113,7 @@ export function ActionCenter({
 
   return (
     <div className="flex flex-col gap-6">
+      <CorrectionNotices notices={notices} />
       {allClear && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
           <p className="text-muted-foreground">
@@ -281,6 +276,7 @@ export function ActionCenter({
           data.feedbackToWrite.map((item, index) => (
             <QueueRow
               key={`${item.sessionId}-${item.interviewerId}`}
+              applicationId={item.applicationId}
               href={routes.sessionFeedback(item.sessionId)}
               title={item.candidateName}
               context={item.positionTitle}
@@ -298,6 +294,7 @@ export function ActionCenter({
           data.upcomingSessions.map((item, index) => (
             <QueueRow
               key={item.sessionId}
+              applicationId={item.applicationId}
               href={routes.session(item.sessionId)}
               title={item.candidateName}
               context={item.positionTitle}

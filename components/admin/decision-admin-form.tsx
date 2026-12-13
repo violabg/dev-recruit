@@ -1,6 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { CorrectionReasonField } from "@/components/admin/correction-confirm";
 import { DECISION_OUTCOME_OPTIONS } from "@/lib/presentation/decision";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -39,6 +41,7 @@ export function DecisionAdminForm({
   contractTypes: string[];
 }) {
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
   const form = useForm<
     z.input<typeof adminDecisionFormSchema>,
     unknown,
@@ -57,8 +60,8 @@ export function DecisionAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    run(() => adminUpdateDecisionAction(decision.id, values), {
-      success: "Decisione aggiornata",
+    run(() => adminUpdateDecisionAction(decision.id, values, reason), {
+      success: "Decisione aggiornata", onSuccess: () => setReason(""),
     });
   });
 
@@ -142,8 +145,10 @@ export function DecisionAdminForm({
             emptyValue={null}
           />
 
+          <CorrectionReasonField value={reason} onChange={setReason} />
+
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || !reason.trim()}>
               {isPending && <Loader2 className="size-4 animate-spin" />}
               Salva
             </Button>

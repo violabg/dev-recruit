@@ -15,6 +15,7 @@ import {
   type AddApplicationToPositionInput,
   type ApplicationStage,
   type TriageApplicationInput,
+  type PracticalInfo,
   type UpdatePracticalInfoInput,
 } from "@/lib/schemas";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
@@ -22,6 +23,7 @@ import type { Actor } from "./actor";
 import { enterPhase } from "./application-phases";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
+import { assertOrganizer } from "./access";
 
 export const APPLICATION_NOT_FOUND_MESSAGE = "Candidatura non trovata";
 
@@ -331,16 +333,67 @@ export async function updateApplicationPracticalInfo(
   actor: Actor,
   input: UpdatePracticalInfoInput,
 ): Promise<ApplicationRef> {
-  void actor;
   const practicalInfo = practicalInfoSchema.parse(input.practicalInfo);
 
   const application = await findApplicationOrThrow(prisma, input.applicationId);
+  await assertOrganizer(prisma, actor, application.positionId);
 
   await prisma.application.update({
     where: { id: application.id },
     data: { practicalInfo },
   });
 
+  return toApplicationRef(application);
+}
+
+export const IMPORT_NOT_FOUND_MESSAGE =
+  "Riscontro inviato non trovato per questa candidatura";
+export const IMPORT_NO_VALUE_MESSAGE = "Il riscontro non indica questo valore";
+
+/**
+ * The responsible (or an admin) imports one practical value an interviewer
+ * reported in a sent feedback of this application into the official values;
+ * the other official values stay as they are.
+ */
+export async function importPracticalInfoValue(
+  db: DbClient,
+  actor: Actor,
+  input: { applicationId: string; feedbackId: string; field: keyof PracticalInfo },
+): Promise<ApplicationRef> {
+  const application = await findOrThrow(
+    db.application.findUnique({
+      where: { id: input.applicationId },
+      select: { id: true, candidateId: true, positionId: true, practicalInfo: true },
+    }),
+    APPLICATION_NOT_FOUND_MESSAGE,
+  );
+  await assertOrganizer(db, actor, application.positionId);
+
+  const feedback = await findOrThrow(
+    db.sessionFeedback.findFirst({
+      where: {
+        id: input.feedbackId,
+        status: "submitted",
+        session: { applicationPhase: { applicationId: application.id } },
+      },
+      select: { practicalInfo: true },
+    }),
+    IMPORT_NOT_FOUND_MESSAGE,
+  );
+  const value = (feedback.practicalInfo as PracticalInfo | null)?.[input.field];
+  if (value === undefined || value === null) {
+    throw new UserError(IMPORT_NO_VALUE_MESSAGE);
+  }
+
+  await db.application.update({
+    where: { id: application.id },
+    data: {
+      practicalInfo: {
+        ...(application.practicalInfo as PracticalInfo | null),
+        [input.field]: value,
+      },
+    },
+  });
   return toApplicationRef(application);
 }
 

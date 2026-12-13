@@ -15,8 +15,10 @@ import {
   type ScheduleSessionInput,
   type SessionIdInput,
 } from "../schemas";
+import { assertSessionMember } from "../services/access";
 import { toActor } from "../services/actor";
 import {
+  addLiveSessionQuestion,
   assertSessionStatus,
   cancelSession,
   completeSession,
@@ -29,8 +31,8 @@ import {
 } from "../services/sessions";
 import { openSessionExercise } from "../services/session-exercises";
 import { generateSessionQuestions } from "../services/ai/session-questions";
-import { CV_AI_HINT, isWordResume } from "../utils/file-validation";
-import { extractTextFromPDF } from "../services/resume-evaluation";
+import { CV_NO_TEXT_REASON, resumeSupport } from "../utils/file-validation";
+import { extractResumeText } from "../services/resume-evaluation";
 import { resumePublicUrl } from "../services/r2-storage";
 import type { ActionResult } from "../utils/action-result";
 import {
@@ -40,7 +42,7 @@ import {
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
-/** Creates the session and opens its page. Any signed-in user may schedule. */
+/** Creates the session and opens its page: the responsible or an admin. */
 export async function scheduleSessionAction(
   input: ScheduleSessionInput,
 ): Promise<ActionResult> {
@@ -133,9 +135,7 @@ export async function generateSessionQuestionsAction(
     });
 
     const session = await loadSession(prisma, sessionId);
-    if (user.actor === "interviewer" && !session.interviewerIds.includes(user.id)) {
-      throw new UserError("Sessione non trovata");
-    }
+    await assertSessionMember(prisma, toActor(user), session);
     assertSessionStatus(
       session,
       ["scheduled"],
@@ -147,21 +147,18 @@ export async function generateSessionQuestionsAction(
       select: { resumeUrl: true },
     });
 
-    if (!candidate?.resumeUrl) {
-      throw new UserError("Il candidato non ha un CV");
-    }
-
-    if (isWordResume(candidate.resumeUrl)) throw new UserError(CV_AI_HINT);
+    const support = resumeSupport(candidate?.resumeUrl);
+    if (!support.usable) throw new UserError(support.reason);
     let resumeText: string;
     try {
-      resumeText = await extractTextFromPDF(
-        resumePublicUrl(candidate.resumeUrl),
+      resumeText = await extractResumeText(
+        resumePublicUrl(candidate!.resumeUrl!),
       );
     } catch {
-      throw new UserError("Il CV non è leggibile");
+      throw new UserError("Il CV non è leggibile: inserisci le domande a mano");
     }
 
-    if (resumeText.trim().length < 50) throw new UserError(CV_AI_HINT);
+    if (resumeText.trim().length < 50) throw new UserError(CV_NO_TEXT_REASON);
 
     const [phase, preparation] = await Promise.all([
       prisma.positionPhase.findUnique({
@@ -206,6 +203,22 @@ export async function saveSessionQuestionsAction(
 
     const result = await saveSessionQuestions(toActor(user), payload);
 
+    invalidateSessionChange(result);
+  });
+}
+
+/** A panel member adds a question during the session, shared with the panel. */
+export async function addLiveSessionQuestionAction(input: {
+  sessionId: string;
+  text: string;
+}): Promise<ActionResult> {
+  return runAction("addLiveSessionQuestionAction", async () => {
+    const user = await requireUser();
+    const { sessionId } = sessionIdSchema.parse({ sessionId: input.sessionId });
+    const result = await addLiveSessionQuestion(toActor(user), {
+      sessionId,
+      text: String(input.text ?? "").slice(0, 500),
+    });
     invalidateSessionChange(result);
   });
 }

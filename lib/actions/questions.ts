@@ -1,6 +1,7 @@
 "use server";
 import { requireUser } from "../auth-server";
 import { removeQuestionFromExerciseSchema } from "../schemas";
+import { toActor } from "../services/actor";
 import {
   removeQuestionFromExercise,
   toggleQuestionFavorite,
@@ -34,12 +35,13 @@ export async function deleteQuestionFromExerciseAction(
   questionId: string,
 ) {
   return runAction("deleteQuestionFromExerciseAction", async () => {
-    await requireUser();
+    const user = await requireUser();
     const input = removeQuestionFromExerciseSchema.parse({
       exerciseId,
       questionId,
     });
     const result = await removeQuestionFromExercise(
+      toActor(user),
       input.exerciseId,
       input.questionId,
     );

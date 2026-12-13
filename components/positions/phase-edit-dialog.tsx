@@ -1,6 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { CorrectionReasonField } from "@/components/admin/correction-confirm";
 import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,20 +30,27 @@ const TYPE_OPTIONS = [
   { value: "final", label: PHASE_TYPE_LABEL.final },
 ];
 
-/** Dialog that edits the name and type of a phase with the caller's action. */
+/**
+ * Dialog that edits the name and type of a phase with the caller's action.
+ * With `withReason` (admin area) it asks the reason of the correction too.
+ */
 export function PhaseEditDialog({
   phase,
   save,
+  withReason = false,
 }: {
   phase: { id: string; name: string; type: PhaseType };
   save: (
     phaseId: string,
     values: PositionPhaseFormData,
+    reason: string,
   ) => Promise<ActionResult | void>;
+  withReason?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
 
   const form = useForm<PositionPhaseFormData>({
     resolver: zodResolver(positionPhaseFormSchema),
@@ -50,10 +58,11 @@ export function PhaseEditDialog({
   });
 
   const onSubmit = (values: PositionPhaseFormData) => {
-    run(() => save(phase.id, values), {
+    run(() => save(phase.id, values, reason.trim()), {
       success: "Fase aggiornata",
       onSuccess: () => {
         setOpen(false);
+        setReason("");
         router.refresh();
       },
     });
@@ -108,8 +117,15 @@ export function PhaseEditDialog({
               </SelectItem>
             ))}
           </SelectField>
+          {withReason && (
+            <CorrectionReasonField value={reason} onChange={setReason} />
+          )}
           <div className="flex justify-end">
-            <Button type="submit" loading={isPending}>
+            <Button
+              type="submit"
+              loading={isPending}
+              disabled={withReason && !reason.trim()}
+            >
               Salva
             </Button>
           </div>

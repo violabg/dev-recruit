@@ -92,10 +92,12 @@ export function CandidaturaSection() {
           <strong>Tocca a te</strong> con l&apos;azione attesa, le altre dicono
           a chi tocca e cosa (per esempio{" "}
           <strong>Tocca a Marco Rossi · riscontro</strong>). La stessa riga è
-          nell&apos;intestazione della candidatura. L&apos;intervistatore che
-          apre una candidatura vede solo contatti, CV e le proprie sessioni,
-          senza triage, esiti delle fasi precedenti, informazioni pratiche o
-          decisione.
+          nell&apos;intestazione della candidatura. L&apos;intervistatore apre
+          una candidatura solo se è nel panel di almeno una sua sessione, e vede
+          solo nome, CV e le proprie sessioni: niente email, triage, esiti delle
+          fasi, informazioni pratiche o decisione. Gli altri responsabili
+          leggono tutta la candidatura, tranne le informazioni pratiche
+          ufficiali e i dettagli della decisione finale.
         </GuideText>
       </GuideSubsection>
 
@@ -214,9 +216,13 @@ export function CandidaturaSection() {
         <GuideText>
           RAL attesa (tariffa giornaliera per le risorse esterne), preavviso,
           disponibile dal, modalità di lavoro (Sede · Ibrido · Remoto) e luogo.
-          Si raccolgono presto, di solito nella fase conoscitiva. Le modifica
-          solo il responsabile, che vede anche quanto gli intervistatori hanno
-          riportato nei loro riscontri (<strong>Dai riscontri inviati</strong>).
+          Si raccolgono presto, di solito nella fase conoscitiva. I valori
+          ufficiali li vedono e li modificano solo il responsabile e un
+          amministratore, che vedono anche quanto gli intervistatori hanno
+          riportato nei loro riscontri (<strong>Dai riscontri inviati</strong>,
+          divisi per intervistatore). Un valore riportato non sostituisce mai
+          da solo quello ufficiale: <strong>Importa</strong>, accanto al
+          valore, lo copia nel campo ufficiale dopo una conferma.
         </GuideText>
       </GuideSubsection>
 

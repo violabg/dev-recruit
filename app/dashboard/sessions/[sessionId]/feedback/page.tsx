@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getSessionFeedbackPage } from "@/lib/data/sessions";
+import { viewerOf } from "@/lib/services/visibility";
 import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import { routes } from "@/lib/routes";
 import { missingFeedback } from "@/lib/utils/next-turn";
@@ -33,10 +34,9 @@ async function SessionFeedbackContent({ params }: Props) {
 
   const { sessionId } = await params;
   const user = await getCurrentUser();
-  const session = await getSessionFeedbackPage(sessionId, user?.id ?? "");
+  const session = await getSessionFeedbackPage(sessionId, viewerOf(user));
 
-  if (!session || (user?.actor === "interviewer" && !session.isInterviewer))
-    notFound();
+  if (!session) notFound();
 
   const my = session.myFeedback;
   const attempt = session.exerciseAttempt;
@@ -131,6 +131,7 @@ async function SessionFeedbackContent({ params }: Props) {
                     notes: my.notes,
                     exerciseOutcome: my.exerciseOutcome,
                     practicalInfo: my.practicalInfo,
+                    exerciseScore: my.exerciseScore,
                     items: my.items.map((item) => ({
                       text: item.text,
                       kind: item.kind,
@@ -197,6 +198,7 @@ async function SessionFeedbackContent({ params }: Props) {
                     notes: feedback.notes,
                     exerciseOutcome: feedback.exerciseOutcome,
                     practicalInfo: feedback.practicalInfo,
+                    exerciseScore: feedback.exerciseScore,
                     items: feedback.items.map((item) => ({
                       ...item,
                       kind: "checklist",
@@ -222,6 +224,7 @@ async function SessionFeedbackContent({ params }: Props) {
               codebaseStartedAt: attempt.codebaseStartedAt,
             }
           }
+          exerciseScores={my.exerciseScores}
           engagementType={session.position.engagementType}
           phaseName={session.phase.name}
           candidateFirstName={session.candidate.firstName}

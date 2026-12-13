@@ -16,7 +16,10 @@ import {
   adminUpdateApplicationAction,
   adminUpdateApplicationPhaseAction,
 } from "@/lib/actions/admin/entities";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import {
+  CorrectionConfirm,
+  CorrectionReasonField,
+} from "@/components/admin/correction-confirm";
 import type { EngagementType } from "@/lib/prisma/client";
 import {
   adminApplicationFormSchema,
@@ -28,6 +31,7 @@ import {
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -58,6 +62,7 @@ export function ApplicationAdminForm({
   engagementType: EngagementType;
 }) {
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
   const form = useForm<
     z.input<typeof adminApplicationFormSchema>,
     unknown,
@@ -73,8 +78,8 @@ export function ApplicationAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    run(() => adminUpdateApplicationAction(application.id, values), {
-      success: "Candidatura aggiornata",
+    run(() => adminUpdateApplicationAction(application.id, values, reason), {
+      success: "Candidatura aggiornata", onSuccess: () => setReason(""),
     });
   });
 
@@ -159,8 +164,10 @@ export function ApplicationAdminForm({
             />
           </fieldset>
 
+          <CorrectionReasonField value={reason} onChange={setReason} />
+
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || !reason.trim()}>
               {isPending && <Loader2 className="size-4 animate-spin" />}
               Salva
             </Button>
@@ -195,17 +202,21 @@ const PHASE_STATUS_OPTIONS = [
 export function ApplicationPhaseAdminForm({
   phase,
   reasons,
+  guidedActions,
 }: {
   phase: {
     id: string;
+    name?: string;
     status: AdminApplicationPhaseFormData["status"];
     outcome: AdminApplicationPhaseFormData["outcome"];
     reasonId: string | null;
     note: string | null;
   };
   reasons: { id: string; label: string }[];
+  guidedActions?: ReactNode;
 }) {
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
   const form = useForm<
     z.input<typeof adminApplicationPhaseFormSchema>,
     unknown,
@@ -221,15 +232,22 @@ export function ApplicationPhaseAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    run(() => adminUpdateApplicationPhaseAction(phase.id, values), {
-      success: "Fase aggiornata",
+    run(() => adminUpdateApplicationPhaseAction(phase.id, values, reason), {
+      success: "Fase aggiornata", onSuccess: () => setReason(""),
     });
   });
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Fase della candidatura</CardTitle>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle>
+          {phase.name ? `Fase: ${phase.name}` : "Fase della candidatura"}
+        </CardTitle>
+        {guidedActions && (
+          <div className="flex flex-wrap items-center gap-2">
+            {guidedActions}
+          </div>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
@@ -278,19 +296,21 @@ export function ApplicationPhaseAdminForm({
             label="Nota"
             maxLength={2000}
           />
+          <CorrectionReasonField value={reason} onChange={setReason} />
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || !reason.trim()}>
               {isPending && <Loader2 className="size-4 animate-spin" />}
               Salva fase
             </Button>
           </div>
         </form>
-        <DeleteWithConfirm
-          deleteAction={() => adminDeleteApplicationPhaseAction(phase.id)}
+        <CorrectionConfirm
+          action={(reason) => adminDeleteApplicationPhaseAction(phase.id, reason)}
           title="Eliminare la fase?"
           description="La fase esce dalla storia della candidatura."
           label="Elimina fase"
-          variant="outline"
+          variant="destructive"
+          destructive
           successMessage="Fase eliminata"
         />
       </CardContent>

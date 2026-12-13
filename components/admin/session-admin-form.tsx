@@ -1,6 +1,7 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { CorrectionReasonField } from "@/components/admin/correction-confirm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -18,6 +19,7 @@ import {
   type AdminSessionFormData,
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import {
@@ -50,6 +52,7 @@ export function SessionAdminForm({
   };
 }) {
   const { run, isPending } = useAction();
+  const [reason, setReason] = useState("");
   const form = useForm<FormInput, unknown, AdminSessionFormData>({
     resolver: withLocalScheduledAt(zodResolver(adminSessionFormSchema)),
     values: {
@@ -66,8 +69,8 @@ export function SessionAdminForm({
         adminUpdateSessionAction(session.id, {
           ...values,
           meetingUrl: values.meetingUrl || null,
-        }),
-      { success: "Sessione aggiornata" },
+        }, reason),
+      { success: "Sessione aggiornata", onSuccess: () => setReason(""), },
     );
   });
 
@@ -107,8 +110,9 @@ export function SessionAdminForm({
             options={STATUS_OPTIONS}
             required
           />
+          <CorrectionReasonField value={reason} onChange={setReason} />
           <div className="flex justify-end">
-            <Button type="submit" loading={isPending}>
+            <Button type="submit" loading={isPending} disabled={!reason.trim()}>
               Salva
             </Button>
           </div>

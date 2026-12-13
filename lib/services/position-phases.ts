@@ -4,8 +4,8 @@
  * The phases of a position: add, edit, remove and reorder. Domain logic only:
  * no Next.js import and no cache call; the callers invalidate the cache.
  *
- * Every function receives the actor of the operation and applies no actor
- * check: the only three checks of the knowledge live in the actions.
+ * Every function refuses anyone but the position's responsible or an admin
+ * (assertOrganizer) before it writes.
  */
 
 import prisma from "@/lib/prisma";
@@ -13,6 +13,7 @@ import {
   positionPhaseFormSchema,
   type PositionPhaseFormData,
 } from "@/lib/schemas/position-phase";
+import { assertOrganizer } from "./access";
 import type { Actor } from "./actor";
 import { assertPhaseNotReached as assertNoApplicationPhase } from "./application-phases";
 import { findOrThrow } from "./find-or-throw";
@@ -35,8 +36,8 @@ export async function addPositionPhase(
   positionId: string,
   input: PositionPhaseFormData,
 ): Promise<{ phaseId: string }> {
-  void actor;
   const payload = positionPhaseFormSchema.parse(input);
+  await assertOrganizer(prisma, actor, positionId);
 
   // An application that advanced every phase waits for the final decision,
   // which a new last phase would refuse.
@@ -80,7 +81,6 @@ export async function updatePositionPhase(
   phaseId: string,
   input: PositionPhaseFormData,
 ): Promise<{ positionId: string }> {
-  void actor;
   const payload = positionPhaseFormSchema.parse(input);
 
   const phase = await findOrThrow(
@@ -90,6 +90,7 @@ export async function updatePositionPhase(
     }),
     "Fase non trovata",
   );
+  await assertOrganizer(prisma, actor, phase.positionId);
 
   await prisma.positionPhase.update({
     where: { id: phaseId },
@@ -107,9 +108,6 @@ export async function removePositionPhase(
   actor: Actor,
   phaseId: string,
 ): Promise<{ positionId: string }> {
-  void actor;
-  await assertPhaseNotReached(phaseId);
-
   const phase = await findOrThrow(
     prisma.positionPhase.findUnique({
       where: { id: phaseId },
@@ -117,6 +115,8 @@ export async function removePositionPhase(
     }),
     "Fase non trovata",
   );
+  await assertOrganizer(prisma, actor, phase.positionId);
+  await assertPhaseNotReached(phaseId);
 
   await prisma.positionPhase.delete({ where: { id: phaseId } });
 
@@ -135,7 +135,7 @@ export async function reorderPositionPhases(
   positionId: string,
   orderedPhaseIds: string[],
 ): Promise<void> {
-  void actor;
+  await assertOrganizer(prisma, actor, positionId);
 
   const phases = await prisma.positionPhase.findMany({
     where: { positionId },

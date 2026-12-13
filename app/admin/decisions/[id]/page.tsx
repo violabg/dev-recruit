@@ -1,8 +1,8 @@
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { DecisionAdminForm } from "@/components/admin/decision-admin-form";
-import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
-import { adminUpdateDecisionAction } from "@/lib/actions/admin/entities";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
+import { adminUndoFinalDecisionAction } from "@/lib/actions/admin/history";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getAdminDecisionDetail } from "@/lib/data/applications";
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
@@ -40,18 +40,10 @@ async function DecisionContent({ params }: DecisionPageProps) {
         title={title}
         breadcrumbs={sectionTrail(SECTIONS.adminDecisions, { label: title })}
         actionBtns={
-          <DeleteWithConfirm
-            deleteAction={adminUpdateDecisionAction.bind(null, decision.id, {
-              decision: null,
-              decisionReasonId: null,
-              decisionNote: null,
-              decisionSalary: null,
-              decisionContractType: null,
-              decisionDailyRate: null,
-              decisionDurationMonths: null,
-            })}
+          <CorrectionConfirm
+            action={adminUndoFinalDecisionAction.bind(null, decision.id)}
             title="Annulla la decisione?"
-            description="L'esito registrato viene cancellato e la candidatura torna aperta."
+            description="L'esito, il motivo, le condizioni, l'autore e la data vengono cancellati: la candidatura torna in attesa della decisione finale. Le fasi restano come sono."
             label="Annulla decisione"
             successMessage="Decisione annullata"
             variant="outline"

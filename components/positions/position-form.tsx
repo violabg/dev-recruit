@@ -2,6 +2,14 @@
 import { useAction } from "@/hooks/use-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { BaseController } from "@/components/ui/rhf-inputs/base-controller";
@@ -24,7 +32,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Brain, Briefcase, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   useForm,
   useWatch,
@@ -108,6 +116,8 @@ export function PositionForm({
   const router = useRouter();
   const { run, isPending } = useAction();
   const [isGeneratingDescription, startDescriptionGeneration] = useTransition();
+  const [pendingTransfer, setPendingTransfer] =
+    useState<PositionFormValues | null>(null);
 
   const isEditing = !!position;
 
@@ -176,7 +186,7 @@ export function PositionForm({
     );
   }, [engagementType, getValues, isEditing, pathTemplates, setValue]);
 
-  function onSubmit(values: PositionFormValues) {
+  function submitPosition(values: PositionFormValues) {
     const chosenTemplateId =
       values.pathTemplateId && values.pathTemplateId !== NO_PATH_TEMPLATE
         ? values.pathTemplateId
@@ -196,6 +206,21 @@ export function PositionForm({
       { errorTitle: "Impossibile salvare la posizione" },
     );
   }
+
+  function onSubmit(values: PositionFormValues) {
+    if (isEditing && values.ownerId && values.ownerId !== position.ownerId) {
+      setPendingTransfer(values);
+      return;
+    }
+    submitPosition(values);
+  }
+
+  const currentOwnerName =
+    users.find((user) => user.id === position?.ownerId)?.name ??
+    "il responsabile attuale";
+  const nextOwnerName =
+    users.find((user) => user.id === pendingTransfer?.ownerId)?.name ??
+    "il nuovo responsabile";
 
   const handleCancel = () => {
     if (onCancel) {
@@ -553,6 +578,45 @@ export function PositionForm({
           </Card>
         </div>
       </div>
+      <Dialog
+        open={pendingTransfer !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingTransfer(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Trasferire la posizione?</DialogTitle>
+            <DialogDescription>
+              Il responsabile passerà da {currentOwnerName} a {nextOwnerName}.
+              Il trasferimento viene registrato nello storico della posizione.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPendingTransfer(null)}
+              disabled={isPending}
+            >
+              Annulla
+            </Button>
+            <Button
+              type="button"
+              disabled={isPending}
+              onClick={() => {
+                if (!pendingTransfer) return;
+                const values = pendingTransfer;
+                setPendingTransfer(null);
+                submitPosition(values);
+              }}
+            >
+              {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Conferma trasferimento
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }
