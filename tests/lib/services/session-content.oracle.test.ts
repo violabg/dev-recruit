@@ -1,0 +1,195 @@
+/**
+ * A shared phase and one interview have separate questions. The panel
+ * gets them in order, even when the exercise has no codebase or no result.
+ * getSessionPreparationFor("s", panel) → shared items and personal questions
+ * getSessionLive("s", panel) → also the candidate's attempt
+ * getSessionLive("s", outsider) → null
+ * Model the records by their intended audience. Insert them out of order.
+ */
+import { differs, oracleProperty, pass, type Observation } from "@tanstack/oracles";
+import { vi } from "vitest";
+import { getSessionLive, getSessionPreparationFor } from "@/lib/data/sessions";
+import { memoryPrisma } from "../../mocks/memory-prisma";
+vi.mock("@/lib/prisma", async () => ({ default: (await import("../../mocks/memory-prisma")).memoryPrisma.client }));
+const checklist = [
+  { id: "check", text: "Check", order: 1 },
+  { id: "verify", text: "Verify", order: 4 },
+];
+const questions = [
+  { id: "shared", text: "Explain", order: 2 },
+  { id: "shared2", text: "Describe", order: 3 },
+];
+const personalizedQuestions = [
+  { id: "custom", text: "CV question", order: 1, origin: "cv", sourceRef: "project" },
+  { id: "custom2", text: "Follow up", order: 2, origin: "manual", sourceRef: null },
+];
+const code = {
+  repositoryUrl: "repo",
+  archiveUrl: "archive",
+  archiveName: "code",
+  archiveSize: 44,
+  timeLimit: 12,
+  keywords: ["ts"],
+};
+const optional = {
+  explanation: undefined,
+  correctAnswer: undefined,
+  sampleAnswer: undefined,
+  codeSnippet: undefined,
+  sampleSolution: undefined,
+  language: undefined,
+  repositoryUrl: undefined,
+  archiveUrl: undefined,
+  archiveName: undefined,
+  archiveSize: undefined,
+  timeLimit: undefined,
+  isFavorite: undefined,
+};
+const plain = { dbId: "q", type: "open_question", question: "Example", keywords: [], options: [] };
+const repo = { dbId: "repo", type: "codebase", question: "Build", options: [], ...code };
+const actors = [
+  { actor: "interviewer", userId: "panel" },
+  { actor: "interviewer", userId: "other" },
+  { actor: "owner", userId: "owner" },
+  { actor: "admin", userId: "admin" },
+] as const;
+const histories = ["scored", "legacy", "ordinary", "unstarted", "absent"].flatMap((kind) =>
+  actors.map((viewer) => ({ kind, viewer })),
+);
+type History = (typeof histories)[number];
+function seed(kind: string) {
+  const exercise = kind !== "absent";
+  const attempt = exercise && kind !== "unstarted";
+  const rows = kind === "ordinary" ? [plain] : [plain, repo];
+  memoryPrisma.load({
+    user: ["owner", "panel"].map((id) => ({ id, name: id })),
+    position: [{ id: "p", title: "Dev", ownerId: "owner" }],
+    positionPhase: [{ id: "f", positionId: "p", order: 1, name: "Tech" }],
+    candidate: [{ id: "c", firstName: "Ada", lastName: "Neri" }],
+    application: [{ id: "a", candidateId: "c", positionId: "p", stage: "in_phases" }],
+    applicationPhase: [{ id: "ap", applicationId: "a", positionPhaseId: "f", status: "session_planned" }],
+    phaseSession: [{ id: "s", applicationPhaseId: "ap", status: "completed", scheduledAt: new Date(1) }],
+    sessionInterviewer: [{ sessionId: "s", userId: "panel" }],
+    phasePreparation: [{ id: "pr", positionPhaseId: "f" }],
+    phasePreparationItem: [
+      ...questions.map((q) => ({ ...q, kind: "question" })),
+      ...checklist.map((q) => ({ ...q, kind: "checklist" })),
+    ]
+      .reverse()
+      .map((q) => ({ ...q, preparationId: "pr" })),
+    sessionPreparationItem: [...personalizedQuestions]
+      .reverse()
+      .map((q) => ({ ...q, sessionId: "s" }))
+      .concat([{ ...personalizedQuestions[0]!, id: "foreign", sessionId: "elsewhere" }]),
+    exercise: exercise ? [{ id: "ex", positionPhaseId: "f", title: "Test", timeLimit: 20 }] : [],
+    exerciseQuestion: rows.map((q, order) => ({ exerciseId: "ex", questionId: q.dbId, order })).reverse(),
+    question: rows.map(({ dbId, ...q }) => ({ ...q, id: dbId })),
+    exerciseAttempt: attempt
+      ? [
+          {
+            id: "att",
+            exerciseId: "ex",
+            phaseSessionId: "s",
+            answers: kind === "ordinary" ? null : { q: "ok" },
+            status: "completed",
+            token: "example",
+            codebaseStartedAt: kind === "scored" ? new Date(42) : null,
+          },
+        ]
+      : [],
+    evaluation:
+      kind === "scored" || kind === "legacy"
+        ? [
+            {
+              id: "ev",
+              exerciseAttemptId: "att",
+              exerciseScore: 70,
+              answerEvaluations: kind === "legacy" ? null : { q: { score: 7 } },
+              evaluation: "Good",
+            },
+          ]
+        : [],
+  });
+}
+oracleProperty({
+  id: "session/content",
+  histories,
+  owns: ["lib/data/sessions.ts#getSessionPreparationFor", "lib/data/sessions.ts#getSessionLive"],
+  law: {
+    statement:
+      "For every authorized session read preserve ordered checklist, shared and candidate-specific questions with origin, exercise and codebase details. Only live reads include the attempt, answers and evaluation when present. Unauthorized viewers receive nothing.",
+    authority: "Paolo Bernardini (GitHub violabg), 2026-12-13, session read decision and SessionLiveView.",
+    limits: "One panel and one exercise. Feedback visibility has a separate oracle.",
+  },
+  model({ kind, viewer }: History) {
+    if (viewer.userId === "other") return [null, null];
+    const simple = kind === "ordinary";
+    const prep = {
+      questions,
+      checklist,
+      personalizedQuestions,
+      exercise:
+        kind === "absent"
+          ? null
+          : {
+              exerciseId: "ex",
+              title: "Test",
+              timeLimit: 20,
+              questionCount: simple ? 1 : 2,
+              regularQuestionCount: 1,
+              codebase: simple ? null : { title: "Build", ...code },
+            },
+    };
+    const exerciseAttempt =
+      kind === "absent" || kind === "unstarted"
+        ? null
+        : {
+            id: "att",
+            token: "example",
+            status: "completed",
+            codebaseStartedAt: kind === "scored" ? 42 : null,
+            answers: simple ? null : { q: "ok" },
+            questions: (simple ? [plain] : [plain, repo]).map((q) => ({ ...optional, ...q })),
+            evaluation: simple
+              ? null
+              : { exerciseScore: 70, answerEvaluations: kind === "legacy" ? null : { q: { score: 7 } }, evaluation: "Good" },
+          };
+    return [prep, { ...prep, exerciseAttempt }];
+  },
+  async driver({ kind, viewer }: History, observe: (k: string, v: unknown) => void) {
+    seed(kind);
+    try {
+      const views = [await getSessionPreparationFor("s", viewer), await getSessionLive("s", viewer)];
+      observe(
+        "session",
+        views.map((v) => {
+          if (!v) return null;
+          const { checklist, questions, personalizedQuestions, exercise } = v;
+          const prep = { checklist, questions, personalizedQuestions, exercise };
+          if (!("exerciseAttempt" in v)) return prep;
+          const a = (v as NonNullable<Awaited<ReturnType<typeof getSessionLive>>>).exerciseAttempt;
+          return {
+            ...prep,
+            exerciseAttempt:
+              a === null
+                ? null
+                : { ...a, codebaseStartedAt: a.codebaseStartedAt === null ? null : a.codebaseStartedAt.getTime() },
+          };
+        }),
+      );
+    } catch (e) {
+      observe("session", String(e));
+    }
+  },
+  check: (_h: History, t: readonly Observation[], expected: unknown) =>
+    differs("session", "content", t[0]?.value, expected) ?? pass,
+  calibrations: [
+    {
+      name: "CV questions mixed with shared ones",
+      law: "content",
+      history: { enumerated: 0 },
+      corrupt: (trace) =>
+        trace.map((o) => ({ ...o, value: (o.value as object[]).map((v) => ({ ...v, questions: personalizedQuestions })) })),
+    },
+  ],
+});

@@ -284,7 +284,7 @@ async function readSessionPreparation(
     exerciseQuestionRows.find((row) => row.question.type === "codebase")
       ?.question ?? null;
   const totalQuestionCount =
-    exercise?._count?.exerciseQuestions ?? exerciseQuestionRows.length;
+    exercise?._count.exerciseQuestions ?? exerciseQuestionRows.length;
   const regularQuestionCount =
     exerciseQuestionRows.length > 0
       ? exerciseQuestionRows.filter((row) => row.question.type !== "codebase")

@@ -99,12 +99,14 @@ type History = {
   /** Each user's own feedback per session, by index in OWN; ignored off the panel */
   own: [number[], number[]];
   decided: boolean;
+  missingRelations: boolean;
   viewers: User[];
 };
 type Plan = {
   panels: Record<SessionId, User[]>;
   own: Record<SessionId, Partial<Record<User, Own>>>;
   decided: boolean;
+  missingRelations: boolean;
   viewers: User[];
 };
 
@@ -113,6 +115,7 @@ const historyArbitrary: fc.Arbitrary<History> = fc.record({
   panels: fc.tuple(fc.subarray([...USERS], { minLength: 1 }), fc.subarray([...USERS], { minLength: 1 })),
   own: fc.tuple(ownArbitrary, ownArbitrary),
   decided: fc.boolean(),
+  missingRelations: fc.boolean(),
   viewers: fc.subarray([...USERS], { minLength: 1 }),
 });
 
@@ -123,6 +126,7 @@ function resolve(history: History): Plan {
     panels: { s1: history.panels[0], s2: history.panels[1] },
     own: { s1: own(0), s2: own(1) },
     decided: history.decided,
+    missingRelations: history.missingRelations,
     viewers: history.viewers,
   };
 }
@@ -137,10 +141,16 @@ const history = (
   panels: [Object.keys(s1) as User[], Object.keys(s2) as User[]],
   own: [ownOf(s1), ownOf(s2)],
   decided,
+  missingRelations: false,
   viewers,
 });
 
 const constructed = [
+  {
+    name: "decision after nullable reasons and authors are removed",
+    enters: ["decision without linked records"],
+    build: (): History => ({ ...history({ marco: "sent" }, { luca: "sent" }, [...USERS], true), missingRelations: true }),
+  },
   {
     name: "a panel member before and after their own feedback",
     enters: ["interviewer before own feedback", "interviewer after own feedback"],
@@ -251,19 +261,19 @@ function seed(plan: Plan) {
         stageChangedAt: T(2),
         createdAt: T(0),
         practicalInfo: { location: marker.official },
-        triageReasonId: "r-triage",
+        triageReasonId: plan.missingRelations ? null : "r-triage",
         triageNote: marker.triage,
         triagedAt: T(1),
-        triagedBy: RESPONSIBLE,
+        triagedBy: plan.missingRelations ? null : RESPONSIBLE,
         decision: plan.decided ? "hired" : null,
-        decisionReasonId: plan.decided ? "r-decision" : null,
+        decisionReasonId: plan.decided && !plan.missingRelations ? "r-decision" : null,
         decisionNote: plan.decided ? marker.decisionNote : null,
         decisionSalary: plan.decided ? SALARY : null,
         decisionContractType: plan.decided ? marker.contract : null,
         decisionDailyRate: null,
         decisionDurationMonths: null,
         decidedAt: plan.decided ? T(40) : null,
-        decidedBy: plan.decided ? RESPONSIBLE : null,
+        decidedBy: plan.decided && !plan.missingRelations ? RESPONSIBLE : null,
       },
     ],
     applicationPhase: [
@@ -325,6 +335,7 @@ function model(plan: Plan): Expected {
   const reads: Record<string, Seen> = {};
   const states = new Set<string>();
 
+  if (plan.decided && plan.missingRelations && plan.viewers.includes(RESPONSIBLE)) states.add("decision without linked records");
   for (const viewer of plan.viewers) {
     const actor = ACTOR[viewer];
     const responsible = viewer === RESPONSIBLE;
@@ -353,15 +364,15 @@ function model(plan: Plan): Expected {
     // the whole application: decisions 8, 9, 12, 14
     const whole = (): Seen => {
       const markers = [
-        marker.name, marker.cv, marker.email, marker.doNotContact, marker.triage, marker.triageReason, marker.evaluation, marker.phaseNote,
+        marker.name, marker.cv, marker.email, marker.doNotContact, marker.triage, ...(plan.missingRelations ? [] : [marker.triageReason]), marker.evaluation, marker.phaseNote,
         ...(responsible || actor === "admin" ? [marker.official] : []),
-        ...(plan.decided && (responsible || actor === "admin") ? [marker.decisionReason, marker.decisionNote, marker.contract, marker.salary] : []),
+        ...(plan.decided && (responsible || actor === "admin") ? [...(plan.missingRelations ? [] : [marker.decisionReason]), marker.decisionNote, marker.contract, marker.salary] : []),
         ...SESSIONS.flatMap((s) => (readsFeedback(s) ? sentFeedback(s) : [])),
       ];
       return {
         found: true,
         markers: sorted(markers),
-        decision: plan.decided ? { outcome: true, date: true, author: true } : null,
+        decision: plan.decided ? { outcome: true, date: true, author: !plan.missingRelations } : null,
         sessions: Object.fromEntries(SESSIONS.map((s) => [s, { submittedBy: sentBy(s), outcomes: readsFeedback(s) ? sentBy(s).length : 0 }])),
       };
     };

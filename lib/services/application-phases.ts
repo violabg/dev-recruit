@@ -2,8 +2,8 @@
  * Application phases
  *
  * Progress of an application through the phases of its position's path:
- * entering a phase, the current phase, the status derived from the session,
- * advance/stop and the removal rule of a reached phase.
+ * entering a phase, the status derived from the session, advance/stop and the
+ * removal rule of a reached phase.
  * Domain logic only: no Next.js import and no cache call.
  */
 
@@ -46,49 +46,11 @@ export async function enterPhase(
   if (existing) return { applicationPhaseId: existing.id };
 
   const created = await tx.applicationPhase.create({
-    data: { applicationId, positionPhaseId, status: "pending" },
+    data: { applicationId, positionPhaseId },
     select: { id: true },
   });
 
   return { applicationPhaseId: created.id };
-}
-
-/**
- * The phase the application is in: the highest phase of the path whose status
- * is not advanced; when every reached phase is advanced, the last advanced
- * one (the application waits for the final decision).
- */
-export async function currentApplicationPhase(
-  client: DbClient,
-  applicationId: string,
-): Promise<{
-  id: string;
-  positionPhaseId: string;
-  status: ApplicationPhaseStatus;
-  order: number;
-} | null> {
-  const phases = await client.applicationPhase.findMany({
-    where: { applicationId },
-    orderBy: { positionPhase: { order: "desc" } },
-    select: {
-      id: true,
-      positionPhaseId: true,
-      status: true,
-      positionPhase: { select: { order: true } },
-    },
-  });
-
-  if (phases.length === 0) return null;
-
-  const pending = phases.find((phase) => phase.status !== "advanced");
-  const current = pending ?? phases[0];
-
-  return {
-    id: current.id,
-    positionPhaseId: current.positionPhaseId,
-    status: current.status,
-    order: current.positionPhase.order,
-  };
 }
 
 /**
@@ -105,10 +67,8 @@ export async function refreshPhaseStatus(
     tx.applicationPhase.findUnique({
       where: { id: applicationPhaseId },
       select: {
-        id: true,
         status: true,
         sessions: {
-          orderBy: { scheduledAt: "desc" },
           select: {
             status: true,
             interviewers: { select: { userId: true } },
@@ -272,11 +232,17 @@ export async function stopApplication(
       throw new UserError("Motivo non valido");
     }
 
-    const current = await currentApplicationPhase(tx, application.id);
+    // The current phase: the last reached phase not advanced
+    const reached = await tx.applicationPhase.findMany({
+      where: { applicationId: application.id },
+      orderBy: { positionPhase: { order: "desc" } },
+      select: { id: true, status: true },
+    });
+    const current = reached.find((phase) => phase.status !== "advanced");
 
-    // The last phase is already advanced: the application waits for the final
+    // Every reached phase is advanced: the application waits for the final
     // decision, which is where a discard goes.
-    if (current?.status === "advanced") {
+    if (!current && reached.length > 0) {
       throw new UserError(
         "Dopo l'ultima fase la candidatura si scarta con la decisione finale",
       );

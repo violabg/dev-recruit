@@ -84,14 +84,12 @@ describe("createFeedbackDrafts", () => {
       .mockResolvedValueOnce({ id: "fb-1" })
       .mockResolvedValueOnce({ id: "fb-2" });
 
-    const ids = await createFeedbackDrafts(asTx(prismaMock), "sess-1");
+    await createFeedbackDrafts(asTx(prismaMock), "sess-1");
 
-    expect(ids).toEqual(["fb-1", "fb-2"]);
     expect(prismaMock.sessionFeedback.create).toHaveBeenNthCalledWith(1, {
       data: {
         sessionId: "sess-1",
         interviewerId: "user-1",
-        status: "draft",
         items: {
           create: [
             {
@@ -118,7 +116,6 @@ describe("createFeedbackDrafts", () => {
           ],
         },
       },
-      select: { id: true },
     });
   });
 
@@ -132,9 +129,8 @@ describe("createFeedbackDrafts", () => {
     prismaMock.phasePreparation.findUnique.mockResolvedValue(null);
     prismaMock.sessionFeedback.findUnique.mockResolvedValue({ id: "fb-old" });
 
-    const ids = await createFeedbackDrafts(asTx(prismaMock), "sess-1");
+    await createFeedbackDrafts(asTx(prismaMock), "sess-1");
 
-    expect(ids).toEqual(["fb-old"]);
     expect(prismaMock.sessionFeedback.create).not.toHaveBeenCalled();
   });
 });

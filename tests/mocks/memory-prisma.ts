@@ -6,7 +6,7 @@
  * `some`/`none`/`every`), select with nested relations, `where`/`orderBy` on
  * to-many selects and `_count`, orderBy on a field or a to-one relation's
  * field, `distinct`, nested `create` (to-many and to-one), `{ increment }`, `upsert`,
- * `createMany`, `@updatedAt` stamps, and `$transaction`, which rolls back when its callback throws (the array
+ * `createMany`, `@updatedAt` stamps, the compound unique keys listed in UNIQUE, and `$transaction`, which rolls back when its callback throws (the array
  * form runs its operations in order and keeps what they wrote). A delete cascades as the
  * schema's `onDelete: Cascade` relations do. Prisma's `DbNull`, `JsonNull` and
  * `AnyNull` write a plain null, as a read of the database returns it; a plain
@@ -126,6 +126,15 @@ const CASCADES: Record<string, Array<[model: string, foreign: string]>> = {
   phaseSession: [["sessionInterviewer", "sessionId"], ["sessionPreparationItem", "sessionId"], ["sessionFeedback", "sessionId"], ["exerciseAttempt", "phaseSessionId"]],
   sessionFeedback: [["sessionFeedbackItem", "feedbackId"]],
   exerciseAttempt: [["evaluation", "exerciseAttemptId"]],
+};
+
+/**
+ * Compound unique keys of prisma/schema.prisma that a write must keep, as the
+ * database checks them on every statement
+ */
+const UNIQUE: Record<string, string[][]> = {
+  positionPhase: [["positionId", "order"]],
+  applicationPhase: [["applicationId", "positionPhaseId"]],
 };
 
 /** Column defaults a create fills in, as the schema declares them */
@@ -325,6 +334,7 @@ export function createMemoryPrisma(): MemoryPrisma {
       if (key === "_count") {
         const counts: Row = {};
         for (const [name, countSpec] of Object.entries((spec as Row).select as Row)) {
+          if (!countSpec) continue;
           const relation = relationOf(model, name);
           if (!relation) throw new Error(`memory-prisma: _count of ${model}.${name}`);
           const where = isPlainObject(countSpec) ? (countSpec.where as Row | undefined) : undefined;
@@ -369,6 +379,15 @@ export function createMemoryPrisma(): MemoryPrisma {
     return list;
   }
 
+  /** Throws as Prisma does (P2002) when the row repeats a unique key of another row */
+  function assertUnique(model: string, row: Row) {
+    for (const keys of UNIQUE[model] ?? []) {
+      if (rows(model).some((other) => other !== row && keys.every((key) => same(other[key], row[key])))) {
+        throw Object.assign(new Error(`memory-prisma: unique constraint failed on ${model} (${keys.join(", ")})`), { code: "P2002" });
+      }
+    }
+  }
+
   function insert(model: string, data: Row, parent?: { relation: Relation; row: Row }): Row {
     const row: Row = { id: `${model}-${nextId++}`, ...(DEFAULTS[model]?.() ?? {}), ...(UPDATED_AT.has(model) ? { updatedAt: stamp() } : {}) };
     if (parent) row[parent.relation.foreign] = parent.row[parent.relation.local];
@@ -389,6 +408,7 @@ export function createMemoryPrisma(): MemoryPrisma {
       }
       if (value !== undefined) row[key] = stored(model, key, value);
     }
+    assertUnique(model, row);
     rows(model).push(row);
     for (const [relation, create] of nested) {
       for (const child of Array.isArray(create) ? create : [create]) {
@@ -410,6 +430,7 @@ export function createMemoryPrisma(): MemoryPrisma {
         row[key] = stored(model, key, value);
       }
     }
+    assertUnique(model, row);
   }
 
   /** The app's function that called the client, as `lib/x.ts#name`, from the stack */

@@ -78,8 +78,7 @@ export function GiornoPerGiornoSection() {
         <strong>Correzioni dell&apos;amministratore</strong> sulle sue
         candidature finché non li segna con <strong>Visto</strong>.
         L&apos;<strong>intervistatore</strong> trova: Fasi
-        da preparare (quelle di cui è intervistatore predefinito e quelle delle
-        sue sessioni pianificate o in corso), Riscontri da scrivere e Sessioni
+        da preparare (solo quelle di cui è intervistatore predefinito), Riscontri da scrivere e Sessioni
         in arrivo (tutti i suoi colloqui in corso e pianificati, dai più vicini
         in poi).
       </GuideText>

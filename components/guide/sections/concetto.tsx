@@ -95,7 +95,7 @@ export function ConcettoSection() {
           ],
           [
             <strong key="i">Intervistatore</strong>,
-            "Prepara le fasi in cui intervista (checklist, domande, esercizio), conduce la sessione di una fase, da solo o con altri, e scrive i propri riscontri. Non decide",
+            "Prepara le fasi di cui è intervistatore predefinito (checklist, domande, esercizio), conduce la sessione di una fase, da solo o con altri, e scrive i propri riscontri. Non decide",
           ],
           [
             <strong key="k">Candidato</strong>,

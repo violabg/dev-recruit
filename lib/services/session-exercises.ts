@@ -22,8 +22,7 @@ import { assertConductor } from "./access";
 
 /**
  * Opens the exercise attempt of the session, or returns the same one on a second press.
- * Any signed-in user may open it: no panel check (one of the three checks
- * only).
+ * Only the session's panel or an admin opens it, while the session is in progress.
  */
 export async function openSessionExercise(
   actor: Actor,
@@ -56,7 +55,6 @@ export async function openSessionExercise(
     "Sessione non trovata",
   );
   await assertConductor(prisma, actor, {
-    positionId: session.applicationPhase.application.positionId,
     interviewerIds: session.interviewers.map((row) => row.userId),
   });
 
@@ -161,24 +159,13 @@ export async function assertTokenLive(
   };
 }
 
-/** Cancels the pending or in-progress exercise attempt of a session; returns its id. */
+/** Cancels the pending or in-progress exercise attempt of a session, if it has one. */
 export async function cancelSessionExercise(
   tx: Prisma.TransactionClient,
   sessionId: string,
-): Promise<string | null> {
-  const exerciseAttempt = await tx.exerciseAttempt.findUnique({
-    where: { phaseSessionId: sessionId },
-    select: { id: true, status: true },
+): Promise<void> {
+  await tx.exerciseAttempt.updateMany({
+    where: { phaseSessionId: sessionId, status: { in: ["pending", "in_progress"] } },
+    data: { status: "cancelled" },
   });
-
-  if (!exerciseAttempt) return null;
-
-  if (exerciseAttempt.status === "pending" || exerciseAttempt.status === "in_progress") {
-    await tx.exerciseAttempt.update({
-      where: { id: exerciseAttempt.id },
-      data: { status: "cancelled" },
-    });
-  }
-
-  return exerciseAttempt.id;
 }

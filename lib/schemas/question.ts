@@ -100,7 +100,7 @@ export const questionSchemas = {
           ctx.issues.push({
             code: "custom",
             path: ["options"],
-            error:
+            message:
               "Le domande a scelta multipla richiedono almeno 4 opzioni (ognuna di almeno 3 caratteri) e una risposta corretta entro i limiti",
             input: "",
           });
@@ -111,7 +111,7 @@ export const questionSchemas = {
               ctx.issues.push({
                 code: "custom",
                 path: ["options", index],
-                error: "Ogni opzione deve contenere almeno 3 caratteri",
+                message: "Ogni opzione deve contenere almeno 3 caratteri",
                 input: "",
               });
             }
@@ -125,7 +125,7 @@ export const questionSchemas = {
           ctx.issues.push({
             code: "custom",
             path: ["correctAnswer"],
-            error:
+            message:
               "Le domande a scelta multipla richiedono almeno 4 opzioni (ognuna di almeno 3 caratteri) e una risposta corretta entro i limiti",
             input: "",
           });
@@ -142,7 +142,7 @@ export const questionSchemas = {
           ctx.issues.push({
             code: "custom",
             path: ["repositoryUrl"],
-            error:
+            message:
               "Inserisci l'URL del repository Git oppure carica un archivio ZIP",
             input: "",
           });
@@ -150,7 +150,7 @@ export const questionSchemas = {
           ctx.issues.push({
             code: "custom",
             path: ["repositoryUrl"],
-            error: "Scegli una sola sorgente: URL Git oppure archivio ZIP",
+            message: "Scegli una sola sorgente: URL Git oppure archivio ZIP",
             input: repo,
           });
         }
@@ -159,7 +159,7 @@ export const questionSchemas = {
           ctx.issues.push({
             code: "custom",
             path: ["repositoryUrl"],
-            error:
+            message:
               "URL del repository non valido (usa https://, http:// oppure git@...)",
             input: repo,
           });
@@ -169,7 +169,7 @@ export const questionSchemas = {
           ctx.issues.push({
             code: "custom",
             path: ["archiveUrl"],
-            error: "URL dell'archivio ZIP non valido",
+            message: "URL dell'archivio ZIP non valido",
             input: archive,
           });
         }

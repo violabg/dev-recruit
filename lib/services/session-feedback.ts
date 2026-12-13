@@ -52,7 +52,7 @@ export type FeedbackDraft = {
 export async function createFeedbackDrafts(
   tx: Prisma.TransactionClient,
   sessionId: string,
-): Promise<string[]> {
+): Promise<void> {
   const session = await findOrThrow(
     tx.phaseSession.findUnique({
       where: { id: sessionId },
@@ -94,8 +94,6 @@ export async function createFeedbackDrafts(
     })),
   ];
 
-  const ids: string[] = [];
-
   for (const interviewer of session.interviewers) {
     const existing = await tx.sessionFeedback.findUnique({
       where: {
@@ -107,16 +105,12 @@ export async function createFeedbackDrafts(
       select: { id: true },
     });
 
-    if (existing) {
-      ids.push(existing.id);
-      continue;
-    }
+    if (existing) continue;
 
-    const created = await tx.sessionFeedback.create({
+    await tx.sessionFeedback.create({
       data: {
         sessionId: session.id,
         interviewerId: interviewer.userId,
-        status: "draft",
         items: {
           create: snapshot.map((item, order) => ({
             source: item.source,
@@ -127,12 +121,8 @@ export async function createFeedbackDrafts(
           })),
         },
       },
-      select: { id: true },
     });
-    ids.push(created.id);
   }
-
-  return ids;
 }
 
 function practicalInfoJson(value: PracticalInfo | undefined) {

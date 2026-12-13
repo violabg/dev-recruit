@@ -84,8 +84,7 @@ async function loadExerciseAttempt(exerciseAttemptId: string) {
           select: {
             title: true,
             exerciseQuestions: {
-              orderBy: { order: "asc" },
-              select: { order: true, question: true },
+              select: { question: true },
             },
           },
         },

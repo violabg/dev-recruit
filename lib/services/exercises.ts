@@ -11,7 +11,6 @@ import prisma from "@/lib/prisma";
 import { saveExerciseSchema, type SaveExerciseInput } from "@/lib/schemas";
 import type { Actor } from "./actor";
 import { deleteUnreferencedCodebaseArchives } from "./codebase-archive";
-import { ExerciseErrorCode, ExerciseSystemError } from "./error-handler";
 import { syncExerciseQuestions } from "./exercise-questions";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
@@ -30,14 +29,8 @@ export async function saveExercise(
   actor: Actor,
   input: SaveExerciseInput,
 ): Promise<{ exerciseId: string; positionId: string; created: boolean }> {
-
-  const parsed = saveExerciseSchema.safeParse(input);
-  if (!parsed.success) {
-    throw new UserError(
-      parsed.error.issues[0]?.message ?? "Dati dell'esercizio non validi",
-    );
-  }
-  const { exerciseId, positionPhaseId, title, timeLimit } = parsed.data;
+  const { exerciseId, positionPhaseId, title, timeLimit, questions } =
+    saveExerciseSchema.parse(input);
 
   if (exerciseId) {
     const exercise = await findOrThrow(
@@ -54,12 +47,7 @@ export async function saveExercise(
         where: { id: exerciseId },
         data: { title, timeLimit },
       });
-      return syncExerciseQuestions(
-        tx,
-        exerciseId,
-        parsed.data.questions,
-        actor.userId,
-      );
+      return syncExerciseQuestions(tx, exerciseId, questions, actor.userId);
     });
 
     await deleteUnreferencedCodebaseArchives(candidateArchiveUrls);
@@ -100,12 +88,7 @@ export async function saveExercise(
       },
       select: { id: true },
     });
-    await syncExerciseQuestions(
-      tx,
-      newExercise.id,
-      parsed.data.questions,
-      actor.userId,
-    );
+    await syncExerciseQuestions(tx, newExercise.id, questions, actor.userId);
     return newExercise;
   });
 
@@ -147,22 +130,15 @@ export async function detachExerciseFromPhase(
 }
 
 /**
- * Deletes an exercise; its questions are unlinked by cascade. Returns the
- * position, for the caller's cache invalidation.
+ * Deletes an exercise; its questions are unlinked and its attempts deleted by
+ * cascade. Returns the position, for the caller's cache invalidation.
  */
 export async function deleteExercise(actor: Actor, id: string) {
   await assertAdmin(prisma, actor);
-  const exercise = await prisma.exercise.findUnique({
-    where: { id },
-    select: { positionId: true },
-  });
-  if (!exercise) {
-    throw new ExerciseSystemError(
-      "Exercise not found",
-      ExerciseErrorCode.EXERCISE_NOT_FOUND,
-      { exerciseId: id },
-    );
-  }
+  const exercise = await findOrThrow(
+    prisma.exercise.findUnique({ where: { id }, select: { positionId: true } }),
+    "Esercizio non trovato o accesso negato.",
+  );
   await prisma.exercise.delete({ where: { id } });
-  return { exerciseId: id, positionId: exercise.positionId ?? undefined };
+  return { exerciseId: id, positionId: exercise.positionId };
 }

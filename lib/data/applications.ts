@@ -33,7 +33,6 @@ import {
   type FullApplicationView,
   type Viewer,
 } from "@/lib/services/visibility";
-import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import { nextTurn, type NextTurn, type TurnSession } from "@/lib/utils/next-turn";
@@ -100,6 +99,19 @@ function toTurnSession(session: {
   };
 }
 
+// Board and queue both select just the last phase of the position path.
+function lastPhaseAdvanced(application: {
+  position: { phases: { id: string }[] };
+  phases: { positionPhaseId: string; status: ApplicationPhaseStatus }[];
+}) {
+  return application.position.phases.some((last) =>
+    application.phases.some(
+      (phase) =>
+        phase.positionPhaseId === last.id && phase.status === "advanced",
+    ),
+  );
+}
+
 /** Every application of a position, for the board. */
 export async function getApplicationsByPosition(
   positionId: string,
@@ -121,6 +133,7 @@ export async function getApplicationsByPosition(
     select: {
       id: true,
       candidateId: true,
+      decision: true,
       stage: true,
       createdAt: true,
       candidate: {
@@ -129,7 +142,7 @@ export async function getApplicationsByPosition(
       position: {
         select: {
           owner: { select: { id: true, name: true } },
-          _count: { select: { phases: true } },
+          phases: { orderBy: { order: "desc" }, take: 1, select: { id: true } },
         },
       },
       phases: {
@@ -151,8 +164,8 @@ export async function getApplicationsByPosition(
     const current = pending ?? application.phases[0] ?? null;
     const finalPending =
       application.stage === "in_phases" &&
-      application.phases.length > 0 &&
-      pending === undefined;
+      application.decision === null &&
+      lastPhaseAdvanced(application);
 
     return {
       applicationId: application.id,
@@ -170,14 +183,14 @@ export async function getApplicationsByPosition(
       turn: nextTurn({
         stage: application.stage,
         owner: application.position.owner,
-        currentPhase: current
+        currentPhase: pending
           ? {
-              status: current.status,
-              sessions: current.sessions.map(toTurnSession),
+              status: pending.status,
+              sessions: pending.sessions.map(toTurnSession),
             }
           : null,
         finalPending,
-        hasPhases: application.position._count.phases > 0,
+        hasPhases: application.position.phases.length > 0,
       }),
       doNotContact: application.candidate.doNotContact,
       createdAt: application.createdAt,
@@ -920,7 +933,6 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
         stage: true,
         phases: {
           select: {
-            positionPhaseId: true,
             status: true,
             positionPhase: { select: { order: true } },
           },
@@ -937,7 +949,7 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
           select: {
             ownerId: true,
             title: true,
-            phases: { select: { id: true, order: true } },
+            phases: { orderBy: { order: "desc" }, take: 1, select: { id: true } },
           },
         },
         phases: { select: { positionPhaseId: true, status: true } },
@@ -946,7 +958,9 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
     prisma.phaseSession.findMany({
       where: {
         status: { in: ["scheduled", "in_progress"] },
+        // A decided phase has no session to hold, even one an admin set back
         applicationPhase: {
+          status: { notIn: ["advanced", "stopped"] },
           application: { stage: { notIn: [...CLOSED_STAGES] } },
         },
       },
@@ -1000,68 +1014,36 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
     }),
   ]);
 
-  const applicationsByPosition = new Map<
-    string,
-    {
-      stage: ApplicationStage;
-      current: {
-        positionPhaseId: string;
-        status: ApplicationPhaseStatus;
-        order: number;
-      } | null;
-    }[]
-  >();
-  for (const application of openApplications) {
-    const ordered = application.phases
-      .map((phase) => ({
-        positionPhaseId: phase.positionPhaseId,
-        status: phase.status,
-        order: phase.positionPhase.order,
-      }))
-      .sort((a, b) => a.order - b.order);
-    const current =
-      ordered.find((phase) => phase.status !== "advanced") ??
-      ordered[ordered.length - 1] ??
-      null;
-
-    const rows = applicationsByPosition.get(application.positionId) ?? [];
-    rows.push({ stage: application.stage, current });
-    applicationsByPosition.set(application.positionId, rows);
-  }
-
+  // Phase order is unique within a position. A gap in the numbering
+  // does not change which phase follows the current one.
+  const byPosition = Map.groupBy(openApplications, (app) => app.positionId);
   const phasesToPrepare = positions.flatMap((position) => {
-    const applications = applicationsByPosition.get(position.id) ?? [];
+    const currentOrders = new Set<number>();
+    const prepareAfter = new Set<number>();
+    let triage = false;
+    for (const app of byPosition.get(position.id) ?? []) {
+      if (app.stage === "triage") {
+        triage = true;
+        continue;
+      }
+      const ordered = app.phases.sort(
+        (a, b) => a.positionPhase.order - b.positionPhase.order,
+      );
+      const current =
+        ordered.find((phase) => phase.status !== "advanced") ?? ordered.at(-1);
+      if (!current || current.status === "stopped") continue;
+      prepareAfter.add(current.positionPhase.order);
+      if (current.status !== "advanced") {
+        currentOrders.add(current.positionPhase.order);
+      }
+    }
 
     return position.phases.flatMap((phase, index) => {
       if (isPhasePrepared(phase.preparation)) return [];
-
-      const previousPhase = index > 0 ? position.phases[index - 1] : null;
-      const needsPreparation = applications.some((application) => {
-        const current = application.current;
-        const insidePhase =
-          application.stage === "in_phases" &&
-          current !== null &&
-          (current.positionPhaseId
-            ? current.positionPhaseId === phase.id
-            : current.order === phase.order) &&
-          current.status !== "stopped" &&
-          current.status !== "advanced";
-
-        if (insidePhase) return true;
-
-        if (!previousPhase) {
-          return application.stage === "triage";
-        }
-
-        return (
-          application.stage === "in_phases" &&
-          current !== null &&
-          (current.positionPhaseId
-            ? current.positionPhaseId === previousPhase.id
-            : current.order === previousPhase.order) &&
-          current.status !== "stopped"
-        );
-      });
+      const previous = position.phases[index - 1];
+      const needsPreparation =
+        currentOrders.has(phase.order) ||
+        (previous ? prepareAfter.has(previous.order) : triage);
 
       return needsPreparation
         ? [
@@ -1078,21 +1060,7 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
   });
 
   const finalDecisions = finalDecisionApplications
-    .filter((application) => {
-      const lastPhase = application.position.phases.reduce<
-        { id: string; order: number } | null
-      >(
-        (best, phase) => (!best || phase.order > best.order ? phase : best),
-        null,
-      );
-
-      if (!lastPhase) return false;
-
-      return application.phases.some(
-        (phase) =>
-          phase.positionPhaseId === lastPhase.id && phase.status === "advanced",
-      );
-    })
+    .filter(lastPhaseAdvanced)
     .map(toActionRow);
 
   return {
@@ -1154,11 +1122,8 @@ export interface ActionCenterForUser {
 }
 
 /**
- * Phases an interviewer has to prepare: those they prepare as default
- * interviewer, and those they meet in a planned or in-progress session of
- * theirs. The same `isPhasePrepared` rule as the board (a missing preparation
- * is not prepared). The exercise is optional and never makes a phase
- * unprepared. Not cached: it depends on the user.
+ * Only default interviewers prepare a shared phase. Session membership
+ * grants session work independently. This user-specific read is uncached.
  */
 export async function getInterviewerPhasesToPrepare(
   userId: string,
@@ -1166,21 +1131,7 @@ export async function getInterviewerPhasesToPrepare(
   const phases = await prisma.positionPhase.findMany({
     where: {
       position: { status: { not: "closed" } },
-      OR: [
-        { preparation: { interviewers: { some: { userId } } } },
-        {
-          applicationPhases: {
-            some: {
-              sessions: {
-                some: {
-                  status: { in: [...ACTIVE_SESSION_STATUSES] },
-                  interviewers: { some: { userId } },
-                },
-              },
-            },
-          },
-        },
-      ],
+      preparation: { interviewers: { some: { userId } } },
     },
     select: {
       id: true,
@@ -1306,14 +1257,14 @@ export async function getActionCenterForUser(
   ]);
   const isMine = (row: { ownerId: string }) => row.ownerId === user.id;
 
-  const upcomingSessions = data.upcomingSessions
-    .filter((row) => row.interviewerIds.includes(user.id))
-    .sort((a, b) => {
-      if (a.status !== b.status) {
-        return a.status === "in_progress" ? -1 : 1;
-      }
-      return a.scheduledAt.getTime() - b.scheduledAt.getTime();
-    });
+  // The query already returns chronological order. Keep it within each group.
+  const live: ActionCenterData["upcomingSessions"] = [];
+  const scheduled: ActionCenterData["upcomingSessions"] = [];
+  for (const row of data.upcomingSessions) {
+    if (!row.interviewerIds.includes(user.id)) continue;
+    (row.status === "in_progress" ? live : scheduled).push(row);
+  }
+  const upcomingSessions = live.concat(scheduled);
   const feedbackToWrite = data.feedbackToWrite.filter(
     (row) => row.interviewerId === user.id,
   );
@@ -1329,7 +1280,7 @@ export async function getActionCenterForUser(
         withoutSession: [],
         phasesToPrepare,
         finalDecisions: [],
-        waitingForFeedback: [],
+        waitingForFeedback,
         upcomingSessions,
         feedbackToWrite,
       },
@@ -1413,7 +1364,7 @@ const decidedApplicationSelect = {
   decidedAt: true,
   candidate: { select: { firstName: true, lastName: true } },
   position: { select: { title: true } },
-  decider: { select: { id: true, name: true } },
+  decider: { select: { name: true } },
 } as const;
 
 type DecidedApplicationRow = {
@@ -1422,7 +1373,7 @@ type DecidedApplicationRow = {
   decidedAt: Date | null;
   candidate: { firstName: string; lastName: string };
   position: { title: string };
-  decider: { id: string; name: string } | null;
+  decider: { name: string } | null;
 };
 
 function toDecidedApplicationItem(

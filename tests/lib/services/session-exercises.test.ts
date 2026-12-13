@@ -6,7 +6,7 @@ const prismaMock = vi.hoisted(() => ({
   exerciseAttempt: {
     findUnique: vi.fn(),
     create: vi.fn(),
-    update: vi.fn(),
+    updateMany: vi.fn(),
   },
 }));
 
@@ -185,31 +185,11 @@ describe("assertTokenLive", () => {
 });
 
 describe("cancelSessionExercise", () => {
-  it("returns null without a exercise attempt", async () => {
-    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
-    expect(await cancelSessionExercise(asTx(prismaMock), "sess-1")).toBeNull();
-  });
-
-  it("cancels a pending or in-progress exercise attempt", async () => {
-    for (const status of ["pending", "in_progress"]) {
-      prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
-        id: "ass-1",
-        status,
-      });
-      expect(await cancelSessionExercise(asTx(prismaMock), "sess-1")).toBe("ass-1");
-      expect(prismaMock.exerciseAttempt.update).toHaveBeenLastCalledWith({
-        where: { id: "ass-1" },
-        data: { status: "cancelled" },
-      });
-    }
-  });
-
-  it("leaves a completed exercise attempt as it is", async () => {
-    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
-      id: "ass-1",
-      status: "completed",
+  it("cancels only the session's pending or in-progress exercise attempt", async () => {
+    await cancelSessionExercise(asTx(prismaMock), "sess-1");
+    expect(prismaMock.exerciseAttempt.updateMany).toHaveBeenCalledWith({
+      where: { phaseSessionId: "sess-1", status: { in: ["pending", "in_progress"] } },
+      data: { status: "cancelled" },
     });
-    expect(await cancelSessionExercise(asTx(prismaMock), "sess-1")).toBe("ass-1");
-    expect(prismaMock.exerciseAttempt.update).not.toHaveBeenCalled();
   });
 });

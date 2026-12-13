@@ -47,7 +47,6 @@ const AUTHORITY =
  */
 const EVERY_RELATED: Record<string, string> = {
   "lib/data/applications.ts#getActionCenterData: application.findMany > phases": "the queues follow every phase, session, panel and feedback of the applications they list",
-  "lib/data/applications.ts#getActionCenterData: application.findMany > position > phases": "the queues follow every phase, session, panel and feedback of the applications they list",
   "lib/data/applications.ts#getActionCenterData: phaseSession.findMany > feedbacks": "the queues follow every phase, session, panel and feedback of the applications they list",
   "lib/data/applications.ts#getActionCenterData: phaseSession.findMany > interviewers": "the queues follow every phase, session, panel and feedback of the applications they list",
   "lib/data/applications.ts#getActionCenterData: position.findMany > phases": "the queues follow every phase, session, panel and feedback of the applications they list",

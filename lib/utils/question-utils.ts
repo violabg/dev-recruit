@@ -5,7 +5,6 @@
 import type { FlexibleQuestion, SavedQuestion } from "@/lib/schemas";
 
 type ExerciseQuestionWithQuestion = {
-  order: number;
   question: {
     id: string;
     type: string;

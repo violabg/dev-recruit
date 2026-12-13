@@ -66,21 +66,12 @@ export async function savePhasePreparation(
     throw new UserError(VERSION_CONFLICT_MESSAGE);
   }
 
-  if (payload.interviewerIds.length > 0) {
-    const users = await prisma.user.findMany({
-      where: { id: { in: payload.interviewerIds } },
-      select: { id: true, banned: true },
-    });
-    const usersById = new Map(users.map((user) => [user.id, user]));
-
-    const valid = payload.interviewerIds.every((userId) => {
-      const user = usersById.get(userId);
-      return Boolean(user) && !user?.banned;
-    });
-
-    if (!valid) {
-      throw new UserError(INVALID_INTERVIEWER_MESSAGE);
-    }
+  // Every interviewer an enabled user (the form sends each user once)
+  const enabled = await prisma.user.count({
+    where: { id: { in: payload.interviewerIds }, banned: false },
+  });
+  if (enabled !== payload.interviewerIds.length) {
+    throw new UserError(INVALID_INTERVIEWER_MESSAGE);
   }
 
   const version = storedVersion + 1;
@@ -100,26 +91,21 @@ export async function savePhasePreparation(
       where: { preparationId: preparation.id },
     });
 
-    if (payload.items.length > 0) {
-      await tx.phasePreparationItem.createMany({
-        data: payload.items.map((item, index) => ({
-          preparationId: preparation.id,
-          kind: item.kind,
-          text: item.text,
-          origin: item.origin,
-          order: index + 1,
-        })),
-      });
-    }
-
-    if (payload.interviewerIds.length > 0) {
-      await tx.phasePreparationInterviewer.createMany({
-        data: payload.interviewerIds.map((userId) => ({
-          preparationId: preparation.id,
-          userId,
-        })),
-      });
-    }
+    await tx.phasePreparationItem.createMany({
+      data: payload.items.map((item, order) => ({
+        preparationId: preparation.id,
+        kind: item.kind,
+        text: item.text,
+        origin: item.origin,
+        order,
+      })),
+    });
+    await tx.phasePreparationInterviewer.createMany({
+      data: payload.interviewerIds.map((userId) => ({
+        preparationId: preparation.id,
+        userId,
+      })),
+    });
   });
 
   return { version, positionId: phase.positionId };

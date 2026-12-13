@@ -198,9 +198,9 @@ describe("removePositionPhase", () => {
 describe("reorderPositionPhases", () => {
   beforeEach(() => {
     vi.mocked(prisma.positionPhase.findMany).mockResolvedValue([
-      { id: "phase-a" },
-      { id: "phase-b" },
-      { id: "phase-c" },
+      { id: "phase-a", applicationPhases: [] },
+      { id: "phase-b", applicationPhases: [] },
+      { id: "phase-c", applicationPhases: [] },
     ] as never);
   });
 
@@ -235,7 +235,7 @@ describe("reorderPositionPhases", () => {
     expect(prisma.positionPhase.findMany).toHaveBeenCalledWith({
       where: { positionId: "pos-1" },
       orderBy: { order: "asc" },
-      select: { id: true },
+      select: { id: true, applicationPhases: { take: 1, select: { id: true } } },
     });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     // Temporary negative orders first, then the final ones from 1
@@ -267,9 +267,12 @@ describe("reorderPositionPhases", () => {
 
   describe("with phases already reached by an application", () => {
     const reachedPhases = (ids: string[]) =>
-      vi
-        .mocked(prisma.applicationPhase.findMany)
-        .mockResolvedValue(ids.map((positionPhaseId) => ({ positionPhaseId })) as never);
+      vi.mocked(prisma.positionPhase.findMany).mockResolvedValue(
+        ["phase-a", "phase-b", "phase-c"].map((id) => ({
+          id,
+          applicationPhases: ids.includes(id) ? [{ id: `ap-${id}` }] : [],
+        })) as never,
+      );
 
     it("refuses to move a reached phase", async () => {
       reachedPhases(["phase-a", "phase-b"]);

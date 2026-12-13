@@ -60,6 +60,10 @@
  * ("A closed application never changes automatically and never reopens from
  * the working area", knowledge/domain_model.md); every phase holds only the
  * sessions its own commands scheduled; every stage change stamps its time.
+ * Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13 (later): an
+ * admin correction of a session or a feedback of a phase already advanced or
+ * stopped never changes its status. Feedback result: an accepted feedback
+ * returns the phase's status after it.
  *
  * How the oracle knows. The model is a small state machine of the rules
  * written from the comments above and the decisions, not from the services:
@@ -113,7 +117,7 @@ import {
 } from "@/lib/services/admin-corrections";
 
 const AUTHORITY =
-  "The comment of nextTurn (lib/utils/next-turn.ts): the turn follows the same rules as 'Le mie azioni' and the phase status (refreshPhaseStatus). Decisions by Paolo Bernardini (GitHub violabg), 2026-12-09: feedback missing on any completed session of the phase blocks avanti/stop; a phase cannot be added while an application of the position waits for its final decision; after an admin correction of a session or a feedback (update or delete) the phase status is the one the flow gives for what remains. Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13: an application an admin closes by its stage takes no new session nor final decision (knowledge/domain_model.md: a closed application never reopens from the working area); every stage change stamps its time";
+  "The comment of nextTurn (lib/utils/next-turn.ts): the turn follows the same rules as 'Le mie azioni' and the phase status (refreshPhaseStatus). Decisions by Paolo Bernardini (GitHub violabg), 2026-12-09: feedback missing on any completed session of the phase blocks avanti/stop; a phase cannot be added while an application of the position waits for its final decision; after an admin correction of a session or a feedback (update or delete) the phase status is the one the flow gives for what remains. Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13: an application an admin closes by its stage takes no new session nor final decision (knowledge/domain_model.md: a closed application never reopens from the working area); every stage change stamps its time. Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13 (later): an admin correction of a session or a feedback of a phase already advanced or stopped never changes the phase's status; submitting a feedback returns the phase's status after it";
 
 // ---------------------------------------------------------------- histories
 
@@ -336,6 +340,29 @@ const constructed = [
   },
 ];
 
+const DECIDED_CORRECTIONS = [
+  {
+    // Marco sends his feedback after the stop; the admin then corrects the stopped phase
+    name: "admin corrects a stopped phase",
+    enters: ["feedback sent on a stopped phase", "decided phase corrected by admin"],
+    build: (): History => ({
+      phases: 1,
+      triage: IN_PHASES,
+      steps: [s("schedule", { panel: U12 }), s("start"), s("complete"), s("submit"), s("stop"), s("submit", { who: 1 }), s("adminReopen", { who: 1 }), s("adminStatus", { panel: 1 }), s("adminDropFeedback"), s("adminDelete")],
+    }),
+  },
+  {
+    name: "admin corrects the last phase after avanti",
+    enters: ["decided phase corrected by admin"],
+    build: (): History => ({
+      phases: 1,
+      triage: IN_PHASES,
+      steps: [...interview(U12), s("advance"), s("adminReopen"), s("adminStatus", { panel: 1 }), s("adminDropFeedback", { who: 1 }), s("adminDelete"), s("final")],
+    }),
+  },
+];
+constructed.push(...DECIDED_CORRECTIONS);
+
 const STATES = [
   "interview re-run while feedback is missing",
   "two completed interviews in one phase",
@@ -364,6 +391,8 @@ const STATES = [
   "application closed by admin",
   "schedule refused on a closed application",
   "final decision refused on a closed application",
+  "feedback sent on a stopped phase",
+  "decided phase corrected by admin",
 ];
 
 const histories = {
@@ -397,7 +426,8 @@ type Queues = {
 };
 /** `phaseSessions`: how many sessions each phase entered holds, in path order */
 type View = { stage: string; stageChangedAt: number | null; status: string | null; sessions: string[]; phaseSessions: number[]; turn: Turn; queues: Queues };
-type Expected = { views: View[][]; states: string[] };
+/** `results`: the phase status an accepted feedback returns, per step; null for every other step */
+type Expected = { views: View[][]; states: string[]; results: (string | null)[] };
 
 const ACTIVE = ["scheduled", "in_progress"];
 const OPEN_STAGES = ["triage", "in_phases"];
@@ -441,7 +471,8 @@ function owedFeedback(app: MApp): string[] {
 function viewOf(state: MState, app: MApp): View {
   const turn = turnOf(state, app);
   const phase = currentOf(app);
-  const live = app.stage === "in_phases" ? phase?.sessions.find((x) => x.status === "in_progress") : undefined;
+  // A decided phase asks nobody for feedback (feedback settles), even for a session an admin set back in progress
+  const live = app.stage === "in_phases" && phase?.status !== "advanced" && phase?.status !== "stopped" ? phase?.sessions.find((x) => x.status === "in_progress") : undefined;
   const action = turn?.action;
   return {
     stage: app.stage,
@@ -474,6 +505,7 @@ function model(plan: Plan): Expected {
   };
   const states = new Set<string>();
   const views: View[][] = [];
+  const results: (string | null)[] = [];
   const waitingForFinal = (app: MApp) => app.stage === "in_phases" && !app.decided && app.phases.length > 0 && app.phases.every((p) => p.status === "advanced");
 
   for (const [i, command] of plan.commands.entries()) {
@@ -485,6 +517,8 @@ function model(plan: Plan): Expected {
     const phase = currentOf(app);
     const latest = phase?.sessions.at(-1);
     const open = app.stage === "in_phases";
+    const decided = phase?.status === "advanced" || phase?.status === "stopped";
+    let result: string | null = null;
     switch (command.op) {
       case "schedule":
         // A closed application takes no session, whatever its phase says
@@ -529,7 +563,9 @@ function model(plan: Plan): Expected {
         if (target.status === "completed" && target.panel.includes(command.who) && !target.submitted.includes(command.who)) {
           target.submitted.push(command.who);
           if (target.panel.length > 1 && missingOf(target).length > 0) states.add("panel partly submitted");
+          if (phase.status === "stopped") states.add("feedback sent on a stopped phase");
           derive(phase);
+          result = phase.status;
         } else if (target.status !== "completed") {
           states.add("feedback refused");
         }
@@ -601,6 +637,7 @@ function model(plan: Plan): Expected {
           phase.sessions[index]!.status = command.status;
           states.add("session status set by admin");
         }
+        if (decided) states.add("decided phase corrected by admin");
         derive(phase);
         break;
       }
@@ -617,15 +654,17 @@ function model(plan: Plan): Expected {
         if (!target.submitted.includes(command.who)) break;
         target.submitted = target.submitted.filter((id) => id !== command.who);
         states.add(command.op === "adminReopen" ? "feedback reopened by admin" : "feedback deleted by admin");
+        if (decided) states.add("decided phase corrected by admin");
         derive(phase);
         break;
       }
     }
+    results.push(result);
     if (state.apps.every((a) => a.stage === "in_phases")) states.add("two applications in phases");
     views.push(state.apps.map((a) => viewOf(state, a)));
   }
 
-  return { views, states: [...states] };
+  return { views, states: [...states], results };
 }
 
 // ---------------------------------------------------------------- driver
@@ -670,7 +709,8 @@ function currentPhaseRow(db: Db, appId: string) {
   return { phase, sessions };
 }
 
-type Outcome = { accepted: boolean; error?: string; crash?: boolean };
+/** `phaseStatus`: what an accepted command returns as the phase's status, when it returns one */
+type Outcome = { accepted: boolean; error?: string; crash?: boolean; phaseStatus?: unknown };
 
 /** An odd pick targets an earlier phase already advanced, as a stale page would */
 function stalePhase(command: Command, current: Record<string, unknown>) {
@@ -681,8 +721,8 @@ function stalePhase(command: Command, current: Record<string, unknown>) {
 
 async function attempt(run: () => Promise<unknown>): Promise<Outcome> {
   try {
-    await run();
-    return { accepted: true };
+    const value = await run();
+    return value !== null && typeof value === "object" && "phaseStatus" in value ? { accepted: true, phaseStatus: value.phaseStatus } : { accepted: true };
   } catch (error) {
     return { accepted: false, error: String((error as Error).message ?? error), crash: !(error instanceof UserError) };
   }
@@ -818,7 +858,7 @@ async function tryTurn(appId: string, turn: Turn): Promise<Outcome> {
 }
 
 type FeedbackRow = { sessionId: string; interviewerId: string; sessionStatus: string; current: boolean; phaseStatus: string };
-type Observed = View & { feedbackRows: FeedbackRow[]; probe: Outcome };
+type Observed = View & { targets: boolean; feedbackRows: FeedbackRow[]; probe: Outcome };
 type ViewObservation = Observed | { error: string };
 
 async function observeViews(): Promise<ViewObservation[]> {
@@ -850,7 +890,24 @@ async function observeViews(): Promise<ViewObservation[]> {
     const orderOf = (id: unknown) => db.positionPhase!.find((p) => p.id === id)!.order as number;
     const phaseRows = (db.applicationPhase ?? []).filter((p) => p.applicationId === appId).sort((a, b) => orderOf(a.positionPhaseId) - orderOf(b.positionPhaseId));
     const changed = ((db.application!.find((a) => a.id === appId)!.stageChangedAt as Date).getTime() - BASE) / MINUTE - 1;
+    // Resolve opaque database ids against the rows they must address. Membership
+    // alone misses an action routed to another owner, phase or interview.
+    const assigned = [...center.triage, ...center.readyForDecision, ...center.withoutSession, ...center.finalDecisions]
+      .filter((row) => row.applicationId === appId);
+    const targets =
+      assigned.every((row) => row.ownerId === OWNER && row.positionId === POSITION) &&
+      [...center.readyForDecision, ...center.withoutSession]
+        .filter((row) => row.applicationId === appId)
+        .every((row) => row.applicationPhaseId === phase?.id) &&
+      center.upcomingSessions.filter((row) => row.applicationId === appId)
+        .every((row) => sessions.some((session) => session.id === row.sessionId && session.status === row.status)) &&
+      (phase ? card.currentPhase !== null && card.currentPhase.applicationPhaseId === phase.id &&
+        card.currentPhase.positionPhaseId === phase.positionPhaseId && card.currentPhase.status === phase.status
+        : card.currentPhase === null) &&
+      card.finalPending === (turn?.action === "decisione finale") &&
+      (card.turn === null || card.turn.people.every((person) => person.name === NAMES[person.id]));
     views.push({
+      targets,
       stage: card.stage,
       stageChangedAt: changed === -1 ? null : changed,
       status: (phase?.status as string | undefined) ?? null,
@@ -931,6 +988,7 @@ function checkAgreement(_plan: Plan, trace: ReadonlyArray<Observation>, expected
       differs(`${checkpoint} phase status`, LAW_AGREE, seen.status, want.status) ??
       differs(`${checkpoint} sessions`, LAW_AGREE, seen.sessions, want.sessions) ??
       differs(`${checkpoint} sessions per phase`, LAW_AGREE, seen.phaseSessions, want.phaseSessions) ??
+      differs(`${checkpoint} action targets`, LAW_AGREE, seen.targets, true) ??
       differs(`${checkpoint} board turn`, LAW_AGREE, seen.turn, want.turn) ??
       differs(`${checkpoint} Le mie azioni`, LAW_AGREE, seen.queues, want.queues);
     if (verdict) return verdict;
@@ -966,6 +1024,22 @@ function checkFeedbackSettles(_plan: Plan, trace: ReadonlyArray<Observation>): V
         `feedbackToWrite asks ${stale.interviewerId} for session ${stale.sessionId}, whose phase is ${stale.current ? "current" : "not current"} and ${stale.phaseStatus}`,
         LAW_SETTLE,
       );
+  }
+  return pass;
+}
+
+const LAW_RESULT = "feedback result";
+function checkFeedbackResult(_plan: Plan, trace: ReadonlyArray<Observation>, expected: Expected): Verdict {
+  const failed = broken(trace, LAW_RESULT);
+  if (failed) return failed;
+  for (const o of trace) {
+    if (!o.checkpoint.startsWith("step ")) continue;
+    const want = expected.results[Number(o.checkpoint.slice(5))];
+    if (want === null || want === undefined) continue;
+    const { outcome } = o.value as { outcome: Outcome };
+    const verdict =
+      differs(`${o.checkpoint} accepted`, LAW_RESULT, outcome.accepted, true) ?? differs(`${o.checkpoint} phase status returned`, LAW_RESULT, outcome.phaseStatus, want);
+    if (verdict) return verdict;
   }
   return pass;
 }
@@ -1137,6 +1211,37 @@ describe("whose turn on an application", () => {
             ...v,
             feedbackRows: [...v.feedbackRows, { sessionId: "old", interviewerId: "u1", sessionStatus: "completed", current: false, phaseStatus: "advanced" }],
           })),
+      },
+    ],
+  });
+});
+
+describe("what a feedback returns", () => {
+  oracleProperty({
+    ...common,
+    owns: ["lib/services/session-feedback.ts#submitFeedback", "lib/services/application-phases.ts#refreshPhaseStatus"],
+    id: "application-turn/feedback-result",
+    law: {
+      statement: "For every feedback accepted, the service returns the phase's status after it: the one the flow gives for its sessions and feedback, or the phase's own status once it is advanced or stopped.",
+      authority: AUTHORITY,
+      limits: "Only the phase status of the result is judged; the ids it returns are not.",
+    },
+    check: checkFeedbackResult,
+    calibrations: [
+      {
+        name: "a late feedback reporting a stopped phase as waiting",
+        law: LAW_RESULT,
+        history: { constructed: "admin corrects a stopped phase" },
+        corrupt: (trace) => trace.map((o) => (o.checkpoint === "step 5" ? { ...o, value: { ...(o.value as object), outcome: { accepted: true, phaseStatus: "awaiting_decision" } } } : o)),
+      },
+      {
+        name: "a feedback returning no status",
+        law: LAW_RESULT,
+        history: { constructed: "panel of two, one feedback in" },
+        corrupt: (trace) =>
+          trace.map((o) =>
+            o.checkpoint.startsWith("step ") && (o.value as { command: Command }).command.op === "submit" ? { ...o, value: { ...(o.value as object), outcome: { accepted: true } } } : o,
+          ),
       },
     ],
   });

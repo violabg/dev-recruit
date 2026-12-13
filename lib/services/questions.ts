@@ -19,7 +19,7 @@ const findQuestion = (id: string) =>
   findOrThrow(
     prisma.question.findUnique({
       where: { id },
-      select: { id: true, isFavorite: true, archiveUrl: true },
+      select: { isFavorite: true, archiveUrl: true },
     }),
     NOT_FOUND_MESSAGE,
   );

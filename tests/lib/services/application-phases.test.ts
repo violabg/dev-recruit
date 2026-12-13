@@ -14,8 +14,7 @@ const prismaMock = vi.hoisted(() => ({
     update: vi.fn(),
   },
   exerciseAttempt: {
-    findUnique: vi.fn(),
-    update: vi.fn(),
+    updateMany: vi.fn(),
   },
   positionPhase: {
     findFirst: vi.fn(),
@@ -38,7 +37,6 @@ vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 import {
   advanceApplicationPhase,
   assertPhaseNotReached,
-  currentApplicationPhase,
   enterPhase,
   refreshPhaseStatus,
   stopApplication,
@@ -70,54 +68,10 @@ describe("enterPhase", () => {
     prismaMock.applicationPhase.create.mockResolvedValue({ id: "ap-new" });
     const result = await enterPhase(asTx(prismaMock), "app-1", "phase-1");
     expect(prismaMock.applicationPhase.create).toHaveBeenCalledWith({
-      data: { applicationId: "app-1", positionPhaseId: "phase-1", status: "pending" },
+      data: { applicationId: "app-1", positionPhaseId: "phase-1" },
       select: { id: true },
     });
     expect(result).toEqual({ applicationPhaseId: "ap-new" });
-  });
-});
-
-describe("currentApplicationPhase", () => {
-  it("returns null when the application has no reached phase", async () => {
-    prismaMock.applicationPhase.findMany.mockResolvedValue([]);
-    expect(await currentApplicationPhase(asTx(prismaMock), "app-1")).toBeNull();
-  });
-
-  it("returns the highest phase that is not advanced", async () => {
-    prismaMock.applicationPhase.findMany.mockResolvedValue([
-      {
-        id: "ap-2",
-        positionPhaseId: "phase-2",
-        status: "session_planned",
-        positionPhase: { order: 1 },
-      },
-      {
-        id: "ap-1",
-        positionPhaseId: "phase-1",
-        status: "advanced",
-        positionPhase: { order: 0 },
-      },
-    ]);
-    expect(await currentApplicationPhase(asTx(prismaMock), "app-1")).toEqual({
-      id: "ap-2",
-      positionPhaseId: "phase-2",
-      status: "session_planned",
-      order: 1,
-    });
-  });
-
-  it("returns the last advanced phase when every reached phase is advanced", async () => {
-    prismaMock.applicationPhase.findMany.mockResolvedValue([
-      {
-        id: "ap-2",
-        positionPhaseId: "phase-2",
-        status: "advanced",
-        positionPhase: { order: 1 },
-      },
-    ]);
-    expect(
-      (await currentApplicationPhase(asTx(prismaMock), "app-1"))?.id,
-    ).toBe("ap-2");
   });
 });
 
@@ -392,10 +346,6 @@ describe("stopApplication", () => {
       },
     ]);
     prismaMock.phaseSession.findFirst.mockResolvedValue({ id: "sess-1" });
-    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
-      id: "ass-1",
-      status: "in_progress",
-    });
     prismaMock.application.findUnique
       .mockResolvedValueOnce(application())
       .mockResolvedValueOnce({
@@ -426,8 +376,8 @@ describe("stopApplication", () => {
       where: { id: "sess-1" },
       data: { status: "cancelled" },
     });
-    expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
-      where: { id: "ass-1" },
+    expect(prismaMock.exerciseAttempt.updateMany).toHaveBeenCalledWith({
+      where: { phaseSessionId: "sess-1", status: { in: ["pending", "in_progress"] } },
       data: { status: "cancelled" },
     });
     expect(prismaMock.application.update).toHaveBeenCalledWith({

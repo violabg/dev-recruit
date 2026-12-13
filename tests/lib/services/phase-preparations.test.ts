@@ -20,7 +20,7 @@ vi.mock("@/lib/prisma", () => ({
   default: {
     positionPhase: { findUnique: vi.fn() },
     phasePreparation: { findUnique: vi.fn() },
-    user: { findMany: vi.fn() },
+    user: { count: vi.fn() },
     candidate: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -71,10 +71,7 @@ beforeEach(() => {
     version: 0,
     interviewers: [],
   } as never);
-  vi.mocked(prisma.user.findMany).mockResolvedValue([
-    { id: "user-1", banned: false, actor: "interviewer" },
-    { id: "user-2", banned: false, actor: "interviewer" },
-  ] as never);
+  vi.mocked(prisma.user.count).mockResolvedValue(2);
   tx.phasePreparation.upsert.mockResolvedValue({ id: "prep-1" });
   vi.mocked(prisma.$transaction).mockImplementation((async (
     callback: (client: unknown) => unknown,
@@ -106,14 +103,14 @@ describe("savePhasePreparation", () => {
           kind: "checklist",
           text: "Verifica le referenze",
           origin: "manual",
-          order: 1,
+          order: 0,
         },
         {
           preparationId: "prep-1",
           kind: "question",
           text: "Racconta un progetto difficile",
           origin: "position",
-          order: 2,
+          order: 1,
         },
       ],
     });
@@ -155,30 +152,23 @@ describe("savePhasePreparation", () => {
   });
 
   it("refuses a banned interviewer", async () => {
-    vi.mocked(prisma.user.findMany).mockResolvedValueOnce([
-      { id: "user-1", banned: true, actor: "interviewer" },
-      { id: "user-2", banned: false, actor: "interviewer" },
-    ] as never);
+    vi.mocked(prisma.user.count).mockResolvedValueOnce(1);
 
     await expect(savePhasePreparation(actor, values)).rejects.toThrow(
       "Intervistatore non valido",
     );
+    expect(prisma.user.count).toHaveBeenCalledWith({
+      where: { id: { in: ["user-1", "user-2"] }, banned: false },
+    });
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("accepts a Responsabile or an Amministratore as interviewer", async () => {
-    vi.mocked(prisma.user.findMany).mockResolvedValueOnce([
-      { id: "user-1", banned: false },
-      { id: "user-2", banned: false },
-    ] as never);
-
     await expect(savePhasePreparation(actor, values)).resolves.toBeDefined();
   });
 
   it("refuses an interviewer id that does not exist", async () => {
-    vi.mocked(prisma.user.findMany).mockResolvedValueOnce([
-      { id: "user-1", banned: false, actor: "interviewer" },
-    ] as never);
+    vi.mocked(prisma.user.count).mockResolvedValueOnce(1);
 
     await expect(savePhasePreparation(actor, values)).rejects.toThrow(
       "Intervistatore non valido",
@@ -186,11 +176,11 @@ describe("savePhasePreparation", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it("skips the user read without predefined interviewers", async () => {
+  it("stores no interviewer without predefined interviewers", async () => {
+    vi.mocked(prisma.user.count).mockResolvedValueOnce(0);
     await savePhasePreparation(actor, { ...values, interviewerIds: [] });
 
-    expect(prisma.user.findMany).not.toHaveBeenCalled();
-    expect(tx.phasePreparationInterviewer.createMany).not.toHaveBeenCalled();
+    expect(tx.phasePreparationInterviewer.createMany).toHaveBeenCalledWith({ data: [] });
   });
 
   it("writes no candidate data", async () => {

@@ -64,10 +64,7 @@ describe("getActionCenterData", () => {
           position: {
             ownerId: "user-owner",
             title: "Backend",
-            phases: [
-              { id: "phase-1", order: 0 },
-              { id: "phase-2", order: 1 },
-            ],
+            phases: [{ id: "phase-2" }],
           },
           phases: [
             { positionPhaseId: "phase-1", status: "advanced" },
@@ -81,10 +78,7 @@ describe("getActionCenterData", () => {
           position: {
             ownerId: "user-owner",
             title: "Backend",
-            phases: [
-              { id: "phase-1", order: 0 },
-              { id: "phase-2", order: 1 },
-            ],
+            phases: [{ id: "phase-2" }],
           },
           phases: [{ positionPhaseId: "phase-1", status: "advanced" }],
         },
@@ -542,25 +536,10 @@ describe("getActionCenterForUser", () => {
       expect.objectContaining({
         where: {
           position: { status: { not: "closed" } },
-          OR: [
-            {
-              preparation: {
-                interviewers: { some: { userId: "user-owner" } },
-              },
-            },
-            {
-              applicationPhases: {
-                some: {
-                  sessions: {
-                    some: {
-                      status: { in: ["scheduled", "in_progress"] },
-                      interviewers: { some: { userId: "user-owner" } },
-                    },
-                  },
-                },
-              },
-            },
-          ],
+          // Only a default interviewer prepares the shared phase
+          preparation: {
+            interviewers: { some: { userId: "user-owner" } },
+          },
         },
       }),
     );
@@ -586,9 +565,9 @@ describe("getActionCenterForUser", () => {
     prismaMock.phaseSession.findMany
       .mockResolvedValueOnce([
         {
-          id: "sess-far",
+          id: "sess-today",
           status: "scheduled",
-          scheduledAt: baseData.upcomingSessions[1].scheduledAt,
+          scheduledAt: baseData.upcomingSessions[0].scheduledAt,
           interviewers: [{ userId: "user-owner" }],
           applicationPhase: {
             positionPhase: { name: "Tecnico" },
@@ -599,9 +578,9 @@ describe("getActionCenterForUser", () => {
           },
         },
         {
-          id: "sess-today",
+          id: "sess-far",
           status: "scheduled",
-          scheduledAt: baseData.upcomingSessions[0].scheduledAt,
+          scheduledAt: baseData.upcomingSessions[1].scheduledAt,
           interviewers: [{ userId: "user-owner" }],
           applicationPhase: {
             positionPhase: { name: "Tecnico" },
@@ -631,6 +610,10 @@ describe("getActionCenterForUser", () => {
     const result = await getActionCenterForUser(
       { id: "user-owner", actor: "owner" },
       { now: new Date() },
+    );
+    expect(prismaMock.phaseSession.findMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ orderBy: { scheduledAt: "asc" } }),
     );
     expect(result.data.upcomingSessions.map((row) => row.sessionId)).toEqual([
       "sess-live",
@@ -755,23 +738,16 @@ describe("getInterviewerPhasesToPrepare", () => {
         position: { id: "pos-1", title: "Backend", ownerId: "user-owner" },
         preparation: readiness(2),
       },
-      {
-        id: "phase-no-preparation",
-        name: "Finale",
-        position: { id: "pos-2", title: "DevOps", ownerId: "user-owner" },
-        preparation: null,
-      },
     ]);
 
     const result = await getInterviewerPhasesToPrepare("user-1");
 
     expect(result.map((row) => row.positionPhaseId)).toEqual([
       "phase-empty",
-      "phase-no-preparation",
     ]);
   });
 
-  it("selects phases the user prepares or meets in an active session of theirs", async () => {
+  it("selects only phases assigned to the default interviewer", async () => {
     prismaMock.positionPhase.findMany.mockResolvedValue([]);
 
     await getInterviewerPhasesToPrepare("user-1");
@@ -780,54 +756,12 @@ describe("getInterviewerPhasesToPrepare", () => {
       expect.objectContaining({
         where: {
           position: { status: { not: "closed" } },
-          OR: [
-            { preparation: { interviewers: { some: { userId: "user-1" } } } },
-            {
-              applicationPhases: {
-                some: {
-                  sessions: {
-                    some: {
-                      status: { in: ["scheduled", "in_progress"] },
-                      interviewers: { some: { userId: "user-1" } },
-                    },
-                  },
-                },
-              },
-            },
-          ],
+          preparation: { interviewers: { some: { userId: "user-1" } } },
         },
       }),
     );
   });
 
-  it("keeps a phase without preparation reached through a session", async () => {
-    prismaMock.positionPhase.findMany.mockResolvedValue([
-      {
-        id: "phase-session-only",
-        name: "Conoscitivo",
-        position: { id: "pos-3", title: "Frontend", ownerId: "user-owner" },
-        preparation: null,
-      },
-      {
-        id: "phase-ready",
-        name: "Tecnico",
-        position: { id: "pos-3", title: "Frontend", ownerId: "user-owner" },
-        preparation: readiness(3, 2),
-      },
-    ]);
-
-    const result = await getInterviewerPhasesToPrepare("user-1");
-
-    expect(result).toEqual([
-      {
-        positionId: "pos-3",
-        positionPhaseId: "phase-session-only",
-        ownerId: "user-owner",
-        positionTitle: "Frontend",
-        phaseName: "Conoscitivo",
-      },
-    ]);
-  });
 });
 
 describe("application id reads", () => {

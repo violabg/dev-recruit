@@ -147,7 +147,7 @@ export async function assertSessionMember(
 export async function assertConductor(
   db: Db,
   actor: Actor,
-  session: SessionAccess,
+  session: Pick<SessionAccess, "interviewerIds">,
 ): Promise<void> {
   const type = await userOf(db, actor);
   allow(

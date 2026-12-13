@@ -12,6 +12,7 @@
  * stopApplication(olga, { applicationId: "a4", reasonId: "r1" }) // → HR stopped with r1, no note; a4 rejected, now
  * addPositionPhase(olga, "pos", { name: "Extra", type: "final" }) // → the path ends HR, Tecnico, Finale, Extra
  * addPositionPhase(olga, "pw", { name: "Extra", type: "final" })  // → refused when a6 waits for its final decision
+ * reorderPositionPhases(olga, "pos", ["pA", "pC", "pB"])  // → refused: pC was reached after pA and pB
  * ```
  *
  * When does an application wait for its final decision? When the last
@@ -66,8 +67,19 @@
  * phase stopped (none when no phase was reached); a new phase returns the
  * phase created. The callers refresh pages and redirect from these ids.
  *
- * Limits: a phase is added only by its position's responsible (who may add
- * is the access oracle's law); each application holds at most one session.
+ * Path edits: an edited phase stores the name (as the form trims it) and
+ * type entered; a removed phase leaves the path with its preparation and
+ * exercise, refused once an application reached it; a reorder gives the path
+ * exactly the order sent, refused when the list is not exactly the
+ * position's phases, or when it changes which phases come before a phase an
+ * application reached (the current and next phase derive from the order).
+ * An unknown phase is refused. pu has no applications, so its phases move
+ * and go freely; a14 and a15 are phase states only an admin's direct edit
+ * of a phase produces, where the current phase is not the last row reached.
+ *
+ * Limits: a path is changed only by its position's responsible (who may is
+ * the access oracle's law); each application holds at most one session; the
+ * edit and removal return the position id. Reorder results are not compared.
  */
 import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
@@ -81,8 +93,11 @@ vi.mock("@/lib/prisma", async () => ({
 }));
 
 import { advanceApplicationPhase, stopApplication } from "@/lib/services/application-phases";
-import { addPositionPhase } from "@/lib/services/position-phases";
+import { addPositionPhase, removePositionPhase, reorderPositionPhases, updatePositionPhase } from "@/lib/services/position-phases";
 import { UserError } from "@/lib/services/user-error";
+
+const PATH_AUTHORITY =
+  'The comments of removePositionPhase ("A phase an application has reached is refused") and reorderPositionPhases ("The relative order of a phase an application has reached never changes: the current and next phase of an application derive from the order. Phases nobody has reached can still move among themselves"). Decision by Paolo Bernardini (GitHub violabg), 2026-12-13: these, with the edit of a phase\'s name and type, adopted as laws.';
 
 const AUTHORITY =
   'knowledge/domain_model.md: "Triage, advance/stop and final decision: position\'s responsible only"; "only active reasons are accepted for new triage, stop or rejection". The comment of addPositionPhase: "Adds a phase after the last one … Refused while an application of the position waits for its final decision". The comment of stopApplication: "cancels the active session and its open exercise attempt". Decisions by Paolo Bernardini (GitHub violabg), 2026-12-09 (a phase cannot be added while an application waits for its final decision) and 2026-12-13 (avanti/stop and the new phase adopted as laws; an application put back to triage with every phase advanced is still decided; stop cancels the open exercise attempt as cancel and no-show do; every command returns the ids its callers refresh from).';
@@ -95,14 +110,17 @@ const IN_TRIAGE = "In triage usa Scarta";
 const BAD_REASON = "Motivo non valido";
 const AFTER_LAST = "Dopo l'ultima fase la candidatura si scarta con la decisione finale";
 const WAITING = "Una candidatura aspetta la decisione finale: registrala prima di aggiungere una fase";
+const REACHED = "La fase è già stata raggiunta da una candidatura e non si può togliere";
+const BAD_ORDER = "Ordine delle fasi non valido";
+const MOVED = "Le fasi già raggiunte da una candidatura non si possono spostare";
 
 // ---------------------------------------------------------------- histories
 
 /** olga is responsible of pos and pw, piero of pe, ada an admin, ivo an interviewer */
 const ACTORS = ["olga", "piero", "ada", "ivo"] as const;
-const POSITIONS = ["pos", "pw", "pe"] as const;
+const POSITIONS = ["pos", "pw", "pe", "pu"] as const;
 type PositionId = (typeof POSITIONS)[number];
-const OWNERS: Record<PositionId, string> = { pos: "olga", pw: "olga", pe: "piero" };
+const OWNERS: Record<PositionId, string> = { pos: "olga", pw: "olga", pe: "piero", pu: "olga" };
 /** Each path in the order its rows were stored */
 const PATHS: Record<PositionId, Array<{ id: string; name: string; type: string; order: number }>> = {
   pos: [
@@ -113,7 +131,14 @@ const PATHS: Record<PositionId, Array<{ id: string; name: string; type: string; 
   // An order between pos's first two phases: the next phase is looked up in the application's own path
   pw: [{ id: "wA", name: "Colloquio", type: "technical", order: 15 }],
   pe: [],
+  // No application reached it; its first phase has a preparation and an exercise
+  pu: [
+    { id: "u1", name: "Conoscitivo", type: "screening", order: 1 },
+    { id: "u2", name: "Tecnico", type: "technical", order: 2 },
+  ],
 };
+/** The path phases holding a preparation and an exercise */
+const PREPARED = ["u1"];
 const ALL = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, "advanced"]));
 type SessionSeed = { phase: string; status: "scheduled" | "in_progress"; attempt: "pending" | "in_progress" | "completed" | null };
 const APPS: Record<string, { positionId: PositionId; stage: string; decision: string | null; phases: Record<string, string>; session?: SessionSeed }> = {
@@ -133,6 +158,9 @@ const APPS: Record<string, { positionId: PositionId; stage: string; decision: st
   a11: { positionId: "pos", stage: "in_phases", decision: null, phases: { pA: "session_planned" }, session: { phase: "pA", status: "in_progress", attempt: "in_progress" } },
   a12: { positionId: "pos", stage: "in_phases", decision: null, phases: { pA: "advanced", pB: "session_planned" }, session: { phase: "pB", status: "scheduled", attempt: null } },
   a13: { positionId: "pos", stage: "in_phases", decision: null, phases: { pA: "session_planned" }, session: { phase: "pA", status: "in_progress", attempt: "completed" } },
+  // Phase states only an admin's direct edit of a phase produces
+  a14: { positionId: "pos", stage: "in_phases", decision: null, phases: { pA: "pending", pB: "session_planned" } },
+  a15: { positionId: "pos", stage: "in_phases", decision: null, phases: { pA: "pending", pB: "advanced" } },
 };
 const APP_IDS = Object.keys(APPS);
 const REASONS = ["r1", "r2", "missing"] as const;
@@ -141,14 +169,32 @@ const NOTES = [undefined, "Ritirato dal candidato"] as const;
 /** Names as the form sends them: the form's schema trims them */
 const NAMES = ["Extra", "  Colloquio CTO  "] as const;
 const TYPES = ["screening", "technical", "final"] as const;
-const KINDS = ["advance", "stop", "add"] as const;
+const KINDS = ["advance", "stop", "add", "edit", "remove", "reorder"] as const;
+/** How a reorder rearranges the path as stored: the last three send a list that is not the path's phases */
+const PERMS = ["identity", "swapLast", "swapFirst", "reverse", "rotate", "dropLast", "repeatFirst", "unknownLast"] as const;
+type Perm = (typeof PERMS)[number];
+const permute = (ids: string[], perm: Perm): string[] => {
+  const list = [...ids];
+  const swap = (a: number, b: number) => (list.length > 1 ? ([list[a], list[b]] = [list[b]!, list[a]!]) : undefined);
+  if (perm === "swapLast") swap(list.length - 2, list.length - 1);
+  else if (perm === "swapFirst") swap(0, 1);
+  else if (perm === "reverse") list.reverse();
+  else if (perm === "rotate") list.push(...list.splice(0, 1));
+  else if (perm === "dropLast") list.pop();
+  else if (perm === "repeatFirst" && list.length > 1) list[list.length - 1] = list[0]!;
+  else if (perm === "unknownLast") list[Math.max(list.length - 1, 0)] = "unknown";
+  return list;
+};
 
-type Step = { kind: number; actor: number; app: number; rank: number; reason: number; note: number; position: number; name: number; type: number };
+type Step = { kind: number; actor: number; app: number; rank: number; reason: number; note: number; position: number; name: number; type: number; perm: number };
 type History = { steps: Step[] };
 type Command =
   | { kind: "advance"; actor: string; app: string; rank: number }
   | { kind: "stop"; actor: string; app: string; reason: string; note: string | undefined }
-  | { kind: "add"; position: PositionId; name: string; type: (typeof TYPES)[number] };
+  | { kind: "add"; position: PositionId; name: string; type: (typeof TYPES)[number] }
+  | { kind: "edit"; position: PositionId; rank: number; name: string; type: (typeof TYPES)[number] }
+  | { kind: "remove"; position: PositionId; rank: number }
+  | { kind: "reorder"; position: PositionId; perm: Perm };
 type Plan = { history: History; commands: Command[] };
 
 const resolve = (history: History): Plan => ({
@@ -157,11 +203,15 @@ const resolve = (history: History): Plan => ({
     const kind = KINDS[s.kind]!;
     if (kind === "advance") return { kind, actor: ACTORS[s.actor]!, app: APP_IDS[s.app]!, rank: s.rank };
     if (kind === "stop") return { kind, actor: ACTORS[s.actor]!, app: APP_IDS[s.app]!, reason: REASONS[s.reason]!, note: NOTES[s.note] };
-    return { kind, position: POSITIONS[s.position]!, name: NAMES[s.name]!, type: TYPES[s.type]! };
+    const position = POSITIONS[s.position]!;
+    if (kind === "add") return { kind, position, name: NAMES[s.name]!, type: TYPES[s.type]! };
+    if (kind === "edit") return { kind, position, rank: s.rank, name: NAMES[s.name]!, type: TYPES[s.type]! };
+    if (kind === "remove") return { kind, position, rank: s.rank };
+    return { kind, position, perm: PERMS[s.perm]! };
   }),
 });
 
-const BLANK: Step = { kind: 0, actor: 0, app: 0, rank: 0, reason: 0, note: 0, position: 0, name: 0, type: 0 };
+const BLANK: Step = { kind: 0, actor: 0, app: 0, rank: 0, reason: 0, note: 0, position: 0, name: 0, type: 0, perm: 0 };
 const app = (id: string) => APP_IDS.indexOf(id);
 const actor = (id: string) => ACTORS.indexOf(id as (typeof ACTORS)[number]);
 /** Avanti on the phase of the given rank in the path's order */
@@ -175,6 +225,9 @@ const stop = (id: string, options: { by?: string; reason?: number; note?: number
   note: options.note ?? 1,
 });
 const add = (position: PositionId, name = 0, type = 2): Step => ({ ...BLANK, kind: 2, position: POSITIONS.indexOf(position), name, type });
+const edit = (position: PositionId, rank: number, name = 1, type = 0): Step => ({ ...BLANK, kind: 3, position: POSITIONS.indexOf(position), rank, name, type });
+const remove = (position: PositionId, rank: number): Step => ({ ...BLANK, kind: 4, position: POSITIONS.indexOf(position), rank });
+const reorder = (position: PositionId, perm: Perm): Step => ({ ...BLANK, kind: 5, position: POSITIONS.indexOf(position), perm: PERMS.indexOf(perm) });
 
 const constructed = [
   {
@@ -213,6 +266,42 @@ const constructed = [
     build: (): History => ({ steps: [stop("a10"), stop("a11"), stop("a12"), stop("a13")] }),
   },
   {
+    name: "stop on phases an admin edited",
+    enters: ["stop on the last reached phase not advanced", "stop below an advanced phase"],
+    build: (): History => ({ steps: [stop("a14"), stop("a15")] }),
+  },
+  {
+    name: "path edited",
+    enters: [
+      "edited",
+      "reached phase edited",
+      "edit of an unknown phase refused",
+      "removed with its preparation and exercise",
+      "removed",
+      "removal of a reached phase refused",
+      "removal of an unknown phase refused",
+    ],
+    build: (): History => ({ steps: [edit("pu", 0), edit("pos", 1, 0, 2), edit("pe", 0), remove("pu", 0), remove("pos", 0), remove("pu", 3), remove("pu", 0)] }),
+  },
+  {
+    name: "path reordered",
+    enters: [
+      "reordered",
+      "order rewritten as it was",
+      "reached phase moved refused",
+      "unreached phases moved past reached ones",
+      "invalid order: a phase missing",
+      "invalid order: a phase repeated",
+      "invalid order: an unknown phase",
+    ],
+    build: (): History => ({
+      steps: [
+        reorder("pu", "swapLast"), reorder("pos", "identity"), reorder("pos", "swapLast"), add("pos"), add("pos", 1), reorder("pos", "swapLast"),
+        reorder("pu", "dropLast"), reorder("pu", "repeatFirst"), reorder("pu", "unknownLast"), reorder("pu", "swapLast"),
+      ],
+    }),
+  },
+  {
     name: "phase refused while the last phase is advanced",
     enters: ["refused: waiting in phases"],
     build: (): History => ({ steps: [advance("a3", 2), add("pos"), stop("a3")] }),
@@ -232,6 +321,7 @@ const histories = {
         position: fc.nat(POSITIONS.length - 1),
         name: fc.nat(NAMES.length - 1),
         type: fc.nat(TYPES.length - 1),
+        perm: fc.nat(PERMS.length - 1),
       }),
       { minLength: 1, maxLength: 12 },
     ),
@@ -248,7 +338,7 @@ type PhaseRecord = { status: string; outcome: string | null; reasonId: string | 
 type SessionRecord = { status: string; attempt: string | null };
 type AppRecord = { stage: string; stageChangedAt: number | null; phases: Record<string, PhaseRecord>; sessions: Record<string, SessionRecord> };
 type PathRow = { label: string; name: string; type: string };
-type World = { apps: Record<string, AppRecord>; paths: Record<string, { rows: PathRow[]; ordered: boolean }> };
+type World = { apps: Record<string, AppRecord>; paths: Record<string, { rows: PathRow[]; ordered: boolean }>; prepared: string[] };
 type Outcome = { accepted: boolean; errors?: string[]; result?: Record<string, unknown> };
 type Expected = { steps: Array<{ outcome: Outcome; world: World }>; states: string[] };
 
@@ -278,7 +368,15 @@ function model(plan: Plan): Expected {
   const states = new Set<string>();
   const steps: Expected["steps"] = [];
   let added = 0;
-  const snapshot = (): World => structuredClone({ apps, paths: Object.fromEntries(Object.entries(paths).map(([p, rows]) => [p, { rows, ordered: true }])) });
+  let prepared = [...PREPARED];
+  const snapshot = (): World =>
+    structuredClone({
+      apps,
+      paths: Object.fromEntries(Object.entries(paths).map(([p, rows]) => [p, { rows, ordered: true }])),
+      prepared: prepared.flatMap((label) => [`${label} exercise`, `${label} preparation`]).sort(),
+    });
+  /** A path phase is reached once any application has entered it */
+  const isReached = (label: string) => APP_IDS.some((id) => apps[id]!.phases[label]);
 
   /** The final decision is due: the last phase of the path advanced, no decision, not closed (the rule of the final-decision oracle) */
   const waits = (id: string) => {
@@ -291,7 +389,38 @@ function model(plan: Plan): Expected {
     const errors: string[] = [];
     let result: Record<string, unknown> | undefined;
     const refuse = (message: string, state: string) => void [errors.push(message), states.add(state)];
-    if (c.kind === "add") {
+    if (c.kind === "edit" || c.kind === "remove") {
+      const path = paths[c.position]!;
+      const target = path[c.rank];
+      if (!target) refuse(PHASE_NOT_FOUND, c.kind === "edit" ? "edit of an unknown phase refused" : "removal of an unknown phase refused");
+      else if (c.kind === "edit") {
+        states.add(isReached(target.label) ? "reached phase edited" : "edited");
+        Object.assign(target, { name: c.name.trim(), type: c.type });
+        result = { positionId: c.position };
+      } else if (isReached(target.label)) refuse(REACHED, "removal of a reached phase refused");
+      else {
+        states.add(prepared.includes(target.label) ? "removed with its preparation and exercise" : "removed");
+        path.splice(c.rank, 1);
+        prepared = prepared.filter((label) => label !== target.label);
+        result = { positionId: c.position };
+      }
+    } else if (c.kind === "reorder") {
+      const current = paths[c.position]!.map((row) => row.label);
+      const sent = permute(current, c.perm);
+      if (sent.length !== current.length) refuse(BAD_ORDER, "invalid order: a phase missing");
+      else if (new Set(sent).size !== sent.length) refuse(BAD_ORDER, "invalid order: a phase repeated");
+      else if (sent.some((label) => !current.includes(label))) refuse(BAD_ORDER, "invalid order: an unknown phase");
+      else {
+        const before = (list: string[], label: string) => new Set(list.slice(0, list.indexOf(label)));
+        const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x));
+        if (current.some((label) => isReached(label) && !same(before(current, label), before(sent, label)))) refuse(MOVED, "reached phase moved refused");
+        else {
+          const moved = sent.some((label, k) => label !== current[k]);
+          states.add(!moved ? "order rewritten as it was" : current.some(isReached) ? "unreached phases moved past reached ones" : "reordered");
+          paths[c.position] = sent.map((label) => paths[c.position]!.find((row) => row.label === label)!);
+        }
+      }
+    } else if (c.kind === "add") {
       const blocking = APP_IDS.filter((id) => APPS[id]!.positionId === c.position && waits(id));
       if (blocking.length > 0) refuse(WAITING, blocking.some((id) => apps[id]!.stage === "triage") ? "refused: waiting in triage" : "refused: waiting in phases");
       else {
@@ -341,6 +470,9 @@ function model(plan: Plan): Expected {
           else {
             const row = a.phases[current.label]!;
             if (row.status === "pending") states.add("stop on a pending phase");
+            const later = reached.filter((p) => path.indexOf(p) > path.indexOf(current));
+            if (later.length > 0) states.add("stop below an advanced phase");
+            if (reached.filter((p) => a.phases[p.label]!.status !== "advanced").length > 1) states.add("stop on the last reached phase not advanced");
             Object.assign(row, { status: "stopped", outcome: "stop", reasonId: c.reason, note: c.note ?? null, decidedBy: c.actor, decidedAt: i });
             // The interview of the stopped phase that has not ended is cancelled, with its open exercise attempt
             const session = seed.session?.phase === current.label ? a.sessions[`s-${c.app}`] : undefined;
@@ -410,6 +542,8 @@ function seed() {
         enteredAt: new Date(),
       })),
     ),
+    phasePreparation: PREPARED.map((id) => ({ id: `prep-${id}`, positionPhaseId: id, version: 0 })),
+    exercise: PREPARED.map((id) => ({ id: `ex-${id}`, title: "Esercizio", positionId: "pu", positionPhaseId: id, createdBy: "olga", createdAt: new Date(BASE) })),
     phaseSession: APP_IDS.flatMap((id) => {
       const session = APPS[id]!.session;
       return session
@@ -477,16 +611,27 @@ function reader() {
         },
       ]),
     );
-    return { world: { apps, paths }, names };
+    const prepared = [
+      ...(db.phasePreparation ?? []).map((x) => `${labels.get(x.positionPhaseId as string) ?? String(x.positionPhaseId)} preparation`),
+      ...(db.exercise ?? []).filter((x) => x.positionPhaseId).map((x) => `${labels.get(x.positionPhaseId as string) ?? String(x.positionPhaseId)} exercise`),
+    ].sort();
+    return { world: { apps, paths, prepared }, names };
   };
+}
+
+/** The position's path phases as stored, by order */
+function pathOf(positionId: string): string[] {
+  return (memoryPrisma.snapshot().positionPhase ?? [])
+    .filter((p) => p.positionId === positionId)
+    .sort((a, b) => (a.order as number) - (b.order as number))
+    .map((p) => p.id as string);
 }
 
 /** The application phase of the path's phase at the given rank, by the stored order */
 function phaseAt(appId: string, rank: number): string {
   const db = memoryPrisma.snapshot();
-  const path = (db.positionPhase ?? []).filter((p) => p.positionId === APPS[appId]!.positionId).sort((a, b) => (a.order as number) - (b.order as number));
-  const target = path[rank];
-  const row = target && (db.applicationPhase ?? []).find((p) => p.applicationId === appId && p.positionPhaseId === target.id);
+  const target = pathOf(APPS[appId]!.positionId)[rank];
+  const row = target === undefined ? undefined : (db.applicationPhase ?? []).find((p) => p.applicationId === appId && p.positionPhaseId === target);
   return (row?.id as string | undefined) ?? "missing";
 }
 
@@ -506,7 +651,13 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
             ? await advanceApplicationPhase(as(c.actor), { applicationPhaseId: phaseAt(c.app, c.rank) })
             : c.kind === "stop"
               ? await stopApplication(as(c.actor), { applicationId: c.app, reasonId: c.reason, ...(c.note === undefined ? {} : { note: c.note }) })
-              : await addPositionPhase(as(OWNERS[c.position]), c.position, { name: c.name, type: c.type });
+              : c.kind === "add"
+                ? await addPositionPhase(as(OWNERS[c.position]), c.position, { name: c.name, type: c.type })
+                : c.kind === "edit"
+                  ? await updatePositionPhase(as(OWNERS[c.position]), pathOf(c.position)[c.rank] ?? "missing", { name: c.name, type: c.type })
+                  : c.kind === "remove"
+                    ? await removePositionPhase(as(OWNERS[c.position]), pathOf(c.position)[c.rank] ?? "missing")
+                    : await reorderPositionPhases(as(OWNERS[c.position]), c.position, permute(pathOf(c.position), c.perm));
         outcome = { accepted: true, result };
       } catch (error) {
         outcome = { accepted: false, error: String((error as Error).message ?? error), crash: !(error instanceof UserError) };
@@ -536,8 +687,9 @@ function checkOf(law: string, results = false) {
       const verdict =
         differs(`${o.checkpoint} accepted`, law, seen.accepted, want.outcome.accepted) ??
         (!want.outcome.accepted && !want.outcome.errors!.includes(seen.error!) ? violation(`${o.checkpoint} error`, `${seen.error} is none of ${want.outcome.errors!.join(" | ")}`, law) : undefined) ??
-        (results && want.outcome.accepted ? differs(`${o.checkpoint} result`, law, seen.result, want.outcome.result) : undefined) ??
+        (results && want.outcome.result !== undefined ? differs(`${o.checkpoint} result`, law, seen.result, want.outcome.result) : undefined) ??
         differs(`${o.checkpoint} paths`, law, seen.world.paths, want.world.paths) ??
+        differs(`${o.checkpoint} prepared`, law, seen.world.prepared, want.world.prepared) ??
         differs(`${o.checkpoint} applications`, law, seen.world.apps, want.world.apps);
       if (verdict) return verdict;
     }
@@ -551,6 +703,9 @@ const LAWS = {
   phase: "a new phase",
   interview: "stop ends the interview",
   results: "command results",
+  edit: "an edited phase",
+  remove: "a removed phase",
+  reorder: "a reordered path",
 };
 
 const editStep = (trace: ReadonlyArray<Observation>, index: number, edit: (seen: StepObserved) => void) =>
@@ -671,13 +826,15 @@ describe("what stop ends and what the commands return", () => {
       "lib/services/application-phases.ts#advanceApplicationPhase",
       "lib/services/application-phases.ts#stopApplication",
       "lib/services/position-phases.ts#addPositionPhase",
+      "lib/services/position-phases.ts#updatePositionPhase",
+      "lib/services/position-phases.ts#removePositionPhase",
     ],
     id: "phase-decisions/results",
     ...common,
     law: {
       statement:
-        "For every accepted command: avanti returns the application, candidate, position, the phase decided, the phase entered (none after the last) and the stage; stop returns the application, candidate, position and the phase stopped (none when no phase was reached); a new phase returns the phase created.",
-      authority: AUTHORITY,
+        "For every accepted command: avanti returns the application, candidate, position, the phase decided, the phase entered (none after the last) and the stage; stop returns the application, candidate, position and the phase stopped (none when no phase was reached); a new phase returns the phase created; an edited or removed phase returns its position.",
+      authority: `${AUTHORITY} Decision by Paolo Bernardini (GitHub violabg), 2026-12-13: an edited or removed phase returns its position.`,
       limits: "Ids are compared by what they name: a path phase by its label, an application phase by its application and path phase.",
     },
     check: checkOf(LAWS.results, true),
@@ -699,6 +856,93 @@ describe("what stop ends and what the commands return", () => {
         law: LAWS.results,
         history: { constructed: "phases added" },
         corrupt: (trace) => editStep(trace, 1, (seen) => void ((seen.result as Record<string, unknown>).phaseId = "added-1")),
+      },
+      {
+        name: "an edit naming no position",
+        law: LAWS.results,
+        history: { constructed: "path edited" },
+        corrupt: (trace) => editStep(trace, 0, (seen) => void (seen.result = undefined)),
+      },
+      {
+        name: "a removal naming another position",
+        law: LAWS.results,
+        history: { constructed: "path edited" },
+        corrupt: (trace) => editStep(trace, 3, (seen) => void ((seen.result as Record<string, unknown>).positionId = "pos")),
+      },
+    ],
+  });
+});
+
+describe("editing a path", () => {
+  oracleProperty({
+    owns: ["lib/services/position-phases.ts#updatePositionPhase"],
+    id: "phase-decisions/edit",
+    ...common,
+    law: {
+      statement: "For every phase edited, it stores the name (as the form trims it) and type entered, reached or not; an unknown phase is refused; nothing else changes.",
+      authority: PATH_AUTHORITY,
+      limits: "Edited by the position's responsible only.",
+    },
+    check: checkOf(LAWS.edit),
+    calibrations: [
+      {
+        name: "the name stored untrimmed",
+        law: LAWS.edit,
+        history: { constructed: "path edited" },
+        corrupt: (trace) => editStep(trace, 0, (seen) => void (seen.world.paths.pu!.rows[0]!.name = NAMES[1])),
+      },
+    ],
+  });
+
+  oracleProperty({
+    owns: ["lib/services/position-phases.ts#removePositionPhase"],
+    id: "phase-decisions/remove",
+    ...common,
+    law: {
+      statement: "For every phase removed, it leaves the path with its preparation and exercise; it is refused once an application reached it, and an unknown phase is refused; refused, nothing changes.",
+      authority: PATH_AUTHORITY,
+      limits: "Removed by the position's responsible only; the preparation and exercise go by the database's cascade.",
+    },
+    check: checkOf(LAWS.remove),
+    calibrations: [
+      {
+        name: "a reached phase removed",
+        law: LAWS.remove,
+        history: { constructed: "path edited" },
+        corrupt: (trace) => editStep(trace, 4, (seen) => void (accept(seen), seen.world.paths.pos!.rows.shift())),
+      },
+      {
+        name: "the exercise left behind",
+        law: LAWS.remove,
+        history: { constructed: "path edited" },
+        corrupt: (trace) => editStep(trace, 3, (seen) => void seen.world.prepared.push("u1 exercise")),
+      },
+    ],
+  });
+
+  oracleProperty({
+    owns: ["lib/services/position-phases.ts#reorderPositionPhases"],
+    id: "phase-decisions/reorder",
+    ...common,
+    law: {
+      statement:
+        "For every reorder, the path takes exactly the order sent; it is refused when the list is not exactly the position's phases, or when it changes which phases come before a phase an application reached; refused, nothing changes.",
+      authority: PATH_AUTHORITY,
+      limits: "The orders are compared by the path they give and by being distinct numbers, not by their values.",
+    },
+    check: checkOf(LAWS.reorder),
+    calibrations: [
+      {
+        name: "a reached phase moved",
+        law: LAWS.reorder,
+        history: { constructed: "path reordered" },
+        corrupt: (trace) => editStep(trace, 2, (seen) => void (accept(seen), seen.world.paths.pos!.rows.splice(1, 2, seen.world.paths.pos!.rows[2]!, seen.world.paths.pos!.rows[1]!))),
+      },
+      {
+        name: "the path left in its old order",
+        law: LAWS.reorder,
+        history: { constructed: "path reordered" },
+        corrupt: (trace) => editStep(trace, 0, (seen) => void seen.world.paths.pu!.rows.reverse()),
       },
     ],
   });

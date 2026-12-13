@@ -142,7 +142,8 @@ export async function reorderPositionPhases(
   const phases = await prisma.positionPhase.findMany({
     where: { positionId },
     orderBy: { order: "asc" },
-    select: { id: true },
+    // One application phase is enough to tell that the phase was reached
+    select: { id: true, applicationPhases: { take: 1, select: { id: true } } },
   });
 
   const phaseIds = new Set(phases.map((phase) => phase.id));
@@ -155,16 +156,11 @@ export async function reorderPositionPhases(
     throw new UserError("Ordine delle fasi non valido");
   }
 
-  const reachedRows = await prisma.applicationPhase.findMany({
-    where: { positionPhaseId: { in: [...phaseIds] } },
-    distinct: ["positionPhaseId"],
-    select: { positionPhaseId: true },
-  });
-  const reached = new Set(reachedRows.map((row) => row.positionPhaseId));
   const currentIds = phases.map((phase) => phase.id);
+  const reached = phases.filter((phase) => phase.applicationPhases.length > 0);
 
   // For every reached phase the phases before it must stay the same ones
-  for (const phaseId of reached) {
+  for (const { id: phaseId } of reached) {
     const before = (ids: string[]) =>
       ids.slice(0, ids.indexOf(phaseId)).sort().join("|");
 

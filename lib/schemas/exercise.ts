@@ -93,17 +93,12 @@ export const exerciseEditorSchema = z.object({
     ),
 });
 
-// Input of upsertExerciseAction: with exerciseId it updates, without it creates. The
-// phase is required for an exercise.
-export const saveExerciseSchema = exerciseEditorSchema
-  .extend({
-    exerciseId: baseSchemas.id.optional(),
-    positionPhaseId: z.string().min(1).optional(),
-  })
-  .refine((data) => Boolean(data.exerciseId || data.positionPhaseId), {
-    message: "La fase è obbligatoria per creare un esercizio",
-    path: ["positionPhaseId"],
-  });
+// Input of upsertExerciseAction: with exerciseId it updates, without it creates
+// the exercise of positionPhaseId (saveExercise refuses a create without it).
+export const saveExerciseSchema = exerciseEditorSchema.extend({
+  exerciseId: baseSchemas.id.optional(),
+  positionPhaseId: z.string().min(1).optional(),
+});
 
 // NOTE: Entity types are defined in lib/data/exercises.ts.
 // This file contains ONLY validation schemas, not entity definitions.
