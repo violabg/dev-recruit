@@ -25,6 +25,7 @@ export function ExerciseDetailActionsClient({
 
       <DeleteWithConfirm
         deleteAction={deleteExerciseAction.bind(null, exerciseId)}
+        redirectTo={routes.exercises()}
         description="Questa azione non può essere annullata. L'esercizio verrà eliminato permanentemente."
         errorMessage="Errore durante l'eliminazione dell'esercizio"
       />

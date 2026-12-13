@@ -296,7 +296,7 @@ describe("deleteCandidateAction", () => {
     expect(await deleteCandidateAction("cand-1")).toMatchObject({ success: false });
     expect(prismaMock.candidate.delete).not.toHaveBeenCalled();
   });
-  it("deletes the candidate, the resume and redirects", async () => {
+  it("deletes the candidate and the resume, and leaves navigation to the client", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue({
       email: "elena@example.com",
       resumeUrl: "cand-1/cv.pdf",
@@ -315,7 +315,7 @@ describe("deleteCandidateAction", () => {
       positionIds: ["pos-1"],
       deleted: true,
     });
-    expect(redirect).toHaveBeenCalledWith("/dashboard/candidates");
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("keeps deleting when the storage delete fails", async () => {

@@ -170,7 +170,7 @@ describe("deletePathTemplateAction", () => {
     expect(prisma.pathTemplate.delete).not.toHaveBeenCalled();
   });
 
-  it("deletes the template, expires it as deleted and returns to the list", async () => {
+  it("deletes the template, expires it as deleted and leaves navigation to the client", async () => {
     vi.mocked(prisma.pathTemplate.findUnique).mockResolvedValueOnce({
       id: "t-1",
     } as any);
@@ -184,6 +184,6 @@ describe("deletePathTemplateAction", () => {
     expect(invalidatePathTemplateCache).toHaveBeenCalledWith("t-1", {
       deleted: true,
     });
-    expect(redirect).toHaveBeenCalledWith("/admin/path-templates");
+    expect(redirect).not.toHaveBeenCalled();
   });
 });

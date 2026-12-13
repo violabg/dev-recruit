@@ -2,7 +2,6 @@
 
 import { candidateEmailSchema } from "../schemas/candidate";
 import { findExistingCandidate } from "../services/candidates";
-import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
 import {
   CandidateFormData,
@@ -134,7 +133,6 @@ export async function deleteCandidateAction(id: string) {
     const change = await deleteCandidate(id);
     // deleted: true expires exercise attempts, evaluations and sessions removed by cascade
     invalidateCandidateCache({ ...change, deleted: true });
-    redirect(routes.candidates());
   });
 }
 

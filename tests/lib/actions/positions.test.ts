@@ -228,8 +228,8 @@ describe("deletePositionAction", () => {
     expect(deletePosition).not.toHaveBeenCalled();
   });
 
-  it("deletes the position, expires the cascade and redirects", async () => {
-    await deletePositionAction("pos-123");
+  it("deletes the position, expires the cascade and leaves navigation to the client", async () => {
+    expect(await deletePositionAction("pos-123")).toEqual({ success: true });
 
     expect(deletePosition).toHaveBeenCalledWith(
       { userId: "user-123", role: "user" },
@@ -243,7 +243,7 @@ describe("deletePositionAction", () => {
       undefined,
       { deleted: true },
     );
-    expect(redirect).toHaveBeenCalledWith("/dashboard/positions");
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("returns the refusal of a position with applications", async () => {

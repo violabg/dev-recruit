@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth-server";
 import prisma from "@/lib/prisma";
 import { baseSchemas } from "@/lib/schemas/base";
@@ -64,7 +63,5 @@ export async function deletePathTemplateAction(
     await deletePathTemplate(templateId);
 
     invalidatePathTemplateCache(templateId, { deleted: true });
-
-    redirect(routes.admin.pathTemplates());
   });
 }

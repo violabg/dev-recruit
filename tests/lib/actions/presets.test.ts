@@ -134,14 +134,14 @@ describe("updatePresetAction", () => {
 });
 
 describe("deletePresetAction", () => {
-  it("deletes the preset, expires its cache entry and redirects to the list", async () => {
-    await deletePresetAction("preset-1");
+  it("deletes the preset, expires its cache entry and leaves navigation to the client", async () => {
+    expect(await deletePresetAction("preset-1")).toEqual({ success: true });
 
     expect(prisma.preset.delete).toHaveBeenCalledWith({
       where: { id: "preset-1" },
     });
     expect(invalidatePresetCache).toHaveBeenCalledWith("preset-1");
-    expect(redirect).toHaveBeenCalledWith("/dashboard/presets");
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("reports a missing preset", async () => {

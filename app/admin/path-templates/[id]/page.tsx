@@ -2,6 +2,7 @@ import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { PathTemplateForm } from "@/components/admin/path-template-form";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
+import { routes } from "@/lib/routes";
 import { deletePathTemplateAction } from "@/lib/actions/admin/path-templates";
 import { requireAdminPage } from "@/lib/auth-server";
 import { getPathTemplateById } from "@/lib/data/path-templates";
@@ -33,6 +34,7 @@ async function PathTemplateContent({ params }: PathTemplatePageProps) {
         actionBtns={
           <DeleteWithConfirm
             deleteAction={deletePathTemplateAction.bind(null, template.id)}
+            redirectTo={routes.admin.pathTemplates()}
             title="Elimina il modello?"
             description="Le posizioni che lo hanno copiato non cambiano."
             label="Elimina modello"

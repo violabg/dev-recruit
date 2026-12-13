@@ -159,6 +159,7 @@ async function PresetDetailContent({
             </Link>
             <DeleteWithConfirm
               deleteAction={deletePresetAction.bind(null, preset.id)}
+              redirectTo={routes.presets()}
               description="Questa azione non può essere annullata. Il preset verrà eliminato definitivamente."
               successMessage="Preset eliminato con successo"
               errorMessage="Errore nell'eliminazione del preset"

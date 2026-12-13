@@ -1,5 +1,4 @@
 "use server";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "../auth-server";
 import prisma from "../prisma";
@@ -99,7 +98,6 @@ export async function deleteExerciseAction(exerciseId: string) {
       ...(await deleteExercise(toActor(user), id)),
       deleted: true,
     });
-    redirect(routes.exercises());
   });
 }
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import type { Route } from "next";
+import { useRouter } from "next/navigation";
 import { AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +27,8 @@ type DeleteWithConfirmProps = {
   successMessage?: string;
   errorMessage?: string;
   onSuccess?: () => void;
+  /** Where to go once the delete succeeds, typically the list of the deleted item */
+  redirectTo?: Route;
   size?: "default" | "sm" | "lg" | "icon";
   variant?:
     | "default"
@@ -50,6 +54,7 @@ export function DeleteWithConfirm({
   successMessage,
   errorMessage: fallbackMessage = "Errore durante l'eliminazione",
   onSuccess,
+  redirectTo,
   size = "sm",
   variant = "destructive",
   destructive = true,
@@ -59,6 +64,7 @@ export function DeleteWithConfirm({
   onOpenChange,
 }: DeleteWithConfirmProps) {
   const { run, isPending } = useAction();
+  const router = useRouter();
   const hostMounted = useIsConfirmHostMounted();
   const [fallbackHost, setFallbackHost] = useState(false);
 
@@ -77,7 +83,10 @@ export function DeleteWithConfirm({
       run(deleteAction, {
         success: successMessage,
         error: fallbackMessage,
-        onSuccess,
+        onSuccess: () => {
+          onSuccess?.();
+          if (redirectTo) router.push(redirectTo);
+        },
       }),
   };
 

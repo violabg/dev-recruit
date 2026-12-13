@@ -82,6 +82,7 @@ export async function CandidateHeader({ params }: Props) {
           </Link>
           {viewer.actor === "admin" && <DeleteWithConfirm
             deleteAction={deleteCandidateAction.bind(null, candidate.id)}
+            redirectTo={routes.candidates()}
             description="Questa azione non può essere annullata. Il candidato e tutti i dati associati verranno eliminati permanentemente."
             errorMessage="Errore durante l'eliminazione del candidato"
           />}

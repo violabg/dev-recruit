@@ -1,5 +1,4 @@
 "use server";
-import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
 import { routes } from "../routes";
 import {
@@ -46,6 +45,5 @@ export async function deletePresetAction(presetId: string) {
     const user = await requireUser();
     await deletePreset(toActor(user), presetId);
     invalidatePresetCache(presetId);
-    redirect(routes.presets());
   });
 }

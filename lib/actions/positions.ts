@@ -82,7 +82,5 @@ export async function deletePositionAction(id: string) {
     // the phases and everything the database cascade removed with them.
     invalidatePositionCache(id, { deleted: true });
     invalidatePositionPhaseCache(id, undefined, { deleted: true });
-
-    redirect(routes.positions());
   });
 }
