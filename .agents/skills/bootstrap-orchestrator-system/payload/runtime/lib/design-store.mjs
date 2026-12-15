@@ -3,11 +3,11 @@
 // builds them from design.json on each call, so no copy of them is stored.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveKnowledgeReference } from "./knowledge.mjs";
+import { catalogEntries, resolveKnowledgeReference } from "./knowledge.mjs";
 import { renderDocument } from "./render.mjs";
 import { RuntimeError, iso, readJson, sha256, writeJson, writeText } from "./util.mjs";
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 function designDir(ctx, sessionId, designId) {
   return join(ctx.sessionsRoot, sessionId, "designs", designId);
@@ -97,8 +97,9 @@ export function saveDesign(ctx, design) {
   writeText(paths.json, text);
   writeJson(paths.integrity, { sha256: sha256(text), sealedAt: iso(ctx.now()) });
   const template = readFileSync(join(ctx.assetsRoot, "design-review.html"), "utf8");
-  const knowledge = design.knowledgeReferences.map((ref) => ({ kid: ref.kid, ...resolveKnowledgeReference(ctx, ref) }));
-  writeText(paths.html, renderDocument(template, design, { knowledge }));
+  const knowledge = (design.knowledgeReferences ?? []).map((ref) => ({ kid: ref.kid, ...resolveKnowledgeReference(ctx, ref) }));
+  const knowledgeFiles = Object.fromEntries(catalogEntries(ctx).map((e) => [e.file_id, { fileId: e.file_id, path: e.path, title: e.title, tier: e.tier }]));
+  writeText(paths.html, renderDocument(template, design, { knowledge, knowledgeFiles }));
   return paths;
 }
 

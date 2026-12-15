@@ -8,13 +8,10 @@ types:
       - design/01-image-intake
       - design/02-requirement-decomposition
       - design/03-knowledge-enrichment
-      - design/04-decision-consolidation
-      - design/05-contracts
-      - design/06-filesystem
-      - design/07-operations
-      - design/08-design-review
-      - design/09-implementation
-      - design/10-terminal-handoff
+      - design/04-design-construction
+      - design/05-design-review
+      - design/06-implementation
+      - design/07-terminal-handoff
   - id: FAST_IMPLEMENTATION
     name: "Fast Implementation"
     description: "Smart and quick implementation workflow for simple requirements or mechanical tasks."

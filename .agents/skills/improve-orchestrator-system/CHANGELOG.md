@@ -2,6 +2,10 @@
 
 Versions follow semantic versioning.
 
+## 2.2.0
+
+- `digest` resolves 3.3.0 operation `knowledgeFileIds` against the path-ordered knowledge catalog alongside legacy `knowledgeReferences`, so `referencedNeverRead`, `readNeverReferenced` and design knowledge counts stay accurate on schema v3 designs.
+
 ## 2.1.0
 
 - OpenCode transcripts: `digest` and `transcript-cost.mjs` read the JSON of `opencode session export <session>`, with usage per turn and every tool call of the main conversation. Subagents run in sessions of their own and are not included.

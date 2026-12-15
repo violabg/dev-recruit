@@ -11,6 +11,7 @@ sessions/<sessionId>/
   log.md                   appended events, oldest first
   artifacts/<name>.md      one artifact per file: front matter + content
   artifacts/<name>.<ext>   the image file of an image artifact
+  checkpoints.md           appended checkpoint check-ins, oldest first (when sessionId is passed)
   jobs/<jobId>.json        one job per workflow run (contracts/workflow-loop.md)
   designs/<designId>/      the structured design of a DESIGN job (contracts/design-model.md)
   knowledge-reads.json     the knowledge documents served in the session, by path (contracts/knowledge-catalog.md)
@@ -72,9 +73,20 @@ updatedAt: "<this write>"
 
 Writing an existing name overwrites the content and keeps `createdAt`: re-create the same artifact to update it, never a new one per update. Response: the artifact name.
 
+`session-artifact-update` — arguments `sessionId`, `artifactName` (also accepted as `name`, `artifactId` or `artifact`) and `edits` (non-empty array of `{ oldText, newText }`). Applies atomic targeted edits to the existing artifact's body while preserving its front matter (bumping `updatedAt`): empty `oldText` appends `newText`, empty `newText` deletes `oldText`, and a non-empty `oldText` must occur once. A missing artifact or non-unique/missing fragment refuses the whole call and writes nothing. Response: `Artifact '<name>' updated successfully.`
+
 `session-artifact-read` — arguments `sessionId`, `name` (also accepted as `artifactName`, `artifactId` or `artifact`). Return the artifact file. A missing artifact is an error, never an empty answer.
 
 `session-artifact-list` — arguments `sessionId`. Return a JSON array of the artifacts' front matter, sorted by name.
+
+## session-checkpoint
+
+`session-checkpoint` — arguments `StateToCheckIn` (free text; optional `sessionId`). Saves the check-in state to `checkpoints.md` when an existing `sessionId` is supplied, and acknowledges the checkpoint reset. Response (captured verbatim from build 3.3.0.0):
+
+```text
+Checkpoint reached at <DD/MM/YYYY HH:mm:ss>.
+Your time/token budget was resetted. You can continue your work without losing context or progress.
+```
 
 ## session-images
 

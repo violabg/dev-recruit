@@ -2,6 +2,18 @@
 
 Versions follow semantic versioning. The installer reads the first version heading as the kit version it records in the target's manifest.
 
+## 10.0.0
+
+Upstream 3.3.0.0 run 9. **Major: this upgrade ends running `DESIGN` jobs** — finish any in-progress `DESIGN` job before applying, or start a new job afterwards. Re-install to apply the new rendered files, workflows and runtime; the answers, the sessions and existing designs are kept.
+
+- **`DESIGN` compressed from 10 steps to 7.** Steps 4 to 7 (`04-decision-consolidation` through `07-operations`) merge into a single per-operation execution loop in `04-design-construction` (explore, consolidate knowledge, audit precedents vs knowledge rules, record decisions/contracts/filesystem/operations and test children, check structure, signal completion). Review, implementation and terminal hand-off move to steps 5, 6 and 7.
+- **Granular design writes and 13 new runtime tokens.** `design-contract-add`/`-update`/`-delete`, `design-filesystem-add`/`-update`/`-delete`, `design-operation-create`/`-update`/`-delete`/`-defined`, `design-implementation-ledger`, `session-artifact-update` and `session-checkpoint` replace the retired `design-contracts`, `design-file-system`, `design-operations`, `design-file-references`, `design-knowledge-references` and `design-verification-view`.
+- **Operation hierarchy, breaking-change contracts and `knowledgeFileIds`.** Design schema v3 adds `parentOperationId` nesting `Testing` operations under their `Production` parent (with per-parent test-type uniqueness and hierarchy checks `operation-parent-misplaced` / `operation-parent-invalid`), `breakingChangeDecision` on contracts (`contract-without-breaking-change-decision`), `queryString` on APIs, `KnowledgeBase`/`Contracts` decision sources, and `knowledgeFileIds` expanded inline when `design-implementation-operation` serves an operation.
+- **`FAST_IMPLEMENTATION` no longer uses a design artifact.** Its 4 steps drop `design-knowledge-references` / `design-file-references` and verify compliance directly against the knowledge files read.
+- **Role updates.** `explorer` drops `terminal` for `search` (`read`, `search`, `runtime` — now runtime-only with `role-guard.mjs` on Claude Code and restricted `bash` on OpenCode) and adds `session-artifact-write`, `session-artifact-update` and `session-memory-append`. `design-verifier` switches from `design-verification-view` to `design-checks`, `design-obligations` and `design-snapshot`. `orchestrator` and `code-implementor` gain shared-memory and `session-checkpoint` guidance; `ask` adds `session-artifact-update`.
+- **Rewritten bug-planning skill.** `plan-bug-from-id` now delegates work-item retrieval to a subagent matching `plan-user-story-from-id`, and both skills read the created artifact back with `session-artifact-read`.
+- **Review document updated for 3.3.0.0.** Keeps the Lab layout and collapsible implementation cards; adds client-side Markdown rendering, a 6-source Decision filter bar with `Highlight` toggle, nested `Child and Tests operations`, collapsible `References` (`knowledgeFileIds`), `breakingChangeDecision` on contracts, `queryString` on APIs, and Filesystem-to-Operations links.
+
 ## 9.1.0
 
 Upstream 3.2.2 run 8, and two Lab changes. Re-install to apply the new rendered files; the answers, the sessions and the designs are kept.

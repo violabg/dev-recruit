@@ -153,10 +153,23 @@ export function read(ctx, args, caller = {}) {
   });
 }
 
-// A catalogue entry with its line count, for registering a knowledge reference against the current index.
+// A catalogue entry with its line count, for validating or resolving a knowledge file id against the current index.
 export function knowledgeFile(ctx, fileId) {
   const entry = existsSync(ctx.knowledgeRoot) ? buildCatalog(ctx).find((e) => e.file_id === fileId) : undefined;
   return entry ? { ...entry, lines: documentLines(ctx, entry.path).length } : null;
+}
+
+// All current catalogue entries (path, title, tier, file_id), for rendering and resolving knowledgeFileIds.
+export function catalogEntries(ctx) {
+  return existsSync(ctx.knowledgeRoot) ? buildCatalog(ctx) : [];
+}
+
+// Full text of a knowledge file by catalogue file_id, for serving an operation's knowledgeFileIds.
+export function resolveKnowledgeFile(ctx, fileId) {
+  const entry = knowledgeFile(ctx, fileId);
+  if (!entry) return { fileId, filePath: null, title: null, text: null, resolutionNote: `file_id ${fileId} is not in the current knowledge index; call knowledge-catalog again` };
+  const text = readFileSync(join(ctx.knowledgeRoot, entry.path), "utf8").replace(/\r\n/g, "\n").trimEnd();
+  return { fileId, filePath: entry.path, title: entry.title, text, resolutionNote: null };
 }
 
 // The text a knowledge reference names, resolved from the document now; `resolutionNote` says why it is missing.

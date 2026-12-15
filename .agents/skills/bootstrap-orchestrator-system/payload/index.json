@@ -44,6 +44,11 @@
       "summary": "Create or overwrite a named session artifact with its front matter.",
       "fallback": "contracts/session-store.md#session-artifacts"
     },
+    "session-artifact-update": {
+      "kind": "runtime",
+      "summary": "Apply atomic targeted text edits (oldText -> newText) to an existing session artifact.",
+      "fallback": "contracts/session-store.md#session-artifacts"
+    },
     "session-artifact-read": {
       "kind": "runtime",
       "summary": "Read a named session artifact.",
@@ -53,6 +58,11 @@
       "kind": "runtime",
       "summary": "List the session artifacts with their front matter.",
       "fallback": "contracts/session-store.md#session-artifacts"
+    },
+    "session-checkpoint": {
+      "kind": "runtime",
+      "summary": "Save work-in-progress state at a checkpoint and acknowledge the budget reset.",
+      "fallback": "contracts/session-store.md#session-checkpoint"
     },
     "session-image-attach": {
       "kind": "runtime",
@@ -94,35 +104,60 @@
       "summary": "Write the overview prose (currentState, gaps), the final synthesis of the operations.",
       "fallback": "contracts/design-model.md#overview"
     },
-    "design-file-references": {
-      "kind": "runtime",
-      "summary": "Add, read, update or delete file references (FR#) per symbol.",
-      "fallback": "contracts/design-model.md#row-writes"
-    },
     "design-decisions": {
       "kind": "runtime",
       "summary": "Add, read, update or delete decisions (D#) and their options (D#.n).",
       "fallback": "contracts/design-model.md#row-writes"
     },
-    "design-knowledge-references": {
+    "design-contract-add": {
       "kind": "runtime",
-      "summary": "Add, read, update or delete knowledge references (kid) — one prescription as a knowledge file id and an inclusive line range.",
-      "fallback": "contracts/design-model.md#knowledge-references"
+      "summary": "Set the design header and add breaking-change internal contracts (CT#) and public APIs (API#).",
+      "fallback": "contracts/design-model.md#part-writes"
     },
-    "design-contracts": {
+    "design-contract-update": {
       "kind": "runtime",
-      "summary": "Write the header and add, patch or delete contracts (CT#) and public APIs (API#).",
-      "fallback": "contracts/design-model.md#section-writes"
+      "summary": "Patch existing contracts (CT#) and public APIs (API#) by cardinal id.",
+      "fallback": "contracts/design-model.md#part-writes"
     },
-    "design-file-system": {
+    "design-contract-delete": {
       "kind": "runtime",
-      "summary": "Write the header and add, patch or delete the filesystem rows (FS#) — Added, Modified or Deleted files.",
-      "fallback": "contracts/design-model.md#section-writes"
+      "summary": "Delete contracts (CT#) and public APIs (API#) by cardinal id.",
+      "fallback": "contracts/design-model.md#part-writes"
     },
-    "design-operations": {
+    "design-filesystem-add": {
       "kind": "runtime",
-      "summary": "Write the header and add, patch, delete or reorder the operations (IM#); disjoint id ranges may be sent in parallel calls.",
-      "fallback": "contracts/design-model.md#section-writes"
+      "summary": "Add filesystem rows (FS# — Added, Modified or Deleted); a repeated path merges into the existing entry.",
+      "fallback": "contracts/design-model.md#part-writes"
+    },
+    "design-filesystem-update": {
+      "kind": "runtime",
+      "summary": "Patch existing filesystem rows (FS#) by cardinal id.",
+      "fallback": "contracts/design-model.md#part-writes"
+    },
+    "design-filesystem-delete": {
+      "kind": "runtime",
+      "summary": "Delete filesystem rows (FS#) by cardinal id.",
+      "fallback": "contracts/design-model.md#part-writes"
+    },
+    "design-operation-create": {
+      "kind": "runtime",
+      "summary": "Create one operation (IM#) with its references, knowledgeFileIds, optional parentOperationId and failure arms.",
+      "fallback": "contracts/design-model.md#part-writes"
+    },
+    "design-operation-update": {
+      "kind": "runtime",
+      "summary": "Update one operation (IM#) by cardinal operationId with targeted instructions edits, field updates and add/remove reference pairs.",
+      "fallback": "contracts/design-model.md#part-writes"
+    },
+    "design-operation-delete": {
+      "kind": "runtime",
+      "summary": "Delete operations (IM#) by cardinal operationIds; test children of a deleted parent are detached and become root operations.",
+      "fallback": "contracts/design-model.md#part-writes"
+    },
+    "design-operation-defined": {
+      "kind": "runtime",
+      "summary": "Signal completion of one operation execution loop and report current obligation coverage and total operations.",
+      "fallback": "contracts/design-model.md#part-writes"
     },
     "design-checks": {
       "kind": "runtime",
@@ -134,10 +169,10 @@
       "summary": "Return the compact markdown projection of the whole design.",
       "fallback": "contracts/projections.md#snapshot"
     },
-    "design-verification-view": {
+    "design-implementation-ledger": {
       "kind": "runtime",
-      "summary": "Return the per-obligation projection the design verifier judges.",
-      "fallback": "contracts/projections.md#verification-view"
+      "summary": "Return every operation of the job with its id, title, kind and implementation status.",
+      "fallback": "contracts/design-model.md#implementation-loop"
     },
     "design-implementation-operation": {
       "kind": "runtime",
@@ -295,6 +330,7 @@
         "session-activate",
         "session-artifact-list",
         "session-artifact-read",
+        "session-artifact-update",
         "session-artifact-write",
         "session-event-log",
         "session-image-attach",
@@ -326,7 +362,9 @@
         "knowledge-read",
         "session-activate",
         "session-artifact-list",
-        "session-artifact-read"
+        "session-artifact-read",
+        "session-checkpoint",
+        "session-memory-read"
       ]
     },
     {
@@ -339,7 +377,9 @@
       "delegates": [],
       "file": "agents/design-verifier.agent.md",
       "tokens": [
-        "design-verification-view",
+        "design-checks",
+        "design-obligations",
+        "design-snapshot",
         "knowledge-catalog",
         "knowledge-read"
       ]
@@ -363,7 +403,7 @@
       "invocation": "delegate",
       "operations": [
         "read",
-        "terminal",
+        "search",
         "runtime"
       ],
       "delegates": [],
@@ -371,7 +411,10 @@
       "tokens": [
         "codebase-cluster-files",
         "codebase-clusters",
-        "session-artifact-read"
+        "session-artifact-read",
+        "session-artifact-update",
+        "session-artifact-write",
+        "session-memory-append"
       ]
     },
     {
@@ -449,19 +492,25 @@
         "delegate",
         "design-approve",
         "design-checks",
-        "design-contracts",
+        "design-contract-add",
+        "design-contract-delete",
+        "design-contract-update",
         "design-decisions",
         "design-document",
-        "design-file-references",
-        "design-file-system",
+        "design-filesystem-add",
+        "design-filesystem-delete",
+        "design-filesystem-update",
+        "design-implementation-ledger",
         "design-implementation-operation",
         "design-implementation-operation-close",
         "design-iteration-close",
         "design-iteration-open",
-        "design-knowledge-references",
         "design-obligations",
+        "design-operation-create",
+        "design-operation-defined",
+        "design-operation-delete",
         "design-operation-status",
-        "design-operations",
+        "design-operation-update",
         "design-overview",
         "design-snapshot",
         "documentation-check",
@@ -473,7 +522,9 @@
         "session-activate",
         "session-artifact-list",
         "session-artifact-read",
+        "session-artifact-update",
         "session-artifact-write",
+        "session-checkpoint",
         "session-event-log",
         "session-image-attach",
         "session-list",
@@ -533,6 +584,7 @@
       ],
       "tokens": [
         "session-activate",
+        "session-artifact-read",
         "session-artifact-write",
         "work-item-comment-retrieval",
         "work-item-retrieval"
@@ -549,6 +601,7 @@
       ],
       "tokens": [
         "session-activate",
+        "session-artifact-read",
         "session-artifact-write",
         "work-item-batch-retrieval",
         "work-item-comment-retrieval",
@@ -575,13 +628,10 @@
     "workflows/design/01-image-intake.md",
     "workflows/design/02-requirement-decomposition.md",
     "workflows/design/03-knowledge-enrichment.md",
-    "workflows/design/04-decision-consolidation.md",
-    "workflows/design/05-contracts.md",
-    "workflows/design/06-filesystem.md",
-    "workflows/design/07-operations.md",
-    "workflows/design/08-design-review.md",
-    "workflows/design/09-implementation.md",
-    "workflows/design/10-terminal-handoff.md",
+    "workflows/design/04-design-construction.md",
+    "workflows/design/05-design-review.md",
+    "workflows/design/06-implementation.md",
+    "workflows/design/07-terminal-handoff.md",
     "workflows/documentation/01-intake.md",
     "workflows/documentation/02-knowledge-discovery.md",
     "workflows/documentation/03-codebase-exploration.md",
@@ -643,24 +693,31 @@
     "session-memory-append": "sessionId, and the text under any field name",
     "session-event-log": "sessionId, and the text under any field name",
     "session-artifact-write": "sessionId, name (letters, digits, `.`, `_` and `-` only, no spaces), description, intendedUse, mimeType, origin, content, contentFile",
+    "session-artifact-update": "sessionId, artifactName, edits (atomic list of { oldText, newText }; empty oldText appends, empty newText deletes)",
     "session-artifact-read": "sessionId, name",
     "session-artifact-list": "sessionId",
+    "session-checkpoint": "StateToCheckIn",
     "session-image-attach": "sessionId, name, description, intendedUse, mimeType, origin, blobUrl",
     "workflow-types-list": "no arguments",
     "workflow-job-activate": "sessionId, jobId, agentName, designId, workflowType",
     "workflow-step-pending": "sessionId, jobId, part",
     "workflow-step-next": "sessionId, jobId",
     "design-obligations": "sessionId, jobId, request { operation, rows, ids }, outline (with Read: one line per obligation, its id and claim), edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
-    "design-file-references": "sessionId, jobId, request { operation, rows, ids }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
     "design-decisions": "sessionId, jobId, request { operation, rows, ids }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
-    "design-knowledge-references": "sessionId, jobId, request { operation, references }",
     "design-overview": "sessionId, jobId, request { operation, currentState, gaps }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
-    "design-contracts": "sessionId, jobId, request { header, add, patch, delete }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
-    "design-file-system": "sessionId, jobId, request { header, add, patch, delete }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
-    "design-operations": "sessionId, jobId, request { header, add, patch, delete, order }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
+    "design-contract-add": "sessionId, jobId, request { header, contracts, apis }",
+    "design-contract-update": "sessionId, jobId, request { header, contracts, apis }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
+    "design-contract-delete": "sessionId, jobId, request { contracts, apis }",
+    "design-filesystem-add": "sessionId, jobId, request { files }",
+    "design-filesystem-update": "sessionId, jobId, request { files }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
+    "design-filesystem-delete": "sessionId, jobId, request { files }",
+    "design-operation-create": "sessionId, jobId, request { id, operation, kind, parentOperationId, testType, instructions, files, dependsOn, realizes, refObligations, refContracts, refApis, knowledgeFileIds, referencesExemption, source, sourceRef, hasDestructiveSideEffects, branches, negatives, exceptions, order }",
+    "design-operation-update": "sessionId, jobId, request { operationId, operation, kind, parentOperationId, testType, instructions, instructionsPatch, dependsOn, files, refObligations, refContracts, refApis, knowledgeFileIds, realizes, referencesExemption, source, sourceRef, hasDestructiveSideEffects, branches, negatives, exceptions, order }, edit (changes text inside a field in place: [{ id, field, from, to }], the id as the design shows it, such as CT1)",
+    "design-operation-delete": "sessionId, jobId, request { operationIds }",
+    "design-operation-defined": "sessionId, jobId, operationId",
     "design-checks": "sessionId, jobId, acceptExternalEdit",
     "design-snapshot": "sessionId, jobId, section (one section only, such as Operations), ids (those items only, such as IM3,CT1), fields (those fields of each row only, such as instructions), brief (true: the start of each row), grep (the rows that contain this text, with the text around each match), part, revision",
-    "design-verification-view": "sessionId, jobId, part, revision",
+    "design-implementation-ledger": "sessionId, jobId",
     "design-implementation-operation": "sessionId, jobId, operationId, part",
     "design-implementation-operation-close": "sessionId, jobId",
     "design-document": "sessionId, jobId",

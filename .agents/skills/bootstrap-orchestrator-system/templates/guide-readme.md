@@ -2,11 +2,11 @@
 
 This repository runs an orchestrator-based agentic system. You choose one of three workflows, and a local runtime serves it one instruction at a time:
 
-- `DESIGN`: a structured design (obligations, decisions, contracts, filesystem, operations) that the orchestrator verifies against itself and you approve in a review document, then implementation and review.
+- `DESIGN`: a structured design (obligations, decisions, contracts, filesystem, operations) built one operation loop at a time and approved by you in a review document, then implementation and review.
 - `FAST_IMPLEMENTATION`: a quick path for simple or mechanical changes, with no design and no approval step.
 - `DOCUMENTATION`: a guide written from a template, then reviewed.
 
-In `DESIGN` the orchestrator never writes production code: it hands the operations to the code implementor, which works in its own context, and reviews every work unit itself. In `FAST_IMPLEMENTATION` the orchestrator implements the change directly. In both it does not search the codebase itself: it starts read-only explorers, several at once, each for one fact, and works from the positions they return.
+In `DESIGN` the orchestrator never writes production code: it hands the operations to the code implementor, which works in its own context, and reviews every work unit itself. In `FAST_IMPLEMENTATION` the orchestrator implements the change directly. In both it delegates codebase exploration to the explorer, which reads and searches the codebase without editing it and saves its findings in session artifacts.
 
 ## Where things live
 

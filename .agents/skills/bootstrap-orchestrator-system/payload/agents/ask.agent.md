@@ -221,7 +221,7 @@ Do not:
 
 - Do not include code examples when they are not applicable.
 - Do not present unsupported claims as project facts.
-- Do not omit knowledge references.
+- Do not omit the knowledge files that constrain the work.
 
 Acceptance criteria:
 

@@ -10,7 +10,7 @@
 // agentic-system-maintenance/answers.json under the repo.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { load, summarize } from "./transcript-cost.mjs";
 
 const SESSION_ID = /^[A-Za-z0-9_]{1,100}$/;
@@ -129,6 +129,42 @@ function issueCandidates(id, artifactNames, log) {
   return [...seen].map(([value, from]) => ({ id: value, from }));
 }
 
+// Path-ordered catalog documents matching runtime/lib/knowledge.mjs so 3.3.0 operation `knowledgeFileIds` resolve to paths.
+function knowledgeDocuments(root) {
+  if (!existsSync(root)) return [];
+  const skip = [];
+  const settings = join(root, "kbsettings.yaml");
+  if (existsSync(settings)) {
+    let inExcludes = false;
+    for (const line of readFileSync(settings, "utf8").split("\n")) {
+      if (/^excludes:\s*$/.test(line)) inExcludes = true;
+      else if (inExcludes && /^\s*-\s+/.test(line)) {
+        const glob = line.replace(/^\s*-\s+/, "").replace(/^["']|["']$/g, "").trim();
+        let pattern = "";
+        for (let i = 0; i < glob.length; i++) {
+          const c = glob[i];
+          if (c === "*" && glob[i + 1] === "*") {
+            pattern += glob[i + 2] === "/" ? "(?:.*/)?" : ".*";
+            i += glob[i + 2] === "/" ? 2 : 1;
+          } else if (c === "*") pattern += "[^/]*";
+          else pattern += c.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+        }
+        skip.push(new RegExp(`^${pattern}$`));
+      } else if (/^\S/.test(line)) inExcludes = false;
+    }
+  }
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir).sort()) {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (entry.endsWith(".md") && entry !== "README.md") out.push(relative(root, path).split("\\").join("/"));
+    }
+  };
+  walk(root);
+  return out.filter((file) => !skip.some((re) => re.test(file))).sort();
+}
+
 function digestStore(install, id) {
   const dir = join(install.sessionsRoot, id);
   if (!existsSync(join(dir, "session.json"))) throw new DigestError(`session '${id}' was not found under ${install.sessionsRoot}`);
@@ -140,18 +176,27 @@ function digestStore(install, id) {
     return [{ jobId: job.jobId, workflowType: job.workflowType, designId: job.designId ?? null, step: job.currentStep, steps: steps.length, currentStep: steps[job.currentStep - 1] ?? null, atLastStep: steps.length > 0 && job.currentStep === steps.length }];
   });
   const stepsOfJob = Object.fromEntries(files(join(dir, "jobs")).map((file) => [file.replace(/\.json$/, ""), readJson(join(dir, "jobs", file))?.steps ?? []]));
-  const designs = folders(join(dir, "designs")).flatMap((designId) => {
+  const catalogDocs = knowledgeDocuments(install.knowledgeRoot);
+  const designFiles = folders(join(dir, "designs")).flatMap((designId) => {
     const design = readJson(join(dir, "designs", designId, "design.json"));
-    if (!design) return [];
+    return design ? [{ designId, design }] : [];
+  });
+  const designs = designFiles.map(({ designId, design }) => {
     const count = (key) => (Array.isArray(design[key]) ? design[key].length : 0);
-    return [{ designId, status: design.status, approvedAt: design.approvedAt ?? null, modifiedAfterApproval: Boolean(design.modifiedAfterApproval), obligations: count("obligations"), decisions: count("decisions"), operations: Array.isArray(design.path?.operations) ? design.path.operations.length : 0, fileReferences: count("fileReferences"), knowledgeReferences: count("knowledgeReferences"), iterations: count("iterations"), edits: count("history") }];
+    const ops = Array.isArray(design.path?.operations) ? design.path.operations : [];
+    const fileIds = new Set(ops.flatMap((op) => (Array.isArray(op?.knowledgeFileIds) ? op.knowledgeFileIds : [])));
+    return { designId, status: design.status, approvedAt: design.approvedAt ?? null, modifiedAfterApproval: Boolean(design.modifiedAfterApproval), obligations: count("obligations"), decisions: count("decisions"), operations: ops.length, fileReferences: count("fileReferences"), knowledgeReferences: count("knowledgeReferences") || fileIds.size, iterations: count("iterations"), edits: count("history") };
   });
   const logText = readText(join(dir, "log.md"));
   const logLines = logText.split("\n").filter(Boolean);
   const artifactFiles = files(join(dir, "artifacts"));
   const artifacts = artifactFiles.map((name) => ({ name, bytes: statSync(join(dir, "artifacts", name)).size }));
   const reads = readJson(join(dir, "knowledge-reads.json")) ?? [];
-  const referenced = [...new Set(folders(join(dir, "designs")).flatMap((designId) => (readJson(join(dir, "designs", designId, "design.json"))?.knowledgeReferences ?? []).map((k) => k.filePath).filter(Boolean)))];
+  const referenced = [...new Set(designFiles.flatMap(({ design }) => {
+    const legacy = (design.knowledgeReferences ?? []).map((k) => k.filePath).filter(Boolean);
+    const fromOps = (design.path?.operations ?? []).flatMap((op) => (Array.isArray(op?.knowledgeFileIds) ? op.knowledgeFileIds : [])).map((fileId) => catalogDocs[Number(fileId) - 1] ?? `file_id:${fileId}`);
+    return [...legacy, ...fromOps];
+  }))];
   return {
     session: id,
     createdAt: session.createdAt ?? null,
@@ -164,7 +209,7 @@ function digestStore(install, id) {
     memory: { bytes: Buffer.byteLength(readText(join(dir, "memory.md"))) },
     artifacts,
     knowledge: {
-      documents: existsSync(install.knowledgeRoot) ? readdirSync(install.knowledgeRoot, { recursive: true }).filter((f) => String(f).endsWith(".md")).length : 0,
+      documents: catalogDocs.length,
       read: reads.length,
       referencedNeverRead: referenced.filter((path) => !reads.includes(path)),
       readNeverReferenced: reads.filter((path) => !referenced.includes(path)),

@@ -18,10 +18,8 @@ You are executing the documentation authoring: fill the template, replacing ever
 
 7. **No file references by default.** Do not include file names, paths or `file:line` references in the document: file names change and nothing keeps the document in sync. Include a reference only when the user explicitly asks for it.
 
----
-
 **Output**
 
 The filled markdown document.
 
-After completing ALL the provided instructions, call the tool `#capability:workflow-step-next` again to receive the next instruction. Do not deviate from these instructions or take any action they do not authorize.
+After completing ALL the provided instructions, call the tool `#capability:workflow-step-next` again to receive the next instruction.

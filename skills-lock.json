@@ -1,10 +1,11 @@
 {
+  "version": 2,
   "skills": {
     "bootstrap-orchestrator-system": {
-      "computedHash": "eb065cbe33e82d50630a009eb422a8203d9a793cef8c3da579e398b6f0a0bd22",
-      "skillPath": "skills/orchestrator-system/bootstrap-orchestrator-system/SKILL.md",
       "source": "violabg/agentic-system-kit",
-      "sourceType": "github"
+      "sourceType": "github",
+      "skillPath": "skills/orchestrator-system/bootstrap-orchestrator-system/SKILL.md",
+      "computedHash": "02c819c3c1b51f6df19feb0f2ec4bbde1b2aa4c4e402ec6a83dc46de3b97725a"
     },
     "frontend-design": {
       "computedHash": "89496d5dd00f4810205f351759594fc2742bf8eea85a2f2b2d1de59f4bd91576",
@@ -13,16 +14,16 @@
       "sourceType": "github"
     },
     "improve-orchestrator-system": {
-      "computedHash": "31610ffb3f8a850ceaa64fb403e3781ba123f3fd680dda4833e3d0c0e973b59b",
-      "skillPath": "skills/orchestrator-system/improve-orchestrator-system/SKILL.md",
       "source": "violabg/agentic-system-kit",
-      "sourceType": "github"
+      "sourceType": "github",
+      "skillPath": "skills/orchestrator-system/improve-orchestrator-system/SKILL.md",
+      "computedHash": "a11880bcc73cc589c4d2e9ab29ba303e5dcf3cdc65719a2b39c09375d1679d63"
     },
     "maintain-orchestrator-system": {
-      "computedHash": "27c7f4f20335e98841dc05b83151644c82d73b89bb838cca7490008d98633347",
-      "skillPath": "skills/orchestrator-system/maintain-orchestrator-system/SKILL.md",
       "source": "violabg/agentic-system-kit",
-      "sourceType": "github"
+      "sourceType": "github",
+      "skillPath": "skills/orchestrator-system/maintain-orchestrator-system/SKILL.md",
+      "computedHash": "27c7f4f20335e98841dc05b83151644c82d73b89bb838cca7490008d98633347"
     },
     "migrate-radix-to-base": {
       "computedHash": "7644de21e9aa533904def58c30f809ae6574c3cabc6396ab8b03dee751e8ffbe",
@@ -79,6 +80,5 @@
       "source": "vercel-labs/ui",
       "sourceType": "github"
     }
-  },
-  "version": 2
+  }
 }
