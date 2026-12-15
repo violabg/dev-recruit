@@ -88,6 +88,7 @@ export type LLMTaskType =
   | "resume_evaluation" // Resume-based candidate evaluation against position
   | "phase_preparation_generation" // Checklist and questions of a phase from the position description
   | "session_questions_generation" // Personalized questions of a session from the candidate's CV
+  | "text_rewrite" // Better Italian form of a written or dictated text, same content
   | "simple_task"; // Basic text processing
 
 // Type for available model names
@@ -165,6 +166,7 @@ export const getOptimalModel = (
     case "resume_evaluation":
     case "phase_preparation_generation":
     case "session_questions_generation":
+    case "text_rewrite":
     case "simple_task":
     default:
       return LLM_MODELS.BEAM_CONTRIBUTOR;

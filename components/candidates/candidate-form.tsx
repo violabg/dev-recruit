@@ -1,5 +1,6 @@
 "use client";
 
+import { NoteActions } from "@/components/notes/note-actions";
 import { AssignPositionDialog } from "./assign-position-dialog";
 import type { findExistingCandidate } from "@/lib/services/candidates";
 import { EMAIL_TAKEN_MESSAGE } from "@/lib/schemas/candidate";
@@ -385,6 +386,9 @@ export const CandidateForm = (props: CandidateFormProps) => {
                   label="Nota"
                   maxLength={500}
                   disabled={isPending}
+                  footer={(field) => (
+                    <NoteActions {...field} disabled={isPending} />
+                  )}
                 />
               )}
 

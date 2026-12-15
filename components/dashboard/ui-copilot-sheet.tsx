@@ -12,7 +12,7 @@ import {
 } from "@/components/dashboard/copilot-parts";
 import { subscribeCopilotToggle } from "@/components/dashboard/copilot-events";
 import { type PromptHistoryEntry } from "@/components/dashboard/copilot-primitives";
-import { DictationButton } from "@/components/sessions/dictation-button";
+import { DictationButton } from "@/components/notes/dictation-button";
 import { AssistantToolStep } from "@/components/dashboard/assistant-tool-step";
 import {
   buildFollowUpPrompts,

@@ -1,5 +1,6 @@
 "use client";
 
+import { NoteActions } from "@/components/notes/note-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -115,6 +116,10 @@ export function QuestionProposalDialog({
                     onChange={(event) =>
                       update(index, { text: event.target.value })
                     }
+                  />
+                  <NoteActions
+                    value={item.text}
+                    onChange={(text) => update(index, { text })}
                   />
                 </div>
               </li>

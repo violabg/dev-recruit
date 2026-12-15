@@ -121,11 +121,15 @@ export function ColloquioSection() {
                 (<strong>Per tutti i candidati di &lt;fase&gt;</strong> e{" "}
                 <strong>Solo per &lt;candidato&gt;</strong>), ogni voce con spunta
                 e nota, fissate all&apos;inizio della sessione, e{" "}
-                <strong>Note libere</strong>, scritte o dettate a voce. Salvano
+                <strong>Note libere</strong>, scritte o dettate a voce con
+                l&apos;icona del microfono e migliorabili con{" "}
+                <strong>Riscrivi con AI</strong>, che corregge la forma senza
+                cambiare il contenuto (<strong>Annulla</strong> nell&apos;avviso
+                riporta il testo originale). Salvano
                 da sole. Con <strong>Domanda in più</strong> gli intervistatori
                 della sessione aggiungono a mano una domanda fatta in call:
                 compare a tutto il panel, mentre le domande preparate non
-                cambiano; durante la sessione non c&apos;è generazione AI. Prima di aprire i riscontri o terminare la sessione,
+                cambiano; durante la sessione l&apos;AI non genera domande. Prima di aprire i riscontri o terminare la sessione,
                 la pagina aspetta il salvataggio. In caso di errore usa{" "}
                 <strong>Riprova</strong> senza uscire. Se la fase ha un esercizio,{" "}
                 <strong>Apri esercizio</strong> crea il link da incollare nella

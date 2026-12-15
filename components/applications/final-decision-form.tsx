@@ -1,5 +1,6 @@
 "use client";
 
+import { NoteActions } from "@/components/notes/note-actions";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionBar } from "@/components/work-section";
 import { useAction } from "@/hooks/use-action";
@@ -165,6 +166,7 @@ export function FinalDecisionForm({
           name="note"
           label="Nota facoltativa"
           maxLength={2000}
+          footer={(field) => <NoteActions {...field} disabled={isPending} />}
         />
       )}
 

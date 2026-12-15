@@ -1,5 +1,6 @@
 "use client";
 
+import { noteActionsFooter } from "@/components/notes/note-actions";
 import { ActionBar, WorkSection } from "@/components/work-section";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAction } from "@/hooks/use-action";
@@ -151,6 +152,7 @@ export function SessionQuestionsEditor({
                       name={`questions.${index}.text`}
                       label={`Domanda ${index + 1}`}
                       maxLength={500}
+                      footer={noteActionsFooter}
                     />
                   </div>
                 ) : (

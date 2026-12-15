@@ -47,7 +47,8 @@ export function AssistenteSection() {
           <strong>/</strong> all&apos;inizio per i comandi rapidi o{" "}
           <strong>@</strong> per citare un controllo visibile nella pagina —
           oppure premere{" "}
-          <strong>Dettatura</strong> per parlare al microfono: la voce viene
+          l&apos;icona del <strong>microfono</strong> per parlare (l&apos;icona
+          di stop la ferma): la voce viene
           trascritta in testo, così puoi controllarla prima di spedirla con{" "}
           <strong>Invio</strong> o <strong>Invia</strong>. Durante
           l&apos;esecuzione i <strong>badge</strong> mostrano ogni passaggio
@@ -117,7 +118,7 @@ export function AssistenteSection() {
         title="Piani operativi multi-passaggio"
       >
         <GuideText>
-          Quando descrivi (a testo o con <strong>Dettatura</strong>) un&apos;attività
+          Quando descrivi (a testo o con il <strong>microfono</strong>) un&apos;attività
           che copre più passaggi consecutivi — per esempio creare e pubblicare una
           posizione, assegnare un intervistatore a una fase, cercare un candidato per
           nome e associarlo alla posizione, passarlo in selezione, pianificare una

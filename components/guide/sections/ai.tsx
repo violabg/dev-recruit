@@ -13,7 +13,11 @@ export function AiSection() {
       <GuideTable
         head={["Momento", "Cosa propone l'AI", "Cosa fa la persona"]}
         rows={[
-          ["Descrizione posizione", "Testo della job description", "Modifica e salva"],
+          [
+            "Descrizione posizione",
+            "Testo della job description, partendo dalla bozza già scritta o dettata e mantenendone i fatti",
+            "Modifica e salva",
+          ],
           [
             "Preparazione della fase",
             "Checklist e domande dal testo della posizione",
@@ -40,9 +44,9 @@ export function AiSection() {
             "La corregge a mano e scrive l'esito nei riscontri",
           ],
           [
-            "Note e riscontri",
-            "Trascrizione vocale della dettatura",
-            "Corregge il testo prima di salvarlo",
+            "Note, motivi, domande e descrizione",
+            "Trascrizione della dettatura (icona del microfono, con anteprima mentre parli nei browser che la supportano) e riscrittura in un italiano migliore (icona Riscrivi con AI) senza aggiungere, togliere o cambiare il contenuto",
+            "Controlla il testo, usa Annulla nell'avviso per tornare all'originale e salva",
           ],
           [
             "Assistente DevRecruit (⌘J, in dashboard)",

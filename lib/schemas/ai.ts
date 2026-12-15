@@ -91,3 +91,14 @@ export const generateQuestionParamsSchema = z.discriminatedUnion("type", [
   generateCodeSnippetParamsSchema,
   generateBehavioralScenarioParamsSchema,
 ]);
+
+// Text to rewrite in better Italian (notes, questions, descriptions)
+export const rewriteTextSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "Scrivi o detta un testo da riscrivere")
+    .max(8000, "Il testo è troppo lungo da riscrivere"),
+});
+
+export type RewriteTextInput = z.infer<typeof rewriteTextSchema>;

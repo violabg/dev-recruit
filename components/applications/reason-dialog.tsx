@@ -1,5 +1,6 @@
 "use client";
 
+import { NoteActions } from "@/components/notes/note-actions";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
@@ -80,6 +81,7 @@ export function ReasonDialog({
             name="note"
             label="Nota"
             maxLength={2000}
+            footer={(field) => <NoteActions {...field} disabled={isPending} />}
           />
 
           <DialogFooter>

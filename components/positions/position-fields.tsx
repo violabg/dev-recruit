@@ -1,5 +1,6 @@
 "use client";
 
+import { NoteActions } from "@/components/notes/note-actions";
 import { SelectItem } from "@/components/ui/select";
 import type { PositionFieldOptions } from "@/lib/data/reference-data";
 import type { PositionEditData } from "@/lib/schemas";
@@ -51,7 +52,13 @@ export function PositionDescriptionField({
   control,
   description = "Descrivi dettagliatamente la posizione. L'IA può aiutarti.",
   className,
-}: FieldsProps & { description?: string; className?: string }) {
+  disabled,
+}: FieldsProps & {
+  description?: string;
+  className?: string;
+  /** Blocks dictation and rewrite, e.g. while the AI writes the text */
+  disabled?: boolean;
+}) {
   return (
     <TextareaField<PositionFormValues>
       control={control}
@@ -60,6 +67,7 @@ export function PositionDescriptionField({
       description={description}
       placeholder="Descrivi la posizione, le responsabilità e i requisiti..."
       className={className}
+      footer={(field) => <NoteActions {...field} disabled={disabled} />}
     />
   );
 }

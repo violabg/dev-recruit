@@ -7,7 +7,7 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { ExerciseEvaluation, type ScoringAttempt } from "./exercise-evaluation";
 import { useAction } from "@/hooks/use-action";
 import { CompleteSessionButton } from "@/components/sessions/complete-session-button";
-import { DictationButton } from "@/components/sessions/dictation-button";
+import { noteActionsFooter } from "@/components/notes/note-actions";
 import {
   compensationLabel,
   EXERCISE_OUTCOME_LABEL,
@@ -170,16 +170,7 @@ export function SessionFeedbackForm({
             label="Nota"
             aria-label={`Nota: ${text}`}
             maxLength={4000}
-          />
-          <DictationButton
-            onText={(dictated) => {
-              const current = form.getValues(`items.${index}.note`) ?? "";
-              form.setValue(
-                `items.${index}.note`,
-                `${current}${current ? " " : ""}${dictated}`,
-                { shouldDirty: true },
-              );
-            }}
+            footer={noteActionsFooter}
           />
         </li>
       ))}
@@ -242,18 +233,7 @@ export function SessionFeedbackForm({
               name="notes"
               label="Note"
               maxLength={8000}
-            />
-            <DictationButton
-              onText={(text) => {
-                const current = form.getValues("notes") ?? "";
-                form.setValue(
-                  "notes",
-                  `${current}${current ? " " : ""}${text}`,
-                  {
-                    shouldDirty: true,
-                  },
-                );
-              }}
+              footer={noteActionsFooter}
             />
           </WorkSection>
           {groups.checklist.length > 0 && (

@@ -481,6 +481,7 @@ export function PositionForm({
               <PositionDescriptionField
                 control={control}
                 className="bg-background/50 backdrop-blur-sm min-h-48"
+                disabled={isGeneratingDescription || isPending}
               />
               <div className="flex justify-end">
                 <Button

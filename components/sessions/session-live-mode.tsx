@@ -5,7 +5,7 @@ import { ActionBar, WorkSection } from "@/components/work-section";
 import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
 import { CompleteSessionButton } from "@/components/sessions/complete-session-button";
-import { DictationButton } from "@/components/sessions/dictation-button";
+import { NoteActions } from "@/components/notes/note-actions";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import {
   EXERCISE_OUTCOME_LABEL,
@@ -73,12 +73,9 @@ function ItemRow({
         onChange={(event) => onChange({ note: event.target.value })}
       />
       {editable && (
-        <DictationButton
-          onText={(text) =>
-            onChange({
-              note: `${item.note ?? ""}${item.note ? " " : ""}${text}`,
-            })
-          }
+        <NoteActions
+          value={item.note ?? ""}
+          onChange={(note) => onChange({ note })}
         />
       )}
     </li>
@@ -316,10 +313,9 @@ export function SessionLiveMode({
             onChange={(event) => persist(items, event.target.value)}
           />
           {editable && (
-            <DictationButton
-              onText={(text) =>
-                persist(items, `${notes}${notes ? " " : ""}${text}`)
-              }
+            <NoteActions
+              value={notes}
+              onChange={(text) => persist(items, text)}
             />
           )}
         </WorkSection>
@@ -451,13 +447,16 @@ function LiveQuestionForm({
       description="Visibile a tutto il panel e nei riscontri di ognuno. Le domande preparate non cambiano."
     >
       <div className="flex flex-col gap-2 @2xl/page:flex-row @2xl/page:items-start">
-        <Textarea
-          value={text}
-          maxLength={500}
-          aria-label="Nuova domanda"
-          placeholder="Scrivi la domanda che stai facendo"
-          onChange={(event) => setText(event.target.value)}
-        />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <Textarea
+            value={text}
+            maxLength={500}
+            aria-label="Nuova domanda"
+            placeholder="Scrivi la domanda che stai facendo"
+            onChange={(event) => setText(event.target.value)}
+          />
+          <NoteActions value={text} onChange={setText} disabled={isPending} />
+        </div>
         <Button
           type="button"
           variant="outline"
