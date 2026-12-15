@@ -12,7 +12,7 @@ You are executing the documentation knowledge discovery: gather the project know
 6. **Do not explore the codebase in this step.** This step reads the project knowledge base only.
 
 **CRITICAL: Maximize batch-reading.**
-Do not call `#capability:knowledge-read` for a single file at a time: read all the files you need in one batch, and register their prescriptions in one batch. The server can handle large batches, and the round-trip time is significant.
+Do not call `#capability:knowledge-read` for a single file at a time: read all the files you need in one batch. The server can handle large batches, and the round-trip time is significant.
 
 **Knowledge discipline (binding).** Knowledge is binding and mandatory: it overrides common sense, best practice and the existing code. Use only the provided knowledge; never add external best practices, standards or inferred rules, and never invent a knowledge rule. Read every knowledge document in its entirety. Reconstruct from your own context what you already read and read only what is new, using `#capability:knowledge-read` to read the delta.
 
@@ -24,10 +24,8 @@ Do not call `#capability:knowledge-read` for a single file at a time: read all t
 
 2. **Keep the sources.** Keep the list of knowledge sources you used; they are cited in the final document.
 
----
-
 **Output**
 
 The applicable knowledge entries and the facts each contributes to the documentation.
 
-After completing ALL the provided instructions, call the tool `#capability:workflow-step-next` again to receive the next instruction. Do not deviate from these instructions or take any action they do not authorize.
+After completing ALL the provided instructions, call the tool `#capability:workflow-step-next` again to receive the next instruction.

@@ -224,7 +224,7 @@ Do not:
 
 - Do not include code examples when they are not applicable.
 - Do not present unsupported claims as project facts.
-- Do not omit knowledge references.
+- Do not omit the knowledge files that constrain the work.
 
 Acceptance criteria:
 
@@ -255,6 +255,7 @@ Installed for GitHub Copilot in VS Code. This is how each `#capability:<token>` 
   - `session-activate`: sessionId
   - `session-artifact-list`: sessionId
   - `session-artifact-read`: sessionId, name
+  - `session-artifact-update`: sessionId, artifactName, edits (atomic list of { oldText, newText }; empty oldText appends, empty newText deletes)
   - `session-artifact-write`: sessionId, name (letters, digits, `.`, `_` and `-` only, no spaces), description, intendedUse, mimeType, origin, content, contentFile
   - `session-event-log`: sessionId, and the text under any field name
   - `session-image-attach`: sessionId, name, description, intendedUse, mimeType, origin, blobUrl

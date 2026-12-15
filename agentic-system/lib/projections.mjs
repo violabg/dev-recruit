@@ -17,10 +17,11 @@ function failureArms(operation) {
   return parts;
 }
 
-// The reason an operation declares no knowledge or no file reference, when it gives one.
+// The reason an operation declares no knowledge when it gives one.
 function exemptions(op) {
   const out = [];
-  if (!(op.knowledgeReferences ?? []).length && op.referencesExemption?.knowledge) out.push(`no knowledge: ${oneLine(op.referencesExemption.knowledge)}`);
+  const hasKnowledge = (op.knowledgeFileIds ?? []).length > 0 || (op.knowledgeReferences ?? []).length > 0;
+  if (!hasKnowledge && op.referencesExemption?.knowledge) out.push(`no knowledge: ${oneLine(op.referencesExemption.knowledge)}`);
   if (!(op.fileReferences ?? []).length && op.referencesExemption?.file) out.push(`no file references: ${oneLine(op.referencesExemption.file)}`);
   return out;
 }
@@ -36,20 +37,49 @@ function fileReferenceLine(fr) {
 const realizing = (design, field, id) => design.path.operations.filter((op) => (op[field] ?? []).includes(id)).map((op) => op.id);
 
 const contractLine = (design, c) => {
-  const premortem = (c.premortem ?? []).map((m) => `${oneLine(m.what)} → ${oneLine(m.mitigation)}`).join("; ");
-  return `- ${c.id} | ${lower(c.type)} | module: ${c.module ?? ""} | file: ${c.file ?? ""} | promises: ${oneLine(c.promises)} | signature: ${oneLine(c.signature)} | premortem: ${premortem || "none"} | realized by: ${join(realizing(design, "refContracts", c.id))}`;
+  const parts = [`- ${c.id}`];
+  if (c.type) parts.push(lower(c.type));
+  if (c.module) parts.push(`module: ${c.module}`);
+  parts.push(`file: ${c.file ?? ""}`);
+  if (c.breakingChangeDecision) parts.push(`breaking change: ${c.breakingChangeDecision}`);
+  if (c.promises) parts.push(`promises: ${oneLine(c.promises)}`);
+  parts.push(`signature: ${oneLine(c.signature)}`);
+  if ((c.premortem ?? []).length) {
+    parts.push(`premortem: ${c.premortem.map((m) => `${oneLine(m.what)} → ${oneLine(m.mitigation)}`).join("; ")}`);
+  }
+  parts.push(`realized by: ${join(realizing(design, "refContracts", c.id))}`);
+  return parts.join(" | ");
 };
 
 const apiLine = (design, a) => {
   const responses = (a.responses ?? []).map((r) => `${r.status} ${oneLine(r.description)}${r.body ? ` body: ${oneLine(r.body)}` : ""}`).join("; ");
-  return `- ${a.id} | ${a.method} ${a.path} | purpose: ${oneLine(a.purpose)} | auth: ${oneLine(a.auth)} | request: ${oneLine(a.request)} | responses: ${responses || "none"} | realized by: ${join(realizing(design, "refApis", a.id))}`;
+  const parts = [`- ${a.id}`, `${a.method} ${a.path}`];
+  if (a.purpose) parts.push(`purpose: ${oneLine(a.purpose)}`);
+  if (a.auth) parts.push(`auth: ${oneLine(a.auth)}`);
+  if (a.queryString) parts.push(`queryString: ${oneLine(a.queryString)}`);
+  parts.push(`request: ${oneLine(a.request)}`);
+  parts.push(`responses: ${responses || "none"}`);
+  parts.push(`realized by: ${join(realizing(design, "refApis", a.id))}`);
+  return parts.join(" | ");
 };
 
 const fileLine = (f) => `- ${f.id} | ${lower(f.status)} | ${f.path} | module: ${f.module ?? ""} | reason: ${oneLine(f.reason)} | change: ${oneLine(f.change)} | impact: ${oneLine(f.impact)}`;
 
 const decisionLine = (design, d) => {
   const options = d.options.map((o) => `${o.id}${o.chosen ? " (chosen)" : ""}: ${oneLine(o.text)}`).join(" || ");
-  return `- ${d.id} | ${lower(d.source)} | highlight: ${isHighlighted(d)} | topic: ${oneLine(d.topic)} | question: ${oneLine(d.question)} | context: ${oneLine(d.context)} | why: ${oneLine(d.why)} | how: ${oneLine(d.how)} | realized by: ${join(realizing(design, "realizes", d.id))} | options: ${options}`;
+  const parts = [
+    `- ${d.id}`,
+    lower(d.source),
+    `highlight: ${isHighlighted(d)}`,
+    `topic: ${oneLine(d.topic)}`,
+    `question: ${oneLine(d.question)}`,
+  ];
+  if (d.context) parts.push(`context: ${oneLine(d.context)}`);
+  if (d.why) parts.push(`why: ${oneLine(d.why)}`);
+  if (d.how) parts.push(`how: ${oneLine(d.how)}`);
+  parts.push(`realized by: ${join(realizing(design, "realizes", d.id))}`);
+  parts.push(`options: ${options}`);
+  return parts.join(" | ");
 };
 
 const obligationLine = (o) => `- ${o.id} | ${lower(o.origin ?? "Requirement")} | ${oneLine(o.behavior)} | class: ${oneLine(o.class)} | boundaries: ${oneLine(o.boundaries)} | source: ${oneLine(o.sourceRef)}`;
@@ -58,7 +88,7 @@ export function snapshot(design) {
   const { coverage } = runChecks(design);
   const p = design.path;
   const out = [];
-  out.push(`# Design snapshot — ${design.designId}`);
+  out.push(`# Design snapshot — ${p.title || design.designId}`);
   out.push(
     `status: ${design.status}${design.modifiedAfterApproval ? " (modified after approval)" : ""}` +
       (design.planName ? ` | plan: ${design.planName}` : "") +
@@ -69,10 +99,14 @@ export function snapshot(design) {
   out.push(`- current codebase: ${oneLine(design.overview.currentState) || "(not recorded)"}`);
   out.push(`- gaps: ${oneLine(design.overview.gaps) || "(not recorded)"}`);
   out.push("", "## Obligations", ...design.obligations.map(obligationLine));
-  out.push("", "## File references", ...design.fileReferences.map(fileReferenceLine));
-  out.push("", "## Knowledge references");
-  for (const k of design.knowledgeReferences ?? []) {
-    out.push(`- kid ${k.kid} | fId ${k.fId} | ${k.filePath ?? "(no path)"} | lines ${k.range.s}–${k.range.e} | scope: ${lower(k.scope ?? "Production")}`);
+  if ((design.fileReferences ?? []).length) {
+    out.push("", "## File references", ...design.fileReferences.map(fileReferenceLine));
+  }
+  if ((design.knowledgeReferences ?? []).length) {
+    out.push("", "## Knowledge references");
+    for (const k of design.knowledgeReferences) {
+      out.push(`- kid ${k.kid} | fId ${k.fId} | ${k.filePath ?? "(no path)"} | lines ${k.range.s}–${k.range.e} | scope: ${lower(k.scope ?? "Production")}`);
+    }
   }
   out.push("", "## Contracts", ...p.contracts.map((c) => contractLine(design, c)));
   out.push("", "## Public APIs", ...p.apis.map((a) => apiLine(design, a)));
@@ -80,13 +114,36 @@ export function snapshot(design) {
   out.push("", "## Operations");
   for (const op of p.operations) {
     const arms = failureArms(op);
-    out.push(
-      `- ${op.id} | ${lower(op.kind)}${op.testType ? ` | test type: ${op.testType}` : ""} | batch: ${batchOf(op)}${op.hasDestructiveSideEffects ? " | destructive" : ""} | ${oneLine(op.operation)} | status: ${op.implementationStatus ?? "not started"} | dependsOn: ${join(op.dependsOn)} | files: ${join(op.files)} | implements: ${join(op.refObligations)} | contracts: ${join(op.refContracts)} | apis: ${join(op.refApis)} | knowledge: ${join((op.knowledgeReferences ?? []).map((kid) => `kid ${kid}`))} | file references: ${join(op.fileReferences)} | realizes: ${join(op.realizes)}` +
-        (op.source ? ` | source: ${op.source}${op.sourceRef ? ` (${oneLine(op.sourceRef)})` : ""}` : "") +
-        exemptions(op).map((e) => ` | ${e}`).join("") +
-        ` | instructions: ${oneLine(op.instructions)}` +
-        (arms.length ? ` | ${arms.join(" | ")}` : ""),
-    );
+    const parts = [
+      `- ${op.id}`,
+      lower(op.kind),
+    ];
+    if (op.testType) parts.push(`test type: ${op.testType}`);
+    if (op.parentOperationId) parts.push(`parent: ${op.parentOperationId}`);
+    parts.push(`batch: ${batchOf(op)}`);
+    if (op.hasDestructiveSideEffects) parts.push("destructive");
+    parts.push(oneLine(op.operation));
+    parts.push(`status: ${op.implementationStatus ?? "not started"}`);
+    parts.push(`dependsOn: ${join(op.dependsOn)}`);
+    parts.push(`files: ${join(op.files)}`);
+    parts.push(`implements: ${join(op.refObligations)}`);
+    parts.push(`contracts: ${join(op.refContracts)}`);
+    parts.push(`apis: ${join(op.refApis)}`);
+    if ((op.knowledgeFileIds ?? []).length || !(op.knowledgeReferences ?? []).length) {
+      parts.push(`knowledge files: ${join(op.knowledgeFileIds)}`);
+    }
+    if ((op.knowledgeReferences ?? []).length) {
+      parts.push(`knowledge: ${join(op.knowledgeReferences.map((kid) => `kid ${kid}`))}`);
+    }
+    if ((op.fileReferences ?? []).length) {
+      parts.push(`file references: ${join(op.fileReferences)}`);
+    }
+    parts.push(`realizes: ${join(op.realizes)}`);
+    if (op.source) parts.push(`source: ${op.source}${op.sourceRef ? ` (${oneLine(op.sourceRef)})` : ""}`);
+    parts.push(...exemptions(op));
+    parts.push(`instructions: ${oneLine(op.instructions)}`);
+    parts.push(...arms);
+    out.push(parts.join(" | "));
   }
   out.push("", "## Decisions", ...design.decisions.map((d) => decisionLine(design, d)));
   out.push("", "## History");
@@ -103,7 +160,7 @@ export function snapshot(design) {
 }
 
 // Lab-authored: part of the snapshot, by section and by item id, read from the snapshot itself so a row reads the same
-// either way. A row's id is its first field (`IM3`, `CT1`, `kid 7`). A selection that finds nothing refuses, naming
+// either way. A row's id is its first field (`IM3`, `CT1`, `O1`). A selection that finds nothing refuses, naming
 // what exists, and an id that is missing is reported beside the rows that were found.
 const listOf = (value) => [value].flat().flatMap((item) => String(item).split(",")).map((item) => item.trim()).filter(Boolean);
 
@@ -206,8 +263,8 @@ export function snapshotSelection(text, { section, ids, fields, brief, grep }) {
     if (rows.length || (items === null && !narrowed)) out.push("", `## ${s.name}`, ...rows);
   }
   const missing = (items ?? []).filter((id) => !found.has(id));
-  if (items && found.size === 0) throw new RuntimeError(`design-snapshot failed: no item '${missing.join("', '")}'${wanted ? " in that section" : ""}. A row's id is its first field: O1, FR1, kid 1, CT1, API1, FS1, IM1, D1, IT1.`);
-  if (columns && shown === 0 && grep === undefined) throw new RuntimeError(`design-snapshot failed: no field '${listOf(fields).join("', '")}' in those rows. A field is the label before a colon in a row, such as instructions, files, promises, signature or change.`);
+  if (items && found.size === 0) throw new RuntimeError(`design-snapshot failed: no item '${missing.join("', '")}'${wanted ? " in that section" : ""}. A row's id is its first field: O1, CT1, API1, FS1, IM1, D1, IT1.`);
+  if (columns && shown === 0 && grep === undefined) throw new RuntimeError(`design-snapshot failed: no field '${listOf(fields).join("', '")}' in those rows. A field is the label before a colon in a row, such as instructions, files, signature or change.`);
   if (grep !== undefined && shown === 0) out.push("", `No row contains '${grep}'.`);
   if (missing.length) out.push("", `Not found: ${missing.join(", ")}.`);
   return `${out.join("\n")}\n`;
@@ -220,117 +277,7 @@ function operationContracts(design, op) {
   return design.path.contracts.filter((c) => (op.refContracts ?? []).includes(c.id) || files.has(c.file));
 }
 
-// The view the design verifier judges. Only obligation labels are kept: the verifier judges the content presented,
-// never the internal mapping. Each obligation carries the instructions of the operations that realize it; what an
-// operation shares across obligations (failure arms, contracts, files) is printed once, under the operation's name.
-export function verificationView(design, grounding = []) {
-  const p = design.path;
-  const out = [`# Design verification view`, ""];
-  if (design.obligations.length === 0) {
-    out.push("The design carries no obligation yet.");
-    return `${out.join("\n")}\n`;
-  }
-  // The knowledge the whole design grounds in, beside the per-obligation grounding below: read each one.
-  out.push("## Knowledge grounding");
-  if (grounding.length === 0) out.push("- none");
-  for (const k of grounding) out.push(`- file_id ${k.file_id}: ${k.path} (${k.why.join(", ")})`);
-  // Lab-authored: name the call, so the verifier reads the documents instead of grepping or skipping them.
-  if (grounding.length) {
-    const ids = grounding.map((k) => k.file_id).join(",");
-    out.push("", `Read every document above before judging: call knowledge-read with these file ids and this session (CLI: --fileIds ${ids} --sessionId ${design.sessionId}) and follow its parts.`);
-  }
-  out.push("", "Under each obligation, mechanisms shows the instructions that address it. Their failure arms, contracts and files are under Operations, and their decisions under Decisions.", "");
-  const addressing = new Set();
-  for (const obligation of design.obligations) {
-    const operations = p.operations.filter((op) => (op.refObligations ?? []).includes(obligation.id));
-    out.push(`## ${obligation.id}`);
-    out.push(`- claim: ${oneLine(obligation.behavior)}`);
-    if (obligation.class) out.push(`- class: ${oneLine(obligation.class)}`);
-    if (obligation.boundaries) out.push(`- boundaries: ${oneLine(obligation.boundaries)}`);
-    out.push(`- origin: ${obligation.origin ?? "Requirement"}`);
-    out.push("- mechanisms:");
-    if (operations.length === 0) out.push("  - none");
-    for (const op of operations) {
-      addressing.add(op.id);
-      out.push(`  - in "${oneLine(op.operation)}" (${lower(op.kind)}): ${oneLine(op.instructions) || "(no instructions)"}`);
-    }
-    const grounded = operations.filter((op) => op.source === "Knowledge").map((op) => oneLine(op.sourceRef));
-    out.push(`- knowledge grounding: ${grounded.length ? [...new Set(grounded)].join("; ") : "none"}`);
-    out.push("");
-  }
-  // The conformance comparison covers every section and every operation, in plan order, whether or not it
-  // addresses an obligation: a documentation or test step can break a sequencing or representation prescription too.
-  const names = new Map(p.operations.map((op) => [op.id, `"${oneLine(op.operation)}"`]));
-  const planned = new Set(p.operations.flatMap((op) => op.files ?? []));
-  const realizedContracts = new Set(p.operations.flatMap((op) => operationContracts(design, op).map((c) => c.id)));
-  out.push("# Operations", "");
-  p.operations.forEach((op, index) => {
-    const files = new Set(op.files ?? []);
-    out.push(`## "${oneLine(op.operation)}" (${lower(op.kind)})`);
-    out.push(`- plan position: ${index + 1} of ${p.operations.length}${op.testType ? ` | test type: ${lower(op.testType)}` : ""}${op.hasDestructiveSideEffects ? " | destructive side effects" : ""} | depends on: ${join((op.dependsOn ?? []).map((id) => names.get(id) ?? "(unknown operation)"))}`);
-    if (!addressing.has(op.id)) out.push("- addresses no obligation", `- instructions: ${oneLine(op.instructions) || "none"}`);
-    if (op.source) out.push(`- source: ${lower(op.source)}${op.sourceRef ? ` (${oneLine(op.sourceRef)})` : ""}`);
-    const cited = (op.knowledgeReferences ?? []).map((kid) => (design.knowledgeReferences ?? []).find((r) => r.kid === kid)).filter(Boolean);
-    if (cited.length) out.push(`- knowledge: ${cited.map((r) => `${r.filePath ?? "(no file)"} lines ${r.range?.s}–${r.range?.e}`).join("; ")}`);
-    for (const exemption of exemptions(op)) out.push(`- ${exemption}`);
-    const arms = failureArms(op);
-    out.push("- failure arms:");
-    if (arms.length === 0) out.push("  - none");
-    for (const arm of arms) out.push(`  - ${arm}`);
-    const contracts = operationContracts(design, op);
-    out.push("- contracts:");
-    if (contracts.length === 0) out.push("  - none");
-    for (const c of contracts) out.push(`  - ${oneLine(c.promises)} | signature: ${oneLine(c.signature)}${c.type ? ` | type: ${lower(c.type)}` : ""}`);
-    const apis = p.apis.filter((a) => (op.refApis ?? []).includes(a.id));
-    if (apis.length) {
-      out.push("- public APIs:");
-      for (const a of apis) out.push(`  - ${a.method} ${a.path} | purpose: ${oneLine(a.purpose)}`);
-    }
-    const fsRows = p.filesystem.files.filter((f) => files.has(f.path));
-    out.push("- files:");
-    if (fsRows.length === 0) out.push("  - none");
-    for (const f of fsRows) out.push(`  - ${f.path} (${lower(f.status)}): ${oneLine(f.change)}`);
-    out.push("");
-  });
-  const looseContracts = p.contracts.filter((c) => !realizedContracts.has(c.id));
-  const looseFiles = p.filesystem.files.filter((f) => !planned.has(f.path));
-  if (looseContracts.length) {
-    out.push("# Contracts in no operation", "");
-    for (const c of looseContracts) out.push(`- ${oneLine(c.promises)} | signature: ${oneLine(c.signature)}${c.type ? ` | type: ${lower(c.type)}` : ""} | file: ${c.file ?? "none"}`);
-    out.push("");
-  }
-  if (looseFiles.length) {
-    out.push("# Files in no operation", "");
-    for (const f of looseFiles) out.push(`- ${f.path} (${lower(f.status)}): ${oneLine(f.change)}`);
-    out.push("");
-  }
-  // Lab-authored, like the two sections above: the verifier reads the documents whole, and only this says which of
-  // the prescriptions the design registered as applying no operation carries.
-  const citing = p.operations.flatMap((op) => [...(op.knowledgeReferences ?? []), ...(op.source === "Knowledge" ? [String(op.sourceRef ?? "").trim()] : [])]).map(String);
-  const looseKnowledge = (design.knowledgeReferences ?? []).filter((r) => !citing.includes(String(r.kid)));
-  if (looseKnowledge.length) {
-    out.push("# Knowledge references in no operation", "", "The design registered these prescriptions as applying to it, and no operation cites them.", "");
-    for (const r of looseKnowledge) out.push(`- ${r.filePath ?? "(no file)"} lines ${r.range?.s}–${r.range?.e} (${lower(r.scope ?? "Production")})`);
-    out.push("");
-  }
-  if (p.apis.length) {
-    out.push("# Public APIs", "");
-    for (const a of p.apis) out.push(`- ${a.method} ${a.path} | purpose: ${oneLine(a.purpose)} | auth: ${oneLine(a.auth)} | request: ${oneLine(a.request)}`);
-    out.push("");
-  }
-  out.push("# Decisions", "");
-  if (design.decisions.length === 0) out.push("- none");
-  for (const d of design.decisions) {
-    const chosen = d.options.find((o) => o.chosen);
-    const realizedBy = p.operations.filter((op) => (op.realizes ?? []).includes(d.id)).map((op) => `"${oneLine(op.operation)}"`);
-    out.push(`- ${oneLine(d.question)} → ${oneLine(chosen?.text)} | realized in: ${join(realizedBy)} | source: ${lower(d.source) || "none"} | highlight: ${isHighlighted(d)}`);
-  }
-  out.push("");
-  return `${out.join("\n")}`;
-}
-
-// Lab-authored: what the served operation's kind asks of the implementor. The 3.0.3 steps say the answer carries
-// "its kind rules" without stating them; these restate the rules the steps and the implementor role give each kind.
+// Lab-authored: what the served operation's kind asks of the implementor.
 const KIND_RULES = {
   Production: "Write the production code these instructions describe, in the files they name. The tests belong to the Testing operations: write none here unless the instructions ask for them. You decide when to build; correct the failures the build reports before you close the operation.",
   Documentation: "Write the documentation these instructions describe, in the files they name. Change no production code and no test.",
@@ -339,12 +286,14 @@ const KIND_RULES = {
 
 // One served operation with the whole context it needs, so the implementor works from it alone: its instructions,
 // its kind rules, the overview, the obligations it implements, the decisions it realizes, the contracts and APIs it
-// realizes, the filesystem entries of its files, the text of every knowledge reference and its file references.
-export function servedOperation(design, op, { batch, authorisation, knowledge }) {
+// realizes, the filesystem entries of its files, and the full content of the knowledge files attached to it.
+export function servedOperation(design, op, { batch, authorisation, knowledgeFiles = [], knowledge = [] }) {
   const p = design.path;
   const files = new Set(op.files ?? []);
   const out = [`# Operation ${op.id} — ${oneLine(op.operation)}`];
-  out.push(`- kind: ${op.kind}${op.testType ? ` | test type: ${op.testType}` : ""} | batch: ${batch} | authorisation: ${authorisation}${op.hasDestructiveSideEffects ? " | destructive side effects" : ""}`);
+  out.push(
+    `- kind: ${op.kind}${op.testType ? ` | test type: ${op.testType}` : ""}${op.parentOperationId ? ` | parent: ${op.parentOperationId}` : ""} | batch: ${batch} | authorisation: ${authorisation}${op.hasDestructiveSideEffects ? " | destructive side effects" : ""}`,
+  );
   out.push(`- dependsOn: ${join(op.dependsOn)} | files: ${join(op.files)} | implements: ${join(op.refObligations)} | realizes: ${join(op.realizes)}`);
   if (op.source) out.push(`- source: ${op.source}${op.sourceRef ? ` (${oneLine(op.sourceRef)})` : ""}`);
   out.push("", "## Instructions", op.instructions ?? "(none)");
@@ -360,7 +309,7 @@ export function servedOperation(design, op, { batch, authorisation, knowledge })
   if (!decisions.length) out.push("- none");
   for (const d of decisions) {
     const chosen = d.options.find((o) => o.chosen);
-    out.push(`- ${d.id} | ${lower(d.source)} | topic: ${oneLine(d.topic)} | chosen: ${oneLine(chosen?.text)} | how: ${oneLine(d.how)}`);
+    out.push(`- ${d.id} | ${lower(d.source)} | topic: ${oneLine(d.topic)} | chosen: ${oneLine(chosen?.text)}${d.how ? ` | how: ${oneLine(d.how)}` : ""}`);
   }
   const contracts = operationContracts(design, op);
   out.push("", "## Contracts", ...(contracts.length ? contracts.map((c) => contractLine(design, c)) : ["- none"]));
@@ -368,16 +317,26 @@ export function servedOperation(design, op, { batch, authorisation, knowledge })
   out.push("", "## Public APIs", ...(apis.length ? apis.map((a) => apiLine(design, a)) : ["- none"]));
   const fsRows = p.filesystem.files.filter((f) => files.has(f.path));
   out.push("", "## Filesystem", ...(fsRows.length ? fsRows.map(fileLine) : ["- none"]));
-  out.push("", "## Knowledge references");
-  if (!knowledge.length) out.push(op.referencesExemption?.knowledge ? `- none: ${oneLine(op.referencesExemption.knowledge)}` : "- none: this operation declares no knowledge reference");
-  for (const k of knowledge) {
-    out.push("", `### kid ${k.kid}${k.filePath ? ` — ${k.filePath}, lines ${k.range.s}–${k.range.e}` : ""} (${lower(k.scope ?? "Production")})`);
-    out.push(k.text ?? `(not resolved: ${k.resolutionNote})`);
+  out.push("", "## Knowledge files");
+  if (!knowledgeFiles.length && !knowledge.length) {
+    out.push(op.referencesExemption?.knowledge ? `- none: ${oneLine(op.referencesExemption.knowledge)}` : "- none: this operation declares no knowledge file");
   }
-  const references = design.fileReferences.filter((fr) => (op.fileReferences ?? []).includes(fr.id));
-  out.push("", "## File references");
-  if (!references.length) out.push(op.referencesExemption?.file ? `- none: ${oneLine(op.referencesExemption.file)}` : "- none: this operation declares no file reference");
-  for (const fr of references) out.push(fileReferenceLine(fr));
+  for (const kf of knowledgeFiles) {
+    out.push("", `### file_id ${kf.fileId}${kf.filePath ? ` — ${kf.filePath}` : ""}`);
+    out.push(kf.text ?? `(not resolved: ${kf.resolutionNote})`);
+  }
+  if (knowledge.length) {
+    out.push("", "## Knowledge references");
+    for (const k of knowledge) {
+      out.push("", `### kid ${k.kid}${k.filePath ? ` — ${k.filePath}, lines ${k.range.s}–${k.range.e}` : ""} (${lower(k.scope ?? "Production")})`);
+      out.push(k.text ?? `(not resolved: ${k.resolutionNote})`);
+    }
+  }
+  const references = (design.fileReferences ?? []).filter((fr) => (op.fileReferences ?? []).includes(fr.id));
+  if (references.length) {
+    out.push("", "## File references");
+    for (const fr of references) out.push(fileReferenceLine(fr));
+  }
   out.push("", "When it is implemented, call design-implementation-operation-close.");
   return `${out.join("\n")}\n`;
 }

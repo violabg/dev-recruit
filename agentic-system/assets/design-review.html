@@ -185,13 +185,38 @@ details.card.op > summary:focus-visible { outline: 2px solid var(--ref); outline
 .answer .option > .mono { color: var(--ok); font-weight: 700; }
 .others { padding: 0 16px; }
 
-/* Edge cases of an operation, folded by default. */
-details.edges { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 12px; }
-details.edges > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; color: var(--muted); }
-details.edges > summary::-webkit-details-marker { display: none; }
-details.edges > summary::before { content: ""; width: 7px; height: 7px; margin: 0 4px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
-details.edges[open] > summary::before { transform: translate(0, -2px) rotate(45deg); }
-details.edges > summary:hover { color: var(--ink); }
+/* Edge cases and references of an operation, folded by default. */
+details.edges, details.op-refs { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 12px; }
+details.edges > summary, details.op-refs > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; color: var(--muted); }
+details.edges > summary::-webkit-details-marker, details.op-refs > summary::-webkit-details-marker { display: none; }
+details.edges > summary::before, details.op-refs > summary::before { content: ""; width: 7px; height: 7px; margin: 0 4px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
+details.edges[open] > summary::before, details.op-refs[open] > summary::before { transform: translate(0, -2px) rotate(45deg); }
+details.edges > summary:hover, details.op-refs > summary:hover { color: var(--ink); }
+details.op-refs .spec { margin-top: 10px; padding-top: 0; border-top: 0; }
+.op-children-title { margin: 18px 0 10px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.op-children { padding-left: 16px; border-left: 2px solid var(--line); }
+.op-children .card.op { background: var(--sunk); }
+
+/* Decision filter bar. */
+.dec-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+.dec-filter-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: 13px; cursor: pointer; }
+.dec-filter-chip:hover { border-color: var(--ref); }
+.dec-filter-chip.on { border-color: var(--ref); background: color-mix(in srgb, var(--ref) 12%, var(--panel)); color: var(--ref); font-weight: 600; }
+.dec-filter-count { font: 600 11.5px var(--mono); color: var(--muted); }
+.dec-filter-chip.on .dec-filter-count { color: var(--ref); }
+
+/* Rendered markdown blocks inside instructions, contracts and APIs. */
+.md { font-size: 15px; line-height: 1.6; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 14px 0 6px; font: 600 15px/1.35 var(--sans); color: var(--ink); }
+.md h1, .md h2 { font-size: 16px; }
+.md h1:first-child, .md h2:first-child, .md h3:first-child { margin-top: 0; }
+.md ul, .md ol { margin: 0 0 10px; padding-left: 22px; }
+.md li + li { margin-top: 3px; }
+.md pre { margin: 8px 0 12px; }
+.md pre code { background: transparent; padding: 0; font-size: inherit; }
+.md blockquote { margin: 8px 0 12px; padding: 8px 14px; border-left: 2px solid var(--ref); background: var(--sunk); border-radius: 0 8px 8px 0; color: var(--muted); }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+.md .table-wrap { margin: 8px 0 12px; }
 .case { margin-top: 12px; padding: 10px 14px; border-left: 2px solid var(--line); border-radius: 0 8px 8px 0; background: var(--sunk); }
 .case.neg { border-left-color: var(--warn); }
 .case.fault { border-left-color: var(--risk); }
@@ -353,8 +378,10 @@ dialog[open] { animation: rise .16s ease-out; }
   const badge = (text, kind) => '<span class="badge ' + (kind || "") + '">' + esc(text) + "</span>";
   const facet = (key, value, title) => '<span class="badge kv"' + (title ? ' title="' + esc(title) + '"' : "") + '><span class="k">' + esc(key) + '</span><span class="v">' + esc(value) + "</span></span>";
   const knowledgeRefs = list(design.knowledgeReferences);
+  const fileRefs = list(design.fileReferences);
   const resolved = {};
   list(data.knowledge).forEach((k) => { resolved[k.kid] = k; });
+  const knowledgeFiles = data.knowledgeFiles || {};
   const batches = data.batches || {};
   const fsFiles = path.filesystem.files;
 
@@ -366,7 +393,7 @@ dialog[open] { animation: rise .16s ease-out; }
   path.apis.forEach((a) => { stageOf[a.id] = "contracts"; });
   path.contracts.forEach((c) => { stageOf[c.id] = "contracts"; });
   design.obligations.forEach((o) => { stageOf[o.id] = "obligations"; });
-  design.fileReferences.forEach((f) => { stageOf[f.id] = "file-references"; });
+  fileRefs.forEach((f) => { stageOf[f.id] = "file-references"; });
   knowledgeRefs.forEach((k) => { stageOf["kid-" + k.kid] = "knowledge-references"; });
   design.iterations.forEach((i) => { stageOf[i.id] = "history"; });
 
@@ -427,6 +454,70 @@ dialog[open] { animation: rise .16s ease-out; }
       return "<p>" + lines.map(inline).join("<br>") + "</p>";
     }).join("") + "</div>";
   }
+  // Markdown block renderer for 3.3.0 instructions, contract signatures and API definitions.
+  function markdown(text) {
+    if (!text) return '<p class="none">Not recorded.</p>';
+    const lines = String(text).replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let i = 0;
+    const isTableSep = (line) => /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(line);
+    const splitRow = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      const fence = line.match(/^\s*```/);
+      if (fence) {
+        const code = [];
+        i++;
+        while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) { code.push(lines[i]); i++; }
+        if (i < lines.length) i++;
+        out.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>");
+        continue;
+      }
+      const head = line.match(/^(#{1,6})\s+(.+)$/);
+      if (head) {
+        const lvl = Math.min(6, head[1].length + 1);
+        out.push("<h" + lvl + ">" + inline(head[2]) + "</h" + lvl + ">");
+        i++;
+        continue;
+      }
+      if (/^\s*([-*_])\1\1+\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
+      if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        const headers = splitRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].includes("|")) { rows.push(splitRow(lines[i]).map(inline)); i++; }
+        out.push(table(headers, rows));
+        continue;
+      }
+      if (/^\s*>\s?/.test(line)) {
+        const quote = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) { quote.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+        out.push("<blockquote>" + quote.map(inline).join("<br>") + "</blockquote>");
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) { items.push("<li>" + inline(lines[i].replace(/^\s*[-*]\s+/, "")) + "</li>"); i++; }
+        out.push("<ul>" + items.join("") + "</ul>");
+        continue;
+      }
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) { items.push("<li>" + inline(lines[i].replace(/^\s*\d+\.\s+/, "")) + "</li>"); i++; }
+        out.push("<ol>" + items.join("") + "</ol>");
+        continue;
+      }
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*(```|#{1,6}\s|>\s?|[-*]\s+|\d+\.\s+|([-*_])\2\2+\s*$)/.test(lines[i]) && !(lines[i].includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1]))) {
+        para.push(lines[i]);
+        i++;
+      }
+      out.push("<p>" + para.map(inline).join("<br>") + "</p>");
+    }
+    return '<div class="md">' + out.join("") + "</div>";
+  }
+
   function spec(rows, cls) {
     const kept = rows.filter((r) => r && r[1]);
     return kept.length ? '<dl class="spec ' + (cls || "") + '">' + kept.map((r) => "<dt>" + esc(r[0]) + "</dt><dd" + (r[2] ? ' class="prose"' : "") + ">" + r[1] + "</dd>").join("") + "</dl>" : "";
@@ -477,11 +568,21 @@ dialog[open] { animation: rise .16s ease-out; }
     card("current", "", "Current codebase", prose(design.overview.currentState)) +
     card("gaps", "", "Gaps to close", prose(design.overview.gaps)));
 
-  // Decisions: highlighted first, then the rest by where the question came from. A 3.0.0 `blocking` flag reads as highlight.
+  // Decisions: highlighted first, then by source. Filter chips narrow by highlight and/or source; no active chip shows all.
   const highlightedDecision = (d) => Boolean(d.highlight || d.blocking);
-  const sourceNames = { breakingchange: "Breaking changes", requirements: "From the requirement", requirement: "From the requirement", codebase: "From the codebase", internalreasoning: "From the agent's own reasoning" };
-  const sourceNotes = { breakingchange: "Decisions that record a break the design introduces: a contract signature, a public API or a persisted schema." };
-  const sourceKey = (d) => String(d.source || "internal reasoning").toLowerCase().replace(/[^a-z]/g, "");
+  const sourceMeta = [
+    { key: "breakingchange", label: "Breaking changes", note: "Decisions that record a break the design introduces: a contract signature, a public API or a persisted schema." },
+    { key: "knowledgebase", label: "Knowledge base", note: "Decisions about applying knowledge-base prescriptions." },
+    { key: "contracts", label: "Contracts", note: "Decisions about contract definition, form and knowledge conflicts." },
+    { key: "requirements", label: "Requirements", note: "Questions the requirement itself raised." },
+    { key: "codebase", label: "Codebase", note: "Questions raised by the existing code." },
+    { key: "internalreasoning", label: "Internal reasoning", note: "Questions the agent asked itself." },
+  ];
+  const sourceByKey = Object.fromEntries(sourceMeta.map((s) => [s.key, s]));
+  const sourceKey = (d) => {
+    const raw = String(d.source || "internal reasoning").toLowerCase().replace(/[^a-z]/g, "");
+    return raw === "requirement" ? "requirements" : raw;
+  };
   function decision(d) {
     const options = list(d.options);
     const chosen = options.filter((o) => o.chosen)[0];
@@ -489,27 +590,52 @@ dialog[open] { animation: rise .16s ease-out; }
     const option = (o) => '<div class="option"' + (o.id ? ' id="' + esc(o.id) + '"' : "") + '><span class="mono">' + esc(o.id || "") + "</span><div>" + inline(o.text) + "</div></div>";
     const badges = (highlightedDecision(d) ? badge("Highlight", "solid risk") : "") + (d.source ? facet("source", d.source) : "") +
       (list(opsOfDecision[d.id]).length ? "" : highlightedDecision(d) ? badge("not realized by code", "dashed") : badge("not realized yet", "warn"));
+    const legacyCtx = (d.context || d.why || d.how)
+      ? spec([["Context", d.context && prose(d.context), true], ["Why it is asked", d.why && prose(d.why), true], ["How the answer is used", d.how && prose(d.how), true]], "flush context")
+      : "";
     return card(d.id, badges, inline(d.topic),
       (d.question ? '<p class="question">' + inline(d.question) + "</p>" : "") +
-      spec([["Context", d.context && prose(d.context), true], ["Why it is asked", d.why && prose(d.why), true], ["How the answer is used", d.how && prose(d.how), true]], "flush context") +
+      legacyCtx +
       '<div class="answer' + (chosen ? "" : " open") + '"><p class="label">' + (chosen ? "Answer" : "No answer chosen yet") + "</p>" + (chosen ? option(chosen) : "") + "</div>" +
       (others.length ? '<p class="label">Other answers considered</p><div class="others">' + others.map(option).join("") + "</div>" : "") +
       (list(opsOfDecision[d.id]).length ? spec([["Realized in", idLinks(opsOfDecision[d.id])]]) : ""),
       highlightedDecision(d) ? "highlight" : "");
   }
-  const highlighted = design.decisions.filter(highlightedDecision);
-  const rest = design.decisions.filter((d) => !highlightedDecision(d));
-  const bySource = {};
-  rest.forEach((d) => { (bySource[sourceKey(d)] = bySource[sourceKey(d)] || []).push(d); });
-  const sourceOrder = ["breakingchange", "requirements", "requirement", "codebase", "internalreasoning"].concat(Object.keys(bySource).filter((k) => !sourceNames[k]));
+  const decSelectedSources = new Set();
+  let decHighlightOnly = false;
+  function decisionsMarkup() {
+    const all = design.decisions;
+    if (!all.length) return empty("No decisions recorded yet.");
+    const filterActive = decSelectedSources.size > 0;
+    const matchesSource = (d) => !filterActive || decSelectedSources.has(sourceKey(d));
+    const highlighted = all.filter((d) => highlightedDecision(d) && matchesSource(d));
+    const rest = all.filter((d) => !highlightedDecision(d));
+    const bySource = {};
+    rest.forEach((d) => { const k = sourceKey(d); (bySource[k] = bySource[k] || []).push(d); });
+    const extraKeys = Object.keys(bySource).filter((k) => !sourceByKey[k]);
+    const keys = sourceMeta.map((s) => s.key).concat(extraKeys);
+    const chips = '<button type="button" class="dec-filter-chip' + (decHighlightOnly ? " on" : "") + '" data-dec-highlight="true" aria-pressed="' + decHighlightOnly + '">Highlight<span class="dec-filter-count">' + all.filter(highlightedDecision).length + "</span></button>" +
+      keys.map((k) => {
+        const count = (bySource[k] || []).length;
+        const label = sourceByKey[k] ? sourceByKey[k].label : bySource[k][0].source;
+        const on = decSelectedSources.has(k);
+        return '<button type="button" class="dec-filter-chip' + (on ? " on" : "") + '" data-dec-filter="' + esc(k) + '" aria-pressed="' + on + '">' + esc(label) + '<span class="dec-filter-count">' + count + "</span></button>";
+      }).join("");
+    const hiHtml = highlighted.length
+      ? groupHead("Highlighted", highlighted.length, "Where your judgment is most needed. Read them first; approving the design accepts them.") + highlighted.map(decision).join("")
+      : "";
+    const restHtml = decHighlightOnly ? "" : keys.filter((k) => bySource[k] && (!filterActive || decSelectedSources.has(k))).map((k) => {
+      const meta = sourceByKey[k] || { label: bySource[k][0].source, note: "" };
+      return groupHead(meta.label, bySource[k].length, meta.note) + bySource[k].map(decision).join("");
+    }).join("");
+    return '<div class="dec-filter">' + chips + "</div>" + (hiHtml + restHtml || empty("No decision matches the active filter."));
+  }
+  const highlightedCount = design.decisions.filter(highlightedDecision).length;
   stage("decisions", "Decisions", "The forks the design took", "Each decision is a question the design had to answer. Confirm the answer, or name another option by its ID to change it.",
-    design.decisions.length, highlighted.length ? "warn" : "",
-    design.decisions.length
-      ? (highlighted.length ? groupHead("Highlighted", highlighted.length, "Where your judgment is most needed. Read them first; approving the design accepts them.") + highlighted.map(decision).join("") : "") +
-        sourceOrder.filter((k) => bySource[k]).map((k) => groupHead(sourceNames[k] || bySource[k][0].source, bySource[k].length, sourceNotes[k]) + bySource[k].map(decision).join("")).join("")
-      : empty("No decisions recorded yet."));
+    design.decisions.length, highlightedCount ? "warn" : "",
+    '<div id="decisions-view">' + decisionsMarkup() + "</div>");
 
-  // Implementation plan
+  // Implementation plan (hierarchical tree: Testing child operations nested inside their parent Production operation)
   function statusBadge(status) {
     if (status === "Completed") return badge("Completed", "ok dot");
     if (status === "Implemented") return badge("Implemented", "violet dot");
@@ -533,43 +659,84 @@ dialog[open] { animation: rise .16s ease-out; }
       faults.map((x) => '<div class="case fault"><div class="case-title">' + inline(x.trigger) + "</div>" + spec([["Recovery", inline(x.recovery)]]) + "</div>").join("") +
       "</details>";
   }
+  const opsById = Object.fromEntries(path.operations.map((o) => [o.id, o]));
+  const opTree = Array.isArray(data.operationTree) && data.operationTree.length
+    ? data.operationTree
+    : (function () {
+        const kids = {};
+        const roots = [];
+        path.operations.forEach((op) => {
+          if (op.parentOperationId && op.parentOperationId !== op.id && opsById[op.parentOperationId]) {
+            (kids[op.parentOperationId] = kids[op.parentOperationId] || []).push(op.id);
+          } else roots.push(op.id);
+        });
+        const build = (id) => ({ id, children: (kids[id] || []).map(build) });
+        return roots.map(build);
+      })();
   const opsDone = path.operations.filter((o) => o.implementationStatus === "Completed").length;
   const opsImplemented = path.operations.filter((o) => o.implementationStatus === "Implemented").length;
-  // Each operation folds to its head. Before the implementation starts every card is open; once an operation has
-  // left Not started, only the active one is: the one in progress, else the one implemented and awaiting review,
-  // else the next one not started. When every operation is completed, all are folded.
   const opStatus = (o) => o.implementationStatus || "NotStarted";
   const opsStarted = path.operations.some((o) => opStatus(o) !== "NotStarted");
   const firstWith = (status) => path.operations.filter((o) => opStatus(o) === status)[0];
   const activeOp = opsStarted ? firstWith("InProgress") || firstWith("Implemented") || firstWith("NotStarted") : null;
-  function opCard(op, badges, title, body) {
-    return '<details class="card op" id="' + esc(op.id) + '"' + (!opsStarted || op === activeOp ? " open" : "") + ">" +
-      '<summary><div class="card-head"><a class="card-id" href="#' + esc(op.id) + '">' + esc(op.id) + "</a>" + badges + "</div><h4>" + title + "</h4></summary>" + body + "</details>";
+  const kfBadge = (fId) => {
+    const info = knowledgeFiles[fId];
+    return info ? badge("file " + fId + ": " + info.path, "") : badge("file " + fId, "");
+  };
+  function opRefsBlock(op) {
+    const kfIds = list(op.knowledgeFileIds);
+    const kRefs = list(op.knowledgeReferences);
+    const fRefs = list(op.fileReferences);
+    const refRows = [
+      ["Parent", op.parentOperationId && idLink(op.parentOperationId)],
+      ["Source reference", op.sourceRef && inline(op.sourceRef)],
+      ["Depends on", list(op.dependsOn).length && idLinks(op.dependsOn)],
+      ["Files", list(op.files).length ? '<span class="refs">' + list(op.files).map(fileLink).join("") + "</span>" : ""],
+      ["Implements", list(op.refObligations).length && idLinks(op.refObligations)],
+      ["Contracts", list(op.refContracts).length && idLinks(op.refContracts)],
+      ["APIs", list(op.refApis).length && idLinks(op.refApis)],
+      ["Knowledge files", kfIds.length ? '<span class="refs">' + kfIds.map(kfBadge).join("") + "</span>"
+        : !kRefs.length && op.referencesExemption && op.referencesExemption.knowledge ? '<span class="none">none: </span>' + inline(op.referencesExemption.knowledge) : ""],
+      ["Knowledge", kRefs.length ? '<span class="refs">' + kRefs.map(kidLink).join("") + "</span>" : ""],
+      ["File references", fRefs.length ? idLinks(fRefs) : op.referencesExemption && op.referencesExemption.file ? '<span class="none">none: </span>' + inline(op.referencesExemption.file) : ""],
+      ["Realizes decisions", list(decisionsOfOp[op.id]).length && idLinks(decisionsOfOp[op.id])],
+    ];
+    const body = spec(refRows);
+    if (!body) return "";
+    const rc = (n, s, p) => (n ? n + " " + (n === 1 ? s : p) : "");
+    const summary = ["References"].concat([
+      rc(op.parentOperationId ? 1 : 0, "parent", "parents"),
+      rc(list(op.dependsOn).length, "dependency", "dependencies"),
+      rc(list(op.files).length, "file", "files"),
+      rc(list(op.refObligations).length, "obligation", "obligations"),
+      rc(list(op.refContracts).length, "contract", "contracts"),
+      rc(list(op.refApis).length, "API", "APIs"),
+      rc(kfIds.length || kRefs.length, "knowledge file", "knowledge files"),
+      rc(list(decisionsOfOp[op.id]).length, "decision", "decisions"),
+    ].filter(Boolean)).join(" · ");
+    return '<details class="op-refs"><summary>' + esc(summary) + "</summary>" + body + "</details>";
   }
-  stage("plan", "Implementation plan", "How it is built", "The operations an implementor carries out, in order.",
+  function renderOpNode(node, isChild) {
+    const op = opsById[node.id];
+    if (!op) return "";
+    const badges = badge(op.kind, "ref") + (op.testType ? badge(op.testType) : "") + (batches[op.id] ? facet("batch", batches[op.id].batch, batches[op.id].authorisation) : "") +
+      (op.hasDestructiveSideEffects ? badge("destructive", "risk") : "") + statusBadge(op.implementationStatus) + badge("from " + String(op.source || "design").toLowerCase());
+    const childNodes = list(node.children).map((c) => renderOpNode(c, true)).filter(Boolean);
+    const hasActiveChild = list(node.children).some((c) => opsById[c.id] === activeOp);
+    const shouldOpen = isChild ? op === activeOp : (!opsStarted || op === activeOp || hasActiveChild);
+    return '<details class="card op" id="' + esc(op.id) + '"' + (shouldOpen ? " open" : "") + ">" +
+      '<summary><div class="card-head"><a class="card-id" href="#' + esc(op.id) + '">' + esc(op.id) + "</a>" + badges + "</div><h4>" + inline(op.operation) + "</h4></summary>" +
+      markdown(op.instructions) + edges(op) + opRefsBlock(op) +
+      (childNodes.length ? '<h5 class="op-children-title">Child and Tests operations</h5><div class="op-children">' + childNodes.join("") + "</div>" : "") +
+      "</details>";
+  }
+  stage("plan", "Implementation plan", "How it is built", "The operations an implementor carries out, in order. A test operation is nested inside the operation it tests.",
     path.operations.length, "",
     (path.operations.length ? tally([[path.operations.length, "operations"], opsImplemented && [opsImplemented, "implemented, not verified", "warn"], [opsDone, "completed", opsDone === path.operations.length ? "ok" : ""]]) +
       '<div class="plan-bar"><button class="tool" type="button" id="plan-fold">Collapse all</button></div>' : "") +
-    (path.operations.length ? path.operations.map((op) => opCard(op,
-      badge(op.kind, "ref") + (op.testType ? badge(op.testType) : "") + (batches[op.id] ? facet("batch", batches[op.id].batch, batches[op.id].authorisation) : "") +
-        (op.hasDestructiveSideEffects ? badge("destructive", "risk") : "") + statusBadge(op.implementationStatus) + badge("from " + String(op.source || "design").toLowerCase()),
-      inline(op.operation),
-      prose(op.instructions) + edges(op) +
-      spec([
-        ["Source reference", op.sourceRef && inline(op.sourceRef)],
-        ["Depends on", list(op.dependsOn).length && idLinks(op.dependsOn)],
-        ["Files", list(op.files).length ? '<span class="refs">' + list(op.files).map(fileLink).join("") + "</span>" : '<span class="none">none</span>'],
-        ["Implements", list(op.refObligations).length && idLinks(op.refObligations)],
-        ["Contracts", list(op.refContracts).length && idLinks(op.refContracts)],
-        ["APIs", list(op.refApis).length && idLinks(op.refApis)],
-        ["Knowledge", list(op.knowledgeReferences).length ? '<span class="refs">' + list(op.knowledgeReferences).map(kidLink).join("") + "</span>"
-          : op.referencesExemption && op.referencesExemption.knowledge ? '<span class="none">none: </span>' + inline(op.referencesExemption.knowledge) : ""],
-        ["File references", list(op.fileReferences).length ? idLinks(op.fileReferences)
-          : op.referencesExemption && op.referencesExemption.file ? '<span class="none">none: </span>' + inline(op.referencesExemption.file) : ""],
-        ["Realizes decisions", list(decisionsOfOp[op.id]).length && idLinks(decisionsOfOp[op.id])],
-      ]))).join("") : empty("No operations scheduled yet.")));
+    (path.operations.length ? opTree.map((n) => renderOpNode(n, false)).join("") : empty("No operations scheduled yet.")));
 
-  // Filesystem: a folder tree; each file opens its card in a dialog.
+  // Filesystem: a folder tree; each file opens its card in a dialog and shows its Operations.
   const root = { folders: {}, files: [] };
   fsFiles.forEach((f) => {
     const parts = String(f.path).split(/[\\/]+/).filter(Boolean);
@@ -577,7 +744,6 @@ dialog[open] { animation: rise .16s ease-out; }
     parts.slice(0, -1).forEach((name) => { node = node.folders[name] = node.folders[name] || { folders: {}, files: [] }; });
     node.files.push({ name: parts[parts.length - 1] || f.path, file: f });
   });
-  // Folders with a single child folder and no files collapse into one row (a/b/c/).
   function fsNode(node) {
     return Object.keys(node.folders).sort().map((name) => {
       let label = name, child = node.folders[name];
@@ -587,7 +753,7 @@ dialog[open] { animation: rise .16s ease-out; }
       const f = entry.file;
       return '<button type="button" class="row file ' + changeKey(f.status) + '" id="' + esc(f.id) + '" data-file="' + esc(f.id) + '" title="' + esc(f.path) + '">' + changeMark(f.status) +
         '<span class="name">' + esc(entry.name) + "</span>" + (f.module ? '<span class="module">' + esc(f.module) + "</span>" : "") +
-        '<span class="tail">' + decisionsOfFile(f).map((id) => '<span class="idref">' + esc(id) + "</span>").join("") + "</span></button>";
+        '<span class="tail">' + list(opsOfFile[f.id]).map((id) => '<span class="idref">' + esc(id) + "</span>").join("") + "</span></button>";
     }).join("");
   }
   const added = fsFiles.filter((f) => f.status === "Added").length;
@@ -604,18 +770,21 @@ dialog[open] { animation: rise .16s ease-out; }
   const realizedBy = (ids) => (path.operations.length ? spec([["Realized by", ids.length ? idLinks(ids) : badge("no operation yet", "warn")]]) : "");
   const apis = path.apis.map((a) => card(a.id,
     badge(a.method, "ref solid"), "<code>" + esc(a.path) + "</code>",
-    '<p class="statement">' + inline(a.purpose) + "</p>" + spec([["Authorization", a.auth && inline(a.auth)]], "flush") +
-    '<p class="label">Request</p><pre>' + esc(a.request || "") + "</pre>" +
+    (a.purpose ? '<p class="statement">' + inline(a.purpose) + "</p>" : "") +
+    spec([["Authorization", a.auth && markdown(a.auth)], ["Query string", a.queryString && markdown(a.queryString)]], "flush") +
+    '<p class="label">Request</p>' + markdown(a.request || "") +
     (list(a.responses).length ? '<p class="label">Responses</p>' + table(["Status", "Meaning", "Body"], list(a.responses).map((r) =>
-      [badge(r.status, statusClass(r.status)), inline(r.description), r.body ? "<code>" + esc(r.body) + "</code>" : ""])) : "") +
+      [badge(r.status, statusClass(r.status)), r.description ? markdown(r.description) : "", r.body ? markdown(r.body) : ""])) : "") +
     realizedBy(opsRealizing("refApis", a.id)))).join("");
   const internal = path.contracts.map((c) => card(c.id,
-    c.type ? badge(c.type, "ref") : "", esc(c.module || c.id),
-    (c.file ? '<p><span class="refs">' + fileLink(c.file) + "</span></p>" : "") + '<p class="statement">' + inline(c.promises) + "</p>" +
-    '<p class="label">Signature</p><pre>' + esc(c.signature || "") + "</pre>" +
+    (c.type ? badge(c.type, "ref") : "") + (c.breakingChangeDecision ? facet("breaking change", c.breakingChangeDecision) : ""), esc(c.module || c.file || c.id),
+    (c.file ? '<p><span class="refs">' + fileLink(c.file) + "</span></p>" : "") +
+    (c.breakingChangeDecision ? spec([["Breaking change", idLink(c.breakingChangeDecision)]], "flush") : "") +
+    (c.promises ? '<p class="statement">' + inline(c.promises) + "</p>" : "") +
+    '<p class="label">Signature</p>' + markdown(c.signature || "") +
     (list(c.premortem).length ? '<p class="label">What could break it</p>' + table(["Risk", "Mitigation"], list(c.premortem).map((m) => [inline(m.what), inline(m.mitigation)])) : "") +
     realizedBy(opsRealizing("refContracts", c.id)))).join("");
-  stage("contracts", "Contracts", "Signatures and APIs", "What each module promises, with its full signature, and every public endpoint the design exposes.",
+  stage("contracts", "Contracts", "Signatures and APIs", "Breaking-change internal contracts, with their full signatures, and every public endpoint the design exposes.",
     path.apis.length + path.contracts.length, "",
     groupHead("Public APIs", path.apis.length) + (apis || empty("The design exposes no HTTP endpoint.")) +
     groupHead("Internal contracts", path.contracts.length) + (internal || empty("No internal contracts recorded.")));
@@ -646,28 +815,30 @@ dialog[open] { animation: rise .16s ease-out; }
           spec([["Applies to", o.class && inline(o.class)], ["Boundaries", o.boundaries && inline(o.boundaries)], ["Source in R", o.sourceRef && "<em>" + inline(o.sourceRef) + "</em>"], ["Realized by", list(carried[o.id]).length && idLinks(carried[o.id])]], "flush"))).join("")
       : empty("No obligations recorded yet."), true);
 
-  // File references (consulted from the header)
-  stage("file-references", "File references", "", "The symbols the implementation needs, with existing files that already use them as examples.",
-    design.fileReferences.length, "",
-    design.fileReferences.length ? design.fileReferences.map((fr) => card(fr.id, scopeBadge(fr.scope) + facet("files", list(fr.files).length), "<code>" + esc(fr.symbol) + "</code>",
-      (fr.definitionPath ? spec([["Defined in", "<code>" + esc(fr.definitionPath) + "</code>"]], "flush") : "") +
-      list(fr.files).map((f) => {
-        const d = list(fr.details).filter((x) => String(x.path).toLowerCase() === String(f).toLowerCase())[0];
-        return '<p class="label"><code>' + esc(f) + (d && d.line ? ":" + esc(d.line) : "") + "</code></p>" +
-          (d ? spec([["Why it is a reference", inline(d.why)], ["Use in this work", inline(d.purpose)]], "flush") : "<p>" + badge("no detail recorded", "warn") + "</p>");
-      }).join(""))).join("") : empty("No file references recorded yet."), true);
-
-  // Knowledge references (consulted from the header): each kid with the text resolved when the page was rendered.
-  const usedBy = {};
-  path.operations.forEach((op) => list(op.knowledgeReferences).forEach((kid) => { (usedBy[kid] = usedBy[kid] || []).push(op.id); }));
-  stage("knowledge-references", "Knowledge references", "", "The prescriptions of the project knowledge the design applies: each one a line range of a knowledge document, with its text as it reads now.",
-    knowledgeRefs.length, "",
-    knowledgeRefs.length ? knowledgeRefs.map((k) => {
-      const r = resolved[k.kid] || {};
-      return card("kid-" + k.kid, scopeBadge(k.scope) + facet("file id", k.fId) + (k.range ? facet("lines", k.range.s + "–" + k.range.e) : ""), "<code>" + esc(k.filePath || "file id " + k.fId) + "</code>",
-        (r.text != null ? "<pre>" + esc(r.text) + "</pre>" : "<p>" + badge(r.resolutionNote || "the text is not available", "warn") + "</p>") +
-        spec([["Used by", usedBy[k.kid] ? idLinks(usedBy[k.kid]) : '<span class="none">no operation</span>']]));
-    }).join("") : empty("No knowledge reference recorded yet."), true);
+  // Legacy File references and Knowledge references stages (rendered only when a pre-3.3.0 design carries them).
+  if (fileRefs.length) {
+    stage("file-references", "File references", "", "The symbols the implementation needs, with existing files that already use them as examples.",
+      fileRefs.length, "",
+      fileRefs.map((fr) => card(fr.id, scopeBadge(fr.scope) + facet("files", list(fr.files).length), "<code>" + esc(fr.symbol) + "</code>",
+        (fr.definitionPath ? spec([["Defined in", "<code>" + esc(fr.definitionPath) + "</code>"]], "flush") : "") +
+        list(fr.files).map((f) => {
+          const d = list(fr.details).filter((x) => String(x.path).toLowerCase() === String(f).toLowerCase())[0];
+          return '<p class="label"><code>' + esc(f) + (d && d.line ? ":" + esc(d.line) : "") + "</code></p>" +
+            (d ? spec([["Why it is a reference", inline(d.why)], ["Use in this work", inline(d.purpose)]], "flush") : "<p>" + badge("no detail recorded", "warn") + "</p>");
+        }).join(""))).join(""), true);
+  }
+  if (knowledgeRefs.length) {
+    const usedBy = {};
+    path.operations.forEach((op) => list(op.knowledgeReferences).forEach((kid) => { (usedBy[kid] = usedBy[kid] || []).push(op.id); }));
+    stage("knowledge-references", "Knowledge references", "", "The prescriptions of the project knowledge the design applies: each one a line range of a knowledge document, with its text as it reads now.",
+      knowledgeRefs.length, "",
+      knowledgeRefs.map((k) => {
+        const r = resolved[k.kid] || {};
+        return card("kid-" + k.kid, scopeBadge(k.scope) + facet("file id", k.fId) + (k.range ? facet("lines", k.range.s + "–" + k.range.e) : ""), "<code>" + esc(k.filePath || "file id " + k.fId) + "</code>",
+          (r.text != null ? "<pre>" + esc(r.text) + "</pre>" : "<p>" + badge(r.resolutionNote || "the text is not available", "warn") + "</p>") +
+          spec([["Used by", usedBy[k.kid] ? idLinks(usedBy[k.kid]) : '<span class="none">no operation</span>']]));
+      }).join(""), true);
+  }
 
   // Checks (consulted from the header)
   const where = (f) => (stageOf[f.element] ? idLink(f.element) : '<span class="mono">' + esc(f.element) + "</span>");
@@ -736,10 +907,25 @@ dialog[open] { animation: rise .16s ease-out; }
     document.getElementById("file-title").innerHTML = '<span class="dir">' + esc(String(f.path).slice(0, cut)) + "</span>" + esc(String(f.path).slice(cut));
     document.getElementById("file-body").innerHTML = '<div class="card-head"><span class="card-id">' + esc(f.id) + "</span>" + (f.module ? facet("module", f.module) : "") + "</div>" +
       spec([["Reason", prose(f.reason), true], ["Change", prose(f.change), true], ["Impact", prose(f.impact), true],
-        ["Operations", list(opsOfFile[f.id]).length && idLinks(opsOfFile[f.id])], ["Decisions", decisionsOfFile(f).length && idLinks(decisionsOfFile(f))]], "flush");
+        ["Operations", list(opsOfFile[f.id]).length && idLinks(opsOfFile[f.id])]], "flush");
     if (!fileDialog.open) { if (fileDialog.showModal) fileDialog.showModal(); else fileDialog.setAttribute("open", ""); }
   }
   document.addEventListener("click", (event) => {
+    const hiBtn = event.target.closest("[data-dec-highlight]");
+    if (hiBtn) {
+      decHighlightOnly = !decHighlightOnly;
+      const box = document.getElementById("decisions-view");
+      if (box) box.innerHTML = decisionsMarkup();
+      return;
+    }
+    const filterBtn = event.target.closest("[data-dec-filter]");
+    if (filterBtn) {
+      const k = filterBtn.dataset.decFilter;
+      if (decSelectedSources.has(k)) decSelectedSources.delete(k); else decSelectedSources.add(k);
+      const box = document.getElementById("decisions-view");
+      if (box) box.innerHTML = decisionsMarkup();
+      return;
+    }
     const row = event.target.closest("[data-file]");
     if (row) { history.replaceState(null, "", "#" + row.dataset.file); openFile(row.dataset.file); }
   });
@@ -801,19 +987,20 @@ dialog[open] { animation: rise .16s ease-out; }
     ["D#", "A decision: a question the design had to answer, with the chosen answer and the other options."],
     ["D#.k", "An option of a decision. Name one by its ID to make it the answer."],
     ["Highlight", "A decision where the developer's judgment is most needed. One about the situation, such as a missing input or process, is not realized by code."],
-    ["IM#", "An operation: one ordered step of the implementation plan."],
+    ["Breaking change", "A decision that records a break the design introduces: a contract signature, a public API or a persisted schema."],
+    ["Knowledge base", "A decision about applying knowledge-base prescriptions."],
+    ["Contracts", "A decision about contract definition, form and knowledge conflicts."],
+    ["IM#", "An operation: one ordered step of the implementation plan. Test operations nest inside the production operation they test."],
     ["Operation kind", "What the operation does: Production (the production code), Documentation (documentation) or Testing (writes and runs the tests, and fixes the production code when a test reveals a real defect)."],
     ["Batch", "When an operation is served: the production batch, then the documentation batch, without the developer's selection. A Testing operation, or one with destructive side effects, is served only when the developer selects it. A dependency is the only precedence constraint."],
-    ["Breaking change", "A decision that records a break the design introduces: a contract signature, a public API or a persisted schema."],
     ["Implemented", "An operation the implementor closed that the orchestrator has not reviewed yet. Completed means reviewed."],
     ["FS#", "A file the design adds (A), modifies (M) or deletes (D). Click a file to see why it changes."],
-    ["CT#", "An internal contract: what a module promises, with its signature."],
-    ["API#", "A public HTTP endpoint, with its request and responses."],
-    ["FR#", "A file reference: a symbol the work needs, with files that already use it."],
-    ["kid #", "A knowledge reference: one prescription of the project knowledge, as a line range of a knowledge document."],
-    ["Scope", "Whether a reference governs the production code or the tests."],
+    ["CT#", "An internal contract whose modification is a breaking change, with its complete signature."],
+    ["API#", "A public HTTP endpoint, with its request, query string and every response by status code."],
     ["IT#", "An implementation iteration, recorded in the history."],
   ];
+  if (fileRefs.length) legend.push(["FR#", "A legacy file reference: a symbol the work needs, with files that already use it."]);
+  if (knowledgeRefs.length) legend.push(["kid #", "A legacy knowledge reference: one prescription of the project knowledge, as a line range of a knowledge document."]);
   document.getElementById("legend-body").innerHTML = legend.map((r) => "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
   const legendDialog = document.getElementById("legend");
   document.getElementById("legend-open").addEventListener("click", () => { if (legendDialog.showModal) legendDialog.showModal(); else legendDialog.setAttribute("open", ""); });

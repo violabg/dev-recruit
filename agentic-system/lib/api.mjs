@@ -24,8 +24,10 @@ const HANDLERS = {
   "session-memory-append": (ctx, args) => session.memoryAppend(ctx, args),
   "session-event-log": (ctx, args) => session.eventLog(ctx, args),
   "session-artifact-write": (ctx, args) => session.artifactWrite(ctx, args),
+  "session-artifact-update": (ctx, args) => session.artifactUpdate(ctx, args),
   "session-artifact-read": (ctx, args) => session.artifactRead(ctx, args),
   "session-artifact-list": (ctx, args) => session.artifactList(ctx, args),
+  "session-checkpoint": (ctx, args) => session.checkpointReached(ctx, args),
   "session-image-attach": (ctx, args) => session.imageAttach(ctx, args),
 
   "workflow-types-list": (ctx) => workflow.workflowTypesList(ctx),
@@ -34,16 +36,21 @@ const HANDLERS = {
   "workflow-step-next": (ctx, args, caller) => workflow.stepNext(ctx, args, caller),
 
   "design-obligations": (ctx, args) => design.rowTool(ctx, "design-obligations", args),
-  "design-file-references": (ctx, args) => design.rowTool(ctx, "design-file-references", args),
   "design-decisions": (ctx, args) => design.rowTool(ctx, "design-decisions", args),
-  "design-knowledge-references": (ctx, args) => design.knowledgeReferences(ctx, args),
   "design-overview": (ctx, args) => design.overview(ctx, args),
-  "design-contracts": (ctx, args) => design.sectionWrite(ctx, "design-contracts", args),
-  "design-file-system": (ctx, args) => design.sectionWrite(ctx, "design-file-system", args),
-  "design-operations": (ctx, args) => design.sectionWrite(ctx, "design-operations", args),
+  "design-contract-add": (ctx, args) => design.contractAdd(ctx, args),
+  "design-contract-update": (ctx, args) => design.contractUpdate(ctx, args),
+  "design-contract-delete": (ctx, args) => design.contractDelete(ctx, args),
+  "design-filesystem-add": (ctx, args) => design.filesystemAdd(ctx, args),
+  "design-filesystem-update": (ctx, args) => design.filesystemUpdate(ctx, args),
+  "design-filesystem-delete": (ctx, args) => design.filesystemDelete(ctx, args),
+  "design-operation-create": (ctx, args) => design.operationCreate(ctx, args),
+  "design-operation-update": (ctx, args) => design.operationUpdate(ctx, args),
+  "design-operation-delete": (ctx, args) => design.operationDelete(ctx, args),
+  "design-operation-defined": (ctx, args) => design.operationDefined(ctx, args),
   "design-checks": (ctx, args) => design.checksTool(ctx, args),
   "design-snapshot": (ctx, args, caller) => design.snapshotTool(ctx, args, caller),
-  "design-verification-view": (ctx, args, caller) => design.verificationViewTool(ctx, args, caller),
+  "design-implementation-ledger": (ctx, args) => design.implementationLedger(ctx, args),
   "design-implementation-operation": (ctx, args, caller) => design.implementationOperation(ctx, args, caller),
   "design-implementation-operation-close": (ctx, args) => design.implementationOperationClose(ctx, args),
   "design-document": (ctx, args) => design.documentTool(ctx, args),
@@ -86,9 +93,7 @@ function unwrapRequest(args) {
 function foldRequest(ctx, token, args) {
   const accepted = acceptedArguments(token);
   const declared = requestProperties(ctx, token);
-  // A section write also answers a Read (design.mjs, sectionRead), which the request schema does not declare.
-  const read = declared.includes("add") ? ["operation", "ids"] : [];
-  const fields = new Map([...declared, ...read].map((name) => [name.toLowerCase(), name]));
+  const fields = new Map(declared.map((name) => [name.toLowerCase(), name]));
   const flat = Object.keys(args).filter((key) => !accepted.has(key.toLowerCase()) && fields.has(key.toLowerCase()));
   if (!flat.length) return { args };
   const request = args.request === undefined ? {} : args.request;

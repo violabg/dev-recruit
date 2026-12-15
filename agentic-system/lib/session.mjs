@@ -193,6 +193,56 @@ export function artifactWrite(ctx, args) {
   return name;
 }
 
+export function artifactUpdate(ctx, args) {
+  const tool = "session-artifact-update";
+  const dir = requireSession(ctx, arg(args, "sessionId"), tool);
+  const rawName = arg(args, "artifactName") ?? arg(args, "name") ?? arg(args, "artifactId") ?? arg(args, "artifact");
+  const name = requireArtifactName(dropMarkdownSuffix(rawName), tool);
+  const meta = readArtifactMeta(dir, name);
+  if (!meta) throw new RuntimeError(`${tool} failed: artifact '${name}' does not exist in session.`);
+  const edits = arg(args, "edits");
+  if (!Array.isArray(edits) || edits.length === 0) {
+    throw new RuntimeError(`${tool} failed: 'edits' must be a non-empty array of { oldText, newText }. Nothing was applied.`);
+  }
+  let body = meta.body;
+  for (const [index, edit] of edits.entries()) {
+    if (!edit || typeof edit !== "object" || typeof edit.oldText !== "string" || typeof edit.newText !== "string") {
+      throw new RuntimeError(`${tool} failed: edits[${index}] must carry string 'oldText' and 'newText'. Nothing was applied.`);
+    }
+    if (edit.oldText === "") {
+      body = body + edit.newText;
+      continue;
+    }
+    const count = body.split(edit.oldText).length - 1;
+    if (count === 0) throw new RuntimeError(`${tool} failed: edits[${index}].oldText was not found in artifact '${name}'. Nothing was applied.`);
+    if (count > 1) throw new RuntimeError(`${tool} failed: edits[${index}].oldText occurs ${count} times in artifact '${name}'; quote more context. Nothing was applied.`);
+    body = body.replace(edit.oldText, () => edit.newText);
+  }
+  const { body: _b, path: _p, ...stored } = meta;
+  const header = frontmatter({ ...stored, updatedAt: iso(ctx.now()) });
+  writeText(meta.path, header + body + (body.endsWith("\n") ? "" : "\n"));
+  return `Artifact '${name}' updated successfully.`;
+}
+
+function checkpointStamp(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+export function checkpointReached(ctx, args) {
+  const tool = "session-checkpoint";
+  const state = arg(args, "StateToCheckIn") ?? arg(args, "stateToCheckIn") ?? arg(args, "state") ?? arg(args, "content");
+  requireString(state, "StateToCheckIn", tool);
+  const now = ctx.now();
+  const sessionId = arg(args, "sessionId");
+  if (sessionId && existsSync(join(sessionDir(ctx, sessionId), "session.json"))) {
+    const file = join(sessionDir(ctx, sessionId), "checkpoints.md");
+    const prev = existsSync(file) ? readFileSync(file, "utf8") : "";
+    writeText(file, prev + `${prev ? "\n" : ""}- [${iso(now)}] ${state.trim()}\n`);
+  }
+  return `Checkpoint reached at ${checkpointStamp(now)}.\nYour time/token budget was resetted. You can continue your work without losing context or progress.`;
+}
+
 export function artifactRead(ctx, args) {
   const dir = requireSession(ctx, arg(args, "sessionId"), "session-artifact-read");
   const name = requireArtifactName(arg(args, "name") ?? arg(args, "artifactName") ?? arg(args, "artifactId") ?? arg(args, "artifact"), "session-artifact-read");

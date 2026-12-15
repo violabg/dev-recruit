@@ -12,8 +12,8 @@ This skill runs under the `orchestrator` role. Follow the line for your client.
 - **GitHub Copilot in VS Code:** If this conversation runs a different role, stop and tell the user to open a new conversation. If the `dr-orchestrator` skill is not loaded in this conversation yet, read `.github/skills/dr-orchestrator/SKILL.md` and follow it as your complete role contract before you continue. The role contract governs step order, halt points and session persistence; this skill supplies only its intake.
 
 
-You need to plan an implementation based the on the work item id provided by the user.
-If user don't provide a work item id, ask for it.
+You need to implement the work item id provided by the user.
+If the user doesn't provide a work item id, ask for it.
 
 Use the available tools to invoke subagent. The subagent sees only the prompt you pass, not this file: append to the template the runtime lines of this file's Bindings section and the line of every `#capability:` token the template names.
 Use the following prompt template for the subagent:
@@ -36,6 +36,7 @@ With `#capability:session-artifact-write`, attach to the session a new artifact 
 then answer with the name of the artifact you created. Write the artifact once and do not read it back. The orchestrator that started you reads it and creates the plan.
 ```
 
+Then wait for the subagent to return the name of the artifact created, and read it with `#capability:session-artifact-read` to get the work item content.
 ## Bindings
 
 This is how each `#capability:<token>` and `#operation:<op>` in this file runs in your client.
@@ -43,6 +44,7 @@ This is how each `#capability:<token>` and `#operation:<op>` in this file runs i
 - Runtime operations: run `node agentic-system/bin/agentic-system.mjs <token>` from the repository root, where `<token>` is the name of a runtime `#capability:<token>` (an `#operation:<op>` is never a runtime command); pass arguments as flags (`--sessionId s1`) or as one JSON object: inline when it is short (`--json '{"sessionId":"s1"}'`), on stdin in the same command when it is large (`--json -` with a quoted heredoc, in a POSIX shell), or else with `--json <file>`. The JSON payload is the operation's argument object, defined in `agentic-system/contracts/`: design operations take `{ "sessionId", "jobId", "request": { ... } }`, and fields such as `operation`, `rows` and `ids` go inside `request`; every other operation takes its arguments at the top level. The arguments of each command are listed below, so do not probe them first; run `node agentic-system/bin/agentic-system.mjs <token> --help` only when a call is refused or you need a field's definition. On a design command it prints every field of `request` and of its rows, so read that rather than the contract files. A long answer arrives in parts: when it ends with `[part N of M. The answer continues …]`, request every remaining part it names, all in one turn as parallel tool calls if your client allows it, or else one by one, and read every part before acting on any of it. Run one runtime operation per shell command: never join two calls with `;`, `&&` or a loop, and never pipe an answer through `head`, `tail`, `cut`, `sed` or `dd`. The runtime is required; when it cannot run, follow the procedure its contract under `agentic-system/contracts/` gives and record that the gate ran instruction-only.
 - Runtime command arguments:
   - `session-activate`: sessionId
+  - `session-artifact-read`: sessionId, name
   - `session-artifact-write`: sessionId, name (letters, digits, `.`, `_` and `-` only, no spaces), description, intendedUse, mimeType, origin, content, contentFile
 
 ### Claude Code

@@ -46,10 +46,9 @@ function saveJob(ctx, job) {
   writeJson(jobPath(ctx, job.sessionId, job.jobId), job);
 }
 
-// A DESIGN job builds its design. Since 3.0.4 a FAST_IMPLEMENTATION job registers and re-reads the knowledge
-// references of its job (design-knowledge-references), so it keeps them in a job design of its own, with no
-// approval gate. DOCUMENTATION jobs have none unless the developer starts them on an existing design.
-const JOB_DESIGN_WORKFLOWS = new Set(["DESIGN", "FAST_IMPLEMENTATION"]);
+// Only a DESIGN job owns a design artifact; FAST_IMPLEMENTATION and DOCUMENTATION jobs have none unless the
+// developer starts them on an existing design.
+const JOB_DESIGN_WORKFLOWS = new Set(["DESIGN"]);
 
 export function jobActivate(ctx, args) {
   const tool = "workflow-job-activate";

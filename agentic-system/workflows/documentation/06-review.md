@@ -26,10 +26,8 @@ You are executing the documentation review: an adversarial pass over the produce
 
 3. **Bounded rounds.** If the reviewer reports a section it could not fix, resolve it and re-invoke the reviewer; at most three rounds. After three rounds, proceed to the wrap-up with the unfixed section recorded, or halt if the unfixed section blocks the guide.
 
----
-
 **Output**
 
 The reviewed markdown guide and the reviewer's report. The reviewer's report is structured as: `changed` (the sections it edited), `unfixable` (the sections it could not fix, each with a reason), and `verdict` (`ok` or `needs-work`).
 
-After completing ALL the provided instructions, call the tool `#capability:workflow-step-next` again to receive the next instruction. Do not deviate from these instructions or take any action they do not authorize.
+After completing ALL the provided instructions, call the tool `#capability:workflow-step-next` again to receive the next instruction.
