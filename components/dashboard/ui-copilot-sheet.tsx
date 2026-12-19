@@ -361,6 +361,7 @@ type QueuedManualChange = {
 };
 
 const outboundManualChangesByViewer = new Map<string, QueuedManualChange[]>();
+const lastTurnPathnameByViewer = new Map<string, string>();
 
 function drainOutboundManualChanges(viewer: string): QueuedManualChange[] {
   const changes = outboundManualChangesByViewer.get(viewer) ?? [];
@@ -387,9 +388,14 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
         api: "/api/assistant",
         body: () => {
           const manualChanges = drainOutboundManualChanges(viewer);
+          const currentPathname = window.location.pathname;
+          const previousPathname = lastTurnPathnameByViewer.get(viewer);
           return {
             viewer,
-            pathname: window.location.pathname,
+            pathname: currentPathname,
+            ...(previousPathname && previousPathname !== currentPathname
+              ? { previousPathname }
+              : {}),
             ...(manualChanges.length > 0 ? { manualChanges } : {}),
           };
         },
@@ -501,6 +507,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
         const currentPath =
           typeof window !== "undefined" ? window.location.pathname : "";
         if (currentPath) {
+          lastTurnPathnameByViewer.set(viewer, currentPath);
           setLastTurnPathname(currentPath);
         }
       },
@@ -673,7 +680,15 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
               ? await waitForRouteChange(pathBefore, () => stoppedRef.current)
               : undefined;
 
-            emitOutput(navigatedTo ? { ...output, navigatedTo } : output);
+            const payload = navigatedTo ? { ...output, navigatedTo } : output;
+            emitOutput(
+              output.ok
+                ? payload
+                : {
+                    ...payload,
+                    hint: "Controllo non trovato o ref scaduto: chiama snapshot per leggere i controlli attuali della pagina.",
+                  },
+            );
             return;
           }
 
@@ -963,6 +978,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
     setComposerValue([]);
     composerController.clear();
     setMessages([]);
+    lastTurnPathnameByViewer.delete(viewer);
     setLastTurnPathname(null);
     pendingManualChangesRef.current.clear();
     outboundManualChangesByViewer.delete(viewer);

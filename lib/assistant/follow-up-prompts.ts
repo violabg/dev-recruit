@@ -589,7 +589,7 @@ export function getVerifiedQuickPrompts(
     );
     if (hasButton(controls, /crea un esercizio/i)) {
       prompts.push(
-        sendPrompt("Apri la creazione di un nuovo esercizio per questa fase"),
+        sendPrompt("Apri «Crea un esercizio» per questa fase"),
       );
     } else if (hasLink(controls, { label: /modifica l['’]esercizio/i })) {
       prompts.push(

@@ -61,6 +61,16 @@ describe("describeToolOutput", () => {
         error: "Posizione non trovata",
       }),
     ).toEqual({ text: "Posizione non trovata", failed: true });
+    expect(
+      describeToolOutput("act", "output-available", {
+        ok: false,
+        steps: [],
+        error: { code: "not-found", message: 'No component "c83" on the page.' },
+      }),
+    ).toEqual({
+      text: 'No component "c83" on the page.',
+      failed: true,
+    });
   });
 
   it("counts controls read and changed", () => {

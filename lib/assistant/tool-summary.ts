@@ -205,7 +205,7 @@ export function describeToolOutput(
   if (state !== "output-available") return null;
 
   const result = record(output);
-  const error = text(result.error);
+  const error = text(result.error) ?? text(record(result.error).message);
   if (error) return { text: shorten(error), failed: true };
 
   switch (name) {

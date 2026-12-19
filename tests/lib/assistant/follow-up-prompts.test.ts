@@ -312,7 +312,7 @@ describe("getVerifiedQuickPrompts", () => {
         "/dashboard/positions/p1/phases/ph1",
         withoutExercise,
       ).map((p) => p.prompt),
-    ).toContain("Apri la creazione di un nuovo esercizio per questa fase");
+    ).toContain("Apri «Crea un esercizio» per questa fase");
 
     const withExercise: PageControlsSnapshot = {
       buttons: ["Salva la preparazione"],

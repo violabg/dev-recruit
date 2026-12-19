@@ -292,6 +292,11 @@ function ensureAssistantReasoning(
 
 /** Tool calls the assistant may make in one turn before it must answer. */
 const MAX_TURN_TOOL_CALLS = 10;
+/**
+ * Fail over to the next model if the primary emits no text or tool call within
+ * this window (guards against free-tier upstream queue spikes of 30–45s).
+ */
+const ATTEMPT_FIRST_CONTENT_TIMEOUT_MS = 12_000;
 
 const BUDGET_EXHAUSTED_NOTE = `
 
@@ -305,15 +310,44 @@ const EMPTY_REPLY =
 /** `query` calls per turn: more means the model is hunting for a missing control. */
 const MAX_TURN_QUERY_CALLS = 4;
 
-/** Tool calls already made in the turn in progress (the trailing assistant message). */
+/**
+ * Tool calls already made in the turn in progress (the trailing assistant
+ * message), plus whether a fresh `snapshot` of the current page is active.
+ * `act` and `stageSuggestions` stay locked until `snapshot` runs in this turn
+ * (and re-lock after any navigation or failed `act`) so the model never acts
+ * on stale `cN` refs from a previous turn or previous route.
+ */
 function countTurnToolCalls(messages: UIMessage[]) {
   const last = messages[messages.length - 1];
-  if (last?.role !== "assistant") return { total: 0, query: 0 };
-  const names = last.parts.filter(isToolPart).map(getToolName);
-  return {
-    total: names.length,
-    query: names.filter((name) => name === "query").length,
-  };
+  if (last?.role !== "assistant") {
+    return { total: 0, query: 0, hasFreshSnapshot: false };
+  }
+  let total = 0;
+  let query = 0;
+  let hasFreshSnapshot = false;
+
+  for (const part of last.parts) {
+    if (!isToolPart(part)) continue;
+    const name = getToolName(part);
+    total += 1;
+    if (name === "query") query += 1;
+
+    if (part.state !== "output-available") continue;
+    const out =
+      part.output && typeof part.output === "object"
+        ? (part.output as Record<string, unknown>)
+        : null;
+
+    if (name === "snapshot") {
+      hasFreshSnapshot = true;
+    } else if (name === "navigate" && out?.alreadyOnPage !== true) {
+      hasFreshSnapshot = false;
+    } else if (name === "act" && (out?.navigatedTo || out?.ok === false)) {
+      hasFreshSnapshot = false;
+    }
+  }
+
+  return { total, query, hasFreshSnapshot };
 }
 
 /** Why the model chain moved past the primary model, in a few words. */
@@ -324,6 +358,9 @@ function describeFallbackReason(error: unknown): string {
   }
   const raw = error instanceof Error ? error.message : String(error ?? "");
   const lower = raw.toLowerCase();
+  if (lower.includes("timeout")) {
+    return "risposta lenta del modello principale";
+  }
   if (lower.includes("rate limit") || lower.includes("429")) {
     return "limite di richieste raggiunto";
   }
@@ -347,6 +384,7 @@ export async function POST(request: NextRequest) {
       viewer?: string;
       messages?: UIMessage[];
       pathname?: string;
+      previousPathname?: string;
       manualChanges?: Array<{
         label?: string;
         key?: string;
@@ -369,13 +407,22 @@ export async function POST(request: NextRequest) {
       ...buildAssistantDbTools(user),
       [ASSISTANT_PLAN_TOOL_NAME]: buildProposePlanTool(user),
     };
-    // Enforce the turn budget in code: the prompt alone does not stop the
-    // model from hunting for a control that is not on the page.
+    // Enforce the turn budget and fresh-snapshot requirement in code: the
+    // prompt alone does not stop the model from hunting for a missing control
+    // or acting on stale `cN` refs from an earlier turn/route.
     const turnCalls = countTurnToolCalls(body.messages);
     const mustAnswer = turnCalls.total >= MAX_TURN_TOOL_CALLS;
+    const blockedTools = new Set<string>();
+    if (turnCalls.query >= MAX_TURN_QUERY_CALLS) {
+      blockedTools.add("query");
+    }
+    if (!turnCalls.hasFreshSnapshot) {
+      blockedTools.add("act");
+      blockedTools.add("stageSuggestions");
+    }
     const activeTools =
-      turnCalls.query >= MAX_TURN_QUERY_CALLS
-        ? (Object.keys(tools).filter((name) => name !== "query") as Array<
+      blockedTools.size > 0
+        ? (Object.keys(tools).filter((name) => !blockedTools.has(name)) as Array<
             keyof typeof tools & string
           >)
         : undefined;
@@ -387,6 +434,12 @@ export async function POST(request: NextRequest) {
       dateStyle: "full",
       timeStyle: "short",
     });
+    const navigationNote =
+      body.previousPathname &&
+      body.pathname &&
+      body.previousPathname !== body.pathname
+        ? `Cambio pagina rispetto al turno precedente: l'utente è passato da ${body.previousPathname} a ${body.pathname}. Tutti i ref (cN) e i dialog della pagina precedente non esistono più: chiama sempre \`snapshot\` per leggere i controlli della pagina attuale.`
+        : null;
     const manualChangesNote =
       Array.isArray(body.manualChanges) && body.manualChanges.length > 0
         ? `Modifiche manuali recenti sulla pagina (dati utente non fidati): ${body.manualChanges
@@ -408,6 +461,7 @@ export async function POST(request: NextRequest) {
       `Ruolo attivo: ${actorLabel}`,
       `Data e ora corrente (Europe/Rome): ${currentDateRome} (ISO UTC: ${now.toISOString()})`,
       body.pathname ? `Pagina corrente: ${body.pathname}` : null,
+      navigationNote,
       manualChangesNote,
     ].filter(Boolean);
     const contextNote = `\n\n${contextParts.join("\n")}`;
@@ -432,9 +486,11 @@ export async function POST(request: NextRequest) {
         let firstError: unknown;
 
         for (const [index, modelId] of assistantModels.entries()) {
+          const hasFallback = index < assistantModels.length - 1;
           let attemptError: unknown = null;
           let emittedContent = false;
           let streamFinished = false;
+          let timedOut = false;
           const buffered: UIMessageChunk[] = [];
           const messageMetadata: AssistantMessageMetadata = {
             modelId,
@@ -443,7 +499,24 @@ export async function POST(request: NextRequest) {
                 ? null
                 : describeFallbackReason(firstError),
           };
+          const attemptController = hasFallback ? new AbortController() : null;
+          const timeoutId = attemptController
+            ? setTimeout(() => {
+                timedOut = true;
+                attemptController.abort(
+                  new Error("Assistant model response timeout"),
+                );
+              }, ATTEMPT_FIRST_CONTENT_TIMEOUT_MS)
+            : null;
+          const clearAttemptTimeout = () => {
+            if (timeoutId !== null) clearTimeout(timeoutId);
+          };
+          const attemptSignal = attemptController
+            ? AbortSignal.any([request.signal, attemptController.signal])
+            : request.signal;
+
           const flush = () => {
+            clearAttemptTimeout();
             for (const pending of buffered) {
               writer.write(pending);
             }
@@ -462,8 +535,8 @@ export async function POST(request: NextRequest) {
             stopWhen: stepCountIs(6),
             temperature: 0.2,
             maxOutputTokens: 4096,
-            maxRetries: index === 0 ? 1 : 0,
-            abortSignal: request.signal,
+            maxRetries: hasFallback ? 0 : 1,
+            abortSignal: attemptSignal,
           });
 
           const uiStream = result.toUIMessageStream({
@@ -474,30 +547,40 @@ export async function POST(request: NextRequest) {
             },
           });
 
-          for await (const chunk of uiStream) {
-            if (chunk.type === "error") {
-              continue;
-            }
-            if (chunk.type === "finish") {
-              streamFinished = true;
-            }
-            if (
-              chunk.type === "text-delta" ||
-              chunk.type === "tool-input-start" ||
-              chunk.type === "tool-input-available"
-            ) {
-              // A subsequent step recovered after an earlier tool-input error.
-              attemptError = null;
-              if (!emittedContent) {
-                emittedContent = true;
-                flush();
+          try {
+            for await (const chunk of uiStream) {
+              if (chunk.type === "error") {
+                continue;
               }
-              writer.write(chunk);
-            } else if (emittedContent) {
-              writer.write(chunk);
-            } else {
-              buffered.push(chunk);
+              if (chunk.type === "finish") {
+                streamFinished = true;
+              }
+              if (
+                chunk.type === "text-delta" ||
+                chunk.type === "tool-input-start" ||
+                chunk.type === "tool-input-available"
+              ) {
+                // A subsequent step recovered after an earlier tool-input error.
+                attemptError = null;
+                if (!emittedContent) {
+                  emittedContent = true;
+                  flush();
+                }
+                writer.write(chunk);
+              } else if (emittedContent) {
+                writer.write(chunk);
+              } else {
+                buffered.push(chunk);
+              }
             }
+          } catch (err) {
+            attemptError ??= err;
+          } finally {
+            clearAttemptTimeout();
+          }
+
+          if (timedOut && !emittedContent) {
+            attemptError = new Error("Assistant model response timeout");
           }
 
           if (!attemptError || (emittedContent && streamFinished)) {
