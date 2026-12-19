@@ -1,0 +1,11 @@
+# Presentazione video: non fa parte dell'app, ha un progetto Vercel suo
+/presentazione-video
+
+# Con questo file la CLI di Vercel non legge più .gitignore: restano fuori anche
+.env*
+e2e/.auth/
+agentic-system-sessions/
+coverage/
+test-results/
+playwright-report/
+.devtools
