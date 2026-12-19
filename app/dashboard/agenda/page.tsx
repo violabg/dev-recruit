@@ -6,10 +6,10 @@ import {
 import { AgendaToSchedule } from "@/components/sessions/agenda-to-schedule";
 import { AgendaListSkeleton } from "@/components/sessions/agenda-list-skeleton";
 import PageHeader from "@/components/page-header";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getActionCenterForUser } from "@/lib/data/applications";
 import { getAgendaSessions } from "@/lib/data/sessions";
-import { connection } from "next/server";
+import { io } from "next/cache";
 import { Suspense } from "react";
 
 type AgendaSearchParams = Promise<{ mine?: string }>;
@@ -42,16 +42,15 @@ async function AgendaBody({
   searchParams: AgendaSearchParams;
 }) {
   const { mine } = await searchParams;
-  await connection();
-
+  const user = await requireViewer();
+  await io();
   const now = new Date();
-  const user = await getCurrentUser();
-  const isInterviewer = user?.actor === "interviewer";
+  const isInterviewer = user.actor === "interviewer";
   const [rows, actions] = await Promise.all([
     getAgendaSessions(),
-    user && !isInterviewer
-      ? getActionCenterForUser(user, { now })
-      : Promise.resolve(null),
+    isInterviewer
+      ? Promise.resolve(null)
+      : getActionCenterForUser(user, { now }),
   ]);
   const toSchedule = actions?.data.withoutSession ?? [];
 
@@ -62,7 +61,7 @@ async function AgendaBody({
             (interviewer) => interviewer.userId === user.id,
           ),
         )
-      : mine === "1" && user
+      : mine === "1"
         ? rows.filter(
             (row) =>
               row.ownerId === user.id ||
@@ -87,7 +86,7 @@ async function AgendaBody({
       <AgendaList
         sessions={sessions}
         now={now}
-        viewerId={user?.id ?? ""}
+        viewerId={user.id}
         empty={empty}
       />
     </>

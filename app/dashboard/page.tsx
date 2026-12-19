@@ -3,12 +3,12 @@ import { ActionCenter, ActionSummary } from "@/components/dashboard/action-cente
 import { ActionCenterSkeleton } from "@/components/dashboard/action-center-skeleton";
 import PageHeader from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getActionCenterForUser } from "@/lib/data/applications";
 import { getCorrectionNotices } from "@/lib/data/history";
 import { CalendarDays, Plus } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
+import { io } from "next/cache";
 import { Suspense } from "react";
 
 /**
@@ -27,10 +27,8 @@ export default function DashboardPage() {
 }
 
 async function DashboardQueues() {
-  await connection();
-
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const user = await requireViewer();
+  await io();
 
   const [{ data, actor }, notices] = await Promise.all([
     getActionCenterForUser(

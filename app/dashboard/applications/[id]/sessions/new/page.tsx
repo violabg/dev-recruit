@@ -1,3 +1,4 @@
+import { requireViewer } from "@/lib/auth-server";
 import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { ScheduleSessionForm } from "@/components/sessions/schedule-session-form";
@@ -27,6 +28,7 @@ export default function NewSessionPage({ params, searchParams }: Props) {
 }
 
 async function NewSessionContent({ params, searchParams }: Props) {
+  await requireViewer();
   const [{ id }, { phase }] = await Promise.all([params, searchParams]);
 
   if (!phase) notFound();

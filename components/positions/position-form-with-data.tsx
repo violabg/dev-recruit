@@ -6,9 +6,8 @@ import {
   type PathTemplateRow,
 } from "@/lib/data/path-templates";
 import { getPositionOwnerOptions, type UserOption } from "@/lib/data/users";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { Position } from "@/lib/prisma/client";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { PositionForm } from "./position-form";
 
@@ -32,14 +31,12 @@ export async function PositionFormWithData({
   pathTemplates,
   users,
 }: PositionFormWithDataProps) {
-  await connection();
-
   const [options, templates, userOptions, viewer, applications] =
     await Promise.all([
       getPositionFieldOptions(),
       pathTemplates ? Promise.resolve(pathTemplates) : getPathTemplates(),
       users ? Promise.resolve(users) : getPositionOwnerOptions(),
-      getCurrentUser(),
+      requireViewer(),
       position && hasApplications === undefined
         ? getApplicationsByPosition(position.id)
         : Promise.resolve([]),
@@ -52,7 +49,7 @@ export async function PositionFormWithData({
       hasApplications={hasApplications ?? applications.length > 0}
       pathTemplates={templates}
       users={userOptions}
-      currentUserId={viewer?.id ?? ""}
+      currentUserId={viewer.id}
       {...options}
     />
   );

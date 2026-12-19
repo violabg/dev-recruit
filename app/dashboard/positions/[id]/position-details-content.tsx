@@ -1,8 +1,8 @@
-import { connection } from "next/server";
+import { io } from "next/cache";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PositionTransferHistory } from "@/components/positions/position-transfer-history";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getPositionTransfers } from "@/lib/data/history";
 import { getPositionById } from "@/lib/data/positions";
 
@@ -12,19 +12,18 @@ type Props = {
 
 export async function PositionDetailsContent({ params }: Props) {
   const { id } = await params;
-  // The session is a request value: never read it while prerendering
-  await connection();
   const [position, user] = await Promise.all([
     getPositionById(id),
-    getCurrentUser(),
+    requireViewer(),
   ]);
 
   if (!position) {
     return null;
   }
 
+  await io(); // the transfers are a live read
   const transfers =
-    user && user.actor !== "interviewer"
+    user.actor !== "interviewer"
       ? await getPositionTransfers(id)
       : [];
 

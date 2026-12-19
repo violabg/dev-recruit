@@ -10,12 +10,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getApplicationFor } from "@/lib/data/applications";
 import { viewerOf } from "@/lib/services/visibility";
 import { resumePublicUrl } from "@/lib/services/r2-storage";
 import Link from "next/link";
-import { connection } from "next/server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -26,8 +25,7 @@ const fileNameOf = (url: string) => url.split("/").pop() ?? "CV";
 /** Side column: contacts, practical information, the position. */
 export async function ApplicationSide({ params }: Props) {
   const { id } = await params;
-  await connection();
-  const user = await getCurrentUser();
+  const user = await requireViewer();
   const detail = await getApplicationFor(id, viewerOf(user));
 
   if (!detail) return null;

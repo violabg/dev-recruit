@@ -4,7 +4,7 @@ import { AssociateCandidatesDialog } from "@/components/positions/associate-cand
 import { CopyApplyLinkButton } from "@/components/positions/copy-apply-link-button";
 import { buttonVariants } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import {
   getActionCenterForUser,
   getApplicationsByPosition,
@@ -16,7 +16,7 @@ import { getPositionPhases } from "@/lib/data/position-phases";
 import { cn } from "cn";
 import { ExternalLink, Plus, Users } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
+import { io } from "next/cache";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -30,16 +30,14 @@ type Props = {
 export default async function Selection({ params }: Props) {
   const { id } = await params;
 
-  await connection();
-  const user = await getCurrentUser();
-  const waitingIds = user
-    ? waitingApplicationIds(
-        await getActionCenterForUser(
-          { id: user.id, actor: user.actor },
-          { now: new Date() },
-        ),
-      )
-    : new Set<string>();
+  const user = await requireViewer();
+  await io();
+  const waitingIds = waitingApplicationIds(
+    await getActionCenterForUser(
+      { id: user.id, actor: user.actor },
+      { now: new Date() },
+    ),
+  );
 
   const [applications, phases, position, positionItems] = await Promise.all([
     getApplicationsByPosition(id),
@@ -100,7 +98,7 @@ export default async function Selection({ params }: Props) {
         applications={applications}
         phases={phases}
         waitingIds={waitingIds}
-        viewerId={user?.id ?? ""}
+        viewerId={user.id}
         positionStatus={position?.status}
         emptyActions={
           position?.status === "draft" ? (

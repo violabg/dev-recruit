@@ -1,54 +1,35 @@
 "use client";
 
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { toast } from "@/components/ui/toast";
 
 /**
- * Hook to monitor and refresh session periodically
- * Automatically logs user out if session becomes invalid
+ * Keeps the session alive while a tab stays open on the same page, and leaves
+ * for the login when it has ended. The server already checked the session to
+ * render the page, so the first check runs after one interval.
  *
- * @param interval - Refresh interval in milliseconds (default: 5 minutes)
+ * A failed request says nothing about the session (offline, server restart):
+ * the next round tries again.
  *
- * Usage in layout or app root:
- * ```tsx
- * export function RootLayout({ children }) {
- *   useSessionRefresh();
- *   return <>{children}</>;
- * }
- * ```
+ * @param interval - Check interval in milliseconds (default: 5 minutes)
  */
 export function useSessionRefresh(interval = 5 * 60 * 1000) {
   const router = useRouter();
 
   useEffect(() => {
-    // Check session immediately
     const checkSession = async () => {
-      try {
-        // getSession returns the session data directly
-        const session = await authClient.getSession();
-
-        // Check if session or user is invalid
-        if (!session?.data?.user) {
-          // Session is invalid, redirect to login
-          toast.error("La tua sessione è scaduta. Accedi di nuovo.");
-          router.push("/auth/login");
-          return;
-        }
-      } catch {
-        // On error, assume session is invalid and redirect
-        toast.error("Errore di sessione. Accedi di nuovo.");
-        router.push("/auth/login");
-      }
+      const { data, error } = await authClient.getSession();
+      if (error || data?.user) return;
+      toast.error("La tua sessione è scaduta. Accedi di nuovo.");
+      router.push("/auth/login");
     };
 
-    // Run initial check
-    checkSession();
-
-    // Then set up periodic refresh
-    const timer = setInterval(checkSession, interval);
-
+    const timer = setInterval(
+      () => void checkSession().catch(() => {}),
+      interval,
+    );
     return () => clearInterval(timer);
   }, [interval, router]);
 }

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Timeline } from "@/components/ui/timeline";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getApplicationFor } from "@/lib/data/applications";
 import { viewerOf } from "@/lib/services/visibility";
 import { getActiveReasons } from "@/lib/data/reasons";
@@ -17,7 +17,7 @@ import {
 } from "@/lib/utils/application-story";
 import { formatLongDateTime } from "@/lib/utils/dates";
 import Link from "next/link";
-import { connection } from "next/server";
+import { io } from "next/cache";
 import { DecisionStopBody } from "./decision-tab";
 import { StoryStop } from "./story-stop";
 
@@ -33,17 +33,16 @@ type Props = {
  */
 export async function ApplicationStory({ params, searchParams }: Props) {
   const { id } = await params;
-  await connection();
   const [{ tab }, reasons, user] = await Promise.all([
     searchParams,
     getActiveReasons(),
-    getCurrentUser(),
+    requireViewer(),
   ]);
   const detail = await getApplicationFor(id, viewerOf(user));
 
   if (!detail) return null;
 
-  const viewerId = user?.id ?? "";
+  const viewerId = user.id;
 
   // An interviewer reads only their own sessions: never triage, phase
   // outcomes, feedbacks, reasons or decisions
@@ -115,6 +114,7 @@ export async function ApplicationStory({ params, searchParams }: Props) {
   const ownerName =
     detail.position.ownerId === viewerId ? null : detail.position.ownerName;
 
+  await io();
   const stops = buildApplicationStory(detail, new Date());
   const open = new Set(resolveOpenStops(tab, stops));
 

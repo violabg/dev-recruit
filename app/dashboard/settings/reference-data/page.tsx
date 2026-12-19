@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import PageHeader from "@/components/page-header";
 import { ReferenceDataForm } from "@/components/reference-data/reference-data-form";
 import { ReferenceDataTable } from "@/components/reference-data/reference-data-table";
@@ -19,7 +18,7 @@ import {
   type ReferenceCategory,
 } from "@/lib/constants/reference-categories";
 import { getReferenceDataByCategory } from "@/lib/data/reference-data";
-import { getCurrentUser, isAdmin } from "@/lib/auth-server";
+import { isAdmin, requireViewer } from "@/lib/auth-server";
 import { GripVertical, Plus } from "lucide-react";
 import { Suspense } from "react";
 
@@ -117,11 +116,9 @@ async function ReferenceDataSection({
 }: {
   category: ReferenceCategory;
 }) {
-  // The session is a request value: never read it while prerendering
-  await connection();
   const [data, user] = await Promise.all([
     getReferenceDataByCategory(category),
-    getCurrentUser(),
+    requireViewer(),
   ]);
 
   return <ReferenceDataTable data={data} category={category} canManage={isAdmin(user)} />;

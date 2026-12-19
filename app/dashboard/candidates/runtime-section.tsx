@@ -49,8 +49,8 @@ export const CandidatesRuntimeSection = async ({
 }: {
   searchParams: CandidatesSearchParams;
 }) => {
-  // Await the Promise here - this is the Suspense-wrapped component
   await candidateViewer();
+  // Await the Promise here - this is the Suspense-wrapped component
   const params = await searchParams;
 
   // Normalize all values to primitives AFTER awaiting

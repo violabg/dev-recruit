@@ -1,9 +1,8 @@
-import { connection } from "next/server";
 import { routes } from "@/lib/routes";
 import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
 import { buttonVariants } from "@/components/ui/button";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getApplicationFor } from "@/lib/data/applications";
 import { viewerOf } from "@/lib/services/visibility";
 import { canRecordFinalDecision } from "@/lib/utils/application-story";
@@ -19,8 +18,7 @@ type Props = {
 export async function DecisionStopBody({ params, ownerName }: Props) {
   const { id } = await params;
   // The session is a request value: never read it while prerendering
-  await connection();
-  const detail = await getApplicationFor(id, viewerOf(await getCurrentUser()));
+  const detail = await getApplicationFor(id, viewerOf(await requireViewer()));
 
   if (!detail || detail.access === "interviewer") return null;
 

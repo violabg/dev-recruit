@@ -1,3 +1,4 @@
+import { requireViewer } from "@/lib/auth-server";
 import { routes } from "@/lib/routes";
 import { SelectOptionsSkeleton } from "@/components/skeletons";
 import PageHeader from "@/components/page-header";
@@ -30,6 +31,7 @@ async function EditExerciseContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireViewer();
   // Start the (cached) presets query without awaiting it: it runs in parallel
   // with the exercise fetch and streams into the client editor via use().
   const presetsPromise = getAllPresets().catch(() => []);

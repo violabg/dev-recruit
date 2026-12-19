@@ -18,9 +18,8 @@ import { formatDate } from "@/lib/utils/dates";
 import { positionTrail } from "@/components/breadcrumbs";
 import { Edit } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
 import { ResponsibleLabel } from "@/components/people/person-label";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -49,13 +48,12 @@ export async function PositionHeader({ params }: Props) {
 
   const status = getPositionStatusPresentation(position.status);
   // The viewer is a request value: "tu" when the viewer is the responsible
-  await connection();
   const [phases, user] = await Promise.all([
     getPositionPhases(id),
-    getCurrentUser(),
+    requireViewer(),
   ]);
-  const viewerId = user?.id ?? "";
-  const isInterviewer = user?.actor === "interviewer";
+  const viewerId = user.id;
+  const isInterviewer = user.actor === "interviewer";
   const counts: Record<string, number> = {};
   if (!isInterviewer) {
     const applications = await getApplicationsByPosition(id);

@@ -1,7 +1,8 @@
 import type { ActorType } from "@/lib/prisma/client";
 import prisma from "@/lib/prisma";
+import { cacheTag } from "next/cache";
 import { cookies, headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { UserError } from "@/lib/services/user-error";
 import { auth } from "./auth";
 import { isPocMode, POC_USER_COOKIE } from "./poc";
@@ -11,6 +12,7 @@ import {
   type PocUser,
 } from "./services/poc-identity";
 import { authLogger } from "./services/logger";
+import { CacheTags } from "./utils/cache-utils";
 
 /**
  * The user an operation runs for: the better-auth session user, with the
@@ -29,70 +31,67 @@ export type CurrentUser = {
 };
 
 /**
- * Get current user
+ * The people behind a request: who signed in, and who the app acts as. They
+ * differ only under the POC flag, when the header selector picked someone.
+ */
+export type Identity = {
+  signedIn: CurrentUser;
+  actingAs: CurrentUser;
+};
+
+/**
+ * Resolves the identity of the request. The session is always required: the
+ * cookie `dr-poc-user` only picks who the app acts as, and a missing or banned
+ * selection falls back to the signed-in user. The stored row is read every
+ * time, so a ban, a deletion or a new actor never waits for the session cookie.
  *
- * The session is always required: with the flag off it is the current user,
- * with the POC flag on it is the signed-in user unless the header selector
- * picked another one (cookie `dr-poc-user`). A missing or banned selection
- * falls back to the signed-in user, so the cookie can never take the session
- * away. Note: this requires headers() and cookies() to be available (not
- * during prerendering).
+ * It writes nothing: the proxy renews the session and its cookie.
+ */
+async function readIdentity(options: {
+  disableCookieCache: boolean;
+}): Promise<Identity | null> {
+  const session = await auth.api.getSession({
+    headers: await headers(),
+    query: { ...options, disableRefresh: true },
+  });
+
+  if (!session?.user) {
+    authLogger.debug("Session not available or expired");
+    return null;
+  }
+
+  const signedIn: PocUser | null = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: POC_USER_SELECT,
+  });
+
+  if (!signedIn || signedIn.banned) {
+    authLogger.debug("Session user missing or banned", {
+      userId: session.user.id,
+    });
+    return null;
+  }
+
+  if (!isPocMode()) return { signedIn, actingAs: signedIn };
+
+  const selectedId = (await cookies()).get(POC_USER_COOKIE)?.value;
+  return {
+    signedIn,
+    actingAs: await resolvePocUser(prisma, selectedId, signedIn),
+  };
+}
+
+/**
+ * The current user, for guards, server actions and route handlers. The
+ * session is checked on the database, never on its cookie copy, so a revoked
+ * session stops at once. Null when nobody is signed in or the check fails.
  *
- * Better Auth will automatically refresh the session token if it's stale
- * (see session.updateAge config in lib/auth.ts)
+ * Server components use `requireViewer()`.
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   try {
-    // Check if headers() is available (will throw during prerendering)
-    const headersList = await headers();
-    const response = await auth.api.getSession({
-      headers: headersList,
-    });
-
-    if (!response || !response.user) {
-      // Session is invalid or expired
-      // Better Auth has already attempted refresh if possible
-      authLogger.debug("Session not available or expired", {
-        hasResponse: !!response,
-        hasUser: !!response?.user,
-      });
-      return null;
-    }
-
-    const row = await prisma.user.findUnique({
-      where: { id: response.user.id },
-      select: { actor: true },
-    });
-
-    if (!row) {
-      authLogger.debug("Session user not found", {
-        userId: response.user.id,
-      });
-      return null;
-    }
-
-    if (!isPocMode()) {
-      return { ...response.user, actor: row.actor };
-    }
-
-    const signedIn: PocUser | null = await prisma.user.findUnique({
-      where: { id: response.user.id },
-      select: POC_USER_SELECT,
-    });
-
-    if (!signedIn) {
-      authLogger.debug("Signed-in user not found", {
-        userId: response.user.id,
-      });
-      return null;
-    }
-
-    const store = await cookies();
-    return await resolvePocUser(
-      prisma,
-      store.get(POC_USER_COOKIE)?.value,
-      signedIn,
-    );
+    const identity = await readIdentity({ disableCookieCache: true });
+    return identity?.actingAs ?? null;
   } catch (error) {
     // Log only if it's not a prerendering error
     if (error instanceof Error && !error.message.includes("prerendering")) {
@@ -105,18 +104,30 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 }
 
 /**
- * Viewer id used only to arrange the view: which ownership button to offer,
- * whether a score is still hidden.
+ * The identity used to render the app. One read per request however many
+ * components ask for it, and the rendered result stays in the browser of that
+ * person, so links can be prefetched with it. The session may come from its
+ * signed cookie (`SESSION_COOKIE_CACHE_SECONDS`).
  *
- * The current actor is a request value: a server component that reads it must
- * first `await connection()` (`await searchParams` is not enough: reading the
- * session calls `new Date()`, which still fails while prerendering). It
- * is never read inside a "use cache" scope.
- *
- * Never use it to authorize: guards and server actions call getCurrentUser().
+ * It arranges views only: anything that writes calls `requireUser()`.
  */
-export async function getViewerId(): Promise<string> {
-  return (await getCurrentUser())?.id ?? "";
+export async function getIdentity(): Promise<Identity | null> {
+  "use cache: private";
+  cacheTag(CacheTags.USERS);
+
+  return readIdentity({ disableCookieCache: false });
+}
+
+/**
+ * The user a server component renders for. Without one the page is closed and
+ * the person goes to the login. Call it inside `<Suspense>`, before reading
+ * any data, and never inside a "use cache" scope. Code that then reads the
+ * clock or live data first does `await io()`.
+ */
+export async function requireViewer(): Promise<CurrentUser> {
+  const identity = await getIdentity();
+  if (!identity) redirect("/auth/login");
+  return identity.actingAs;
 }
 
 /**

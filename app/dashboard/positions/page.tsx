@@ -25,12 +25,11 @@ import {
 import { personName } from "@/components/people/person-label";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getPositions } from "@/lib/data/positions";
 import { POSITION_STATUS_VALUES, type PositionStatus } from "@/lib/schemas";
 import { Briefcase, Plus } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { PositionsSkeleton, SearchPositionsSkeleton } from "./fallbacks";
 import { PositionsTableClient } from "./positions-table-client";
@@ -83,9 +82,8 @@ export default async function PositionsPage({
 }
 
 async function NewPositionButton() {
-  await connection();
-  const user = await getCurrentUser();
-  if (user?.actor === "interviewer") return null;
+  const user = await requireViewer();
+  if (user.actor === "interviewer") return null;
 
   return (
     <Link
@@ -99,9 +97,8 @@ async function NewPositionButton() {
 }
 
 async function OwnerFilterSlot() {
-  await connection();
-  const user = await getCurrentUser();
-  if (user?.actor === "interviewer") return null;
+  const user = await requireViewer();
+  if (user.actor === "interviewer") return null;
 
   return <PositionOwnerFilter />;
 }
@@ -115,12 +112,10 @@ const PositionsTable = async ({
   const query = params.q?.trim();
   const status = normalizeStatus(params.status);
   const page = parsePageParam(params.page);
-  // The session is a request value: never read it while prerendering
-  await connection();
-  const user = await getCurrentUser();
-  const viewerId = user?.id ?? "";
-  const isInterviewer = user?.actor === "interviewer";
-  const mine = !isInterviewer && params.owner === "mine" && viewerId !== "";
+  const user = await requireViewer();
+  const viewerId = user.id;
+  const isInterviewer = user.actor === "interviewer";
+  const mine = !isInterviewer && params.owner === "mine";
 
   const {
     positions,

@@ -6,7 +6,7 @@ import { SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
 import { SessionPageHeader } from "@/components/sessions/session-page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getSessionFeedbackPage } from "@/lib/data/sessions";
 import { viewerOf } from "@/lib/services/visibility";
 import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
@@ -14,7 +14,7 @@ import { routes } from "@/lib/routes";
 import { missingFeedback } from "@/lib/utils/next-turn";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { SessionFeedbackSkeleton } from "../fallbacks";
 
@@ -30,18 +30,17 @@ export default function SessionFeedbackPage({ params }: Props) {
 }
 
 async function SessionFeedbackContent({ params }: Props) {
-  await connection();
-
   const { sessionId } = await params;
-  const user = await getCurrentUser();
+  const user = await requireViewer();
+  await io(); // live read
   const session = await getSessionFeedbackPage(sessionId, viewerOf(user));
 
   if (!session) notFound();
 
   const my = session.myFeedback;
   const attempt = session.exerciseAttempt;
-  const viewerId = user?.id ?? "";
-  const isInterviewerActor = user?.actor === "interviewer";
+  const viewerId = user.id;
+  const isInterviewerActor = user.actor === "interviewer";
   const myName =
     session.interviewers.find((person) => person.userId === viewerId)?.name ??
     "Tu";

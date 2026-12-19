@@ -2,7 +2,7 @@
 
 import { routes } from "@/lib/routes";
 import { formatLongDate, formatLongDateTime } from "@/lib/utils/dates";
-import { CurrentUserAvatar } from "@/components/auth/current-user-avatar";
+import { UserAvatar } from "@/components/auth/user-avatar";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -24,6 +24,7 @@ type AccountInfoProps = {
     id: string;
     email: string | null;
     name: string | null;
+    image?: string | null;
   } | null;
   className?: string;
 } & React.ComponentPropsWithoutRef<"div">;
@@ -53,7 +54,10 @@ export const AccountInfo = ({
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           <div className="flex items-center gap-4">
-            <CurrentUserAvatar />
+            <UserAvatar
+              name={user?.name || user?.email || "?"}
+              image={user?.image}
+            />
             <div className="flex flex-col gap-1">
               <h3 className="font-semibold text-lg">
                 {profile?.fullName ||

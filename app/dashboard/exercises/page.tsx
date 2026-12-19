@@ -3,10 +3,9 @@ import { CreateExerciseForPhaseDialog } from "@/components/exercises/create-exer
 import PositionLevelOptions from "@/components/positions/position-level-options";
 import { SearchAndFilterExercises } from "@/components/exercises/search-and-filter-exercises";
 import { ButtonSkeleton } from "@/components/skeletons";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getPhasesWithoutExercise } from "@/lib/data/position-phases";
 import { getPositionItemsForSelect } from "@/lib/data/positions";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { FiltersSkeleton, ExerciseListSkeleton } from "./fallbacks";
 import {
@@ -15,12 +14,10 @@ import {
 } from "./runtime-section";
 
 async function CreateExerciseAction() {
-  await connection();
   const [user, phases] = await Promise.all([
-    getCurrentUser(),
+    requireViewer(),
     getPhasesWithoutExercise(),
   ]);
-  if (!user) return null;
 
   const editable =
     user.actor === "admin"

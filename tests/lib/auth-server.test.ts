@@ -23,14 +23,19 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  redirect: vi.fn((path: string) => {
+    throw new Error(`NEXT_REDIRECT ${path}`);
+  }),
 }));
 
 import {
   getCurrentUser,
+  getIdentity,
   isAdmin,
   requireAdmin,
   requireAdminPage,
   requireUser,
+  requireViewer,
 } from "@/lib/auth-server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
@@ -105,9 +110,9 @@ describe("getCurrentUser with the POC flag off", () => {
     await expect(getCurrentUser()).resolves.toBeNull();
   });
 
-  it("returns the session user with the actor of the stored row", async () => {
+  it("returns the stored row of the session user, read once", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique.mockResolvedValue({ actor: "interviewer" });
+    db.user.findUnique.mockResolvedValue({ ...sessionRow, actor: "interviewer" });
 
     await expect(getCurrentUser()).resolves.toMatchObject({
       id: "u-1",
@@ -115,7 +120,7 @@ describe("getCurrentUser with the POC flag off", () => {
     });
     expect(db.user.findUnique).toHaveBeenCalledWith({
       where: { id: "u-1" },
-      select: { actor: true },
+      select: POC_USER_SELECT,
     });
     expect(resolveUser).not.toHaveBeenCalled();
   });
@@ -135,20 +140,14 @@ describe("getCurrentUser with the POC flag on", () => {
 
   it("requires the session, then lets the cookie pick who the app acts as", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique
-      .mockResolvedValueOnce({ actor: "interviewer" })
-      .mockResolvedValueOnce(sessionRow);
+    db.user.findUnique.mockResolvedValueOnce(sessionRow);
     cookieValue("u-2");
     resolveUser.mockResolvedValue(selected as any);
 
     await expect(getCurrentUser()).resolves.toEqual(selected);
 
     expect(getSession).toHaveBeenCalledTimes(1);
-    expect(db.user.findUnique).toHaveBeenNthCalledWith(1, {
-      where: { id: "u-1" },
-      select: { actor: true },
-    });
-    expect(db.user.findUnique).toHaveBeenNthCalledWith(2, {
+    expect(db.user.findUnique).toHaveBeenCalledExactlyOnceWith({
       where: { id: "u-1" },
       select: POC_USER_SELECT,
     });
@@ -172,15 +171,73 @@ describe("getCurrentUser with the POC flag on", () => {
     await expect(getCurrentUser()).resolves.toBeNull();
     expect(resolveUser).not.toHaveBeenCalled();
   });
+});
 
-  it("returns null when the full row of the signed-in user is missing", async () => {
+describe("the session behind a request", () => {
+  it("is checked on the database for a guard, and never renewed there", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique
-      .mockResolvedValueOnce({ actor: "interviewer" })
-      .mockResolvedValueOnce(null);
+    db.user.findUnique.mockResolvedValue(sessionRow);
+
+    await getCurrentUser();
+
+    expect(getSession.mock.calls[0]?.[0]).toMatchObject({
+      query: { disableCookieCache: true, disableRefresh: true },
+    });
+  });
+
+  it("may come from its signed cookie for a page", async () => {
+    sessionFor(sessionUser);
+    db.user.findUnique.mockResolvedValue(sessionRow);
+
+    await getIdentity();
+
+    expect(getSession.mock.calls[0]?.[0]).toMatchObject({
+      query: { disableCookieCache: false, disableRefresh: true },
+    });
+  });
+
+  it("stops at once for a banned person, whatever the cookie says", async () => {
+    sessionFor(sessionUser);
+    db.user.findUnique.mockResolvedValue({ ...sessionRow, banned: true });
 
     await expect(getCurrentUser()).resolves.toBeNull();
-    expect(resolveUser).not.toHaveBeenCalled();
+    await expect(getIdentity()).resolves.toBeNull();
+  });
+});
+
+describe("getIdentity", () => {
+  it("keeps who signed in apart from who the app acts as", async () => {
+    vi.stubEnv("POC_MODE", "true");
+    sessionFor(sessionUser);
+    db.user.findUnique.mockResolvedValue(sessionRow);
+    cookieValue("u-2");
+    resolveUser.mockResolvedValue(selected as any);
+
+    await expect(getIdentity()).resolves.toEqual({
+      signedIn: sessionRow,
+      actingAs: selected,
+    });
+  });
+
+  it("lets a failed read reach the error page instead of closing the session", async () => {
+    getSession.mockRejectedValue(new Error("database down"));
+
+    await expect(getIdentity()).rejects.toThrow("database down");
+  });
+});
+
+describe("requireViewer", () => {
+  it("sends a request without a user to the login", async () => {
+    getSession.mockResolvedValue(null as any);
+
+    await expect(requireViewer()).rejects.toThrow("NEXT_REDIRECT /auth/login");
+  });
+
+  it("returns the user the app acts as", async () => {
+    sessionFor(sessionUser);
+    db.user.findUnique.mockResolvedValue(sessionRow);
+
+    await expect(requireViewer()).resolves.toMatchObject({ id: "u-1" });
   });
 });
 
@@ -193,7 +250,7 @@ describe("requireUser", () => {
 
   it("returns the session user", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique.mockResolvedValue({ actor: "interviewer" });
+    db.user.findUnique.mockResolvedValue({ ...sessionRow, actor: "interviewer" });
 
     await expect(requireUser()).resolves.toMatchObject({ id: "u-1" });
   });
@@ -201,9 +258,7 @@ describe("requireUser", () => {
   it("returns the selected user under the POC flag", async () => {
     vi.stubEnv("POC_MODE", "true");
     sessionFor(sessionUser);
-    db.user.findUnique
-      .mockResolvedValueOnce({ actor: "interviewer" })
-      .mockResolvedValueOnce(sessionRow);
+    db.user.findUnique.mockResolvedValueOnce(sessionRow);
     cookieValue("u-2");
     resolveUser.mockResolvedValue(selected as any);
 
@@ -220,7 +275,7 @@ describe("requireAdmin", () => {
 
   it("refuses a signed-in user who is not an administrator", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique.mockResolvedValue({ actor: "interviewer" });
+    db.user.findUnique.mockResolvedValue({ ...sessionRow, actor: "interviewer" });
 
     await expect(requireAdmin()).rejects.toBeInstanceOf(UserError);
     await expect(requireAdmin()).rejects.toThrow(
@@ -230,7 +285,7 @@ describe("requireAdmin", () => {
 
   it("refuses a Responsabile", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique.mockResolvedValue({ actor: "owner" });
+    db.user.findUnique.mockResolvedValue({ ...sessionRow, actor: "owner" });
 
     await expect(requireAdmin()).rejects.toThrow(
       "Operazione riservata agli amministratori",
@@ -239,7 +294,7 @@ describe("requireAdmin", () => {
 
   it("returns the administrator with the actor of the stored user", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique.mockResolvedValue({ actor: "admin" });
+    db.user.findUnique.mockResolvedValue({ ...sessionRow, actor: "admin" });
 
     await expect(requireAdmin()).resolves.toMatchObject({
       id: "u-1",
@@ -251,7 +306,7 @@ describe("requireAdmin", () => {
 describe("requireAdminPage", () => {
   it("shows the not-found page to an Intervistatore", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique.mockResolvedValue({ actor: "interviewer" });
+    db.user.findUnique.mockResolvedValue({ ...sessionRow, actor: "interviewer" });
 
     await expect(requireAdminPage()).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
@@ -259,7 +314,7 @@ describe("requireAdminPage", () => {
 
   it("returns the administrator", async () => {
     sessionFor(sessionUser);
-    db.user.findUnique.mockResolvedValue({ actor: "admin" });
+    db.user.findUnique.mockResolvedValue({ ...sessionRow, actor: "admin" });
 
     await expect(requireAdminPage()).resolves.toMatchObject({
       id: "u-1",

@@ -1,3 +1,4 @@
+import { requireViewer } from "@/lib/auth-server";
 import { routes } from "@/lib/routes";
 import { cn } from "cn";
 import PageHeader from "@/components/page-header";
@@ -36,6 +37,7 @@ export default function EditPresetPage(
 }
 
 async function EditPresetContent({ params }: EditPresetPageProps) {
+  await requireViewer();
   const { id } = await params;
   const preset = await getPresetData(id);
 

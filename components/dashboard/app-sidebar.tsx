@@ -10,7 +10,6 @@ import {
 
 import { DemoGuideButton } from "@/components/dashboard/demo-guide-button";
 import { NavMain, NavMainFallback } from "@/components/dashboard/nav-main";
-import { NavUser } from "@/components/dashboard/nav-user";
 import {
   isAdminAreaPathname,
   navGroupsFor,
@@ -20,11 +19,15 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ActorType } from "@/lib/prisma/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -70,9 +73,81 @@ function AdminAreaSwitchFallback() {
   );
 }
 
+/**
+ * Brand row: the way home. `actor` is missing while the viewer is resolved:
+ * the row is the same, and leads to the work area.
+ */
+export function SidebarBrand({ actor }: { actor?: ActorType }) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        size="lg"
+        tooltip="DevRecruit · Spindox"
+        render={
+          <Link href={actor === "admin" ? routes.admin.home() : routes.home()} />
+        }
+        className="hover:bg-sidebar-accent/70"
+      >
+        {/* The collapsed rail has no room for the wordmark: the segno
+            stands for it */}
+        <SpindoxSegno className="hidden group-data-[collapsible=icon]:block w-8! h-auto! text-sidebar-primary" />
+        <div className="group-data-[collapsible=icon]:hidden flex-1 gap-1.5 grid px-0.5 text-left leading-tight">
+          <SpindoxLogo className="w-26" />
+          <span className="text-sidebar-foreground/80 text-xs truncate">
+            DevRecruit · Selezione tecnica
+          </span>
+        </div>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+/** Switch between the two areas, for an Amministratore only. */
+export function SidebarAreaSwitch() {
+  return (
+    <Suspense fallback={<AdminAreaSwitchFallback />}>
+      <AdminAreaSwitch />
+    </Suspense>
+  );
+}
+
 function ActorNavMain({ actor }: { actor: ActorType }) {
   const pathname = usePathname();
   return <NavMain groups={sidebarGroupsFor(actor, pathname)} />;
+}
+
+/** Entries of the current actor: presentation only, never an access rule. */
+export function SidebarNav({ actor }: { actor: ActorType }) {
+  return (
+    <Suspense fallback={<NavMainFallback groups={navGroupsFor(actor)} />}>
+      <ActorNavMain actor={actor} />
+    </Suspense>
+  );
+}
+
+/** Rows of the entries while the viewer is resolved. */
+export function SidebarNavSkeleton() {
+  return [4, 3].map((rows) => (
+    <SidebarGroup key={rows} className="py-1">
+      {rows === 3 && (
+        <SidebarGroupLabel>
+          <Skeleton className="w-16 h-3" />
+        </SidebarGroupLabel>
+      )}
+      <SidebarGroupContent>
+        <SidebarMenu className="gap-0.5">
+          {Array.from({ length: rows }, (_, index) => (
+            <SidebarMenuItem key={index}>
+              <div className="flex items-center gap-2 px-2 h-9">
+                <Skeleton className="rounded-md size-4.5 shrink-0" />
+                <Skeleton className="w-24 h-4 group-data-[collapsible=icon]:hidden" />
+              </div>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  ));
 }
 
 /**
@@ -80,53 +155,26 @@ function ActorNavMain({ actor }: { actor: ActorType }) {
  * re-tunes text and section hues for the green; it's applied on each slot so
  * the mobile sheet gets it too.
  *
- * The entries are those of the current actor, received from the server:
- * presentation only, never an access rule. The login is real in both modes,
- * so the user menu is always there.
+ * The frame is static. What depends on the viewer arrives in the slots, each
+ * in its own Suspense boundary (app-shell.tsx).
  */
 export function AppSidebar({
-  actor,
+  brand,
+  nav,
+  user,
   poc = false,
-  ...props
-}: { actor: ActorType; poc?: boolean } & React.ComponentProps<typeof Sidebar>) {
-  const groups = navGroupsFor(actor);
-  const isAdmin = actor === "admin";
-  const home = isAdmin ? routes.admin.home() : routes.home();
-
+}: {
+  brand: React.ReactNode;
+  nav: React.ReactNode;
+  user: React.ReactNode;
+  poc?: boolean;
+}) {
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="icon">
       <SidebarHeader className="ink px-2 pt-3 pb-2">
-        <SidebarMenu className="gap-1.5">
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              tooltip="DevRecruit · Spindox"
-              render={<Link href={home} />}
-              className="hover:bg-sidebar-accent/70"
-            >
-              {/* The collapsed rail has no room for the wordmark: the segno
-                  stands for it */}
-              <SpindoxSegno className="hidden group-data-[collapsible=icon]:block w-8! h-auto! text-sidebar-primary" />
-              <div className="group-data-[collapsible=icon]:hidden flex-1 gap-1.5 grid px-0.5 text-left leading-tight">
-                <SpindoxLogo className="w-26" />
-                <span className="text-sidebar-foreground/80 text-xs truncate">
-                  DevRecruit · Selezione tecnica
-                </span>
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          {isAdmin && (
-            <Suspense fallback={<AdminAreaSwitchFallback />}>
-              <AdminAreaSwitch />
-            </Suspense>
-          )}
-        </SidebarMenu>
+        <SidebarMenu className="gap-1.5">{brand}</SidebarMenu>
       </SidebarHeader>
-      <SidebarContent className="ink pt-1">
-        <Suspense fallback={<NavMainFallback groups={groups} />}>
-          {isAdmin ? <ActorNavMain actor={actor} /> : <NavMain groups={groups} />}
-        </Suspense>
-      </SidebarContent>
+      <SidebarContent className="ink pt-1">{nav}</SidebarContent>
       <SidebarFooter className="ink gap-1.5 p-0 pb-3">
         {poc && (
           <div className="px-2">
@@ -134,9 +182,7 @@ export function AppSidebar({
           </div>
         )}
         <div className="mx-4 border-sidebar-border border-t" />
-        <div className="px-2">
-          <NavUser />
-        </div>
+        <div className="px-2">{user}</div>
       </SidebarFooter>
     </Sidebar>
   );

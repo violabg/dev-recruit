@@ -33,6 +33,13 @@ export const USER_MANAGEMENT_DISABLED_PATHS: readonly string[] = [
   "/admin/has-permission",
 ];
 
+/**
+ * How long the signed session cookie stands in for the sessions table. Pages
+ * may use it, so a revoked session can still open pages for this long; every
+ * server action checks the database instead (lib/auth-server.ts).
+ */
+export const SESSION_COOKIE_CACHE_SECONDS = 60;
+
 export const auth = betterAuth({
   baseURL: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   database: prismaAdapter(prisma, {
@@ -58,6 +65,7 @@ export const auth = betterAuth({
     // Hard limit: sessions cannot be refreshed beyond 30 days
     // Forces re-login after 30 days regardless of refresh activity
     absoluteTimeout: 30 * 24 * 60 * 60,
+    cookieCache: { enabled: true, maxAge: SESSION_COOKIE_CACHE_SECONDS },
   },
   databaseHooks: {
     session: {

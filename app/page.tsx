@@ -2,31 +2,10 @@ import { BrandLockup, SpindoxSegno } from "@/components/brand/spindox";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 
-import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUser } from "@/lib/auth-server";
 import { ArrowRight, BrainCircuit, CheckCircle, Route, Users } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
-import { Suspense } from "react";
 
-async function StartButton() {
-  // The session is read per request, after connection(), never while the
-  // route is prerendered
-  await connection();
-  const user = await getCurrentUser().catch(() => null);
-  const href = user ? "/dashboard" : "/auth/login";
-  return (
-    <Link
-      href={href}
-      className={buttonVariants({ size: "lg", className: "gap-1.5" })}
-    >
-      Area team
-      <ArrowRight className="size-4" />
-    </Link>
-  );
-}
-
-export default async function Home() {
+export default function Home() {
   return (
     <div className="flex flex-col items-center min-h-dvh">
       <main className="flex-1 w-full">
@@ -54,9 +33,14 @@ export default async function Home() {
                   >
                     Posizioni aperte
                   </Link>
-                  <Suspense fallback={<Skeleton className="rounded-lg w-36 h-9" />}>
-                    <StartButton />
-                  </Suspense>
+                  {/* The proxy sends a signed-in person to the dashboard */}
+                  <Link
+                    href="/auth/login"
+                    className={buttonVariants({ size: "lg", className: "gap-1.5" })}
+                  >
+                    Area team
+                    <ArrowRight className="size-4" />
+                  </Link>
                 </div>
               </div>
               <div className="relative mx-auto lg:mx-0">

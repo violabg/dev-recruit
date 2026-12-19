@@ -1,10 +1,10 @@
 import { SessionLiveMode } from "@/components/sessions/session-live-mode";
 import { SessionPageHeader } from "@/components/sessions/session-page-header";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getSessionLive } from "@/lib/data/sessions";
 import { viewerOf } from "@/lib/services/visibility";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { SessionLiveSkeleton } from "../fallbacks";
 
@@ -20,10 +20,9 @@ export default function SessionLivePage({ params }: Props) {
 }
 
 async function SessionLiveContent({ params }: Props) {
-  await connection();
-
   const { sessionId } = await params;
-  const user = await getCurrentUser();
+  const user = await requireViewer();
+  await io(); // live read
   const session = await getSessionLive(sessionId, viewerOf(user));
 
   if (!session) notFound();

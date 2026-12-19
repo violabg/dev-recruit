@@ -1,26 +1,26 @@
-import { AppSidebar } from "@/components/dashboard/app-sidebar";
+import {
+  AppSidebar,
+  SidebarAreaSwitch,
+  SidebarBrand,
+  SidebarNav,
+  SidebarNavSkeleton,
+} from "@/components/dashboard/app-sidebar";
 import { CommandPalette } from "@/components/dashboard/command-palette";
 import { ContextualGuideLink } from "@/components/dashboard/contextual-guide-link";
+import { NavUser, NavUserSkeleton } from "@/components/dashboard/nav-user";
 import { SessionRefreshProvider } from "@/components/dashboard/session-refresh-provider";
 import { UiCopilotSheet } from "@/components/dashboard/ui-copilot-sheet";
 import { UserSelector } from "@/components/dashboard/user-selector";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarHeader,
   SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUser } from "@/lib/auth-server";
+import { getIdentity, requireViewer } from "@/lib/auth-server";
 import { getSelectableUsers } from "@/lib/data/users";
 import { isPocMode } from "@/lib/poc";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 /**
@@ -31,9 +31,10 @@ import { Suspense } from "react";
  * `page-shell`/`page-frame` (globals.css) centre the content and let the page
  * header band span the whole width.
  *
- * Only the sidebar entry and the header selector depend on the current actor:
- * each sits in its own Suspense boundary, so the page children keep their
- * static shell and never wait for the user.
+ * The frame is static, sidebar included. What depends on the viewer (entries,
+ * user menu, selector, assistant) sits in its own Suspense boundary, so the
+ * page children never wait for the user. All of them share one read, and
+ * without a signed-in user `requireViewer` sends the person to the login.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const poc = isPocMode();
@@ -41,9 +42,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <SessionRefreshProvider />
-      <Suspense fallback={<SidebarSkeleton />}>
-        <ActorSidebar poc={poc} />
-      </Suspense>
+      <AppSidebar
+        poc={poc}
+        brand={
+          <Suspense fallback={<SidebarBrand />}>
+            <ViewerBrand />
+          </Suspense>
+        }
+        nav={
+          <Suspense fallback={<SidebarNavSkeleton />}>
+            <ViewerNav />
+          </Suspense>
+        }
+        user={
+          <Suspense fallback={<NavUserSkeleton />}>
+            <SignedInUser />
+          </Suspense>
+        }
+      />
       {/* min-w-0: as a flex item the inset defaults to min-width:auto, so the
           nowrap content of a wide table would push the whole page instead of
           scrolling inside the table container. */}
@@ -74,29 +90,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The current actor is a request value: the request is awaited first. */
-async function ActorSidebar({ poc }: { poc: boolean }) {
-  await connection();
-  const user = await getCurrentUser();
+async function ViewerBrand() {
+  const { actor } = await requireViewer();
 
-  return <AppSidebar actor={user?.actor ?? "interviewer"} poc={poc} />;
+  return (
+    <>
+      <SidebarBrand actor={actor} />
+      {actor === "admin" && <SidebarAreaSwitch />}
+    </>
+  );
+}
+
+async function ViewerNav() {
+  const { actor } = await requireViewer();
+  return <SidebarNav actor={actor} />;
+}
+
+/** The menu belongs to who signed in, also while the app acts as someone else. */
+async function SignedInUser() {
+  const identity = await getIdentity();
+  if (!identity) return null;
+
+  const { name, email, image } = identity.signedIn;
+  return <NavUser user={{ name, email, image }} />;
 }
 
 async function HeaderCommandPalette() {
-  await connection();
-  const user = await getCurrentUser();
-
-  return <CommandPalette actor={user?.actor ?? "interviewer"} />;
+  const { actor } = await requireViewer();
+  return <CommandPalette actor={actor} />;
 }
 
 async function HeaderUserSelector() {
-  await connection();
   const [user, users] = await Promise.all([
-    getCurrentUser(),
+    requireViewer(),
     getSelectableUsers(),
   ]);
-
-  if (!user) return null;
 
   return (
     <UserSelector
@@ -106,36 +134,9 @@ async function HeaderUserSelector() {
   );
 }
 
-/** Rails and rows of the sidebar while the current actor is resolved. */
-function SidebarSkeleton() {
-  return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="ink px-2 pt-3 pb-2">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="hover:bg-transparent">
-              <Skeleton className="rounded-lg size-8" />
-              <div className="flex-1 gap-1 grid">
-                <Skeleton className="w-24 h-4" />
-                <Skeleton className="w-32 h-3" />
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-      <SidebarContent className="ink gap-1 px-2 pt-2 flex flex-col">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <Skeleton key={index} className="rounded-md w-full h-9" />
-        ))}
-      </SidebarContent>
-    </Sidebar>
-  );
-}
-
 async function ViewerAssistant() {
-  await connection();
-  const user = await getCurrentUser();
-  if (!user || user.actor === "admin") return null;
+  const user = await requireViewer();
+  if (user.actor === "admin") return null;
   const viewer = `${user.id}:${user.actor}`;
   return <UiCopilotSheet key={viewer} viewer={viewer} />;
 }

@@ -10,6 +10,7 @@ vi.mock("next/cache", () => ({
   unstable_noStore: vi.fn(),
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
+  io: vi.fn(() => Promise.resolve()),
 }));
 
 // Mock Next.js headers and cookies
@@ -132,6 +133,8 @@ vi.mock("@/lib/prisma", () => ({
 // Mock auth-server
 vi.mock("@/lib/auth-server", () => ({
   getCurrentUser: vi.fn(),
+  getIdentity: vi.fn(),
+  requireViewer: vi.fn(),
   requireUser: vi.fn(() => ({ id: "user1" })),
   requireAdmin: vi.fn(),
   requireAdminPage: vi.fn(),

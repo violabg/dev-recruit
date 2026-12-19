@@ -8,9 +8,7 @@ import { getOpenPositionsForSelect } from "@/lib/data/positions";
 import { formatDate } from "@/lib/utils/dates";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
 import { personName } from "@/components/people/person-label";
-import { getViewerId } from "@/lib/auth-server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -18,13 +16,11 @@ type Props = {
 
 /** The candidate's applications, most recent activity first. */
 export async function CandidateApplicationsContent({ params }: Props) {
-  await candidateViewer();
+  // "tu" when the viewer is the responsible
+  const { id: viewerId } = await candidateViewer();
   const { id } = await params;
-  // The viewer is a request value: "tu" when the viewer is the responsible
-  await connection();
-  const [candidate, viewerId, openPositions] = await Promise.all([
+  const [candidate, openPositions] = await Promise.all([
     getCandidateWithDetails(id),
-    getViewerId(),
     getOpenPositionsForSelect(),
   ]);
 

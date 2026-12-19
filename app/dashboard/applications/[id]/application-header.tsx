@@ -15,10 +15,9 @@ import { getOpenPositionsForSelect } from "@/lib/data/positions";
 import { applicationTrail } from "@/components/breadcrumbs";
 import { cn } from "cn";
 import Link from "next/link";
-import { connection } from "next/server";
 import { ResponsibleLabel, turnLabel } from "@/components/people/person-label";
 import { applicationTurn } from "@/lib/utils/application-turn";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -28,9 +27,8 @@ type Props = {
 export async function ApplicationHeader({ params }: Props) {
   const { id } = await params;
   // The viewer is a request value: what they read and "tu" for the responsible
-  await connection();
-  const user = await getCurrentUser();
-  const viewerId = user?.id ?? "";
+  const user = await requireViewer();
+  const viewerId = user.id;
   const detail = await getApplicationFor(id, viewerOf(user));
 
   if (!detail) {

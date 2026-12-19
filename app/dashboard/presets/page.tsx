@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import PageHeader from "@/components/page-header";
 import { PresetsClient } from "@/components/presets/presets-client";
 import { buttonVariants } from "@/components/ui/button";
@@ -19,7 +18,7 @@ import { type Preset } from "@/lib/data/presets";
 import { Plus, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getCurrentUser, isAdmin } from "@/lib/auth-server";
+import { isAdmin, requireViewer } from "@/lib/auth-server";
 import { PresetsListSkeleton } from "./fallbacks";
 import { parsePageParam } from "@/lib/data/pagination";
 import { UrlSearchBar } from "@/components/url-filters";
@@ -50,9 +49,7 @@ async function PresetsContent({
     page,
     pageSize: DEFAULT_PAGE_SIZE,
   });
-  // The session is a request value: never read it while prerendering
-  await connection();
-  const canManage = isAdmin(await getCurrentUser());
+  const canManage = isAdmin(await requireViewer());
 
   return (
     <>

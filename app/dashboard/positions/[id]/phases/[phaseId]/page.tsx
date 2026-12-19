@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { routes } from "@/lib/routes";
 import { PhasePreparationWorkspace } from "@/components/positions/phase-preparation-workspace";
 import type { PhaseExerciseSectionProps } from "@/components/positions/phase-exercise-section";
@@ -17,7 +18,7 @@ import { phaseProgressLabel } from "@/lib/presentation/application-phase";
 import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getApplicationsByPosition } from "@/lib/data/applications";
 import { getPositionPhases } from "@/lib/data/position-phases";
 import { getInterviewerSessionsInPhase } from "@/lib/data/sessions";
@@ -26,7 +27,6 @@ import { formatLongDateTime } from "@/lib/utils/dates";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { PhasePreparationSkeleton } from "./fallbacks";
 
@@ -46,7 +46,6 @@ export default function PhasePreparationPage({
 
 async function PhasePreparationContent({ params }: { params: PhasePageParams }) {
   const { id, phaseId } = await params;
-  await connection();
   const presetsPromise = getAllPresets().catch(() => []);
   const favoriteQuestionsPromise = getFavoriteQuestions().catch(() => []);
 
@@ -57,7 +56,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
       getSelectableUsers(),
       getExercisePickerOptions(),
       getPositionPhases(id),
-      getCurrentUser(),
+      requireViewer(),
       getPositionFieldOptions().catch(() => ({ allSkills: [] })),
     ]);
 
@@ -65,7 +64,8 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
     notFound();
   }
 
-  const isInterviewer = user?.actor === "interviewer";
+  const isInterviewer = user.actor === "interviewer";
+  if (isInterviewer) await io(); // their sessions are a live read
   const [applications, mySessions] = isInterviewer
     ? [[], await getInterviewerSessionsInPhase(phaseId, user.id)]
     : [await getApplicationsByPosition(id), []];

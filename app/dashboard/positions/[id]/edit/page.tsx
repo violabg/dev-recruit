@@ -1,3 +1,4 @@
+import { requireViewer } from "@/lib/auth-server";
 import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { PageHeaderSkeleton } from "@/components/skeletons";
@@ -48,6 +49,7 @@ export default function EditPositionPage({ params }: EditPositionPageProps) {
 async function EditPositionContent({
   params: incomingParams,
 }: EditPositionPageProps) {
+  await requireViewer();
   const params = await incomingParams;
   const position = await getPositionById(params.id);
 

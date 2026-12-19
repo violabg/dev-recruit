@@ -1,7 +1,6 @@
 import { TabsContent } from "@/components/ui/tabs";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import { getAllPositions, getPositionById } from "@/lib/data/positions";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import Selection from "./components/selection";
 import {
@@ -57,11 +56,10 @@ async function PositionTabsSection({
   searchParams: PositionSearchParams;
 }) {
   const { id } = await params;
-  await connection();
   const [{ tab: rawTab }, position, user] = await Promise.all([
     searchParams,
     getPositionById(id),
-    getCurrentUser(),
+    requireViewer(),
   ]);
 
   // The header already renders "Posizione non trovata": no tabs for a
@@ -69,7 +67,7 @@ async function PositionTabsSection({
   if (!position) return null;
 
   // Independence view rule: an interviewer never sees the candidate board
-  const isInterviewer = user?.actor === "interviewer";
+  const isInterviewer = user.actor === "interviewer";
   const tab: PositionTab = isInterviewer
     ? rawTab === "dettagli"
       ? "dettagli"

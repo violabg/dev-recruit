@@ -10,6 +10,13 @@ import { NextRequest } from "next/server";
 
 const getSession = vi.mocked(auth.api.getSession);
 
+/** What better-auth answers with `returnHeaders`; `cookies` are the renewed ones. */
+function sessionOf(session: unknown, cookies: string[] = []) {
+  const headers = new Headers();
+  for (const cookie of cookies) headers.append("set-cookie", cookie);
+  getSession.mockResolvedValue({ response: session, headers } as any);
+}
+
 function request(path: string): NextRequest {
   return new NextRequest(new URL(path, "http://localhost:3000"));
 }
@@ -30,7 +37,7 @@ afterEach(() => {
 
 describe("proxy with the POC flag off", () => {
   it("redirects a signed-out page visit to the login with its callback", async () => {
-    getSession.mockResolvedValue(null as any);
+    sessionOf(null);
 
     const response = await proxy(request("/dashboard"));
 
@@ -41,7 +48,7 @@ describe("proxy with the POC flag off", () => {
   });
 
   it("keeps the candidate pages public", async () => {
-    getSession.mockResolvedValue(null as any);
+    sessionOf(null);
 
     const response = await proxy(request("/recruiting/positions/x"));
 
@@ -49,7 +56,7 @@ describe("proxy with the POC flag off", () => {
   });
 
   it("sends a signed-in person from the root to the dashboard", async () => {
-    getSession.mockResolvedValue({ user: { id: "u-1" } } as any);
+    sessionOf({ user: { id: "u-1" } });
 
     const response = await proxy(request("/"));
 
@@ -58,11 +65,43 @@ describe("proxy with the POC flag off", () => {
   });
 
   it("lets a signed-in person through", async () => {
-    getSession.mockResolvedValue({ user: { id: "u-1" } } as any);
+    sessionOf({ user: { id: "u-1" } });
 
     const response = await proxy(request("/dashboard"));
 
     expect(isNext(response)).toBe(true);
+  });
+});
+
+describe("proxy and the session cookies", () => {
+  const renewed = [
+    "better-auth.session_token=t; Path=/; HttpOnly",
+    "better-auth.session_data=d; Path=/; Max-Age=60",
+  ];
+
+  it("sends every renewed cookie with the page", async () => {
+    sessionOf({ user: { id: "u-1" } }, renewed);
+
+    const response = await proxy(request("/dashboard"));
+
+    expect(isNext(response)).toBe(true);
+    expect(response.headers.getSetCookie()).toEqual(renewed);
+  });
+
+  it("clears the cookies of an ended session with the redirect", async () => {
+    const expired = ["better-auth.session_token=; Path=/; Max-Age=0"];
+    sessionOf(null, expired);
+
+    const response = await proxy(request("/dashboard"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.getSetCookie()).toEqual(expired);
+  });
+
+  it("never reads the session for a public page", async () => {
+    await proxy(request("/guida"));
+
+    expect(getSession).not.toHaveBeenCalled();
   });
 });
 
@@ -72,7 +111,7 @@ describe("proxy with the POC flag on", () => {
   });
 
   it("still requires the login for a work-area page", async () => {
-    getSession.mockResolvedValue(null as any);
+    sessionOf(null);
 
     const response = await proxy(request("/dashboard"));
 
@@ -83,7 +122,7 @@ describe("proxy with the POC flag on", () => {
   });
 
   it("still requires the login for an admin page", async () => {
-    getSession.mockResolvedValue(null as any);
+    sessionOf(null);
 
     const response = await proxy(request("/admin"));
 
@@ -94,7 +133,7 @@ describe("proxy with the POC flag on", () => {
   });
 
   it("keeps the candidate pages public", async () => {
-    getSession.mockResolvedValue(null as any);
+    sessionOf(null);
 
     const response = await proxy(request("/recruiting/positions/x"));
 
@@ -102,7 +141,7 @@ describe("proxy with the POC flag on", () => {
   });
 
   it("sends a signed-in person from the root to the dashboard", async () => {
-    getSession.mockResolvedValue({ user: { id: "u-1" } } as any);
+    sessionOf({ user: { id: "u-1" } });
 
     const response = await proxy(request("/"));
 
@@ -111,7 +150,7 @@ describe("proxy with the POC flag on", () => {
   });
 
   it("lets a signed-in person through", async () => {
-    getSession.mockResolvedValue({ user: { id: "u-1" } } as any);
+    sessionOf({ user: { id: "u-1" } });
 
     const response = await proxy(request("/admin"));
 

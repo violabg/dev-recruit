@@ -9,7 +9,7 @@ import { WorkSection } from "@/components/work-section";
 import PageHeader from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import {
   getCandidateApplicationPositionIds,
   getFinalDecisionFor,
@@ -22,7 +22,6 @@ import { routes } from "@/lib/routes";
 import { applicationTrail } from "@/components/breadcrumbs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { DecisionPageSkeleton } from "./fallbacks";
 
@@ -47,11 +46,10 @@ export default function DecisionPage({ params }: { params: DecisionParams }) {
 
 async function DecisionContent({ params }: { params: DecisionParams }) {
   const { id } = await params;
-  await connection();
   const [reasons, fieldOptions, user] = await Promise.all([
     getActiveReasons(),
     getPositionFieldOptions(),
-    getCurrentUser(),
+    requireViewer(),
   ]);
   const detail = await getFinalDecisionFor(id, viewerOf(user));
 
@@ -60,7 +58,7 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
   const candidateName = fullName(detail.candidate);
 
   // An interviewer reads nothing of it: getFinalDecisionFor answers null
-  const isOwner = user?.id === detail.position.ownerId;
+  const isOwner = user.id === detail.position.ownerId;
   const availablePositions =
     detail.decision?.outcome === "rejected"
       ? await (async () => {

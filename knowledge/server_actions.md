@@ -41,7 +41,7 @@ export async function doThingAction(input: ThingInput) {
 
 - Every action calls `requireUser()` first; admin-area actions call `requireAdmin()` before parsing. The only exceptions are the candidate-facing public actions, authenticated by the exercise attempt token or by nothing (the public application). A new public action is a deliberate exception.
 - Route handlers are outside the login proxy: each authenticates itself with `requireUser()` for session-protected requests.
-- `getViewerId()` arranges a view only, never authorizes.
+- `requireViewer()` is for server components: it closes the page without a user and arranges the view, never authorizes a write. Its session may come from the signed cookie for up to 60 seconds; `requireUser()` always checks the database.
 
 ## Inputs
 

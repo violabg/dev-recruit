@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { routes } from "@/lib/routes";
 import { fullName } from "@/lib/presentation/person";
 import { PHASE_PREPARATION_LINK } from "@/lib/presentation/phase";
@@ -14,7 +15,7 @@ import { EditSessionButton } from "@/components/sessions/edit-session-button";
 import { SessionPageHeader } from "@/components/sessions/session-page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getCurrentUser } from "@/lib/auth-server";
+import { requireViewer } from "@/lib/auth-server";
 import {
   getSessionPreparationFor,
   hasSubmittedFeedback,
@@ -29,7 +30,6 @@ import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { viewerOf } from "@/lib/services/visibility";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { SessionPageSkeleton } from "./fallbacks";
 
@@ -45,18 +45,17 @@ export default function SessionPage({ params }: Props) {
 }
 
 async function SessionContent({ params }: Props) {
-  await connection();
-
   const { sessionId } = await params;
-  const [user, users] = await Promise.all([getCurrentUser(), getUserOptions()]);
+  const [user, users] = await Promise.all([requireViewer(), getUserOptions()]);
   const session = await getSessionPreparationFor(sessionId, viewerOf(user));
 
   if (!session) notFound();
 
-  const viewerId = user?.id ?? "";
+  const viewerId = user.id;
   const isInterviewer = session.interviewers.some(
     (interviewer) => interviewer.userId === viewerId,
   );
+  await io(); // whether the feedback was sent is a live read
   const myFeedbackSubmitted =
     session.status === "completed" && isInterviewer
       ? await hasSubmittedFeedback(session.id, viewerId)
@@ -82,7 +81,7 @@ async function SessionContent({ params }: Props) {
             session={session}
             currentUserId={viewerId}
             myFeedbackSubmitted={myFeedbackSubmitted}
-            showApplicationLink={user?.actor !== "interviewer"}
+            showApplicationLink={user.actor !== "interviewer"}
           />
         }
       />
@@ -158,11 +157,11 @@ async function SessionContent({ params }: Props) {
                       id: i.userId,
                       name: i.name,
                     })),
-                    user?.id ?? "",
+                    user.id,
                   )}
                 </dd>
                 <dt className="text-muted-foreground">Responsabile</dt>
-                <dd>{personName(session.position.owner, user?.id ?? "")}</dd>
+                <dd>{personName(session.position.owner, user.id)}</dd>
               </dl>
             </CardContent>
           </Card>
