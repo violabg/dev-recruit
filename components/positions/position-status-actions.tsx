@@ -5,7 +5,7 @@ import { useAction } from "@/hooks/use-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { updatePositionStatusAction } from "@/lib/actions/positions";
 import type { PositionStatus } from "@/lib/schemas";
-import { Loader2, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -40,8 +40,8 @@ export function PositionStatusActions({
   const { run, isPending } = useAction();
   const next = NEXT_STATUS[status];
 
-  const handleClick = () => {
-    run(
+  const handleAction = async () => {
+    await run(
       () =>
         updatePositionStatusAction({
           positionId,
@@ -72,14 +72,15 @@ export function PositionStatusActions({
       variant={status === "draft" && allPhasesPrepared ? "default" : "outline"}
       size="sm"
       data-demo-target={status === "draft" ? "publish-position" : undefined}
-      onClick={handleClick}
-      disabled={isPending}
+      data-agent-confirm={
+        status === "open"
+          ? "Chiudere la posizione? Non accetterà nuove candidature finché non verrà riaperta."
+          : undefined
+      }
+      onClick={handleAction}
+      loading={isPending}
     >
-      {isPending ? (
-        <Loader2 className="mr-1 size-4 animate-spin" />
-      ) : (
-        status === "draft" && <Send className="mr-1 size-4" />
-      )}
+      {!isPending && status === "draft" && <Send className="mr-1 size-4" />}
       {next.label}
     </Button>
   );

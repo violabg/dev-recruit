@@ -16,7 +16,7 @@ import {
   getUiSdkHistory,
   setAgentApprovalHandler,
 } from "@/lib/ui-sdk-agent";
-import type { AgentAction } from "@ui-sdk/react/agent";
+import { registerTools, type AgentAction } from "@ui-sdk/react/agent";
 import { ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -32,9 +32,19 @@ export function UiSdkAgent() {
   const [askApproval] = useState(() => createConfirm<ApprovalPayload>());
 
   useEffect(() => {
-    return setAgentApprovalHandler((step, { signal }) =>
+    const unregisterApproval = setAgentApprovalHandler((step, { signal }) =>
       askApproval({ step }, { signal }),
     );
+    const agent = getUiSdkAgent();
+    // Browser WebMCP registration: the underlying agent's `allow` handler
+    // already gates every `data-agent-confirm` control through askApproval.
+    const unregisterWebMcp = agent
+      ? registerTools(agent, { allow: () => true })
+      : undefined;
+    return () => {
+      unregisterWebMcp?.();
+      unregisterApproval();
+    };
   }, [askApproval]);
 
   return (

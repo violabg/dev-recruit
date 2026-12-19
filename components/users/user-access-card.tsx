@@ -180,6 +180,7 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
             <Button
               type="button"
               variant="outline"
+              data-agent-confirm={`Sbloccare l'utente ${user.name}?`}
               disabled={isPending}
               onClick={handleUnban}
             >
@@ -296,9 +297,14 @@ function ResetPasswordDialog({
             >
               Annulla
             </Button>
-            <Button type="submit" size="sm" disabled={isPending}>
+            <Button
+              type="submit"
+              size="sm"
+              data-agent-confirm="Salvare la nuova password per questo utente?"
+              disabled={isPending}
+            >
               {isPending && <Loader2 className="size-4 animate-spin" />}
-              Reimposta password
+              Salva nuova password
             </Button>
           </div>
         </form>
@@ -360,10 +366,11 @@ function BanUserDialog({
               type="submit"
               variant="destructive"
               size="sm"
+              data-agent-confirm="Bloccare l'utente e chiudere tutte le sue sessioni?"
               disabled={isPending}
             >
               {isPending && <Loader2 className="size-4 animate-spin" />}
-              Blocca utente
+              Conferma blocco
             </Button>
           </div>
         </form>

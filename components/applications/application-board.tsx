@@ -10,6 +10,13 @@ import {
 } from "@/lib/presentation/application-stage";
 import { UNPREPARED_PHASE_LABEL } from "@/lib/presentation/phase";
 import { turnLabel } from "@/components/people/person-label";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import {
   Empty,
@@ -103,7 +110,13 @@ export function ApplicationBoard({
   }
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-2">
+    <ScrollArea type="auto" className="w-full">
+      <ScrollAreaViewport
+        role="region"
+        aria-label="Tabellone candidature"
+        className="pb-3"
+      >
+        <ScrollAreaContent className="flex gap-4">
       {columns.map((column) => {
         const cards = applications.filter(
           (card) =>
@@ -207,6 +220,11 @@ export function ApplicationBoard({
           </section>
         );
       })}
-    </div>
+        </ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar orientation="horizontal">
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
+    </ScrollArea>
   );
 }

@@ -301,7 +301,7 @@ function ComboboxChip({
         <ComboboxPrimitive.ComboboxChipRemove
           render={<Button variant="ghost" size="icon-xs" />}
           className="-ml-1 opacity-50 hover:opacity-100"
-          aria-label="Remove"
+          aria-label="Rimuovi"
         >
           <XIcon className="pointer-events-none" />
         </ComboboxPrimitive.ComboboxChipRemove>

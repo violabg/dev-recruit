@@ -52,6 +52,7 @@ export const MultipleChoiceForm = ({ index }: MultipleChoiceFormProps) => {
                   control={form.control}
                   name={`questions.${index}.options.${optIdx}`}
                   placeholder={`Opzione ${optIdx + 1}`}
+                  aria-label={`Domanda ${index + 1} · Opzione ${optIdx + 1}`}
                   minLength={3}
                 />
 
@@ -59,6 +60,7 @@ export const MultipleChoiceForm = ({ index }: MultipleChoiceFormProps) => {
                   type="button"
                   size="icon-lg"
                   variant="ghost"
+                  aria-label={`Rimuovi opzione ${optIdx + 1} domanda ${index + 1}`}
                   onClick={() => remove(optIdx)}
                   disabled={fields.length <= 4}
                 >

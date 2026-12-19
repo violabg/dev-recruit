@@ -2,6 +2,12 @@ export const DEMO_BRIDGE_CHANNEL = "devrecruit-demo-bridge";
 export const DEMO_APP_WINDOW_NAME = "devrecruit-demo-app";
 export const DEMO_GUIDE_WINDOW_NAME = "devrecruit-demo-guide";
 
+export type DemoAutoDriveStep = {
+  ref: string;
+  action: string;
+  args?: unknown[];
+};
+
 export type DemoBridgeMessage =
   | { type: "ping"; id: string }
   | { type: "pong"; id: string; pathname: string; search?: string }
@@ -14,12 +20,23 @@ export type DemoBridgeMessage =
       label: string;
       /** 1-based action badge shown on the floating highlight overlay */
       stepIndex?: number;
+      /** Optional short caption shown beside the highlighted element */
+      caption?: string;
       /** When true, keeps watching the DOM if the target mounts later (e.g. a dialog) */
       persistent?: boolean;
     }
   | { type: "highlight-result"; label: string; found: boolean }
   | { type: "target-interacted"; label: string }
-  | { type: "clear-highlight" };
+  | { type: "clear-highlight" }
+  | {
+      type: "act";
+      id: string;
+      mode?: "act" | "stage";
+      summary?: string;
+      steps: DemoAutoDriveStep[];
+    }
+  | { type: "act-result"; id: string; ok: boolean; error?: string }
+  | { type: "undo-demo" };
 
 export function createDemoBridgeChannel(): BroadcastChannel | null {
   if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {

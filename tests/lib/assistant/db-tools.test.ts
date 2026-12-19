@@ -4,13 +4,21 @@ const data = vi.hoisted(() => ({
   getActionCenterForUser: vi.fn(),
   getApplicationsByPosition: vi.fn(),
   getApplicationFor: vi.fn(),
+  getFilteredApplications: vi.fn(),
   getCandidatePickerOptions: vi.fn(),
+  getCandidateWithDetails: vi.fn(),
+  getExercises: vi.fn(),
+  getExerciseData: vi.fn(),
   getPathTemplates: vi.fn(),
+  getPhasePreparation: vi.fn(),
   getPositionById: vi.fn(),
   getPositions: vi.fn(),
   getPositionPhases: vi.fn(),
+  getAllPresets: vi.fn(),
+  getActiveReasons: vi.fn(),
   getPositionFieldOptions: vi.fn(),
   getAgendaSessions: vi.fn(),
+  getSessionFeedbackPage: vi.fn(),
   getSessionPreparationFor: vi.fn(),
   getSelectableUsers: vi.fn(),
   loadCandidateCvText: vi.fn(),
@@ -20,12 +28,21 @@ vi.mock("@/lib/data/applications", () => ({
   getActionCenterForUser: data.getActionCenterForUser,
   getApplicationsByPosition: data.getApplicationsByPosition,
   getApplicationFor: data.getApplicationFor,
+  getFilteredApplications: data.getFilteredApplications,
 }));
 vi.mock("@/lib/data/candidates", () => ({
   getCandidatePickerOptions: data.getCandidatePickerOptions,
+  getCandidateWithDetails: data.getCandidateWithDetails,
+}));
+vi.mock("@/lib/data/exercises", () => ({
+  getExercises: data.getExercises,
+  getExerciseData: data.getExerciseData,
 }));
 vi.mock("@/lib/data/path-templates", () => ({
   getPathTemplates: data.getPathTemplates,
+}));
+vi.mock("@/lib/data/phase-preparations", () => ({
+  getPhasePreparation: data.getPhasePreparation,
 }));
 vi.mock("@/lib/data/positions", () => ({
   getPositionById: data.getPositionById,
@@ -34,11 +51,18 @@ vi.mock("@/lib/data/positions", () => ({
 vi.mock("@/lib/data/position-phases", () => ({
   getPositionPhases: data.getPositionPhases,
 }));
+vi.mock("@/lib/data/presets", () => ({
+  getAllPresets: data.getAllPresets,
+}));
+vi.mock("@/lib/data/reasons", () => ({
+  getActiveReasons: data.getActiveReasons,
+}));
 vi.mock("@/lib/data/reference-data", () => ({
   getPositionFieldOptions: data.getPositionFieldOptions,
 }));
 vi.mock("@/lib/data/sessions", () => ({
   getAgendaSessions: data.getAgendaSessions,
+  getSessionFeedbackPage: data.getSessionFeedbackPage,
   getSessionPreparationFor: data.getSessionPreparationFor,
 }));
 vi.mock("@/lib/data/users", () => ({
@@ -48,11 +72,19 @@ vi.mock("@/lib/assistant/cv", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/assistant/cv")>()),
   loadCandidateCvText: data.loadCandidateCvText,
 }));
+vi.mock("@/lib/prisma", () => ({
+  default: {
+    phaseSession: {
+      findMany: vi.fn(),
+    },
+  },
+}));
 
 import {
   buildAssistantDbTools,
   DB_READ_TOOL_NAMES,
 } from "@/lib/assistant/db-tools";
+import prisma from "@/lib/prisma";
 import { applicationFor, viewerOf } from "@/lib/services/visibility";
 
 const owner = { id: "user-owner", actor: "owner" } as const;
@@ -97,10 +129,18 @@ describe("read tools registry", () => {
       "action_center",
       "list_positions",
       "get_position",
+      "get_phase_preparation",
+      "list_applications",
       "get_application",
       "list_sessions",
       "get_session",
+      "get_session_feedback",
       "search_candidates",
+      "get_candidate",
+      "list_exercises",
+      "get_exercise",
+      "list_presets",
+      "list_reasons",
       "list_users",
       "list_path_templates",
       "list_reference_data",
@@ -185,7 +225,7 @@ describe("list_positions", () => {
       search: undefined,
       status: "all",
       page: 1,
-      pageSize: 20,
+      pageSize: 12,
     });
     expect(result.summary).toBe("Backend (open, 3 candidati)");
     expect(result.data).toMatchObject({
@@ -226,7 +266,7 @@ describe("list_positions", () => {
       status: "open",
       ownerId: "user-owner",
       page: 1,
-      pageSize: 20,
+      pageSize: 12,
     });
     expect(result.data).toMatchObject({
       positions: [
@@ -751,6 +791,322 @@ describe("search_candidates", () => {
       ],
     });
     expect(json).not.toContain("mario@example.com");
+  });
+
+  it("matches by email query without returning the email address", async () => {
+    data.getCandidatePickerOptions.mockResolvedValue(candidates);
+    const result = await execute("search_candidates", owner, {
+      search: "mario@example.com",
+    });
+    const json = JSON.stringify(result);
+
+    expect(result.data).toMatchObject({
+      totalCount: 1,
+      candidates: [expect.objectContaining({ candidateId: "cand-1" })],
+    });
+    expect(json).not.toContain("mario@example.com");
+  });
+});
+
+describe("list_sessions historical statuses", () => {
+  it("queries prisma for completed sessions when status is completed", async () => {
+    vi.mocked(prisma.phaseSession.findMany).mockResolvedValue([
+      {
+        id: "sess-done",
+        scheduledAt: new Date("2026-10-01T10:00:00Z"),
+        durationMinutes: 45,
+        status: "completed",
+        meetingUrl: null,
+        interviewers: [{ userId: "user-int", user: { name: "Giulia" } }],
+        applicationPhase: {
+          applicationId: "app-1",
+          positionPhase: { name: "Tecnico" },
+          application: {
+            candidate: { firstName: "Ada", lastName: "Lovelace" },
+            position: { title: "Backend" },
+          },
+        },
+      },
+    ] as never);
+
+    const result = await execute("list_sessions", owner, {
+      status: "completed",
+      mineOnly: false,
+    });
+
+    expect(prisma.phaseSession.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: "completed" }),
+      }),
+    );
+    expect(result.data).toEqual({
+      sessions: [
+        expect.objectContaining({
+          sessionId: "sess-done",
+          status: "completed",
+          candidateName: "Ada Lovelace",
+        }),
+      ],
+    });
+  });
+});
+
+describe("new operational read tools", () => {
+  it("get_phase_preparation returns checklist, questions, exercise and interviewers", async () => {
+    data.getPhasePreparation.mockResolvedValue({
+      positionPhaseId: "ph-1",
+      positionId: "pos-1",
+      positionTitle: "Backend",
+      phaseName: "Tecnico",
+      phaseType: "technical",
+      version: 2,
+      ready: true,
+      interviewers: [{ userId: "u1", name: "Giulia" }],
+      items: [
+        { id: "i1", kind: "checklist", text: "Verifica SQL", order: 1 },
+        { id: "i2", kind: "question", text: "Spiega transazioni", order: 2 },
+      ],
+      exercise: { id: "ex-1", title: "SQL Live", isDraft: false },
+    });
+
+    const result = await execute("get_phase_preparation", interviewer, {
+      positionPhaseId: "ph-1",
+    });
+
+    expect(result.summary).toContain("Tecnico");
+    expect(result.data).toMatchObject({
+      positionPhaseId: "ph-1",
+      checklist: ["Verifica SQL"],
+      questions: ["Spiega transazioni"],
+      exercise: { exerciseId: "ex-1", title: "SQL Live" },
+    });
+  });
+
+  it("list_applications denies interviewers and lists filtered applications for owners", async () => {
+    const denied = await execute("list_applications", interviewer, {});
+    expect(denied).toEqual({ error: "Accesso non disponibile" });
+
+    data.getFilteredApplications.mockResolvedValue({
+      applications: [
+        {
+          id: "app-1",
+          stage: "in_phases",
+          candidate: { id: "c1", firstName: "Ada", lastName: "Lovelace" },
+          position: { id: "p1", title: "Backend" },
+          phases: [
+            {
+              status: "active",
+              positionPhase: { name: "Tecnico" },
+              sessions: [],
+            },
+          ],
+        },
+      ],
+      totalCount: 1,
+      currentPage: 1,
+      totalPages: 1,
+    });
+
+    const result = await execute("list_applications", owner, {
+      stage: "in_phases",
+      page: 1,
+    });
+
+    expect(result.summary).toContain("Ada Lovelace");
+    expect(result.data).toMatchObject({
+      totalCount: 1,
+      applications: [
+        expect.objectContaining({
+          applicationId: "app-1",
+          candidateName: "Ada Lovelace",
+          positionTitle: "Backend",
+        }),
+      ],
+    });
+  });
+
+  it("get_session_feedback returns own feedback without scores or colleague notes", async () => {
+    data.getSessionFeedbackPage.mockResolvedValue({
+      id: "sess-1",
+      status: "completed",
+      scheduledAt: new Date("2026-10-01T10:00:00Z"),
+      durationMinutes: 60,
+      meetingUrl: null,
+      sequence: 1,
+      applicationId: "app-1",
+      candidate: {
+        id: "c1",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        email: "secret@example.com",
+        resumeUrl: "https://r2.secret/cv.pdf",
+      },
+      position: { id: "p1", title: "Backend", engagementType: "internal" },
+      phase: { id: "ph-1", name: "Tecnico", type: "technical" },
+      interviewers: [{ userId: "user-int", name: "Giulia" }],
+      checklist: [],
+      questions: [],
+      personalizedQuestions: [],
+      exercise: null,
+      isInterviewer: true,
+      myFeedback: {
+        id: "fb-1",
+        status: "draft",
+        submittedAt: null,
+        notes: "Buona analisi",
+        exerciseOutcome: "positive",
+        practicalInfo: null,
+        exerciseScores: { q1: { score: 92, note: "SECRET" } },
+        exerciseScore: 92,
+        items: [],
+      },
+      others: [
+        {
+          interviewerId: "other-1",
+          interviewerName: "Marco",
+          notes: "SECRET_COLLEAGUE",
+          exerciseOutcome: "negative",
+          practicalInfo: null,
+          items: [],
+        },
+      ],
+      exerciseAttempt: {
+        id: "att-1",
+        token: "SECRET_TOKEN",
+        status: "completed",
+        answers: { q1: "R1" },
+        questions: [{ id: "q1", type: "open_question", question: "Q1" }],
+      },
+    });
+
+    const result = await execute("get_session_feedback", interviewer, {
+      sessionId: "sess-1",
+    });
+    const json = JSON.stringify(result);
+    expect(json).not.toContain("SECRET_COLLEAGUE");
+    expect(json).not.toContain("SECRET_TOKEN");
+    expect(json).not.toContain("secret@example.com");
+    expect(json).not.toContain("exerciseScore");
+    expect(result.data).toMatchObject({
+      feedback: {
+        sessionId: "sess-1",
+        myFeedback: { status: "Bozza" },
+        exerciseAttempt: { status: "Completato", answeredCount: 1 },
+      },
+    });
+  });
+
+  it("get_candidate denies interviewers and omits email/CV URL for owners", async () => {
+    const denied = await execute("get_candidate", interviewer, {
+      candidateId: "c1",
+    });
+    expect(denied).toEqual({ error: "Accesso non disponibile" });
+
+    data.getCandidateWithDetails.mockResolvedValue({
+      id: "c1",
+      firstName: "Ada",
+      lastName: "Lovelace",
+      email: "ada@secret.test",
+      dateOfBirth: new Date("1990-01-01"),
+      resumeUrl: "https://r2.secret/ada.pdf",
+      doNotContact: false,
+      doNotContactNote: null,
+      applications: [],
+      exerciseAttempts: [],
+    });
+
+    const result = await execute("get_candidate", owner, {
+      candidateId: "c1",
+      includeCv: false,
+    });
+    const json = JSON.stringify(result);
+    expect(json).not.toContain("ada@secret.test");
+    expect(json).not.toContain("r2.secret");
+    expect(json).not.toContain("1990-01-01");
+    expect(result.data).toMatchObject({
+      candidate: { id: "c1", name: "Ada Lovelace", hasResume: true },
+    });
+  });
+
+  it("list_exercises and get_exercise read the exercise catalog", async () => {
+    data.getExercises.mockResolvedValue({
+      exercises: [
+        {
+          id: "ex-1",
+          title: "React Hooks",
+          timeLimit: 30,
+          questionCount: 1,
+          positionId: "pos-1",
+          positions: { title: "Frontend", experienceLevel: "Senior" },
+        },
+      ],
+      totalCount: 1,
+      currentPage: 1,
+      totalPages: 1,
+    });
+    data.getExerciseData.mockResolvedValue({
+      exercise: {
+        id: "ex-1",
+        title: "React Hooks",
+        timeLimit: 30,
+        questions: [
+          {
+            dbId: "q1",
+            type: "open_question",
+            question: "Come funziona useEffect?",
+          },
+        ],
+      },
+      position: {
+        id: "pos-1",
+        title: "Frontend",
+        experienceLevel: "Senior",
+      },
+    });
+
+    const listed = await execute("list_exercises", interviewer, { page: 1 });
+    expect(listed.summary).toContain("React Hooks");
+
+    const detail = await execute("get_exercise", interviewer, {
+      exerciseId: "ex-1",
+    });
+    expect(detail.data).toMatchObject({
+      exercise: {
+        exerciseId: "ex-1",
+        questions: [expect.objectContaining({ id: "q1", type: "open_question" })],
+      },
+    });
+  });
+
+  it("list_presets and list_reasons return presets and active reasons", async () => {
+    data.getAllPresets.mockResolvedValue([
+      {
+        id: "pr-1",
+        name: "ts-bug",
+        label: "Debug TypeScript",
+        questionType: "code_snippet",
+        difficulty: 3,
+        tags: ["TypeScript"],
+      },
+    ]);
+    data.getActiveReasons.mockResolvedValue([
+      { id: "r-1", label: "Mancanza esperienza backend", category: "triage_reject" },
+    ]);
+
+    const presets = await execute("list_presets", interviewer, {});
+    expect(presets.summary).toContain("Debug TypeScript");
+
+    const reasons = await execute("list_reasons", owner, {
+      category: "triage_reject",
+    });
+    expect(reasons.data).toEqual({
+      reasons: [
+        {
+          reasonId: "r-1",
+          label: "Mancanza esperienza backend",
+        },
+      ],
+    });
   });
 });
 

@@ -120,9 +120,10 @@ function readFormTitle(
     offPage?: boolean;
   }>,
 ): string | undefined {
-  const directTitle = root.querySelector<HTMLInputElement>(
-    'form input[name="title"], form input[name="name"]',
-  );
+  const directTitle =
+    root.querySelector<HTMLInputElement>('form input[name="title"]') ??
+    root.querySelector<HTMLInputElement>('form input[name="label"]') ??
+    root.querySelector<HTMLInputElement>('form input[name="name"]');
   if (directTitle && !isHiddenOrAgentExcluded(directTitle)) {
     const found = cleanFormTitle(directTitle.value);
     if (found) return found;
@@ -208,8 +209,8 @@ export function readPageControls(
     if (
       !submitLabel &&
       btn instanceof HTMLButtonElement &&
-      btn.type === "submit" &&
-      !DESTRUCTIVE_LABEL_RE.test(label)
+      !DESTRUCTIVE_LABEL_RE.test(label) &&
+      (btn.type === "submit" || /^salva bozza$/i.test(label))
     ) {
       submitLabel = label;
     }
@@ -279,7 +280,7 @@ export function readPageControls(
 
   let hasFormFields = false;
   for (const field of root.querySelectorAll(
-    'form input:not([type="hidden"]):not([type="search"]), form textarea, form select, form [role="combobox"]',
+    'form input:not([type="hidden"]):not([type="search"]), form textarea, form select, form [role="combobox"], textarea:not([readonly]), [role="checkbox"]',
   )) {
     if (isHiddenOrAgentExcluded(field) || isDisabledControl(field)) continue;
     if (
@@ -361,6 +362,12 @@ export function getVerifiedQuickPrompts(
 ): PromptSuggestion[] {
   const prompts: PromptSuggestion[] = [];
   const controlsLoaded = hasAnyControls(controls);
+  const inDashboard =
+    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+
+  if (!inDashboard) {
+    return [];
+  }
 
   if (pathname.includes("/sessions/") && pathname.endsWith("/feedback")) {
     if (controls.hasFormFields || !controlsLoaded) {
@@ -375,7 +382,11 @@ export function getVerifiedQuickPrompts(
         "Riassumi la preparazione della sessione prima di scrivere il riscontro",
       ),
     );
-    if (hasButton(controls, /salva bozza/i)) {
+    if (hasButton(controls, /valuta con ai/i)) {
+      prompts.push(
+        sendPrompt("Valuta le risposte dell'esercizio con AI"),
+      );
+    } else if (hasButton(controls, /salva bozza/i)) {
       prompts.push(sendPrompt("Salva il riscontro come bozza"));
     }
     return prompts.slice(0, MAX_PROMPTS);
@@ -385,6 +396,11 @@ export function getVerifiedQuickPrompts(
     prompts.push(
       sendPrompt("Riassumi checklist, domande e dettagli di questa sessione"),
     );
+    if (hasButton(controls, /apri esercizio/i)) {
+      prompts.push(sendPrompt("Apri l'esercizio per il candidato"));
+    } else if (hasButton(controls, /valuta con ai/i)) {
+      prompts.push(sendPrompt("Valuta le risposte dell'esercizio con AI"));
+    }
     if (hasLink(controls, { href: /\/feedback$/ })) {
       prompts.push(
         sendPrompt("Apri il modulo di riscontro per questa sessione"),
@@ -397,9 +413,15 @@ export function getVerifiedQuickPrompts(
     prompts.push(
       sendPrompt("Riassumi checklist, domande e dettagli di questa sessione"),
     );
-    if (hasButton(controls, /aggiungi domanda/i)) {
+    if (hasButton(controls, /genera dal cv/i)) {
       prompts.push(
         sendPrompt("Proponi una domanda personalizzata dal CV del candidato"),
+      );
+    } else if (hasButton(controls, /aggiungi domanda/i)) {
+      prompts.push(
+        draftPrompt(
+          "Aggiungi una domanda personalizzata per questa sessione: [tema da approfondire]",
+        ),
       );
     }
     if (hasButton(controls, /copia riepilogo/i)) {
@@ -407,7 +429,12 @@ export function getVerifiedQuickPrompts(
         sendPrompt("Copia il riepilogo della sessione negli appunti"),
       );
     }
-    if (hasLink(controls, { href: /\/feedback$/ })) {
+    const isLiveNow =
+      hasLink(controls, { label: /apri la sessione live/i }) ||
+      hasButton(controls, /termina la sessione/i);
+    if (isLiveNow && hasLink(controls, { href: /\/live$/ })) {
+      prompts.push(sendPrompt("Apri la modalità live della sessione"));
+    } else if (hasLink(controls, { href: /\/feedback$/ })) {
       prompts.push(
         sendPrompt("Apri il modulo di riscontro per questa sessione"),
       );
@@ -452,14 +479,17 @@ export function getVerifiedQuickPrompts(
     prompts.push(
       sendPrompt("Riassumi il percorso e i riscontri di questa candidatura"),
     );
-    prompts.push(sendPrompt("Cosa manca per avanzare questo candidato?"));
+    if (hasButton(controls, /genera sintesi ai del cv/i)) {
+      prompts.push(sendPrompt("Genera la sintesi AI del CV"));
+    } else {
+      prompts.push(sendPrompt("Cosa manca per avanzare questo candidato?"));
+    }
     if (hasButtonOrLink(controls, /pianifica sessione/i)) {
       prompts.push(sendPrompt("Apri la pianificazione della sessione"));
-    } else if (
-      hasLink(controls, { href: /\/decision$/ }) ||
-      hasInactiveTab(controls, "Decisione")
-    ) {
+    } else if (hasLink(controls, { href: /\/decision$/ })) {
       prompts.push(sendPrompt("Apri la sezione Decisione"));
+    } else if (hasButton(controls, /^in selezione$/i)) {
+      prompts.push(sendPrompt("Passa il candidato in selezione"));
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
@@ -541,7 +571,11 @@ export function getVerifiedQuickPrompts(
   }
 
   if (pathname.includes("/positions/") && pathname.includes("/phases/")) {
-    if (controls.hasFormFields || !controlsLoaded) {
+    if (hasButton(controls, /proponi checklist e domande con ai/i)) {
+      prompts.push(
+        sendPrompt("Proponi checklist e domande con AI per questa fase"),
+      );
+    } else if (controls.hasFormFields || !controlsLoaded) {
       prompts.push(
         sendPrompt(
           "Suggerisci checklist e domande per questa fase in anteprima",
@@ -571,7 +605,9 @@ export function getVerifiedQuickPrompts(
         "Riassumi lo stato di questa posizione, delle fasi e delle candidature",
       ),
     );
-    if (hasInactiveTab(controls, "Percorso")) {
+    if (hasButton(controls, /associa candidati/i)) {
+      prompts.push(sendPrompt("Associa candidati a questa posizione"));
+    } else if (hasInactiveTab(controls, "Percorso")) {
       prompts.push(sendPrompt("Apri il tab Percorso"));
     } else if (hasInactiveTab(controls, "Candidati")) {
       prompts.push(sendPrompt("Apri il tab Candidati"));
@@ -601,14 +637,14 @@ export function getVerifiedQuickPrompts(
     if (hasButton(controls, /genera.*ai/i)) {
       prompts.push(
         draftPrompt(
-          "Genera con AI una domanda [snippet di codice / aperta] su [argomento]",
+          "Genera con AI una domanda [Codice / Aperta / Scelta multipla / Scenario] su [argomento]",
         ),
       );
     }
     if (controls.formTitle) {
       prompts.push(
         sendPrompt(
-          `Migliora titolo e descrizione di «${controls.formTitle}» in anteprima`,
+          `Migliora il titolo di «${controls.formTitle}» in anteprima`,
         ),
       );
     } else if (controls.hasFormFields || !controlsLoaded) {
@@ -635,10 +671,19 @@ export function getVerifiedQuickPrompts(
   }
 
   if (pathname.endsWith("/exercises")) {
+    if (hasButton(controls, /crea esercizio per una fase/i)) {
+      prompts.push(
+        sendPrompt("Apri «Crea esercizio per una fase»"),
+      );
+    } else {
+      prompts.push(
+        sendPrompt(
+          "Quali fasi devo ancora preparare? Aprine una per creare l'esercizio",
+        ),
+      );
+    }
     prompts.push(
-      sendPrompt(
-        "Quali fasi devo ancora preparare? Aprine una per creare l'esercizio",
-      ),
+      draftPrompt("Cerca un esercizio su [argomento o posizione]"),
     );
     prompts.push(
       sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
@@ -650,7 +695,7 @@ export function getVerifiedQuickPrompts(
     if (controls.formTitle) {
       prompts.push(
         draftPrompt(
-          `Completa in anteprima i campi per ${controls.formTitle}: [email, ruolo o note]`,
+          `Completa in anteprima i campi per ${controls.formTitle}: [email, data di nascita o posizione]`,
         ),
       );
     } else if (controls.hasFormFields || !controlsLoaded) {
@@ -667,7 +712,13 @@ export function getVerifiedQuickPrompts(
   }
 
   if (pathname.includes("/candidates/") && pathname.endsWith("/edit")) {
-    if (controls.hasFormFields || !controlsLoaded) {
+    if (controls.formTitle) {
+      prompts.push(
+        draftPrompt(
+          `Aggiorna in anteprima i campi di ${controls.formTitle}: [cosa modificare]`,
+        ),
+      );
+    } else if (controls.hasFormFields || !controlsLoaded) {
       prompts.push(
         draftPrompt(
           "Aggiorna in anteprima i campi del candidato: [cosa modificare]",
@@ -678,15 +729,18 @@ export function getVerifiedQuickPrompts(
   }
 
   if (pathname.includes("/candidates/")) {
+    prompts.push(
+      sendPrompt("Riassumi il profilo e le candidature di questo candidato"),
+    );
+    if (hasButton(controls, /associa a una posizione/i)) {
+      prompts.push(sendPrompt("Associa questo candidato a una posizione"));
+    }
     if (
       hasLink(controls, { href: /\/edit$/ }) ||
       hasButton(controls, /^modifica$/i)
     ) {
       prompts.push(sendPrompt("Apri la modifica di questo candidato"));
     }
-    prompts.push(
-      sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
-    );
     return prompts.slice(0, MAX_PROMPTS);
   }
 
@@ -695,10 +749,10 @@ export function getVerifiedQuickPrompts(
       prompts.push(sendPrompt("Vai a creare un nuovo candidato"));
     }
     prompts.push(
-      sendPrompt("Mostrami le candidature in attesa nelle mie azioni"),
+      draftPrompt("Cerca un candidato per [nome o email]"),
     );
     prompts.push(
-      sendPrompt("Mostrami le posizioni aperte e quanti candidati hanno"),
+      sendPrompt("Mostrami le candidature in attesa nelle mie azioni"),
     );
     return prompts.slice(0, MAX_PROMPTS);
   }
@@ -733,7 +787,7 @@ export function getVerifiedQuickPrompts(
 
   if (pathname.endsWith("/agenda")) {
     prompts.push(
-      sendPrompt("Quali colloqui ho in programma questa settimana?"),
+      sendPrompt("Quali sessioni ho in programma questa settimana?"),
     );
     prompts.push(
       sendPrompt("Cosa devo fare oggi? Riassumi le attività in sospeso"),
@@ -751,7 +805,7 @@ export function getVerifiedQuickPrompts(
     prompts.push(sendPrompt("Vai a creare una nuova posizione"));
   } else {
     prompts.push(
-      sendPrompt("Quali colloqui ho in programma questa settimana?"),
+      sendPrompt("Quali sessioni ho in programma questa settimana?"),
     );
   }
   return prompts.slice(0, MAX_PROMPTS);
@@ -926,7 +980,7 @@ function buildToolDrivenPrompts(
 
       if (actor === "interviewer") {
         candidates.push(
-          sendPrompt("Quali colloqui ho in programma questa settimana?"),
+          sendPrompt("Quali sessioni ho in programma questa settimana?"),
         );
       } else if (hasButtonOrLink(controls, /nuova posizione/i)) {
         candidates.push(sendPrompt("Vai a creare una nuova posizione"));
@@ -1080,8 +1134,7 @@ function buildToolDrivenPrompts(
         candidates.push(sendPrompt("Apri la pianificazione della sessione"));
       } else if (
         application?.decisionRecorded === false &&
-        (hasLink(controls, { href: /\/decision$/ }) ||
-          hasInactiveTab(controls, "Decisione"))
+        hasLink(controls, { href: /\/decision$/ })
       ) {
         candidates.push(sendPrompt("Apri la sezione Decisione"));
       }
@@ -1093,7 +1146,7 @@ function buildToolDrivenPrompts(
       const session = asRecord(data?.session);
       if (
         session?.editableQuestions === true &&
-        hasButton(controls, /aggiungi domanda/i)
+        hasButton(controls, /genera dal cv/i)
       ) {
         candidates.push(
           sendPrompt("Proponi una domanda personalizzata dal CV del candidato"),
@@ -1104,7 +1157,12 @@ function buildToolDrivenPrompts(
           sendPrompt("Copia il riepilogo della sessione negli appunti"),
         );
       }
-      if (hasLink(controls, { href: /\/feedback$/ })) {
+      const isLiveNow =
+        hasLink(controls, { label: /apri la sessione live/i }) ||
+        hasButton(controls, /termina la sessione/i);
+      if (isLiveNow && hasLink(controls, { href: /\/live$/ })) {
+        candidates.push(sendPrompt("Apri la modalità live della sessione"));
+      } else if (hasLink(controls, { href: /\/feedback$/ })) {
         candidates.push(
           sendPrompt("Apri il modulo di riscontro per questa sessione"),
         );

@@ -1,17 +1,15 @@
 "use client";
 
-import {
-  ThemeProvider as NextThemesProvider,
-  type ThemeProviderProps,
-} from "next-themes";
-import { Suspense } from "react";
+import { colorScheme, sidebarPreference } from "@/lib/preferences";
+import { Preferences } from "@ui-sdk/react/preferences";
+import { Suspense, type ReactNode } from "react";
 
-export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
+export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
-    <NextThemesProvider {...props}>
-      <Suspense fallback={<div className="w-svw h-svh"></div>}>
+    <Preferences preferences={[colorScheme, sidebarPreference]}>
+      <Suspense fallback={<div className="w-svw h-svh" />}>
         {children}
       </Suspense>
-    </NextThemesProvider>
+    </Preferences>
   );
 }

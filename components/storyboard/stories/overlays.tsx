@@ -38,8 +38,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EntityActionsMenu } from "@/components/ui/entity-actions-menu";
 import { HelpTip } from "@/components/ui/help-tip";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Sheet,
   SheetContent,
@@ -193,7 +205,10 @@ export function OverlayStories() {
           />
         </Row>
       </Story>
-      <Story title="Tooltip" file="ui/tooltip, ui/help-tip">
+      <Story
+        title="Tooltip, Popover e HoverCard"
+        file="ui/tooltip, ui/popover, ui/hover-card, ui/help-tip"
+      >
         <Row label="Da aprire con il mouse o la tastiera">
           <Tooltip>
             <TooltipTrigger render={<Button variant="outline" />}>
@@ -201,6 +216,35 @@ export function OverlayStories() {
             </TooltipTrigger>
             <TooltipContent>Spiegazione breve</TooltipContent>
           </Tooltip>
+          <Popover>
+            <PopoverTrigger render={<Button variant="outline" />}>
+              Popover
+            </PopoverTrigger>
+            <PopoverContent>
+              <PopoverTitle>Dettagli rapidi</PopoverTitle>
+              <PopoverDescription>
+                Contenuto interattivo ancorato al pulsante.
+              </PopoverDescription>
+            </PopoverContent>
+          </Popover>
+          <HoverCard>
+            <HoverCardTrigger
+              render={
+                <a
+                  href="#hover-demo"
+                  className="text-sm font-medium text-primary underline underline-offset-4"
+                />
+              }
+            >
+              HoverCard
+            </HoverCardTrigger>
+            <HoverCardContent>
+              <p className="font-medium">Anteprima link</p>
+              <p className="mt-1 text-muted-foreground">
+                Mostra contesto ricco al passaggio del mouse o focus tastiera.
+              </p>
+            </HoverCardContent>
+          </HoverCard>
           <span className="inline-flex items-center gap-1 text-sm">
             Fase pronta
             <HelpTip text="Una fase è pronta quando ha checklist e intervistatori." />

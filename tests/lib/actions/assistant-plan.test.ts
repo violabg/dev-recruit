@@ -6,12 +6,20 @@ const mocks = vi.hoisted(() => ({
   updatePosition: vi.fn(),
   updatePositionStatus: vi.fn(),
   addPositionPhase: vi.fn(),
+  updatePositionPhase: vi.fn(),
   savePhasePreparation: vi.fn(),
+  createCandidate: vi.fn(),
+  updateCandidate: vi.fn(),
   addCandidatesToPosition: vi.fn(),
   triageApplication: vi.fn(),
+  updateApplicationPracticalInfo: vi.fn(),
   requireOpenPosition: vi.fn(),
   scheduleSession: vi.fn(),
+  rescheduleSession: vi.fn(),
   saveSessionQuestions: vi.fn(),
+  createPreset: vi.fn(),
+  createReferenceData: vi.fn(),
+  getPositionById: vi.fn(),
   getPositionPhases: vi.fn(),
   getPhasePreparation: vi.fn(),
   getSessionPreparationFor: vi.fn(),
@@ -21,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   invalidateCandidateCache: vi.fn(),
   invalidateApplicationPhaseCache: vi.fn(),
   invalidateSessionChange: vi.fn(),
+  invalidatePresetCache: vi.fn(),
+  invalidateReferenceDataCache: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-server", () => ({
@@ -33,6 +43,7 @@ vi.mock("@/lib/services/positions", () => ({
 }));
 vi.mock("@/lib/services/position-phases", () => ({
   addPositionPhase: mocks.addPositionPhase,
+  updatePositionPhase: mocks.updatePositionPhase,
 }));
 vi.mock("@/lib/services/phase-preparations", () => ({
   savePhasePreparation: mocks.savePhasePreparation,
@@ -40,13 +51,26 @@ vi.mock("@/lib/services/phase-preparations", () => ({
 vi.mock("@/lib/services/applications", () => ({
   addCandidatesToPosition: mocks.addCandidatesToPosition,
   triageApplication: mocks.triageApplication,
+  updateApplicationPracticalInfo: mocks.updateApplicationPracticalInfo,
 }));
 vi.mock("@/lib/services/candidates", () => ({
+  createCandidate: mocks.createCandidate,
+  updateCandidate: mocks.updateCandidate,
   requireOpenPosition: mocks.requireOpenPosition,
 }));
 vi.mock("@/lib/services/sessions", () => ({
   scheduleSession: mocks.scheduleSession,
+  rescheduleSession: mocks.rescheduleSession,
   saveSessionQuestions: mocks.saveSessionQuestions,
+}));
+vi.mock("@/lib/services/presets", () => ({
+  createPreset: mocks.createPreset,
+}));
+vi.mock("@/lib/services/reference-data", () => ({
+  createReferenceData: mocks.createReferenceData,
+}));
+vi.mock("@/lib/data/positions", () => ({
+  getPositionById: mocks.getPositionById,
 }));
 vi.mock("@/lib/data/position-phases", () => ({
   getPositionPhases: mocks.getPositionPhases,
@@ -64,6 +88,8 @@ vi.mock("@/lib/utils/cache-utils", () => ({
   invalidateCandidateCache: mocks.invalidateCandidateCache,
   invalidateApplicationPhaseCache: mocks.invalidateApplicationPhaseCache,
   invalidateSessionChange: mocks.invalidateSessionChange,
+  invalidatePresetCache: mocks.invalidatePresetCache,
+  invalidateReferenceDataCache: mocks.invalidateReferenceDataCache,
 }));
 
 import { executeAssistantPlanStepAction } from "@/lib/actions/assistant-plan";
@@ -461,5 +487,226 @@ describe("executeAssistantPlanStepAction", () => {
       },
     );
     expect(mocks.invalidateSessionChange).toHaveBeenCalled();
+  });
+
+  it("updates, closes, reopens a position and updates a phase", async () => {
+    mocks.getPositionById.mockResolvedValue({
+      id: "pos-1",
+      title: "Old Title",
+      description: "Desc",
+      engagementType: "internal",
+      experienceLevel: "Mid",
+      skills: ["TS"],
+      softSkills: [],
+      contractType: "Indeterminato",
+      ownerId: "user-owner",
+    });
+    mocks.updatePosition.mockResolvedValue({ id: "pos-1" });
+    mocks.updatePositionStatus.mockResolvedValue({ id: "pos-1" });
+    mocks.updatePositionPhase.mockResolvedValue({ id: "ph-1", positionId: "pos-1" });
+
+    const upd = await executeAssistantPlanStepAction({
+      step: {
+        id: "s1",
+        label: "Aggiorna titolo",
+        action: "update_position",
+        params: { positionId: "pos-1", title: "Senior Backend" },
+      },
+      priorOutputs: {},
+    });
+    expect(upd.success).toBe(true);
+    expect(mocks.updatePosition).toHaveBeenCalledWith(
+      { userId: "user-owner", role: "user" },
+      "pos-1",
+      expect.objectContaining({ title: "Senior Backend" }),
+    );
+
+    const closed = await executeAssistantPlanStepAction({
+      step: {
+        id: "s2",
+        label: "Chiudi",
+        action: "close_position",
+        params: { positionId: "pos-1" },
+      },
+      priorOutputs: {},
+    });
+    expect(closed.success).toBe(true);
+    expect(mocks.updatePositionStatus).toHaveBeenCalledWith(
+      { userId: "user-owner", role: "user" },
+      "pos-1",
+      "closed",
+    );
+
+    const reopened = await executeAssistantPlanStepAction({
+      step: {
+        id: "s3",
+        label: "Riapri",
+        action: "reopen_position",
+        params: { positionId: "pos-1" },
+      },
+      priorOutputs: {},
+    });
+    expect(reopened.success).toBe(true);
+    expect(mocks.updatePositionStatus).toHaveBeenCalledWith(
+      { userId: "user-owner", role: "user" },
+      "pos-1",
+      "open",
+    );
+
+    const phaseUpd = await executeAssistantPlanStepAction({
+      step: {
+        id: "s4",
+        label: "Rinomina fase",
+        action: "update_position_phase",
+        params: {
+          positionPhaseId: "ph-1",
+          name: "Colloquio Architettura",
+          type: "technical",
+        },
+      },
+      priorOutputs: {},
+    });
+    expect(phaseUpd.success).toBe(true);
+    expect(mocks.updatePositionPhase).toHaveBeenCalledWith(
+      { userId: "user-owner", role: "user" },
+      "ph-1",
+      { name: "Colloquio Architettura", type: "technical" },
+    );
+  });
+
+  it("creates and updates candidates, reschedules sessions, updates practical info, creates preset and reference data", async () => {
+    mocks.createCandidate.mockResolvedValue({
+      candidateId: "cand-9",
+      positionIds: ["pos-1"],
+    });
+    vi.mocked(prisma.application.findMany).mockResolvedValue([
+      { id: "app-9", positionId: "pos-1" },
+    ] as never);
+    mocks.updateCandidate.mockResolvedValue({
+      positionIds: ["pos-1"],
+    });
+    mocks.rescheduleSession.mockResolvedValue({
+      sessionId: "sess-1",
+      applicationId: "app-9",
+      applicationPhaseId: "ap-9",
+      candidateId: "cand-9",
+      positionId: "pos-1",
+    });
+    mocks.updateApplicationPracticalInfo.mockResolvedValue({
+      applicationId: "app-9",
+      candidateId: "cand-9",
+      positionId: "pos-1",
+    });
+    mocks.createPreset.mockResolvedValue({ id: "preset-9" });
+    mocks.createReferenceData.mockResolvedValue({
+      id: "ref-9",
+      label: "Rust",
+      category: "programmingLanguage",
+    });
+
+    const createdCand = await executeAssistantPlanStepAction({
+      step: {
+        id: "s1",
+        label: "Crea candidato",
+        action: "create_candidate",
+        params: {
+          firstName: "Ada",
+          lastName: "Lovelace",
+          email: "ada@example.com",
+          positionIds: ["pos-1"],
+        },
+      },
+      priorOutputs: {},
+    });
+    expect(createdCand.success).toBe(true);
+    if (!createdCand.success) return;
+    expect(createdCand.data.candidateId).toBe("cand-9");
+    expect(createdCand.data.applicationId).toBe("app-9");
+
+    const updatedCand = await executeAssistantPlanStepAction({
+      step: {
+        id: "s2",
+        label: "Aggiorna candidato",
+        action: "update_candidate",
+        params: {
+          candidateId: "$step:s1.candidateId",
+          doNotContact: true,
+          doNotContactNote: "Su richiesta",
+        },
+      },
+      priorOutputs: { s1: createdCand.data },
+    });
+    expect(updatedCand.success).toBe(true);
+    expect(mocks.updateCandidate).toHaveBeenCalledWith(
+      "cand-9",
+      expect.objectContaining({ doNotContact: true }),
+      null,
+    );
+
+    const rescheduled = await executeAssistantPlanStepAction({
+      step: {
+        id: "s3",
+        label: "Riprogramma sessione",
+        action: "reschedule_session",
+        params: {
+          sessionId: "sess-1",
+          scheduledAt: "2026-12-22T11:00:00+01:00",
+          durationMinutes: 45,
+          interviewerIds: ["user-int"],
+        },
+      },
+      priorOutputs: {},
+    });
+    expect(rescheduled.success).toBe(true);
+
+    const practical = await executeAssistantPlanStepAction({
+      step: {
+        id: "s4",
+        label: "Aggiorna info pratiche",
+        action: "update_practical_info",
+        params: {
+          applicationId: "$step:s1.applicationId",
+          practicalInfo: { noticePeriod: "1 mese", expectedCompensation: 50000 },
+        },
+      },
+      priorOutputs: { s1: createdCand.data },
+    });
+    expect(practical.success).toBe(true);
+
+    mocks.requireUser.mockResolvedValue(interviewerUser);
+    const presetRes = await executeAssistantPlanStepAction({
+      step: {
+        id: "s5",
+        label: "Crea preset",
+        action: "create_preset",
+        params: {
+          name: "rust-ownership",
+          label: "Rust Ownership",
+          icon: "Code",
+          questionType: "open_question",
+          tags: ["Rust"],
+          difficulty: 4,
+        },
+      },
+      priorOutputs: {},
+    });
+    expect(presetRes.success).toBe(true);
+    expect(mocks.invalidatePresetCache).toHaveBeenCalled();
+
+    const refRes = await executeAssistantPlanStepAction({
+      step: {
+        id: "s6",
+        label: "Aggiungi linguaggio Rust",
+        action: "create_reference_data",
+        params: {
+          category: "programmingLanguage",
+          label: "Rust",
+          confirmed: true,
+        },
+      },
+      priorOutputs: {},
+    });
+    expect(refRes.success).toBe(true);
+    expect(mocks.invalidateReferenceDataCache).toHaveBeenCalled();
   });
 });

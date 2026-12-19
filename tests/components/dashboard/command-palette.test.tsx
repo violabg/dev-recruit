@@ -12,8 +12,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
 }));
 
-vi.mock("next-themes", () => ({
-  useTheme: () => ({ setTheme: mockSetTheme, resolvedTheme: "light" }),
+vi.mock("@/lib/preferences", () => ({
+  useAppTheme: () => ({ setTheme: mockSetTheme, resolvedTheme: "light" }),
 }));
 
 describe("CommandPalette", () => {

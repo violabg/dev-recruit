@@ -3,15 +3,34 @@
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { stageChanges } from "@ui-sdk/react/history";
 import {
   createDemoBridgeChannel,
   type DemoBridgeMessage,
 } from "@/lib/demo/bridge";
 import {
   clearDemoHighlight,
+  getHighlightedAgentRef,
   getHighlightedElement,
   highlightDemoTarget,
+  highlightDemoTargetAsync,
 } from "@/lib/demo/highlight";
+import {
+  getUiSdkAgent,
+  getUiSdkHistory,
+  highlightAgentRefs,
+} from "@/lib/ui-sdk-agent";
+
+function isPopupPickerTrigger(el: HTMLElement): boolean {
+  return Boolean(
+    el.matches(
+      '[role="combobox"], [aria-haspopup="listbox"], [aria-haspopup="menu"]',
+    ) ||
+      el.querySelector(
+        '[role="combobox"], [aria-haspopup="listbox"], [aria-haspopup="menu"]',
+      ),
+  );
+}
 
 /**
  * Listens for navigation, refresh, and progressive auto-highlight commands
@@ -64,50 +83,98 @@ export function DemoBridgeListener() {
       label: string,
       stepIndex?: number,
       persistent?: boolean,
+      caption?: string,
     ) => {
       stopWatching();
-      const found = highlightDemoTarget(label, { stepIndex });
-      activeTargetRef.current = { label, stepIndex, persistent, found };
-      channel.postMessage({
-        type: "highlight-result",
-        label,
-        found,
-      } satisfies DemoBridgeMessage);
+      const foundSync = highlightDemoTarget(label, { stepIndex, caption });
+      activeTargetRef.current = { label, stepIndex, persistent, found: foundSync };
 
-      // If the element isn't mounted yet (e.g. a dialog or async AI result),
-      // watch the DOM for up to 15s and highlight it as soon as it appears.
-      if (!found && persistent && typeof MutationObserver !== "undefined") {
-        let timer = 0;
-        const observer = new MutationObserver(() => {
+      const publishResult = (found: boolean) => {
+        channel.postMessage({
+          type: "highlight-result",
+          label,
+          found,
+        } satisfies DemoBridgeMessage);
+      };
+
+      if (foundSync) {
+        publishResult(true);
+        return;
+      }
+
+      // Try async agent.query() fallback for pages with >100 UI SDK controls.
+      void highlightDemoTargetAsync(label, { stepIndex, caption }).then(
+        (foundAsync) => {
           const active = activeTargetRef.current;
-          if (!active || active.label !== label || active.found) {
+          if (!active || active.label !== label) return;
+          if (foundAsync) {
+            active.found = true;
             stopWatching();
+            publishResult(true);
             return;
           }
-          const matched = highlightDemoTarget(label, { stepIndex });
-          if (matched) {
-            active.found = true;
-            window.clearTimeout(timer);
-            stopWatching();
-            channel.postMessage({
-              type: "highlight-result",
-              label,
-              found: true,
-            } satisfies DemoBridgeMessage);
+          publishResult(false);
+
+          // If the element isn't mounted yet (e.g. a dialog or async AI result),
+          // watch the DOM for up to 15s and highlight it as soon as it appears.
+          if (persistent && typeof MutationObserver !== "undefined") {
+            let timer = 0;
+            const observer = new MutationObserver(() => {
+              const currentActive = activeTargetRef.current;
+              if (
+                !currentActive ||
+                currentActive.label !== label ||
+                currentActive.found
+              ) {
+                stopWatching();
+                return;
+              }
+              const matched = highlightDemoTarget(label, {
+                stepIndex,
+                caption,
+              });
+              if (matched) {
+                currentActive.found = true;
+                window.clearTimeout(timer);
+                stopWatching();
+                publishResult(true);
+              }
+            });
+            observer.observe(document.body, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["hidden", "data-state", "aria-hidden"],
+            });
+            observerRef.current = observer;
+            timer = window.setTimeout(() => {
+              stopWatching();
+            }, 15000);
           }
-        });
-        observer.observe(document.body, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ["hidden", "data-state", "aria-hidden"],
-        });
-        observerRef.current = observer;
-        timer = window.setTimeout(() => {
-          stopWatching();
-        }, 15000);
-      }
+        },
+      );
     };
+
+    const completeInteraction = (label: string) => {
+      activeTargetRef.current = null;
+      stopWatching();
+      clearDemoHighlight();
+      channel.postMessage({
+        type: "target-interacted",
+        label,
+      } satisfies DemoBridgeMessage);
+    };
+
+    // Observe real UI SDK value/checked/pressed commits so clicking a Select
+    // or Combobox trigger to open the menu does not prematurely advance.
+    const unsubscribeAgent = getUiSdkAgent()?.subscribe((change) => {
+      const active = activeTargetRef.current;
+      if (!active || !active.found) return;
+      const highlightedRef = getHighlightedAgentRef();
+      if (!highlightedRef || change.ref !== highlightedRef) return;
+      if (change.key === "open") return;
+      completeInteraction(active.label);
+    });
 
     const onDocumentInteract = (event: Event) => {
       const active = activeTargetRef.current;
@@ -122,14 +189,17 @@ export function DemoBridgeListener() {
 
       if (!interacted) return;
 
-      const label = active.label;
-      activeTargetRef.current = null;
-      stopWatching();
-      clearDemoHighlight();
-      channel.postMessage({
-        type: "target-interacted",
-        label,
-      } satisfies DemoBridgeMessage);
+      // For UI SDK Selects/Comboboxes, wait for an actual committed value
+      // change via agent.subscribe() instead of advancing on trigger click.
+      if (
+        event.type === "click" &&
+        getHighlightedAgentRef() &&
+        isPopupPickerTrigger(highlighted)
+      ) {
+        return;
+      }
+
+      completeInteraction(active.label);
     };
 
     const onMessage = (event: MessageEvent<DemoBridgeMessage>) => {
@@ -147,7 +217,7 @@ export function DemoBridgeListener() {
       }
 
       if (msg.type === "highlight" && typeof msg.label === "string") {
-        startHighlight(msg.label, msg.stepIndex, msg.persistent);
+        startHighlight(msg.label, msg.stepIndex, msg.persistent, msg.caption);
         return;
       }
 
@@ -155,6 +225,80 @@ export function DemoBridgeListener() {
         stopWatching();
         activeTargetRef.current = null;
         clearDemoHighlight();
+        return;
+      }
+
+      if (msg.type === "undo-demo") {
+        const history = getUiSdkHistory();
+        if (history) {
+          void history.undoSource("agent");
+        }
+        return;
+      }
+
+      if (msg.type === "act" && Array.isArray(msg.steps)) {
+        const agent = getUiSdkAgent();
+        if (!agent) {
+          channel.postMessage({
+            type: "act-result",
+            id: msg.id,
+            ok: false,
+            error: "Bridge UI SDK non disponibile",
+          } satisfies DemoBridgeMessage);
+          return;
+        }
+        void (async () => {
+          try {
+            if (msg.mode === "stage") {
+              const staged = await stageChanges(
+                agent,
+                msg.steps.map((step) => ({
+                  ref: step.ref,
+                  value: step.args?.[0],
+                })),
+              );
+              const refs = staged.applied.map((item) => item.ref);
+              if (refs.length > 0) highlightAgentRefs(refs);
+              channel.postMessage({
+                type: "act-result",
+                id: msg.id,
+                ok: staged.applied.length > 0,
+                error:
+                  staged.applied.length > 0
+                    ? undefined
+                    : "Nessun controllo corrispondente trovato nella pagina",
+              } satisfies DemoBridgeMessage);
+              return;
+            }
+            const result = await agent.act({
+              steps: msg.steps.map((step) => ({
+                ref: step.ref,
+                action: step.action,
+                ...(step.args ? { args: step.args } : {}),
+              })),
+            });
+            const changedRefs = result.steps
+              .filter((step) => (step.changes?.length ?? 0) > 0)
+              .map((step) => step.ref);
+            if (changedRefs.length > 0) highlightAgentRefs(changedRefs);
+            channel.postMessage({
+              type: "act-result",
+              id: msg.id,
+              ok: result.ok,
+              error: result.error?.message,
+            } satisfies DemoBridgeMessage);
+          } catch (err) {
+            channel.postMessage({
+              type: "act-result",
+              id: msg.id,
+              ok: false,
+              error:
+                err instanceof Error
+                  ? err.message
+                  : "Errore durante l'esecuzione automatica",
+            } satisfies DemoBridgeMessage);
+          }
+        })();
         return;
       }
 
@@ -202,6 +346,7 @@ export function DemoBridgeListener() {
     } satisfies DemoBridgeMessage);
 
     return () => {
+      unsubscribeAgent?.();
       stopWatching();
       activeTargetRef.current = null;
       clearDemoHighlight();

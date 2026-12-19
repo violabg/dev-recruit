@@ -48,8 +48,15 @@ import {
   Users,
 } from "lucide-react";
 import type { Route } from "next";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@/components/ui/scroll-area";
+import { useAppTheme } from "@/lib/preferences";
 import { usePathname, useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
 import { useMemo, useState } from "react";
 
 type ShortcutSnapshot = {
@@ -75,7 +82,7 @@ function SearchKindIcon({ kind }: { kind: CommandSearchItem["kind"] }) {
 export function CommandPalette({ actor }: { actor: ActorType }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { setTheme } = useTheme();
+  const { setTheme } = useAppTheme();
   const copilotHint = useShortcutHint("mod+j");
 
   const [open, setOpen] = useState(false);
@@ -186,7 +193,13 @@ export function CommandPalette({ actor }: { actor: ActorType }) {
     }
 
     if (value === "theme:light" || value === "theme:dark" || value === "theme:system") {
-      setTheme(value.replace("theme:", ""));
+      setTheme(
+        value === "theme:light"
+          ? "light"
+          : value === "theme:dark"
+            ? "dark"
+            : "system",
+      );
       closePalette();
       return;
     }
@@ -285,7 +298,10 @@ export function CommandPalette({ actor }: { actor: ActorType }) {
               : "Nessun risultato trovato."}
           </CommandEmpty>
 
-          <CommandList className="max-h-[min(24rem,60dvh)] overflow-y-auto p-1.5">
+          <ScrollArea className="max-h-[min(24rem,60dvh)]">
+            <ScrollAreaViewport>
+              <ScrollAreaContent>
+                <CommandList className="p-1.5">
             <CommandPage>
               {search.items.length > 0 && (
                 <>
@@ -519,6 +535,12 @@ export function CommandPalette({ actor }: { actor: ActorType }) {
               </>
             )}
           </CommandList>
+              </ScrollAreaContent>
+            </ScrollAreaViewport>
+            <ScrollAreaScrollbar orientation="vertical">
+              <ScrollAreaThumb />
+            </ScrollAreaScrollbar>
+          </ScrollArea>
         </Command>
       </DialogContent>
     </Dialog>

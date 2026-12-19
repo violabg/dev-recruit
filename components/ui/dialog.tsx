@@ -12,7 +12,12 @@ import {
 } from "@/components/ui/ui-customizations"
 import { XIcon } from "lucide-react"
 
-const Dialog = DialogPrimitive.Dialog
+function Dialog({
+  presentation = "auto",
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Dialog>) {
+  return <DialogPrimitive.Dialog presentation={presentation} {...props} />
+}
 const DialogTrigger = DialogPrimitive.DialogTrigger
 const DialogClose = DialogPrimitive.DialogClose
 const createDialogController = DialogPrimitive.createDialogController
@@ -51,7 +56,7 @@ function DialogContent<Payload = unknown>({
       <DialogOverlay />
       <DialogPrimitive.DialogContent<Payload>
         className={cn(
-          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 transition-[opacity,scale] duration-150 outline-none sm:max-w-sm data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none",
+          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 transition-[opacity,scale] duration-150 outline-none sm:max-w-sm data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 data-[presentation=sheet]:inset-x-0 data-[presentation=sheet]:top-auto data-[presentation=sheet]:bottom-0 data-[presentation=sheet]:left-0 data-[presentation=sheet]:max-h-(--available-height) data-[presentation=sheet]:max-w-none data-[presentation=sheet]:translate-x-0 data-[presentation=sheet]:translate-y-0 data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:rounded-t-2xl motion-reduce:transition-none",
           dialogContentCustomClass,
           className
         )}
@@ -107,7 +112,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.DialogClose render={<Button variant="outline" />}>
-          Close
+          Chiudi
         </DialogPrimitive.DialogClose>
       )}
     </div>

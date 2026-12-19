@@ -61,11 +61,20 @@ export const DEMO_PERSONAS = {
   },
 } as const satisfies Record<string, DemoPersona>;
 
+import type { DemoAutoDriveStep } from "./bridge";
+
 /** One numbered action inside a step, optionally bound to an auto-highlight target. */
 export type DemoActionItem = {
   text: string;
   /** Target token (without «») highlighted automatically when this action is active */
   highlight?: string;
+};
+
+/** Optional UI SDK auto-drive sequence triggered directly from /demo. */
+export type DemoAutoDrive = {
+  label: string;
+  mode?: "act" | "stage";
+  steps: DemoAutoDriveStep[];
 };
 
 /**
@@ -93,6 +102,7 @@ export type DemoStep = {
   /** Talking point for the presenter (toggleable). */
   highlightText: string;
   copyPrompt?: string;
+  autoDrive?: DemoAutoDrive;
 };
 
 export type DemoChapter = {
@@ -144,6 +154,14 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           "Si apre la pagina di preparazione di Colloquio tecnico.",
         highlightText:
           "Ogni posizione ha un percorso su misura: i chip su ogni riga dicono subito cosa è pronto e cosa manca prima di pubblicare.",
+        autoDrive: {
+          label: "Compila «Incontro finale»",
+          mode: "stage",
+          steps: [
+            { ref: "Nome della fase", action: "setValue", args: ["Incontro finale"] },
+            { ref: "Tipo di fase", action: "setValue", args: ["final"] },
+          ],
+        },
       },
       {
         id: "setup-prepare-phase",
@@ -154,6 +172,11 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
         roleCue: "Sei Anna Conti: prepari la traccia del colloquio e scegli l’esercizio pratico.",
         context:
           "Checklist, traccia domande e intervistatori si salvano insieme; l’esercizio pratico è gestito a parte nel riquadro dedicato.",
+        autoDrive: {
+          label: "Avvia proposta AI",
+          mode: "act",
+          steps: [{ ref: "Proponi checklist e domande con AI", action: "press" }],
+        },
         actions: [
           {
             text: `Clicca ${target("Proponi checklist e domande con AI", "phaseAiGenerate")} e attendi le proposte (in alternativa aggiungi una voce a mano).`,

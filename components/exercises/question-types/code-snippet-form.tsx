@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/rhf-inputs";
 import { Question } from "@/lib/schemas";
-import { useTheme } from "next-themes";
+import { useAppTheme } from "@/lib/preferences";
 import dynamic from "next/dynamic";
 import { ReactNode } from "react";
 import { Controller, useFormContext } from "react-hook-form";
@@ -29,7 +29,7 @@ export const CodeSnippetForm = ({
   field,
   languageOptions,
 }: CodeSnippetFormProps) => {
-  const { resolvedTheme } = useTheme();
+  const { resolvedTheme } = useAppTheme();
   const form = useFormContext();
 
   const questionsErrors = form.formState.errors.questions;

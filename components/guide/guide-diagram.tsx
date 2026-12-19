@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { useTheme } from "next-themes";
+import { useAppTheme } from "@/lib/preferences";
 import { useEffect, useId, useRef, useState } from "react";
 
 /**
@@ -157,7 +157,6 @@ async function getMermaid(theme: Theme): Promise<MermaidModule> {
       // a phone, where Mermaid would otherwise shrink the labels to nothing
       flowchart: {
         curve: "basis",
-        htmlLabels: true,
         wrappingWidth: 150,
         nodeSpacing: 28,
         rankSpacing: 36,
@@ -194,7 +193,7 @@ export function GuideDiagram({
   caption?: string;
   className?: string;
 }) {
-  const { resolvedTheme } = useTheme();
+  const { resolvedTheme } = useAppTheme();
   const reactId = useId();
   const hostRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);

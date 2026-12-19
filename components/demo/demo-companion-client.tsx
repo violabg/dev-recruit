@@ -13,7 +13,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
+import { Toggle } from "@/components/ui/toggle";
+import { Toolbar } from "@/components/ui/toolbar";
+import { createLocalStorage, createPreference } from "@ui-sdk/core";
+import { usePreference } from "@ui-sdk/react/preferences";
+import { useShortcut } from "@ui-sdk/react/shortcuts";
 import {
   checkHrDemoHealthAction,
   resetHrDemoAction,
@@ -51,9 +57,11 @@ import {
   Globe,
   Loader2,
   MessageSquareText,
+  Play,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Undo2,
   UserRound,
 } from "lucide-react";
 import {
@@ -68,6 +76,20 @@ import {
 } from "react";
 
 const STORAGE_KEY = "dr-hr-demo-completed-steps-v2";
+
+const demoAutoHighlightPref = createPreference({
+  values: ["on", "off"] as const,
+  defaultValue: "on",
+  attribute: "data-demo-auto-highlight",
+  storage: createLocalStorage("dr-hr-demo-auto-highlight"),
+});
+
+const demoShowNotesPref = createPreference({
+  values: ["on", "off"] as const,
+  defaultValue: "on",
+  attribute: "data-demo-show-notes",
+  storage: createLocalStorage("dr-hr-demo-show-notes"),
+});
 
 const noopSubscribe = () => () => {};
 
@@ -209,9 +231,34 @@ export function DemoCompanionClient({
     Record<string, number[]>
   >({});
 
-  // Guide controls
-  const [autoHighlight, setAutoHighlight] = useState(true);
-  const [showNotes, setShowNotes] = useState(true);
+  // Guide controls persisted via @ui-sdk/core createPreference
+  const { value: autoHighlightVal } = usePreference(demoAutoHighlightPref);
+  const { value: showNotesVal } = usePreference(demoShowNotesPref);
+  const autoHighlight = autoHighlightVal === "on";
+  const showNotes = showNotesVal === "on";
+  const setAutoHighlight = useCallback(
+    (next: boolean) => {
+      demoAutoHighlightPref.set(next ? "on" : "off", { reason: "toggle-press" });
+    },
+    [],
+  );
+  const setShowNotes = useCallback(
+    (next: boolean) => {
+      demoShowNotesPref.set(next ? "on" : "off", { reason: "toggle-press" });
+    },
+    [],
+  );
+  const [autoDrivingStepId, setAutoDrivingStepId] = useState<string | null>(
+    null,
+  );
+  const [didAutoDriveStepId, setDidAutoDriveStepId] = useState<string | null>(
+    null,
+  );
+  const pendingActRef = useRef<{
+    id: string;
+    stepId: string;
+    timeout: number;
+  } | null>(null);
 
   // App connection state via BroadcastChannel
   const [appConnected, setAppConnected] = useState(false);
@@ -391,6 +438,21 @@ export function DemoCompanionClient({
         });
       }
 
+      if (msg.type === "act-result") {
+        const pending = pendingActRef.current;
+        if (pending && pending.id === msg.id) {
+          window.clearTimeout(pending.timeout);
+          pendingActRef.current = null;
+          setAutoDrivingStepId(null);
+          if (msg.ok) {
+            setDidAutoDriveStepId(pending.stepId);
+            toast.success("Passo eseguito nell’app");
+          } else {
+            toast.error(msg.error ?? "Impossibile eseguire il passo nell’app");
+          }
+        }
+      }
+
       if (msg.type === "target-interacted") {
         const step = activeStepRef.current;
         const currentIdx = activeActionIndexRef.current;
@@ -421,6 +483,8 @@ export function DemoCompanionClient({
     return () => {
       window.clearTimeout(pendingNavigation.current?.timeout);
       pendingNavigation.current = null;
+      window.clearTimeout(pendingActRef.current?.timeout);
+      pendingActRef.current = null;
       channel.removeEventListener("message", onMessage);
       channel.close();
       if (channelRef.current === channel) {
@@ -491,11 +555,11 @@ export function DemoCompanionClient({
     setPinnedHighlight(null);
   };
 
-  const selectStep = (step: DemoStep) => {
+  const selectStep = useCallback((step: DemoStep) => {
     setActiveStepId(step.id);
     setActiveActionIndex(0);
     setPinnedHighlight(null);
-  };
+  }, []);
 
   const navigateApp = async (step: DemoStep, href = step.href) => {
     setActiveStepId(step.id);
@@ -630,6 +694,63 @@ export function DemoCompanionClient({
     }
   };
 
+  const handleAutoDrive = useCallback((step: DemoStep) => {
+    if (!step.autoDrive) return;
+    const channel = channelRef.current;
+    if (!channel || !appConnectedRef.current) {
+      toast.error("Apri prima la pagina nell’app per eseguire il passo.");
+      return;
+    }
+    const id = `act-${Date.now()}`;
+    window.clearTimeout(pendingActRef.current?.timeout);
+    setAutoDrivingStepId(step.id);
+    const timeout = window.setTimeout(() => {
+      if (pendingActRef.current?.id === id) {
+        pendingActRef.current = null;
+        setAutoDrivingStepId(null);
+        toast.error("Nessuna risposta dalla finestra dell’app.");
+      }
+    }, 10000);
+    pendingActRef.current = { id, stepId: step.id, timeout };
+    channel.postMessage({
+      type: "act",
+      id,
+      mode: step.autoDrive.mode ?? "act",
+      summary: step.autoDrive.label,
+      steps: step.autoDrive.steps,
+    } satisfies DemoBridgeMessage);
+  }, []);
+
+  const handleUndoAutoDrive = useCallback(() => {
+    const channel = channelRef.current;
+    if (!channel || !appConnectedRef.current) return;
+    channel.postMessage({ type: "undo-demo" } satisfies DemoBridgeMessage);
+    setDidAutoDriveStepId(null);
+    toast.success("Modifiche demo annullate nell’app");
+  }, []);
+
+  const stepByDelta = useCallback(
+    (delta: 1 | -1) => {
+      const steps = activeChapter.steps;
+      const idx = steps.findIndex((s) => s.id === activeStep.id);
+      const next = steps[idx + delta];
+      if (next) {
+        selectStep(next);
+      }
+    },
+    [activeChapter.steps, activeStep.id, selectStep],
+  );
+
+  useShortcut("alt+arrowright", () => stepByDelta(1), {
+    description: "Tappa successiva della demo",
+  });
+  useShortcut("alt+arrowleft", () => stepByDelta(-1), {
+    description: "Tappa precedente della demo",
+  });
+  useShortcut("alt+h", () => setAutoHighlight(!autoHighlight), {
+    description: "Attiva o spegni la guida visiva",
+  });
+
   const handleCopyPrompt = async (step: DemoStep) => {
     if (!step.copyPrompt) return;
     try {
@@ -744,13 +865,17 @@ export function DemoCompanionClient({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                aria-pressed={autoHighlight}
-                onClick={() => setAutoHighlight((v) => !v)}
+            <Toolbar
+              aria-label="Preferenze guida demo"
+              className="flex flex-wrap items-center gap-1.5 border-0 bg-transparent p-0"
+            >
+              <Toggle
+                pressed={autoHighlight}
+                onPressedChange={setAutoHighlight}
+                size="sm"
+                variant="outline"
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                  "h-7 rounded-full px-2.5 text-xs font-medium",
                   autoHighlight
                     ? "border-warning/50 bg-warning/12 text-foreground"
                     : "border-border bg-background text-muted-foreground",
@@ -762,13 +887,14 @@ export function DemoCompanionClient({
                   <EyeOff className="size-3" />
                 )}
                 Guida visiva {autoHighlight ? "attiva" : "spenta"}
-              </button>
-              <button
-                type="button"
-                aria-pressed={showNotes}
-                onClick={() => setShowNotes((v) => !v)}
+              </Toggle>
+              <Toggle
+                pressed={showNotes}
+                onPressedChange={setShowNotes}
+                size="sm"
+                variant="outline"
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                  "h-7 rounded-full px-2.5 text-xs font-medium",
                   showNotes
                     ? "border-primary/40 bg-primary/10 text-foreground"
                     : "border-border bg-background text-muted-foreground",
@@ -776,8 +902,8 @@ export function DemoCompanionClient({
               >
                 <MessageSquareText className="size-3" />
                 Note presentatore {showNotes ? "visibili" : "nascoste"}
-              </button>
-            </div>
+              </Toggle>
+            </Toolbar>
           </div>
         </header>
 
@@ -902,9 +1028,20 @@ export function DemoCompanionClient({
             </div>
           )}
 
-          {/* 4 Independent Chapter Selector Cards */}
-          <nav aria-label="Capitoli della demo">
-            <div className="grid grid-cols-2 gap-2">
+          {/* 4 Independent Chapter Selector Tabs */}
+          <Tabs
+            value={activeChapter.id}
+            onValueChange={(nextId) => {
+              const targetChapter = HR_DEMO_CHAPTERS.find(
+                (chapter) => chapter.id === nextId,
+              );
+              if (targetChapter) selectChapter(targetChapter);
+            }}
+          >
+            <TabsList
+              aria-label="Capitoli della demo"
+              className="grid h-auto group-data-horizontal/tabs:h-auto w-full grid-cols-2 gap-2 bg-transparent p-0"
+            >
               {HR_DEMO_CHAPTERS.map((chapter) => {
                 const isSelected = chapter.id === activeChapter.id;
                 const doneInChapter = chapter.steps.filter((s) =>
@@ -913,19 +1050,17 @@ export function DemoCompanionClient({
                 const allDone = doneInChapter === chapter.steps.length;
 
                 return (
-                  <button
+                  <TabsTrigger
                     key={chapter.id}
-                    type="button"
-                    aria-current={isSelected ? "step" : undefined}
-                    onClick={() => selectChapter(chapter)}
+                    value={chapter.id}
                     className={cn(
-                      "flex flex-col gap-1 rounded-xl border p-2.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex h-auto flex-col items-stretch justify-start gap-1 rounded-xl border p-2.5 text-left whitespace-normal transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
                         ? "border-primary bg-primary/8 ring-1 ring-primary/25 shadow-xs"
                         : "bg-card hover:bg-muted/50",
                     )}
                   >
-                    <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex w-full items-center justify-between gap-1.5">
                       <span className="text-[11px] font-bold uppercase tracking-wide text-primary-ink">
                         {chapter.badge} · {chapter.duration}
                       </span>
@@ -945,11 +1080,11 @@ export function DemoCompanionClient({
                     <span className="text-[11px] text-muted-foreground truncate">
                       {chapter.rolesSummary}
                     </span>
-                  </button>
+                  </TabsTrigger>
                 );
               })}
-            </div>
-          </nav>
+            </TabsList>
+          </Tabs>
 
           {/* Active Chapter Header */}
           <section
@@ -1036,10 +1171,11 @@ export function DemoCompanionClient({
                         onCheckedChange={() => toggleStepDone(step.id)}
                         aria-label={`Segna completato: ${step.title}`}
                       />
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={() => selectStep(step)}
-                        className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                        className="flex h-auto min-w-0 flex-1 items-center justify-between gap-2 px-1 py-0.5 text-left font-normal hover:bg-transparent"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
@@ -1065,7 +1201,7 @@ export function DemoCompanionClient({
                           </span>
                         </div>
                         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-                      </button>
+                      </Button>
                     </div>
                   );
                 }
@@ -1182,6 +1318,39 @@ export function DemoCompanionClient({
                             {step.secondaryLink.label}
                           </Button>
                         )}
+
+                        {step.autoDrive && onScreen && appConnected && (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={
+                                autoDrivingStepId !== null || isResetting
+                              }
+                              onClick={() => handleAutoDrive(step)}
+                            >
+                              {autoDrivingStepId === step.id ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <Play className="size-3.5" />
+                              )}
+                              {step.autoDrive.label}
+                            </Button>
+                            {didAutoDriveStepId === step.id &&
+                              step.autoDrive.mode === "stage" && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={handleUndoAutoDrive}
+                                >
+                                  <Undo2 className="size-3.5" />
+                                  Annulla
+                                </Button>
+                              )}
+                          </>
+                        )}
                       </div>
 
                       {/* Progressive Interactive Actions */}
@@ -1201,17 +1370,18 @@ export function DemoCompanionClient({
                             hasHighlight &&
                             pinnedHighlight === action.highlight;
 
+                          const activateAction = () => {
+                            setActiveActionIndex(idx);
+                            if (action.highlight && appConnected) {
+                              pinHighlight(action.highlight, idx + 1);
+                            }
+                          };
+
                           return (
                             <li
                               key={action.text}
-                              onClick={() => {
-                                setActiveActionIndex(idx);
-                                if (action.highlight && appConnected) {
-                                  pinHighlight(action.highlight, idx + 1);
-                                }
-                              }}
                               className={cn(
-                                "group flex items-start gap-2 rounded-lg border px-2.5 py-2 text-sm leading-relaxed transition-colors cursor-pointer",
+                                "group flex items-start gap-2 rounded-lg border px-2.5 py-2 text-sm leading-relaxed transition-colors",
                                 isCurrentAction
                                   ? "border-warning/60 bg-warning/8"
                                   : actionDone
@@ -1219,15 +1389,18 @@ export function DemoCompanionClient({
                                     : "border-border/70 bg-background hover:bg-muted/40",
                               )}
                             >
-                              <span
-                                aria-hidden="true"
+                              <button
+                                type="button"
+                                aria-label={`Attiva azione ${idx + 1}`}
+                                aria-pressed={isCurrentAction}
+                                onClick={activateAction}
                                 className={cn(
-                                  "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums",
+                                  "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                   actionDone
                                     ? "bg-success text-white"
                                     : isCurrentAction
                                       ? "bg-warning text-background"
-                                      : "bg-muted text-muted-foreground",
+                                      : "bg-muted text-muted-foreground hover:bg-muted-foreground/20",
                                 )}
                               >
                                 {actionDone ? (
@@ -1235,8 +1408,11 @@ export function DemoCompanionClient({
                                 ) : (
                                   idx + 1
                                 )}
-                              </span>
-                              <div className="min-w-0 flex-1">
+                              </button>
+                              <div
+                                className="min-w-0 flex-1 cursor-pointer"
+                                onClick={activateAction}
+                              >
                                 <div className={cn(actionDone && "line-through")}>
                                   <GuideText text={action.text} />
                                 </div>
@@ -1250,12 +1426,17 @@ export function DemoCompanionClient({
                                 )}
                               </div>
                               {hasHighlight && appConnected && !isCurrentAction && (
-                                <span
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={`Evidenzia azione ${idx + 1} nell’app`}
                                   title="Evidenzia nell’app"
-                                  className="mt-0.5 shrink-0 rounded p-1 text-muted-foreground opacity-60 group-hover:opacity-100"
+                                  onClick={activateAction}
+                                  className="mt-0.5 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100"
                                 >
                                   <Crosshair className="size-3.5" />
-                                </span>
+                                </Button>
                               )}
                             </li>
                           );

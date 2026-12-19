@@ -3,6 +3,7 @@
 import { requireUser } from "@/lib/auth-server";
 import { getPhasePreparation } from "@/lib/data/phase-preparations";
 import { getPositionPhases } from "@/lib/data/position-phases";
+import { getPositionById } from "@/lib/data/positions";
 import { getSessionPreparationFor } from "@/lib/data/sessions";
 import prisma from "@/lib/prisma";
 import { routes } from "@/lib/routes";
@@ -16,16 +17,30 @@ import { toActor } from "@/lib/services/actor";
 import {
   addCandidatesToPosition,
   triageApplication,
+  updateApplicationPracticalInfo,
 } from "@/lib/services/applications";
-import { requireOpenPosition } from "@/lib/services/candidates";
+import {
+  createCandidate,
+  requireOpenPosition,
+  updateCandidate,
+} from "@/lib/services/candidates";
 import { savePhasePreparation } from "@/lib/services/phase-preparations";
-import { addPositionPhase } from "@/lib/services/position-phases";
+import {
+  addPositionPhase,
+  updatePositionPhase,
+} from "@/lib/services/position-phases";
 import {
   createPosition,
   updatePosition,
   updatePositionStatus,
 } from "@/lib/services/positions";
-import { saveSessionQuestions, scheduleSession } from "@/lib/services/sessions";
+import { createPreset } from "@/lib/services/presets";
+import { createReferenceData } from "@/lib/services/reference-data";
+import {
+  rescheduleSession,
+  saveSessionQuestions,
+  scheduleSession,
+} from "@/lib/services/sessions";
 import { viewerOf } from "@/lib/services/visibility";
 import type { ActionResult } from "@/lib/utils/action-result";
 import {
@@ -34,6 +49,8 @@ import {
   invalidatePhasePreparationCache,
   invalidatePositionCache,
   invalidatePositionPhaseCache,
+  invalidatePresetCache,
+  invalidateReferenceDataCache,
   invalidateSessionChange,
 } from "@/lib/utils/cache-utils";
 import { runAction, UserError } from "./run-action";
@@ -137,6 +154,39 @@ export async function executeAssistantPlanStepAction(
         };
       }
 
+      case "update_position": {
+        if (user.actor === "interviewer") {
+          throw new UserError("Accesso non disponibile");
+        }
+
+        const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
+        const current = await getPositionById(positionId);
+        if (!current) {
+          throw new UserError("Posizione non trovata");
+        }
+
+        await updatePosition(actor, positionId, {
+          title: step.params.title ?? current.title,
+          description: step.params.description ?? current.description ?? "",
+          ownerId: step.params.ownerId ?? current.ownerId,
+          engagementType: step.params.engagementType ?? current.engagementType,
+          experienceLevel:
+            step.params.experienceLevel ?? current.experienceLevel ?? undefined,
+          skills: step.params.skills ?? current.skills,
+          softSkills: step.params.softSkills ?? current.softSkills,
+          contractType:
+            step.params.contractType ?? current.contractType ?? undefined,
+        });
+        invalidatePositionCache(positionId);
+
+        return {
+          stepId: step.id,
+          summary: `Posizione «${step.params.title ?? current.title}» aggiornata.`,
+          path: routes.position(positionId),
+          data: { positionId },
+        };
+      }
+
       case "publish_position": {
         if (user.actor === "interviewer") {
           throw new UserError("Accesso non disponibile");
@@ -149,6 +199,40 @@ export async function executeAssistantPlanStepAction(
         return {
           stepId: step.id,
           summary: "Posizione pubblicata (aperta).",
+          path: routes.position(positionId),
+          data: { positionId },
+        };
+      }
+
+      case "close_position": {
+        if (user.actor === "interviewer") {
+          throw new UserError("Accesso non disponibile");
+        }
+
+        const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
+        await updatePositionStatus(actor, positionId, "closed");
+        invalidatePositionCache(positionId);
+
+        return {
+          stepId: step.id,
+          summary: "Posizione chiusa.",
+          path: routes.position(positionId),
+          data: { positionId },
+        };
+      }
+
+      case "reopen_position": {
+        if (user.actor === "interviewer") {
+          throw new UserError("Accesso non disponibile");
+        }
+
+        const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
+        await updatePositionStatus(actor, positionId, "open");
+        invalidatePositionCache(positionId);
+
+        return {
+          stepId: step.id,
+          summary: "Posizione riaperta.",
           path: routes.position(positionId),
           data: { positionId },
         };
@@ -167,6 +251,29 @@ export async function executeAssistantPlanStepAction(
           summary: `Fase «${step.params.name}» aggiunta al percorso.`,
           path: routes.positionPhase(positionId, phaseId),
           data: { positionId, positionPhaseId: phaseId },
+        };
+      }
+
+      case "update_position_phase": {
+        const positionPhaseId = resolveOrThrow(
+          step.params.positionPhaseId,
+          priorOutputs,
+        );
+        const { positionId } = await updatePositionPhase(
+          actor,
+          positionPhaseId,
+          {
+            name: step.params.name,
+            type: step.params.type,
+          },
+        );
+        invalidatePositionPhaseCache(positionId, positionPhaseId);
+
+        return {
+          stepId: step.id,
+          summary: `Fase aggiornata in «${step.params.name}».`,
+          path: routes.positionPhase(positionId, positionPhaseId),
+          data: { positionId, positionPhaseId },
         };
       }
 
@@ -266,17 +373,118 @@ export async function executeAssistantPlanStepAction(
         };
       }
 
+      case "create_candidate": {
+        if (user.actor === "interviewer") {
+          throw new UserError("Accesso non disponibile");
+        }
+
+        const positionIds = step.params.positionIds.map((ref) =>
+          resolveOrThrow(ref, priorOutputs),
+        );
+        const created = await createCandidate(
+          actor,
+          {
+            firstName: step.params.firstName,
+            lastName: step.params.lastName,
+            email: step.params.email,
+            dateOfBirth: step.params.dateOfBirth
+              ? new Date(step.params.dateOfBirth)
+              : undefined,
+            positionIds,
+          },
+          null,
+        );
+
+        const applications = await prisma.application.findMany({
+          where: {
+            candidateId: created.candidateId,
+            positionId: { in: positionIds },
+          },
+          select: { id: true, positionId: true },
+        });
+
+        for (const positionId of created.positionIds) {
+          invalidateCandidateCache({
+            candidateId: created.candidateId,
+            positionId,
+          });
+        }
+
+        return {
+          stepId: step.id,
+          summary: `Candidato ${step.params.firstName} ${step.params.lastName} creato e associato a ${created.positionIds.length} ${created.positionIds.length === 1 ? "posizione" : "posizioni"}.`,
+          path:
+            applications.length === 1
+              ? routes.application(applications[0].id)
+              : routes.candidate(created.candidateId),
+          data: {
+            candidateId: created.candidateId,
+            applicationId:
+              applications.length === 1 ? applications[0].id : undefined,
+            createdApplications: applications.map((app) => ({
+              candidateId: created.candidateId,
+              applicationId: app.id,
+            })),
+          },
+        };
+      }
+
+      case "update_candidate": {
+        if (user.actor === "interviewer") {
+          throw new UserError("Accesso non disponibile");
+        }
+
+        const candidateId = resolveOrThrow(
+          step.params.candidateId,
+          priorOutputs,
+        );
+        const change = await updateCandidate(
+          candidateId,
+          {
+            firstName: step.params.firstName,
+            lastName: step.params.lastName,
+            email: step.params.email,
+            dateOfBirth:
+              step.params.dateOfBirth === undefined
+                ? undefined
+                : step.params.dateOfBirth === null
+                  ? null
+                  : new Date(step.params.dateOfBirth),
+            doNotContact: step.params.doNotContact,
+            doNotContactNote: step.params.doNotContactNote,
+          },
+          null,
+        );
+
+        for (const positionId of change.positionIds) {
+          invalidateCandidateCache({ candidateId, positionId });
+        }
+        if (change.positionIds.length === 0) {
+          invalidateCandidateCache({ candidateId });
+        }
+
+        return {
+          stepId: step.id,
+          summary: "Scheda candidato aggiornata.",
+          path: routes.candidate(candidateId),
+          data: { candidateId },
+        };
+      }
+
       case "add_candidates_to_position": {
         if (user.actor === "interviewer") {
           throw new UserError("Accesso non disponibile");
         }
 
         const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
+        const candidateIds = step.params.candidateIds.map((ref) =>
+          resolveOrThrow(ref, priorOutputs),
+        );
         const result = await prisma.$transaction(async (tx) => {
           await requireOpenPosition(tx, positionId);
           return addCandidatesToPosition(tx, {
             positionId,
-            candidateIds: step.params.candidateIds,
+            candidateIds,
           });
         });
 
@@ -356,6 +564,33 @@ export async function executeAssistantPlanStepAction(
         };
       }
 
+      case "update_practical_info": {
+        const applicationId = resolveOrThrow(
+          step.params.applicationId,
+          priorOutputs,
+        );
+        const ref = await updateApplicationPracticalInfo(actor, {
+          applicationId,
+          practicalInfo: step.params.practicalInfo,
+        });
+
+        invalidateCandidateCache({
+          candidateId: ref.candidateId,
+          positionId: ref.positionId,
+          applicationId: ref.applicationId,
+        });
+
+        return {
+          stepId: step.id,
+          summary: "Informazioni pratiche della candidatura aggiornate.",
+          path: routes.application(ref.applicationId),
+          data: {
+            applicationId: ref.applicationId,
+            positionId: ref.positionId,
+          },
+        };
+      }
+
       case "schedule_session": {
         const applicationPhaseId = resolveOrThrow(
           step.params.applicationPhaseId,
@@ -374,6 +609,31 @@ export async function executeAssistantPlanStepAction(
         return {
           stepId: step.id,
           summary: "Sessione pianificata.",
+          path: routes.session(result.sessionId),
+          data: {
+            sessionId: result.sessionId,
+            applicationId: result.applicationId,
+            positionId: result.positionId,
+            applicationPhaseId: result.applicationPhaseId,
+          },
+        };
+      }
+
+      case "reschedule_session": {
+        const sessionId = resolveOrThrow(step.params.sessionId, priorOutputs);
+        const result = await rescheduleSession(actor, {
+          sessionId,
+          scheduledAt: step.params.scheduledAt,
+          durationMinutes: step.params.durationMinutes,
+          interviewerIds: step.params.interviewerIds,
+          meetingUrl: step.params.meetingUrl,
+        });
+
+        invalidateSessionChange(result);
+
+        return {
+          stepId: step.id,
+          summary: "Sessione ripianificata.",
           path: routes.session(result.sessionId),
           data: {
             sessionId: result.sessionId,
@@ -436,6 +696,63 @@ export async function executeAssistantPlanStepAction(
             applicationId: result.applicationId,
             positionId: result.positionId,
           },
+        };
+      }
+
+      case "create_preset": {
+        const preset = await createPreset(actor, {
+          name: step.params.name,
+          label: step.params.label,
+          description: step.params.description,
+          icon: step.params.icon,
+          questionType: step.params.questionType,
+          instructions: step.params.instructions,
+          focusAreas: step.params.focusAreas,
+          distractorComplexity: step.params.distractorComplexity,
+          expectedResponseLength: step.params.expectedResponseLength,
+          evaluationCriteria: step.params.evaluationCriteria,
+          language: step.params.language,
+          bugType: step.params.bugType,
+          codeComplexity: step.params.codeComplexity,
+          includeComments: step.params.includeComments,
+          tags: step.params.tags,
+          difficulty: step.params.difficulty,
+        });
+        invalidatePresetCache(preset.id);
+
+        return {
+          stepId: step.id,
+          summary: `Preset «${step.params.label}» creato.`,
+          path: routes.preset(preset.id),
+          data: { presetId: preset.id },
+        };
+      }
+
+      case "create_reference_data": {
+        const result = await createReferenceData(
+          actor,
+          {
+            category: step.params.category,
+            label: step.params.label,
+            isActive: true,
+            order: 0,
+          },
+          step.params.confirmed,
+        );
+
+        if (result.unconfirmed) {
+          throw new UserError(
+            `Esiste già una voce simile («${result.unconfirmed.label}»). Conferma esplicitamente se vuoi aggiungerla comunque.`,
+          );
+        }
+
+        invalidateReferenceDataCache(result.category);
+
+        return {
+          stepId: step.id,
+          summary: `Voce «${step.params.label}» aggiunta ai dati di riferimento.`,
+          path: "/dashboard/settings/reference-data",
+          data: {},
         };
       }
     }

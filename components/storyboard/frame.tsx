@@ -47,11 +47,16 @@ function useFixedTheme(theme: "light" | "dark") {
     const apply = () => {
       if (!root.classList.contains(theme)) root.classList.add(theme);
       if (root.classList.contains(other)) root.classList.remove(other);
+      if (root.getAttribute("data-color-scheme") !== theme) {
+        root.setAttribute("data-color-scheme", theme);
+      }
       if (root.style.colorScheme !== theme) root.style.colorScheme = theme;
     };
     apply();
     const observer = new MutationObserver(apply);
-    observer.observe(root, { attributeFilter: ["class", "style"] });
+    observer.observe(root, {
+      attributeFilter: ["class", "style", "data-color-scheme"],
+    });
     return () => observer.disconnect();
   }, [theme]);
 }

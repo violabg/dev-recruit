@@ -1,5 +1,6 @@
 "use client";
 
+import { bindPersistentLayer } from "@ui-sdk/core";
 import { elementOf } from "@ui-sdk/core/observe";
 import { getUiSdkAgent } from "@/lib/ui-sdk-agent";
 import { DEMO_TARGETS } from "./targets";
@@ -146,22 +147,55 @@ function resolveElement(token: string): HTMLElement | null {
 }
 
 let current: HTMLElement | null = null;
+let currentAgentRef: string | null = null;
 let overlayEl: HTMLDivElement | null = null;
 let cleanupTracking: (() => void) | null = null;
+
+function resolveAgentRefForElement(el: HTMLElement): string | null {
+  const agent = getUiSdkAgent();
+  if (!agent) return null;
+  try {
+    for (const entry of agent.snapshot()) {
+      if (entry.offPage || entry.component === "more") continue;
+      const node = elementOf(entry.ref);
+      if (node && (node === el || el.contains(node) || node.contains(el))) {
+        return entry.ref;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 function removeOverlay(): void {
   cleanupTracking?.();
   cleanupTracking = null;
-  overlayEl?.remove();
+  if (overlayEl) {
+    if (typeof overlayEl.hidePopover === "function") {
+      try {
+        overlayEl.hidePopover();
+      } catch {
+        // Ignore if not currently open as a popover.
+      }
+    }
+    overlayEl.remove();
+  }
   overlayEl = null;
 }
 
-function mountOverlay(target: HTMLElement, stepIndex?: number): void {
+function mountOverlay(
+  target: HTMLElement,
+  stepIndex?: number,
+  caption?: string,
+): void {
   removeOverlay();
   if (typeof document === "undefined" || !document.body) return;
 
   const box = document.createElement("div");
   box.id = OVERLAY_ID;
+  box.setAttribute("popover", "manual");
+  box.setAttribute("data-agent-hidden", "");
   box.setAttribute("aria-hidden", "true");
   box.setAttribute("data-demo-overlay", "");
 
@@ -172,8 +206,26 @@ function mountOverlay(target: HTMLElement, stepIndex?: number): void {
     box.appendChild(badge);
   }
 
+  if (caption) {
+    const tip = document.createElement("span");
+    tip.setAttribute("data-demo-overlay-callout", "");
+    tip.textContent = caption;
+    box.appendChild(tip);
+  }
+
   document.body.appendChild(box);
   overlayEl = box;
+
+  // Put the overlay in the browser top layer so it stays visible above
+  // open UI SDK Dialogs, AlertDialogs, Selects and Comboboxes.
+  if (typeof box.showPopover === "function") {
+    try {
+      box.showPopover();
+    } catch {
+      // Ignore in environments without Popover API support.
+    }
+  }
+  const releaseLayer = bindPersistentLayer(box);
 
   const positionOverlay = () => {
     if (!overlayEl || !target.isConnected) {
@@ -186,11 +238,17 @@ function mountOverlay(target: HTMLElement, stepIndex?: number): void {
       return;
     }
     const pad = 4;
+    const top = Math.max(2, rect.top - pad);
     overlayEl.style.opacity = "1";
     overlayEl.style.left = `${Math.max(2, rect.left - pad)}px`;
-    overlayEl.style.top = `${Math.max(2, rect.top - pad)}px`;
+    overlayEl.style.top = `${top}px`;
     overlayEl.style.width = `${rect.width + pad * 2}px`;
     overlayEl.style.height = `${rect.height + pad * 2}px`;
+    if (top < 44) {
+      overlayEl.setAttribute("data-callout-side", "bottom");
+    } else {
+      overlayEl.setAttribute("data-callout-side", "top");
+    }
   };
 
   positionOverlay();
@@ -213,6 +271,7 @@ function mountOverlay(target: HTMLElement, stepIndex?: number): void {
   resizeObserver?.observe(target);
 
   cleanupTracking = () => {
+    releaseLayer();
     if (rafId) window.cancelAnimationFrame(rafId);
     window.removeEventListener("scroll", schedulePosition, true);
     window.removeEventListener("resize", schedulePosition);
@@ -222,6 +281,7 @@ function mountOverlay(target: HTMLElement, stepIndex?: number): void {
 
 export function clearDemoHighlight(): void {
   current = null;
+  currentAgentRef = null;
   removeOverlay();
 }
 
@@ -229,16 +289,20 @@ export function getHighlightedElement(): HTMLElement | null {
   return current;
 }
 
+export function getHighlightedAgentRef(): string | null {
+  return currentAgentRef;
+}
+
 export type HighlightOptions = {
   stepIndex?: number;
+  caption?: string;
   scroll?: boolean;
 };
 
 /**
  * Resolves and highlights a demo target locally (never using an arbitrary
- * selector from another tab). Uses a viewport-fixed overlay on document.body
- * without mutating attributes on React-owned nodes (preventing hydration
- * mismatches while Suspense boundaries stream in).
+ * selector from another tab). Uses a top-layer `popover="manual"` overlay on
+ * document.body without mutating attributes on React-owned nodes.
  */
 export function highlightDemoTarget(
   token: string,
@@ -249,6 +313,7 @@ export function highlightDemoTarget(
   if (!matched) return false;
 
   current = matched;
+  currentAgentRef = resolveAgentRefForElement(matched);
 
   if (options.scroll !== false && typeof current.scrollIntoView === "function") {
     current.scrollIntoView({
@@ -258,6 +323,45 @@ export function highlightDemoTarget(
     });
   }
 
-  mountOverlay(current, options.stepIndex);
+  mountOverlay(current, options.stepIndex, options.caption);
   return true;
+}
+
+/**
+ * Async variant that falls back to `agent.query({ text })` when the page has
+ * more than 100 UI SDK controls and `snapshot()` truncated the target.
+ */
+export async function highlightDemoTargetAsync(
+  token: string,
+  options: HighlightOptions = {},
+): Promise<boolean> {
+  if (highlightDemoTarget(token, options)) return true;
+  const [rawLabel, key] = token.split("|");
+  if (key) return false;
+  const wanted = normalize(rawLabel);
+  const agent = getUiSdkAgent();
+  if (!wanted || !agent) return false;
+  try {
+    const found = await agent.query({ text: rawLabel.trim() });
+    if (!Array.isArray(found)) return false;
+    const match = found.find((entry) => normalize(entry.label) === wanted);
+    if (!match) return false;
+    const el = elementOf(match.ref);
+    if (!el || !pageElement(el)) return false;
+
+    clearDemoHighlight();
+    current = el;
+    currentAgentRef = match.ref;
+    if (options.scroll !== false && typeof current.scrollIntoView === "function") {
+      current.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+        behavior: "instant",
+      });
+    }
+    mountOverlay(current, options.stepIndex, options.caption);
+    return true;
+  } catch {
+    return false;
+  }
 }

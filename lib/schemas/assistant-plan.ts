@@ -1,4 +1,6 @@
+import { referenceCategories } from "@/lib/constants/reference-categories";
 import { z } from "zod";
+import { practicalInfoSchema } from "./application";
 import { baseSchemas } from "./base";
 import { meetingLinkSchema, SESSION_ITEM_ORIGIN_VALUES } from "./session";
 
@@ -114,7 +116,7 @@ export const addCandidatesToPositionStepSchema = z.object({
   params: z.object({
     positionId: stepRefOrIdSchema,
     candidateIds: z
-      .array(baseSchemas.id)
+      .array(stepRefOrIdSchema)
       .min(1, "Seleziona almeno un candidato")
       .max(20, "Puoi associare al massimo 20 candidati alla volta"),
   }),
@@ -175,15 +177,199 @@ export const saveSessionQuestionsStepSchema = z.object({
   }),
 });
 
+export const updatePositionStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("update_position"),
+  params: z
+    .object({
+      positionId: stepRefOrIdSchema,
+      title: z
+        .string()
+        .trim()
+        .min(2, "Il titolo deve avere almeno 2 caratteri")
+        .max(200)
+        .optional(),
+      description: z.string().trim().max(10000).optional(),
+      engagementType: z.enum(["internal", "external"]).optional(),
+      ownerId: baseSchemas.id.optional(),
+      experienceLevel: z.string().trim().max(100).optional(),
+      skills: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+      softSkills: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+      contractType: z.string().trim().max(100).optional(),
+    })
+    .refine(
+      (params) =>
+        params.title !== undefined ||
+        params.description !== undefined ||
+        params.engagementType !== undefined ||
+        params.ownerId !== undefined ||
+        params.experienceLevel !== undefined ||
+        params.skills !== undefined ||
+        params.softSkills !== undefined ||
+        params.contractType !== undefined,
+      { message: "Specifica almeno un campo da aggiornare sulla posizione" },
+    ),
+});
+
+export const closePositionStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("close_position"),
+  params: z.object({
+    positionId: stepRefOrIdSchema,
+  }),
+});
+
+export const reopenPositionStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("reopen_position"),
+  params: z.object({
+    positionId: stepRefOrIdSchema,
+  }),
+});
+
+export const updatePositionPhaseStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("update_position_phase"),
+  params: z.object({
+    positionPhaseId: stepRefOrIdSchema,
+    name: z
+      .string()
+      .trim()
+      .min(2, "Il nome della fase deve avere almeno 2 caratteri")
+      .max(80),
+    type: z.enum(["screening", "technical", "final"]),
+  }),
+});
+
+export const createCandidateStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("create_candidate"),
+  params: z.object({
+    firstName: z.string().trim().min(1, "Nome obbligatorio").max(100),
+    lastName: z.string().trim().min(1, "Cognome obbligatorio").max(100),
+    email: z.email("Email non valida").trim().toLowerCase(),
+    dateOfBirth: z.iso.date({ error: "Data di nascita non valida" }).optional(),
+    positionIds: z
+      .array(stepRefOrIdSchema)
+      .min(1, "Seleziona almeno una posizione aperta")
+      .max(10),
+  }),
+});
+
+export const updateCandidateStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("update_candidate"),
+  params: z
+    .object({
+      candidateId: stepRefOrIdSchema,
+      firstName: z.string().trim().min(1).max(100).optional(),
+      lastName: z.string().trim().min(1).max(100).optional(),
+      email: z.email("Email non valida").trim().toLowerCase().optional(),
+      dateOfBirth: z.iso
+        .date({ error: "Data di nascita non valida" })
+        .nullable()
+        .optional(),
+      doNotContact: z.boolean().optional(),
+      doNotContactNote: z.string().trim().max(500).nullable().optional(),
+    })
+    .refine(
+      (params) =>
+        params.firstName !== undefined ||
+        params.lastName !== undefined ||
+        params.email !== undefined ||
+        params.dateOfBirth !== undefined ||
+        params.doNotContact !== undefined ||
+        params.doNotContactNote !== undefined,
+      { message: "Specifica almeno un campo da aggiornare sul candidato" },
+    ),
+});
+
+export const rescheduleSessionStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("reschedule_session"),
+  params: z.object({
+    sessionId: stepRefOrIdSchema,
+    scheduledAt: z.iso.datetime({ offset: true, error: "Data e ora non valide" }),
+    durationMinutes: z
+      .number()
+      .int()
+      .min(10, "Durata minima 10 minuti")
+      .max(480, "Durata massima 480 minuti")
+      .default(60),
+    interviewerIds: z
+      .array(baseSchemas.id)
+      .min(1, "Aggiungi almeno un intervistatore")
+      .max(10, "Al massimo 10 intervistatori")
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: "Un intervistatore è indicato più volte",
+      }),
+    meetingUrl: z.union([meetingLinkSchema, z.literal("")]).optional(),
+  }),
+});
+
+export const updatePracticalInfoStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("update_practical_info"),
+  params: z.object({
+    applicationId: stepRefOrIdSchema,
+    practicalInfo: practicalInfoSchema,
+  }),
+});
+
+export const createPresetStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("create_preset"),
+  params: z.object({
+    name: z.string().trim().min(1, "Nome preset obbligatorio").max(100),
+    label: z.string().trim().min(1, "Etichetta obbligatoria").max(100),
+    description: z.string().trim().max(500).optional(),
+    icon: z.string().trim().min(1).default("Sparkles"),
+    questionType: baseSchemas.aiQuestionType,
+    instructions: z.string().trim().max(1000).optional(),
+    focusAreas: z.array(z.string().trim().min(1)).max(15).optional(),
+    distractorComplexity: z.enum(["simple", "moderate", "complex"]).optional(),
+    expectedResponseLength: z.enum(["short", "medium", "long"]).optional(),
+    evaluationCriteria: z.array(z.string().trim().min(1)).max(15).optional(),
+    language: z.string().trim().max(100).optional(),
+    bugType: z
+      .enum(["syntax", "logic", "performance", "security"])
+      .optional(),
+    codeComplexity: z.enum(["basic", "intermediate", "advanced"]).optional(),
+    includeComments: z.boolean().optional(),
+    tags: z.array(z.string().trim().min(1).max(50)).min(1, "Serve almeno un tag").max(20),
+    difficulty: z.number().int().min(1).max(5).default(3),
+  }),
+});
+
+export const createReferenceDataStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("create_reference_data"),
+  params: z.object({
+    category: z.enum(referenceCategories, { error: "Categoria non valida" }),
+    label: z.string().trim().min(1, "L'etichetta è obbligatoria").max(100),
+    confirmed: z.boolean().default(false),
+  }),
+});
+
 export const assistantPlanStepSchema = z.discriminatedUnion("action", [
   createPositionStepSchema,
+  updatePositionStepSchema,
   publishPositionStepSchema,
+  closePositionStepSchema,
+  reopenPositionStepSchema,
   addPositionPhaseStepSchema,
+  updatePositionPhaseStepSchema,
   preparePhaseStepSchema,
+  createCandidateStepSchema,
+  updateCandidateStepSchema,
   addCandidatesToPositionStepSchema,
   advanceTriageStepSchema,
+  updatePracticalInfoStepSchema,
   scheduleSessionStepSchema,
+  rescheduleSessionStepSchema,
   saveSessionQuestionsStepSchema,
+  createPresetStepSchema,
+  createReferenceDataStepSchema,
 ]);
 
 export const assistantPlanSchema = z
@@ -203,6 +389,8 @@ export const assistantPlanSchema = z
 export const assistantStepOutputDataSchema = z.object({
   positionId: z.string().optional(),
   positionPhaseId: z.string().optional(),
+  candidateId: z.string().optional(),
+  presetId: z.string().optional(),
   phases: z
     .array(
       z.object({
@@ -306,6 +494,18 @@ export function resolvePlanReference(
       : { ok: false, error: `Nessuna sessione prodotta dal passaggio "${stepId}".` };
   }
 
+  if (selector === "candidateId") {
+    return output.candidateId
+      ? { ok: true, value: output.candidateId }
+      : { ok: false, error: `Nessun candidato prodotto dal passaggio "${stepId}".` };
+  }
+
+  if (selector === "presetId") {
+    return output.presetId
+      ? { ok: true, value: output.presetId }
+      : { ok: false, error: `Nessun preset prodotto dal passaggio "${stepId}".` };
+  }
+
   if (selector === "applicationId") {
     if (output.applicationId) {
       return { ok: true, value: output.applicationId };
@@ -321,9 +521,9 @@ export function resolvePlanReference(
 
   if (selector.startsWith("phaseByIndex:")) {
     const rawIdx = selector.slice("phaseByIndex:".length);
-    const idx = Number.parseInt(rawIdx, 10);
-    const phase =
-      Number.isInteger(idx) && idx >= 0 ? output.phases?.[idx] : undefined;
+    const phase = /^\d+$/.test(rawIdx)
+      ? output.phases?.[Number(rawIdx)]
+      : undefined;
     return phase
       ? { ok: true, value: phase.positionPhaseId }
       : {
@@ -333,7 +533,8 @@ export function resolvePlanReference(
   }
 
   if (selector.startsWith("phaseByName:")) {
-    const query = selector.slice("phaseByName:".length).trim().toLowerCase();
+    const rawName = selector.slice("phaseByName:".length);
+    const query = rawName.trim().toLowerCase();
     const phases = output.phases ?? [];
     const exact = phases.find((p) => p.name.trim().toLowerCase() === query);
     const partial =
@@ -344,7 +545,7 @@ export function resolvePlanReference(
       ? { ok: true, value: partial.positionPhaseId }
       : {
           ok: false,
-          error: `Fase "${selector.slice("phaseByName:".length)}" non trovata nel passaggio "${stepId}".`,
+          error: `Fase "${rawName}" non trovata nel passaggio "${stepId}".`,
         };
   }
 

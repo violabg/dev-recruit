@@ -72,8 +72,10 @@ export const ProfileForm = ({
           >
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <label className="font-medium text-sm">Email</label>
-                <Input value={userEmail || ""} disabled />
+                <label htmlFor="profile-email" className="font-medium text-sm">
+                  Email
+                </label>
+                <Input id="profile-email" value={userEmail || ""} disabled />
                 <p className="text-muted-foreground text-xs">
                   L&apos;email non può essere modificata
                 </p>

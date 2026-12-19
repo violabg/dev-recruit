@@ -5,6 +5,7 @@ import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { AppToaster } from "@/components/ui/toast";
 import { UiSdkAgent } from "@/components/ui-sdk-agent";
 import { isPocMode } from "@/lib/poc";
+import { OverlayHost } from "@ui-sdk/react/overlays";
 import type { Metadata, Viewport } from "next";
 import {
   Geist_Mono,
@@ -73,18 +74,14 @@ export default function RootLayout({
       <body
         className="bg-background min-h-dvh font-sans text-foreground antialiased"
       >
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
+        <ThemeProvider>
           <UiSdkAgent />
           {poc && (
             <Suspense fallback={null}>
               <DemoBridgeListener />
             </Suspense>
           )}
+          <OverlayHost />
           <ConfirmDialogHost />
           <div className="relative min-h-dvh">{children}</div>
           <AppToaster />

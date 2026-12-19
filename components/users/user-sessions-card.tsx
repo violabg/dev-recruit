@@ -46,6 +46,7 @@ export function UserSessionsCard({
           type="button"
           variant="outline"
           size="sm"
+          data-agent-confirm="Chiudere tutte le sessioni attive di questo utente?"
           disabled={sessions.length === 0 || isPending}
           onClick={() =>
             run(() => revokeUserSessionsAction(userId), "Sessioni chiuse")
@@ -80,8 +81,10 @@ export function UserSessionsCard({
                     <TableRow key={session.id}>
                       <TableCell>{createdAt}</TableCell>
                       <TableCell>{formatDateTime(session.expiresAt)}</TableCell>
-                      <TableCell>{session.ipAddress ?? "—"}</TableCell>
-                      <TableCell className="max-w-64">
+                      <TableCell data-agent-hidden="">
+                        {session.ipAddress ?? "—"}
+                      </TableCell>
+                      <TableCell data-agent-hidden="" className="max-w-64">
                         <span
                           className="block truncate"
                           title={session.userAgent ?? undefined}
@@ -94,6 +97,7 @@ export function UserSessionsCard({
                           type="button"
                           variant="outline"
                           size="sm"
+                          data-agent-confirm={`Chiudere la sessione attiva del ${createdAt}?`}
                           disabled={isPending}
                           aria-label={`Chiudi sessione del ${createdAt}`}
                           onClick={() =>

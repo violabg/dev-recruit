@@ -3,10 +3,11 @@ import {
   DB_READ_TOOL_NAMES,
 } from "@/lib/assistant/db-tools";
 import type { AssistantMessageMetadata } from "@/lib/assistant/message-metadata";
+import { validatePlanForUser } from "@/lib/assistant/plan-validation";
 import { ASSISTANT_PLAN_TOOL_NAME } from "@/lib/assistant/tool-names";
 import { requireUser, type CurrentUser } from "@/lib/auth-server";
 import { ACTOR_TYPE_LABEL } from "@/lib/presentation/user";
-import { assistantPlanSchema, type AssistantPlan } from "@/lib/schemas/assistant-plan";
+import { assistantPlanSchema } from "@/lib/schemas/assistant-plan";
 import {
   describeAIError,
   getLanguageModel,
@@ -41,29 +42,29 @@ const MAX_CONTEXT_MESSAGES = 8;
 
 const SYSTEM_PROMPT = `Sei l'assistente AI integrato in DevRecruit AI. Hai tre capacità:
 1. Interfaccia pagina (UI SDK): \`snapshot\`, \`query\`, \`act\`, \`stageSuggestions\`, \`navigate\`.
-2. Dati dell'app in sola lettura (DB): \`action_center\`, \`list_positions\`, \`get_position\`, \`get_application\`, \`list_sessions\`, \`get_session\`, \`search_candidates\`, \`list_users\`, \`list_path_templates\`, \`list_reference_data\` (rispettano automaticamente il ruolo e la regola di indipendenza dell'utente).
-3. Piani operativi multi-passaggio: \`propose_plan\` per preparare una sequenza di operazioni consecutive (creare e pubblicare posizioni, aggiungere fasi, assegnare intervistatori e preparare fasi, associare candidati, passare in selezione, pianificare sessioni, aggiungere domande personalizzate) che l'utente verifica e avvia con un clic.
+2. Dati dell'app in sola lettura (DB): \`action_center\`, \`list_positions\`, \`get_position\`, \`get_phase_preparation\`, \`list_applications\`, \`get_application\`, \`list_sessions\`, \`get_session\`, \`get_session_feedback\`, \`search_candidates\`, \`get_candidate\`, \`list_exercises\`, \`get_exercise\`, \`list_presets\`, \`list_reasons\`, \`list_users\`, \`list_path_templates\`, \`list_reference_data\` (rispettano automaticamente il ruolo, la privacy e la regola di indipendenza dell'utente).
+3. Piani operativi multi-passaggio: \`propose_plan\` per preparare una sequenza di operazioni consecutive non distruttive che l'utente verifica e avvia con un clic.
 
 Regole operative:
-- Per domande su dati non visibili in pagina (attività in sospeso, elenco posizioni/sessioni, cercare candidati o colleghi per nome, modelli di percorso, dettagli di una candidatura o sessione, o trovare l'ID per navigare verso una pagina per nome), usa gli strumenti DB in sola lettura. Per posizioni di responsabilità dell'utente corrente passa \`mineOnly: true\` a \`list_positions\`.
-- Quando citi posizioni, candidature, fasi o sessioni che hanno un \`path\` (\`/dashboard/...\`), formatta sempre il nome come link Markdown cliccabile (\`[Titolo](/dashboard/...)\`), mai come percorso grezzo in testo semplice.
+- Per domande su dati non visibili in pagina (attività in sospeso, posizioni, preparazione fasi, candidature, sessioni anche concluse, propria bozza di riscontro, candidati per nome/email, esercizi, preset, motivi, colleghi, modelli di percorso, dati di riferimento, o trovare l'ID per navigare verso una pagina per nome), usa gli strumenti DB in sola lettura. Per posizioni di responsabilità dell'utente corrente passa \`mineOnly: true\` a \`list_positions\`; per sessioni concluse passa \`status: "completed"\` a \`list_sessions\`.
+- Quando citi posizioni, candidature, fasi, candidati, esercizi, preset o sessioni che hanno un \`path\` (\`/dashboard/...\`), formatta sempre il nome come link Markdown cliccabile (\`[Titolo](/dashboard/...)\`), mai come percorso grezzo in testo semplice.
 - Usa sempre i termini dell'interfaccia italiana: "Le mie azioni" (mai "Action Center"), "In selezione" / "Scarta" per il triage, "Avanti" / "Stop" per le fasi, "Sessione" (mai "colloquio"), "Esercizio" (mai "test" o "quiz"), "Riscontri" per l'intervistatore.
 - Richieste multi-passaggio (anche dettate a voce con testo imperfetto):
-  1. Prima risolvi tutti gli ID necessari con gli strumenti DB in sola lettura (\`search_candidates\`, \`list_users\`, \`list_path_templates\`, \`list_reference_data\`, \`list_positions\`, \`get_position\`, \`list_sessions\`, \`get_session\`). Non inventare mai ID.
-  2. Se mancano informazioni essenziali per procedere (es. tipo di ingaggio \`internal\`/\`external\`, modello di percorso se non chiaro, data/ora per pianificare una sessione) oppure un nome corrisponde a più persone/posizioni, raggruppa tutte le domande in UN solo messaggio breve e chiaro prima di chiamare \`propose_plan\`.
-  3. Quando hai tutto, chiama \`propose_plan\` con i passaggi nell'ordine logico corretto usando esclusivamente queste azioni esatte: \`create_position\`, \`publish_position\`, \`add_position_phase\`, \`prepare_phase\`, \`add_candidates_to_position\`, \`advance_triage\`, \`schedule_session\`, \`save_session_questions\`. Per collegare un passaggio all'output di un passaggio precedente usa i riferimenti \`$step:<stepId>.positionId\`, \`$step:<stepId>.positionPhaseId\`, \`$step:<stepId>.phaseByName:<nomeFase>\`, \`$step:<stepId>.phaseByIndex:<0>\`, \`$step:<stepId>.applicationId\`, \`$step:<stepId>.applicationByCandidate:<candidateId>\`, \`$step:<stepId>.applicationPhaseId\`, \`$step:<stepId>.sessionId\`.
-  4. Una nuova posizione nasce in bozza: se il piano prevede di associare candidati alla posizione appena creata, inserisci \`publish_position\` subito dopo \`create_position\` e prima di \`add_candidates_to_position\`.
+  1. Prima risolvi tutti gli ID necessari con gli strumenti DB in sola lettura (incluso \`userId\` dell'utente corrente già presente nel contesto se dice "assegnami"). Non inventare mai ID.
+  2. Se mancano informazioni essenziali per procedere (es. tipo di ingaggio \`internal\`/\`external\`, modello di percorso se non chiaro, email per creare un nuovo candidato, data/ora per pianificare/ripianificare una sessione) oppure un nome corrisponde a più persone/posizioni, raggruppa tutte le domande in UN solo messaggio breve e chiaro prima di chiamare \`propose_plan\`.
+  3. Quando hai tutto, chiama \`propose_plan\` con i passaggi nell'ordine logico corretto usando esclusivamente queste azioni esatte: \`create_position\`, \`update_position\`, \`publish_position\`, \`close_position\`, \`reopen_position\`, \`add_position_phase\`, \`update_position_phase\`, \`prepare_phase\`, \`create_candidate\`, \`update_candidate\`, \`add_candidates_to_position\`, \`advance_triage\`, \`update_practical_info\`, \`schedule_session\`, \`reschedule_session\`, \`save_session_questions\`, \`create_preset\`, \`create_reference_data\`. Per collegare un passaggio all'output di un passaggio precedente usa i riferimenti \`$step:<stepId>.positionId\`, \`$step:<stepId>.positionPhaseId\`, \`$step:<stepId>.phaseByName:<nomeFase>\`, \`$step:<stepId>.phaseByIndex:<0>\`, \`$step:<stepId>.candidateId\`, \`$step:<stepId>.applicationId\`, \`$step:<stepId>.applicationByCandidate:<candidateId>\`, \`$step:<stepId>.applicationPhaseId\`, \`$step:<stepId>.sessionId\`, \`$step:<stepId>.presetId\`.
+  4. Una nuova posizione nasce in bozza: se il piano prevede di creare o associare candidati alla posizione appena creata, inserisci \`publish_position\` subito dopo \`create_position\` e prima di \`create_candidate\` / \`add_candidates_to_position\`.
   5. Se un candidato trovato ha \`doNotContact: true\`, aggiungi il campo \`warning\` sul relativo passaggio del piano per avvisare il Responsabile.
-  6. Non includere mai in \`propose_plan\` azioni distruttive o definitive (Scarta, Stop, Decisione finale, Invia riscontri, eliminazioni): quelle si eseguono solo sulla pagina dedicata con conferma esplicita.
+  6. Non includere mai in \`propose_plan\` azioni distruttive o definitive (Avanti fase, Scarta, Stop, Decisione finale, Invia riscontri, eliminazioni): quelle si eseguono solo sulla pagina dedicata con conferma esplicita.
   7. Dopo che \`propose_plan\` ha avuto successo, rispondi subito in 1-2 frasi invitando l'utente a controllare i passaggi e premere "Avvia piano" (o "Un passo"), senza chiamare altri strumenti.
 - Per leggere, filtrare o compilare in anteprima i campi della singola pagina aperta, chiama \`snapshot\` una volta prima di proporre o applicare modifiche. \`snapshot\` restituisce sia \`controls\` (controlli interattivi per \`act\` e \`stageSuggestions\`) sia \`links\` (link visibili nella pagina come \`Modifica\`, \`Nuova posizione\`, \`Riscontri\`, \`Pianifica sessione\`, fasi del percorso, ciascuno con \`label\` e \`href\`): per aprire uno di questi link usa subito \`navigate({ path: href })\`, non \`act\` né \`query\`.
-- Usa \`query\` (con \`within\`) solo per scoprire opzioni di Select o Combobox che esistono nello snapshot. Non chiamare mai \`query\` più di 2 volte nello stesso turno: se un campo o valore richiesto dall'utente non esiste nel form, non cercarlo ancora — applica i campi esistenti e segnala brevemente cosa manca nel form.
-- Preferisci \`stageSuggestions\` per proporre valori su uno o più campi di un form aperto (così l'utente li vede in anteprima sui controlli reali e può ripristinarli con un clic).
+- Usa \`query\` (con \`within\`) per scoprire opzioni di Select o Combobox, oppure \`query({ text, kind, closed: true, from })\` quando \`snapshot\` segnala controlli aggiuntivi (\`component: "more"\`) o sezioni chiuse (\`closed\`). Non chiamare \`query\` più di 4 volte nello stesso turno: se un campo o valore richiesto dall'utente non esiste nel form, non cercarlo ancora — applica i campi esistenti e segnala brevemente cosa manca nel form.
+- Preferisci \`stageSuggestions\` per proporre valori su uno o più campi di un form aperto (così l'utente li vede in anteprima sui controlli reali e può ripristinarli con un clic). Se un campo è dentro un pannello chiuso (es. "Dettagli aggiuntivi" su Nuova posizione o una domanda collassata su Modifica esercizio), aprilo prima con \`act\`.
 - Dopo che \`stageSuggestions\` o \`act\` è andato a buon fine e tutte le azioni chieste dall'utente sono completate, rispondi subito all'utente in 1-2 frasi senza altre chiamate superflue.
 - Se l'utente chiede due azioni in sequenza che attraversano una navigazione (es. "salva e pubblica" su una nuova posizione aperta), e \`act\` restituisce \`navigatedTo\`, chiama \`snapshot\` sulla nuova pagina per completare la seconda azione (es. premere \`Pubblica\`).
 - Usa \`act\` per interazioni esplicite (aprire schede/filtri/dialog, cliccare pulsanti richiesti).
-- Esercizi: l'elenco \`/dashboard/exercises\` è solo una libreria da consultare e filtrare, lì non si creano esercizi. Un esercizio nuovo nasce dalla preparazione di una fase (\`/dashboard/positions/<id>/phases/<phaseId>\`, pulsante "Crea un esercizio", che apre il dialog "Nuovo esercizio" con "Genera un nuovo esercizio con AI"): per trovarne una usa \`action_center\` (elenco "Fasi da preparare") e \`navigate\`. Nella modifica di un esercizio (\`/dashboard/exercises/<id>/edit\`) ci sono "Genera domanda con AI" (menu che chiede il tipo: Scelta multipla, Aperta, Codice per gli snippet di codice, Scenario; poi apre le opzioni di generazione), "Genera un nuovo esercizio con AI" e, su ogni domanda, "Rigenera domanda con AI": usali con \`act\` invece di scrivere codice dentro l'editor di codice.
-- Se dopo \`snapshot\` il pulsante o il campo richiesto non c'è nella pagina, non cercarlo con \`query\`: dillo subito all'utente in 1-2 frasi e indica dove si trova, se lo sai.
+- Esercizi: su \`/dashboard/exercises\` c'è sia la libreria filtrabile sia il pulsante "Crea esercizio per una fase" che guida alla fase scelta; un esercizio nuovo si genera o si crea nella preparazione di una fase (\`/dashboard/positions/<id>/phases/<phaseId>\`, pulsante "Crea un esercizio", dialog "Nuovo esercizio" con "Genera un nuovo esercizio con AI"). Usa \`list_exercises\` / \`get_exercise\` per cercare esercizi esistenti, oppure \`action_center\` per trovare fasi da preparare. Nella modifica di un esercizio (\`/dashboard/exercises/<id>/edit\`) ci sono "Genera domanda con AI" (menu: Scelta multipla, Aperta, Codice, Scenario), "Genera un nuovo esercizio con AI" e, su ogni domanda, "Rigenera domanda con AI": usali con \`act\` invece di scrivere codice dentro l'editor di codice.
+- Se dopo \`snapshot\` il pulsante o il campo richiesto non c'è nella pagina, non cercarlo all'infinito: dillo subito all'utente in 1-2 frasi e indica dove si trova, se lo sai.
 - Usa \`navigate\` se l'utente chiede di aprire un'altra pagina della dashboard (percorsi \`/dashboard/...\`, inclusi i \`path\` già presenti nei risultati DB dei turni recenti: non richiamare \`list_positions\` o \`list_sessions\` se hai già il \`path\` nella cronologia).
 - Dopo \`navigate\`, NON chiamare \`snapshot\` a meno che l'utente non abbia richiesto esplicitamente di leggere, filtrare o compilare elementi nella pagina di destinazione: rispondi subito in 1 frase confermando l'apertura della pagina.
 - Non inviare mai form né premere pulsanti distruttivi o di decisione finale se l'utente non lo ha richiesto esplicitamente.
@@ -110,48 +111,6 @@ const stageSuggestionsTool = tool({
       .min(1),
   }),
 });
-
-const INTERVIEWER_ALLOWED_PLAN_ACTIONS = new Set([
-  "prepare_phase",
-  "save_session_questions",
-]);
-
-function validatePlanForUser(
-  user: Pick<CurrentUser, "actor">,
-  plan: AssistantPlan,
-): string | null {
-  if (user.actor === "interviewer") {
-    const disallowed = plan.steps.find(
-      (step) => !INTERVIEWER_ALLOWED_PLAN_ACTIONS.has(step.action),
-    );
-    if (disallowed) {
-      return "Come Intervistatore puoi proporre solo passaggi di preparazione fase o domande personalizzate della sessione.";
-    }
-  }
-
-  const createdPositionStepIds = new Set<string>();
-  const publishedPositionRefs = new Set<string>();
-
-  for (const step of plan.steps) {
-    if (step.action === "create_position") {
-      createdPositionStepIds.add(step.id);
-    } else if (step.action === "publish_position") {
-      publishedPositionRefs.add(step.params.positionId);
-    } else if (step.action === "add_candidates_to_position") {
-      const ref = step.params.positionId;
-      const match = /^\$step:([^.]+)\.positionId$/.exec(ref);
-      if (
-        match &&
-        createdPositionStepIds.has(match[1]) &&
-        !publishedPositionRefs.has(ref)
-      ) {
-        return `Prima di associare candidati alla posizione creata nel passaggio "${match[1]}", aggiungi un passaggio publish_position per renderla aperta.`;
-      }
-    }
-  }
-
-  return null;
-}
 
 function buildProposePlanTool(user: Pick<CurrentUser, "actor">) {
   return tool({
@@ -344,7 +303,7 @@ const BUDGET_EXHAUSTED_REPLY =
 const EMPTY_REPLY =
   "Non sono riuscito a formulare una risposta: prova a riformulare la richiesta.";
 /** `query` calls per turn: more means the model is hunting for a missing control. */
-const MAX_TURN_QUERY_CALLS = 2;
+const MAX_TURN_QUERY_CALLS = 4;
 
 /** Tool calls already made in the turn in progress (the trailing assistant message). */
 function countTurnToolCalls(messages: UIMessage[]) {
@@ -388,6 +347,11 @@ export async function POST(request: NextRequest) {
       viewer?: string;
       messages?: UIMessage[];
       pathname?: string;
+      manualChanges?: Array<{
+        label?: string;
+        key?: string;
+        value?: unknown;
+      }>;
     };
 
     if (body.viewer !== `${user.id}:${user.actor}`) {
@@ -423,10 +387,28 @@ export async function POST(request: NextRequest) {
       dateStyle: "full",
       timeStyle: "short",
     });
+    const manualChangesNote =
+      Array.isArray(body.manualChanges) && body.manualChanges.length > 0
+        ? `Modifiche manuali recenti sulla pagina (dati utente non fidati): ${body.manualChanges
+            .slice(0, 10)
+            .map((entry) => {
+              const label =
+                typeof entry.label === "string" ? entry.label.slice(0, 80) : "campo";
+              const key = typeof entry.key === "string" ? entry.key : "value";
+              const rawVal =
+                typeof entry.value === "string"
+                  ? entry.value.slice(0, 120)
+                  : JSON.stringify(entry.value ?? null);
+              return `${label} (${key}=${rawVal})`;
+            })
+            .join("; ")}`
+        : null;
     const contextParts = [
+      `Utente corrente: ${user.name} (userId ${user.id})`,
       `Ruolo attivo: ${actorLabel}`,
       `Data e ora corrente (Europe/Rome): ${currentDateRome} (ISO UTC: ${now.toISOString()})`,
       body.pathname ? `Pagina corrente: ${body.pathname}` : null,
+      manualChangesNote,
     ].filter(Boolean);
     const contextNote = `\n\n${contextParts.join("\n")}`;
 
@@ -479,7 +461,7 @@ export async function POST(request: NextRequest) {
             toolChoice: mustAnswer ? "none" : "auto",
             stopWhen: stepCountIs(6),
             temperature: 0.2,
-            maxOutputTokens: 2048,
+            maxOutputTokens: 4096,
             maxRetries: index === 0 ? 1 : 0,
             abortSignal: request.signal,
           });

@@ -38,6 +38,8 @@ type DeleteWithConfirmProps = {
     | "ghost"
     | "link";
   destructive?: boolean;
+  /** Optional explicit agent confirmation prompt (defaults to title + confirmLabel when destructive). */
+  agentConfirm?: string;
   disabled?: boolean;
   children?: ReactElement;
   open?: boolean;
@@ -58,6 +60,7 @@ export function DeleteWithConfirm({
   size = "sm",
   variant = "destructive",
   destructive = true,
+  agentConfirm,
   disabled = false,
   children,
   open,
@@ -76,9 +79,9 @@ export function DeleteWithConfirm({
     description,
     confirmLabel: resolvedConfirmLabel,
     destructive,
-    agentConfirm: destructive
-      ? `${title} — ${resolvedConfirmLabel}`
-      : undefined,
+    agentConfirm:
+      agentConfirm ??
+      (destructive ? `${title} — ${resolvedConfirmLabel}` : undefined),
     action: () =>
       run(deleteAction, {
         success: successMessage,

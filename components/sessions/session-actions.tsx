@@ -18,7 +18,7 @@ import {
   buildSessionSummary,
   sessionIcsFileName,
 } from "@/lib/utils/session-calendar";
-import { CalendarPlus, ClipboardCheck, Copy, Loader2, Radio } from "lucide-react";
+import { CalendarPlus, ClipboardCheck, Copy, Radio } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toast";
@@ -71,8 +71,12 @@ export function SessionActions({
   };
 
   const copySummary = async () => {
-    await navigator.clipboard.writeText(buildSessionSummary(inviteData));
-    toast.success("Riepilogo copiato");
+    try {
+      await navigator.clipboard.writeText(buildSessionSummary(inviteData));
+      toast.success("Riepilogo copiato");
+    } catch {
+      toast.error("Impossibile copiare negli appunti");
+    }
   };
 
   /** Unsaved question edits: save them, or discard them, before starting; or stay */
@@ -85,6 +89,7 @@ export function SessionActions({
           "Hai modificato le domande personalizzate senza salvarle. Salvale prima di iniziare? Con «Scarta» la sessione inizia con le domande salvate; chiudi per restare qui.",
         confirmLabel: "Salva e inizia",
         cancelLabel: "Scarta e inizia",
+        agentConfirm: "Salvare le domande personalizzate e iniziare la sessione?",
       });
       if (saveFirst) {
         if (!(await guard.save())) return;
@@ -95,12 +100,14 @@ export function SessionActions({
           confirmLabel: "Scarta e inizia",
           cancelLabel: "Resta sulla pagina",
           destructive: true,
+          agentConfirm:
+            "Scartare le modifiche non salvate alle domande e iniziare la sessione?",
         });
         if (!discard) return;
         guard.discard();
       }
     }
-    run(
+    await run(
       () => startSessionAction({ sessionId: session.id }),
       routes.sessionLive(session.id),
     );
@@ -123,14 +130,10 @@ export function SessionActions({
             type="button"
             variant={isInterviewer ? "default" : "outline"}
             size="sm"
-            disabled={isPending}
+            loading={isPending}
             onClick={start}
           >
-            {isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Radio className="size-4" />
-            )}
+            {!isPending && <Radio className="size-4" />}
             Inizia la sessione
           </Button>
           <DeleteWithConfirm

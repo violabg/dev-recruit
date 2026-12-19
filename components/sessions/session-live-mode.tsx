@@ -242,7 +242,10 @@ export function SessionLiveMode({
           </div>
           {activeExercisePath && (
             <div className="flex flex-wrap items-center gap-2 break-all rounded-md bg-muted px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">
+              <span
+                data-agent-hidden=""
+                className="min-w-0 flex-1 truncate font-mono text-xs"
+              >
                 {activeExercisePath}
               </span>
               <Button
@@ -253,8 +256,12 @@ export function SessionLiveMode({
                   const fullUrl = activeExercisePath.startsWith("http")
                     ? activeExercisePath
                     : `${window.location.origin}${activeExercisePath}`;
-                  await navigator.clipboard.writeText(fullUrl);
-                  toast.success("Link copiato");
+                  try {
+                    await navigator.clipboard.writeText(fullUrl);
+                    toast.success("Link copiato");
+                  } catch {
+                    toast.error("Impossibile copiare il link negli appunti");
+                  }
                 }}
               >
                 <Copy className="size-4" />

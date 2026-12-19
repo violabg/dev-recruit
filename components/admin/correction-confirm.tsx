@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { Loader2 } from "lucide-react";
@@ -71,8 +71,8 @@ export function CorrectionConfirm({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={id}>Motivo della correzione</Label>
+        <Field>
+          <FieldLabel htmlFor={id}>Motivo della correzione</FieldLabel>
           <Textarea
             id={id}
             value={reason}
@@ -80,7 +80,7 @@ export function CorrectionConfirm({
             maxLength={500}
             placeholder="Perché serve questa correzione"
           />
-        </div>
+        </Field>
         <DialogFooter>
           <Button
             type="button"
@@ -93,6 +93,7 @@ export function CorrectionConfirm({
           <Button
             type="button"
             variant={destructive ? "destructive" : "default"}
+            data-agent-confirm={`${title} — ${confirmLabel}`}
             onClick={confirm}
             disabled={!reason.trim() || isPending}
           >
@@ -115,8 +116,8 @@ export function CorrectionReasonField({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>Motivo della correzione</Label>
+    <Field>
+      <FieldLabel htmlFor={id}>Motivo della correzione</FieldLabel>
       <Textarea
         id={id}
         value={value}
@@ -124,6 +125,6 @@ export function CorrectionReasonField({
         maxLength={500}
         placeholder="Perché serve questa correzione: resta nello storico"
       />
-    </div>
+    </Field>
   );
 }

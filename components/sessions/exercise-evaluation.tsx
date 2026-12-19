@@ -331,10 +331,14 @@ export function ExerciseEvaluation({
                 variant="outline"
                 size="sm"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(
-                    `git clone ${codebaseQuestion.repositoryUrl}`,
-                  );
-                  toast.success("Comando git clone copiato");
+                  try {
+                    await navigator.clipboard.writeText(
+                      `git clone ${codebaseQuestion.repositoryUrl}`,
+                    );
+                    toast.success("Comando git clone copiato");
+                  } catch {
+                    toast.error("Impossibile copiare negli appunti");
+                  }
                 }}
               >
                 <Copy className="size-3.5" />

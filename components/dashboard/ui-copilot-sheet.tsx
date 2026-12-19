@@ -3,21 +3,38 @@
 import { AssistantMarkdown } from "@/components/dashboard/assistant-markdown";
 import { AssistantPlanCard } from "@/components/dashboard/assistant-plan-card";
 import { AssistantReasoning } from "@/components/dashboard/assistant-reasoning";
-import {
-  ChatLog,
-  ChatLogJump,
-  ChatLogViewport,
-  PromptComposer,
-  PromptComposerInput,
-} from "@/components/dashboard/copilot-parts";
-import { subscribeCopilotToggle } from "@/components/dashboard/copilot-events";
-import { type PromptHistoryEntry } from "@/components/dashboard/copilot-primitives";
-import { DictationButton } from "@/components/notes/dictation-button";
 import { AssistantToolStep } from "@/components/dashboard/assistant-tool-step";
+import { subscribeCopilotToggle } from "@/components/dashboard/copilot-events";
+import { DictationButton } from "@/components/notes/dictation-button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollToEnd,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@/components/ui/scroll-area";
+import { toast } from "@/components/ui/toast";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useAgentStagedChanges } from "@/hooks/use-agent-staged-changes";
 import {
   buildFollowUpPrompts,
   EMPTY_PAGE_CONTROLS,
-  findFirstPlaceholderRange,
   getVerifiedQuickPrompts,
   readPageControls,
   type PageControlsSnapshot,
@@ -33,23 +50,6 @@ import {
 } from "@/lib/assistant/tool-names";
 import { assistantPlanSchema } from "@/lib/schemas/assistant-plan";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { useAgentStagedChanges } from "@/hooks/use-agent-staged-changes";
-import {
   getUiSdkAgent,
   getUiSdkHistory,
   highlightAgentRefs,
@@ -58,17 +58,30 @@ import {
 import { useChat } from "@ai-sdk/react";
 import { bindPersistentLayer } from "@ui-sdk/core";
 import { elementOf } from "@ui-sdk/core/observe";
-import type { StagedChange } from "@ui-sdk/react/history";
+import {
+  describeEntry,
+  type StagedChange,
+} from "@ui-sdk/react/history";
+import { withSource } from "@ui-sdk/react/observe";
+
+type ChangeSource = Parameters<typeof withSource>[0];
 import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts";
 import {
-  textFieldAdapter,
+  createTokenInputController,
+  toLabel,
+  TokenInput,
+  TokenInputEditor,
+  TokenInputToken,
+  TokenInputTokenRemove,
+  type TokenInputValue,
+} from "@ui-sdk/react/token-input";
+import {
   TriggerMenu,
   TriggerMenuContent,
   TriggerMenuEmpty,
   TriggerMenuItem,
   TriggerMenuList,
   TriggerMenuStatus,
-  type TextEditorAdapter,
   type TriggerDefinition,
   type TriggerMenuDataItem,
 } from "@ui-sdk/react/trigger-menu";
@@ -82,7 +95,6 @@ import {
   Check,
   Loader2,
   PenLine,
-  Redo2,
   RotateCcw,
   Send,
   Sparkles,
@@ -95,7 +107,6 @@ import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "@/components/ui/toast";
 
 const SLASH_COMMANDS = [
   {
@@ -119,8 +130,8 @@ const SLASH_COMMANDS = [
   {
     value: "sessioni",
     label: "sessioni",
-    description: "Mostra i colloqui in programma",
-    prompt: "Quali colloqui ho in programma?",
+    description: "Mostra le sessioni in programma",
+    prompt: "Quali sessioni ho in programma?",
   },
   {
     value: "compila",
@@ -186,14 +197,30 @@ function toolLabel(name: string): string {
       return "Ricerca posizioni";
     case "get_position":
       return "Dettaglio posizione";
+    case "get_phase_preparation":
+      return "Preparazione fase";
+    case "list_applications":
+      return "Ricerca candidature";
     case "get_application":
       return "Dettaglio candidatura";
     case "list_sessions":
       return "Ricerca sessioni";
     case "get_session":
       return "Dettaglio sessione";
+    case "get_session_feedback":
+      return "Stato riscontro";
     case "search_candidates":
       return "Ricerca candidati";
+    case "get_candidate":
+      return "Dettaglio candidato";
+    case "list_exercises":
+      return "Ricerca esercizi";
+    case "get_exercise":
+      return "Dettaglio esercizio";
+    case "list_presets":
+      return "Elenco preset";
+    case "list_reasons":
+      return "Elenco motivi";
     case "list_users":
       return "Ricerca utenti";
     case "list_path_templates":
@@ -326,29 +353,66 @@ function PersistentOverlayLayer({ children }: { children: React.ReactNode }) {
   );
 }
 
+type QueuedManualChange = {
+  ref: string;
+  label: string;
+  key: string;
+  value: unknown;
+};
+
+const outboundManualChangesByViewer = new Map<string, QueuedManualChange[]>();
+
+function drainOutboundManualChanges(viewer: string): QueuedManualChange[] {
+  const changes = outboundManualChangesByViewer.get(viewer) ?? [];
+  outboundManualChangesByViewer.delete(viewer);
+  return changes;
+}
+
+function tokenValueToPrompt(value: TokenInputValue): string {
+  return value
+    .map((segment) =>
+      typeof segment === "string" ? segment : `"${segment.label}"`,
+    )
+    .join("");
+}
+
 export function UiCopilotSheet({ viewer }: { viewer: string }) {
-  const assistantTransport = useMemo(() => new DefaultChatTransport({
-    api: "/api/assistant",
-    body: () => ({ viewer, pathname: window.location.pathname }),
-  }), [viewer]);
+  const pendingManualChangesRef = useRef<Map<string, QueuedManualChange>>(
+    new Map(),
+  );
+
+  const assistantTransport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/assistant",
+        body: () => {
+          const manualChanges = drainOutboundManualChanges(viewer);
+          return {
+            viewer,
+            pathname: window.location.pathname,
+            ...(manualChanges.length > 0 ? { manualChanges } : {}),
+          };
+        },
+      }),
+    [viewer],
+  );
   const pathname = usePathname();
   const router = useRouter();
 
   const [open, setOpen] = useState(false);
-  const [input, setInput] = useState("");
+  const [composerValue, setComposerValue] = useState<TokenInputValue>([]);
+  const [composerController] = useState(() => createTokenInputController());
   const [isNavigating, setIsNavigating] = useState(false);
-  const [undoCheckpoints, setUndoCheckpoints] = useState<number[]>([]);
-  const [redoCheckpoints, setRedoCheckpoints] = useState<number[]>([]);
+  const [agentUndoSummary, setAgentUndoSummary] = useState<{
+    count: number;
+    descriptions: string[];
+  }>({ count: 0, descriptions: [] });
   const [isUndoing, setIsUndoing] = useState(false);
-  const turnStartPosRef = useRef<number | null>(null);
   const isSeekingRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const stoppedRef = useRef(false);
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [composerEditor, setComposerEditor] = useState<TextEditorAdapter>();
-  const [triggerMenuOpen, setTriggerMenuOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [pageControls, setPageControls] =
     useState<PageControlsSnapshot>(EMPTY_PAGE_CONTROLS);
@@ -358,7 +422,6 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
   );
   const copilotHint = useShortcutHint("mod+j");
   const undoHint = useShortcutHint("mod+z");
-  const redoHint = useShortcutHint("mod+shift+z mod+y");
 
   const { sessions, staged, stage, accept, revertLast, revertAll } =
     useAgentStagedChanges();
@@ -370,16 +433,17 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
 
   const prevPathnameRef = useRef(pathname);
 
-  // Clear stale per-page staged previews and undo checkpoints when navigating
-  // to a different route where previous form controls are no longer mounted.
+  // Clear stale per-page staged previews, undo history and manual edit queue
+  // when navigating to a different route where previous controls unmounted.
   useEffect(() => {
     if (prevPathnameRef.current === pathname) return;
     prevPathnameRef.current = pathname;
     accept();
-    setUndoCheckpoints([]);
-    setRedoCheckpoints([]);
+    pendingManualChangesRef.current.clear();
+    outboundManualChangesByViewer.delete(viewer);
+    setAgentUndoSummary({ count: 0, descriptions: [] });
     getUiSdkHistory()?.clear();
-  }, [pathname, accept]);
+  }, [pathname, accept, viewer]);
 
   useShortcut("mod+j", () => setOpen((prev) => !prev), {
     description: "Apri o chiudi l'assistente AI",
@@ -389,29 +453,32 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
     return subscribeCopilotToggle(() => setOpen((prev) => !prev));
   }, []);
 
-  // Record one undo checkpoint per assistant request whenever the agent
-  // mutates controls, so Annulla / Ripeti step one request at a time.
+  // Track active (unreverted) agent history entries so Annulla selectively
+  // reverts AI edits via history.undoSource("agent") while preserving manual edits.
   useEffect(() => {
     const history = getUiSdkHistory();
     if (!history) return;
 
-    const onHistoryChange = () => {
+    const syncAgentHistory = () => {
       if (isSeekingRef.current) return;
       const pos = history.position();
-      const entries = history.entries();
-      const latest = entries[pos - 1];
-      if (!latest || latest.source !== "agent" || latest.reverted) return;
-
-      const startPos = turnStartPosRef.current;
-      if (startPos !== null && pos > startPos) {
-        setUndoCheckpoints((prev) =>
-          prev[prev.length - 1] === startPos ? prev : [...prev, startPos],
-        );
-        setRedoCheckpoints([]);
-      }
+      const active = history
+        .entries()
+        .slice(0, pos)
+        .filter((entry) => entry.source === "agent" && !entry.reverted);
+      const nextCount = active.length;
+      const nextDescriptions = active.slice(-3).map(describeEntry);
+      setAgentUndoSummary((prev) =>
+        prev.count === nextCount &&
+        prev.descriptions.length === nextDescriptions.length &&
+        prev.descriptions.every((d, i) => d === nextDescriptions[i])
+          ? prev
+          : { count: nextCount, descriptions: nextDescriptions },
+      );
     };
 
-    const unsubscribe = history.subscribe(onHistoryChange);
+    syncAgentHistory();
+    const unsubscribe = history.subscribe(syncAgentHistory);
     return () => {
       unsubscribe();
     };
@@ -620,30 +687,39 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
       },
     });
 
-  useEffect(() => () => {
-    stoppedRef.current = true;
-    abortControllerRef.current?.abort();
-    getUiSdkHistory()?.clear();
-    void stop();
+  const stopRef = useRef(stop);
+  useEffect(() => {
+    stopRef.current = stop;
   }, [stop]);
+
+  useEffect(
+    () => () => {
+      stoppedRef.current = true;
+      abortControllerRef.current?.abort();
+      getUiSdkHistory()?.clear();
+      void stopRef.current();
+    },
+    [],
+  );
 
   const isBusy = status === "submitted" || status === "streaming" || isNavigating;
 
-  // Refresh the snapshot of mounted, enabled controls and form titles on the
-  // active page when the panel opens, the route changes, staged previews change,
-  // an assistant turn completes, or the user edits a form input in <main>.
+  // Observe UI SDK changes via agent.subscribe(): refresh quick prompts when
+  // page controls change and queue manual user edits for the next turn.
   useEffect(() => {
-    if (!open) return;
+    const agent = getUiSdkAgent();
+    if (!agent) return;
 
+    let rescanTimer: number | null = null;
     const scan = () => {
-      const agent = getUiSdkAgent();
-      const rawSnapshot = agent?.snapshot();
+      if (!open) return;
+      const rawSnapshot = agent.snapshot();
       const next = readPageControls(rawSnapshot);
       setPageControls((prev) => (samePageControls(prev, next) ? prev : next));
 
       const labels: string[] = [];
       const seen = new Set<string>();
-      for (const entry of rawSnapshot ?? []) {
+      for (const entry of rawSnapshot) {
         if (
           entry.offPage ||
           entry.component === "tooltip" ||
@@ -665,27 +741,35 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
       );
     };
 
-    const t0 = window.setTimeout(scan, 0);
-    const t1 = window.setTimeout(scan, 250);
-    const t2 = window.setTimeout(scan, 900);
+    const t0 = open ? window.setTimeout(scan, 0) : null;
+    const t1 = open ? window.setTimeout(scan, 250) : null;
+    const t2 = open ? window.setTimeout(scan, 900) : null;
 
-    let inputTimer: number | null = null;
-    const onFormChange = () => {
-      if (inputTimer !== null) window.clearTimeout(inputTimer);
-      inputTimer = window.setTimeout(scan, 250);
-    };
-
-    const mainEl = document.querySelector("main");
-    mainEl?.addEventListener("input", onFormChange, true);
-    mainEl?.addEventListener("change", onFormChange, true);
+    const unsubscribe = agent.subscribe((change) => {
+      if (
+        change.source !== "agent" &&
+        change.source !== "programmatic" &&
+        change.key !== "open"
+      ) {
+        pendingManualChangesRef.current.set(`${change.ref}:${change.key}`, {
+          ref: change.ref,
+          label: change.label ?? change.ref,
+          key: change.key,
+          value: change.value,
+        });
+      }
+      if (open) {
+        if (rescanTimer !== null) window.clearTimeout(rescanTimer);
+        rescanTimer = window.setTimeout(scan, 200);
+      }
+    });
 
     return () => {
-      window.clearTimeout(t0);
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      if (inputTimer !== null) window.clearTimeout(inputTimer);
-      mainEl?.removeEventListener("input", onFormChange, true);
-      mainEl?.removeEventListener("change", onFormChange, true);
+      unsubscribe();
+      if (t0 !== null) window.clearTimeout(t0);
+      if (t1 !== null) window.clearTimeout(t1);
+      if (t2 !== null) window.clearTimeout(t2);
+      if (rescanTimer !== null) window.clearTimeout(rescanTimer);
     };
   }, [open, pathname, isBusy, staged]);
 
@@ -736,24 +820,21 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
         boundary: "start",
         type: "command",
         items: slashItems,
-        insert: (item) =>
-          slashPromptMeta.get(item.value)?.prompt ?? `/${item.label} `,
       },
     ];
 
     if (controlItems.length > 0) {
       triggers.push({
         char: "@",
-        type: "mention",
+        type: "control",
         spaces: 2,
         maxVisible: 12,
         items: controlItems,
-        insert: (item) => `"${item.label}" `,
       });
     }
 
     return triggers;
-  }, [mentionableControls, quickPrompts, slashPromptMeta]);
+  }, [mentionableControls, quickPrompts]);
 
   const navigatedSinceLastTurn =
     lastTurnPathname !== null && lastTurnPathname !== pathname;
@@ -812,30 +893,41 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
     return "Elaborazione in corso...";
   }, [isNavigating, messages, status]);
 
-  const promptHistory = useMemo<PromptHistoryEntry[]>(() => {
-    const entries: PromptHistoryEntry[] = [];
-    for (const message of messages) {
-      if (message.role !== "user") continue;
-      const text = message.parts
-        .filter((part): part is { type: "text"; text: string } => part.type === "text")
-        .map((part) => part.text)
-        .join("\n")
-        .trim();
-      if (text) {
-        entries.push({ id: message.id, text });
+  const composerText = useMemo(
+    () => tokenValueToPrompt(composerValue),
+    [composerValue],
+  );
+
+  const handleComposerChange = (next: TokenInputValue) => {
+    const expanded: TokenInputValue = [];
+    let didExpandCommand = false;
+    for (const segment of next) {
+      if (typeof segment !== "string" && segment.type === "command") {
+        const prompt = slashPromptMeta.get(segment.value)?.prompt;
+        if (prompt) {
+          expanded.push(prompt);
+          didExpandCommand = true;
+          continue;
+        }
       }
+      expanded.push(segment);
     }
-    return entries;
-  }, [messages]);
+    setComposerValue(didExpandCommand ? expanded : next);
+  };
 
   const handleSend = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || isBusy) return;
 
     stoppedRef.current = false;
-    turnStartPosRef.current = getUiSdkHistory()?.position() ?? 0;
+    outboundManualChangesByViewer.set(
+      viewer,
+      Array.from(pendingManualChangesRef.current.values()),
+    );
+    pendingManualChangesRef.current.clear();
     clearError();
-    setInput("");
+    setComposerValue([]);
+    composerController.clear();
     void sendMessage({ text: trimmed });
   };
 
@@ -846,18 +938,9 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
       return;
     }
 
-    setInput(suggestion.prompt);
+    setComposerValue([suggestion.prompt]);
     window.requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (!el) return;
-      el.focus();
-      const range = findFirstPlaceholderRange(suggestion.prompt);
-      if (range) {
-        el.setSelectionRange(range.start, range.end);
-      } else {
-        const end = suggestion.prompt.length;
-        el.setSelectionRange(end, end);
-      }
+      composerController.focus();
     });
   };
 
@@ -877,11 +960,13 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
     }
     accept();
     clearError();
-    setInput("");
+    setComposerValue([]);
+    composerController.clear();
     setMessages([]);
     setLastTurnPathname(null);
-    setUndoCheckpoints([]);
-    setRedoCheckpoints([]);
+    pendingManualChangesRef.current.clear();
+    outboundManualChangesByViewer.delete(viewer);
+    setAgentUndoSummary({ count: 0, descriptions: [] });
     getUiSdkHistory()?.clear();
   };
 
@@ -914,64 +999,43 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
     };
   }, [open, confirmClearOpen]);
 
-  const handleUndoStep = async () => {
+  const handleUndoAgent = async (source: ChangeSource = "mouse") => {
     const history = getUiSdkHistory();
-    if (!history || undoCheckpoints.length === 0) return;
-    const targetPos = undoCheckpoints[undoCheckpoints.length - 1];
-    const currentPos = history.position();
+    if (!history || agentUndoSummary.count === 0) return;
     setIsUndoing(true);
     isSeekingRef.current = true;
     try {
-      await history.seek(targetPos);
+      await withSource(source, () => history.undoSource("agent"));
       if (staged) {
         accept();
       }
-      setUndoCheckpoints((prev) => prev.slice(0, -1));
-      setRedoCheckpoints((prev) => [...prev, currentPos]);
-      toast.success("Ultima richiesta dell'assistente annullata");
+      const pos = history.position();
+      const remaining = history
+        .entries()
+        .slice(0, pos)
+        .filter((entry) => entry.source === "agent" && !entry.reverted);
+      setAgentUndoSummary({
+        count: remaining.length,
+        descriptions: remaining.slice(-3).map(describeEntry),
+      });
+      toast.success("Modifiche dell'assistente annullate (modifiche manuali preservate)");
     } finally {
       isSeekingRef.current = false;
       setIsUndoing(false);
     }
   };
 
-  const handleRedoStep = async () => {
-    const history = getUiSdkHistory();
-    if (!history || redoCheckpoints.length === 0) return;
-    const targetPos = redoCheckpoints[redoCheckpoints.length - 1];
-    const currentPos = history.position();
-    setIsUndoing(true);
-    isSeekingRef.current = true;
-    try {
-      await history.seek(targetPos);
-      setRedoCheckpoints((prev) => prev.slice(0, -1));
-      setUndoCheckpoints((prev) => [...prev, currentPos]);
-      toast.success("Richiesta ripristinata");
-    } finally {
-      isSeekingRef.current = false;
-      setIsUndoing(false);
-    }
-  };
-
-  useShortcut("mod+z", () => void handleUndoStep(), {
+  useShortcut("mod+z", () => void handleUndoAgent("keyboard"), {
     allowInInput: false,
     layer: () => panelRef.current,
-    when: () => open && !isUndoing && undoCheckpoints.length > 0,
-    description: "Annulla ultima richiesta dell'assistente",
-  });
-
-  useShortcut("mod+shift+z mod+y", () => void handleRedoStep(), {
-    allowInInput: false,
-    layer: () => panelRef.current,
-    when: () => open && !isUndoing && redoCheckpoints.length > 0,
-    description: "Ripeti richiesta dell'assistente",
+    when: () => open && !isUndoing && agentUndoSummary.count > 0,
+    description: "Annulla le modifiche dell'assistente preservando quelle manuali",
   });
 
   const handleRevertLastStaged = async () => {
     isSeekingRef.current = true;
     try {
       await revertLast();
-      setUndoCheckpoints((prev) => prev.slice(0, -1));
       toast.success("Ultima anteprima AI ripristinata");
     } finally {
       isSeekingRef.current = false;
@@ -982,8 +1046,6 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
     isSeekingRef.current = true;
     try {
       await revertAll();
-      setUndoCheckpoints([]);
-      setRedoCheckpoints([]);
       toast.success("Tutte le anteprime AI ripristinate");
     } finally {
       isSeekingRef.current = false;
@@ -1069,33 +1131,39 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              {undoCheckpoints.length > 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isUndoing}
-                  aria-keyshortcuts={undoHint.ariaKeyshortcuts}
-                  onClick={handleUndoStep}
-                  title={`Annulla l'ultima richiesta dell'assistente (${undoHint.text})`}
-                >
-                  <Undo2 className="size-3.5" />
-                  Annulla ({undoCheckpoints.length})
-                </Button>
-              )}
-              {redoCheckpoints.length > 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={isUndoing}
-                  aria-label="Ripeti modifica annullata"
-                  aria-keyshortcuts={redoHint.ariaKeyshortcuts}
-                  title={`Ripeti modifica annullata (${redoHint.text})`}
-                  onClick={handleRedoStep}
-                >
-                  <Redo2 className="size-3.5" />
-                </Button>
+              {agentUndoSummary.count > 0 && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isUndoing}
+                        aria-keyshortcuts={undoHint.ariaKeyshortcuts}
+                        onClick={() => void handleUndoAgent("mouse")}
+                      />
+                    }
+                  >
+                    <Undo2 className="size-3.5" />
+                    Annulla AI ({agentUndoSummary.count})
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="max-w-xs">
+                    <p className="font-medium">
+                      Annulla modifiche AI ({undoHint.text})
+                    </p>
+                    <p className="text-[11px] opacity-85">
+                      Preserva le modifiche manuali fatte dopo.
+                    </p>
+                    {agentUndoSummary.descriptions.length > 0 && (
+                      <ul className="mt-1 space-y-0.5 text-[11px] opacity-90">
+                        {agentUndoSummary.descriptions.map((desc, idx) => (
+                          <li key={idx}>· {desc}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </TooltipContent>
+                </Tooltip>
               )}
               {messages.length > 0 && (
                 <Button
@@ -1174,11 +1242,16 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
             </div>
           )}
 
-          <ChatLog className="relative flex min-h-0 flex-1 flex-col">
-            <ChatLogViewport
+          <ScrollArea
+            stickToEnd
+            className="relative flex min-h-0 flex-1 flex-col"
+          >
+            <ScrollAreaViewport
+              role="region"
               aria-label="Cronologia conversazione assistente"
-              className="min-h-0 flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-3 outline-none"
+              className="min-h-0 flex-1 overflow-y-auto outline-none"
             >
+            <ScrollAreaContent className="px-4 py-3 flex flex-col gap-3">
             {messages.length === 0 ? (
               <div className="flex flex-col gap-3 py-4">
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -1408,54 +1481,59 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                 )}
               </div>
             )}
-            </ChatLogViewport>
-            <ChatLogJump
+            </ScrollAreaContent>
+            </ScrollAreaViewport>
+            <ScrollAreaScrollbar orientation="vertical">
+              <ScrollAreaThumb />
+            </ScrollAreaScrollbar>
+            <ScrollAreaScrollToEnd
               aria-label="Vai all'ultimo messaggio"
               render={
                 <Button
                   type="button"
                   size="xs"
                   variant="secondary"
-                  className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md border data-unseen:bg-primary data-unseen:text-primary-foreground"
+                  className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 border opacity-0 shadow-md transition-opacity data-visible:pointer-events-auto data-visible:opacity-100"
                 />
               }
             >
               <ArrowDown className="size-3" aria-hidden="true" />
               Ultimo messaggio
-            </ChatLogJump>
-          </ChatLog>
+            </ScrollAreaScrollToEnd>
+          </ScrollArea>
 
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              handleSend(input);
+              handleSend(composerText);
             }}
             className="shrink-0 border-t bg-popover p-3 flex flex-col gap-2"
           >
-            <PromptComposer
-              value={input}
-              onValueChange={setInput}
-              history={promptHistory}
-              onSend={handleSend}
+            <TokenInput
+              controller={composerController}
+              value={composerValue}
+              onValueChange={handleComposerChange}
+              onSubmit={(val) => handleSend(tokenValueToPrompt(val))}
               disabled={isBusy}
-              menuOpen={triggerMenuOpen}
+              tokenDeletion="whole"
+              renderToken={(token) => (
+                <TokenInputToken className="mx-0.5 inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-foreground align-baseline">
+                  <span>@{token.label}</span>
+                  <TokenInputTokenRemove
+                    aria-label={`Rimuovi ${token.label}`}
+                    className="inline-flex size-3.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-primary/15 hover:text-foreground"
+                  >
+                    <X className="size-2.5" aria-hidden="true" />
+                  </TokenInputTokenRemove>
+                </TokenInputToken>
+              )}
             >
-              <TriggerMenu
-                editor={composerEditor}
-                triggers={composerTriggers}
-                onOpenChange={setTriggerMenuOpen}
-              >
-                <PromptComposerInput
-                  ref={(el) => {
-                    textareaRef.current = el;
-                    if (el && composerEditor?.element !== el) {
-                      setComposerEditor(textFieldAdapter(el));
-                    }
-                  }}
-                  placeholder="Scrivi una richiesta o usa la dettatura…"
-                  aria-label="Messaggio per l'assistente AI"
-                  className="flex field-sizing-content min-h-14 max-h-32 w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 dark:bg-input/30 dark:disabled:bg-input/80"
-                />
+              <TokenInputEditor
+                placeholder="Scrivi una richiesta, @ per citare un controllo o / per comandi…"
+                aria-label="Messaggio per l'assistente AI"
+                className="min-h-14 max-h-32 w-full overflow-y-auto rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs leading-relaxed transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:bg-input/50 data-disabled:opacity-50 data-empty:before:pointer-events-none data-empty:before:text-muted-foreground data-empty:before:content-[attr(aria-placeholder)] dark:bg-input/30 dark:data-disabled:bg-input/80"
+              />
+              <TriggerMenu triggers={composerTriggers}>
                 <TriggerMenuStatus className="sr-only" />
                 <TriggerMenuContent
                   side="top"
@@ -1499,7 +1577,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                   </TriggerMenuList>
                 </TriggerMenuContent>
               </TriggerMenu>
-            </PromptComposer>
+            </TokenInput>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <DictationButton
@@ -1507,13 +1585,14 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                   onText={(transcript) => {
                     const clean = transcript.trim();
                     if (!clean) return;
-                    setInput((prev) =>
-                      prev.trim() ? `${prev.trim()} ${clean}` : clean,
-                    );
+                    setComposerValue((prev) => {
+                      const prefix = toLabel(prev).trim();
+                      return prefix ? [...prev, ` ${clean}`] : [clean];
+                    });
                   }}
                 />
                 <span className="hidden sm:inline text-[11px] text-muted-foreground truncate">
-                  Invio spedisce · / comandi · {copilotHint.text} chiude
+                  Invio spedisce · @ controlli · / comandi · {copilotHint.text} chiude
                 </span>
               </div>
               {isBusy ? (
@@ -1527,7 +1606,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                   Ferma
                 </Button>
               ) : (
-                <Button type="submit" size="sm" disabled={!input.trim()}>
+                <Button type="submit" size="sm" disabled={!composerText.trim()}>
                   <Send className="size-3.5" />
                   Invia
                 </Button>

@@ -1,6 +1,5 @@
 "use client";
 
-import { StationTrack } from "@/components/flow";
 import { ApplyForm } from "@/components/recruiting/apply-form";
 import {
   PositionDetails,
@@ -14,6 +13,16 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import {
+  Stepper,
+  StepperIndicator,
+  StepperItem,
+  StepperList,
+  StepperPanel,
+  StepperSeparator,
+  StepperTitle,
+  StepperTrigger,
+} from "@/components/ui/stepper";
 import type { PublicPosition } from "@/lib/data/positions";
 import { cn } from "cn";
 import { ArrowRight, Check, ChevronDown, Plus, X } from "lucide-react";
@@ -61,116 +70,139 @@ export function ApplyFlow({ positions }: { positions: PublicPosition[] }) {
 
   return (
     <div ref={topRef} className="flex flex-col gap-8 mx-auto max-w-3xl scroll-mt-6">
-      <StationTrack
-        label="Passi della candidatura"
-        className="mx-auto w-full max-w-sm"
-        stations={[
-          {
-            key: "choose",
-            label: "Scegli le posizioni",
-            state: step === "choose" ? "current" : "done",
-          },
-          {
-            key: "details",
-            label: "I tuoi dati",
-            state: step === "details" ? "current" : "todo",
-          },
-        ]}
-      />
-
-      {step === "choose" && (
-        <section aria-labelledby="open-positions" className="pb-24">
-          <h2
-            tabIndex={-1}
-            id="open-positions"
-            className="mb-4 font-display font-bold text-heading text-xl"
+      <Stepper
+        aria-label="Passi della candidatura"
+        value={step}
+        onValueChange={(next, details) => {
+          if (next === "details" && chosenIds.length === 0) {
+            details.cancel();
+            return;
+          }
+          if (next === "choose" || next === "details") {
+            goTo(next);
+          }
+        }}
+        className="gap-8"
+      >
+        <StepperList className="mx-auto w-full max-w-sm">
+          <StepperItem
+            value="choose"
+            completed={chosenIds.length > 0}
+            className="flex-1"
           >
-            Posizioni aperte
-          </h2>
-          <Accordion
-            multiple
-            defaultValue={positions[0] ? [positions[0].id] : []}
-            className="gap-3"
-          >
-            {positions.map((position) => (
-              <PositionRow
-                key={position.id}
-                position={position}
-                isChosen={chosenIds.includes(position.id)}
-                canAdd={chosenIds.length < MAX_POSITIONS}
-                onToggle={() => toggle(position.id)}
-              />
-            ))}
-          </Accordion>
+            <StepperTrigger>
+              <StepperIndicator>
+                {step === "details" ? <Check className="size-3.5" aria-hidden /> : 1}
+              </StepperIndicator>
+              <StepperTitle>Scegli le posizioni</StepperTitle>
+            </StepperTrigger>
+            <StepperSeparator />
+          </StepperItem>
+          <StepperItem value="details" disabled={chosenIds.length === 0}>
+            <StepperTrigger>
+              <StepperIndicator>2</StepperIndicator>
+              <StepperTitle>I tuoi dati</StepperTitle>
+            </StepperTrigger>
+          </StepperItem>
+        </StepperList>
 
-          {chosen.length > 0 && (
-            <div className="bottom-4 sticky flex sm:flex-row flex-col sm:justify-between sm:items-center gap-3 bg-[color-mix(in_oklch,var(--warning)_10%,var(--card))] shadow-lg shadow-warning/15 mt-6 p-4 border-2 border-warning rounded-xl">
-              <div className="flex flex-col gap-0.5">
-                <p className="font-semibold text-heading" aria-live="polite">
-                  {chosen.length === 1
-                    ? "1 posizione scelta"
-                    : `${chosen.length} posizioni scelte`}
-                </p>
-                <p className="text-muted-foreground text-sm">
-                  Puoi sceglierne altre, poi continua con i tuoi dati e il CV.
-                </p>
-              </div>
-              <Button size="lg" onClick={() => goTo("details")}>
-                Continua
-                <ArrowRight />
-              </Button>
-            </div>
-          )}
-        </section>
-      )}
-        <section hidden={step !== "details"} className="bg-card p-5 sm:p-6 border rounded-xl">
-          <ApplyForm
-            positionIds={chosenIds}
-            header={
-              <div>
-                <h2 tabIndex={-1} className="mb-3 font-display font-bold text-heading text-xl">
-                  Ti candidi per
-                </h2>
-                <ul className="flex flex-col gap-2">
-                  {chosen.map((position) => (
-                    <li
-                      key={position.id}
-                      className="flex items-center gap-3 bg-primary/5 px-4 py-3 border border-primary/25 rounded-lg"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-display font-semibold text-heading">
-                          {position.title}
-                        </p>
-                        <p className="text-muted-foreground text-xs">
-                          {positionMeta(position)}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="ml-auto"
-                        aria-label={`Togli ${position.title}`}
-                        onClick={() => remove(position.id)}
-                      >
-                        <X />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  type="button"
-                  variant="link"
-                  className="mt-2 px-0"
-                  onClick={() => goTo("choose")}
-                >
-                  <Plus />
-                  Aggiungi altre posizioni
+        <StepperPanel value="choose">
+          <section aria-labelledby="open-positions" className="pb-24">
+            <h2
+              tabIndex={-1}
+              id="open-positions"
+              className="mb-4 font-display font-bold text-heading text-xl"
+            >
+              Posizioni aperte
+            </h2>
+            <Accordion
+              multiple
+              defaultValue={positions[0] ? [positions[0].id] : []}
+              className="gap-3"
+            >
+              {positions.map((position) => (
+                <PositionRow
+                  key={position.id}
+                  position={position}
+                  isChosen={chosenIds.includes(position.id)}
+                  canAdd={chosenIds.length < MAX_POSITIONS}
+                  onToggle={() => toggle(position.id)}
+                />
+              ))}
+            </Accordion>
+
+            {chosen.length > 0 && (
+              <div className="bottom-4 sticky flex sm:flex-row flex-col sm:justify-between sm:items-center gap-3 bg-[color-mix(in_oklch,var(--warning)_10%,var(--card))] shadow-lg shadow-warning/15 mt-6 p-4 border-2 border-warning rounded-xl">
+                <div className="flex flex-col gap-0.5">
+                  <p className="font-semibold text-heading" aria-live="polite">
+                    {chosen.length === 1
+                      ? "1 posizione scelta"
+                      : `${chosen.length} posizioni scelte`}
+                  </p>
+                  <p className="text-muted-foreground text-sm">
+                    Puoi sceglierne altre, poi continua con i tuoi dati e il CV.
+                  </p>
+                </div>
+                <Button size="lg" onClick={() => goTo("details")}>
+                  Continua
+                  <ArrowRight />
                 </Button>
               </div>
-            }
-          />
-        </section>
+            )}
+          </section>
+        </StepperPanel>
+
+        <StepperPanel value="details" keepMounted>
+          <section className="bg-card p-5 sm:p-6 border rounded-xl">
+            <ApplyForm
+              positionIds={chosenIds}
+              header={
+                <div>
+                  <h2 tabIndex={-1} className="mb-3 font-display font-bold text-heading text-xl">
+                    Ti candidi per
+                  </h2>
+                  <ul className="flex flex-col gap-2">
+                    {chosen.map((position) => (
+                      <li
+                        key={position.id}
+                        className="flex items-center gap-3 bg-primary/5 px-4 py-3 border border-primary/25 rounded-lg"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-display font-semibold text-heading">
+                            {position.title}
+                          </p>
+                          <p className="text-muted-foreground text-xs">
+                            {positionMeta(position)}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="ml-auto"
+                          aria-label={`Togli ${position.title}`}
+                          onClick={() => remove(position.id)}
+                        >
+                          <X />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="mt-2 px-0"
+                    onClick={() => goTo("choose")}
+                  >
+                    <Plus />
+                    Aggiungi altre posizioni
+                  </Button>
+                </div>
+              }
+            />
+          </section>
+        </StepperPanel>
+      </Stepper>
     </div>
   );
 }

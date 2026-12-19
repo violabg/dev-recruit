@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { getUiSdkAgent } from "@/lib/ui-sdk-agent";
 
 vi.mock("next/navigation", () => ({
@@ -107,11 +108,25 @@ function installTopLayerTracker() {
 
 function CopilotWithModalHarness() {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [notes, setNotes] = useState("");
 
   return (
     <div>
       <UiSdkAgent />
       <UiCopilotSheet viewer="user-1:owner" />
+      <label htmlFor="pos-title">Titolo posizione</label>
+      <Input
+        id="pos-title"
+        value={title}
+        onValueChange={setTitle}
+      />
+      <label htmlFor="pos-notes">Note interne</label>
+      <Input
+        id="pos-notes"
+        value={notes}
+        onValueChange={setNotes}
+      />
       <button type="button" onClick={() => setDialogOpen(true)}>
         Genera esercizio
       </button>
@@ -172,13 +187,14 @@ describe("UiCopilotSheet top-layer stacking", () => {
     expect(persistentWrapper.hasAttribute("inert")).toBe(false);
     expect(aside.hasAttribute("inert")).toBe(false);
 
-    const textarea = screen.getByRole("textbox", {
+    const editor = screen.getByRole("textbox", {
       name: "Messaggio per l'assistente AI",
     });
-    fireEvent.pointerDown(textarea);
-    fireEvent.click(textarea);
-    fireEvent.change(textarea, { target: { value: "Ciao" } });
-    expect(textarea).toHaveValue("Ciao");
+    fireEvent.pointerDown(editor);
+    fireEvent.click(editor);
+    editor.textContent = "Ciao";
+    fireEvent.input(editor);
+    expect(editor).toHaveTextContent("Ciao");
     expect(
       screen.getByRole("dialog", { name: "Genera esercizio con AI" }),
     ).toBeInTheDocument();
@@ -235,5 +251,44 @@ describe("UiCopilotSheet top-layer stacking", () => {
       const assistantIndex = tracker.stack.indexOf(persistentWrapper);
       expect(assistantIndex).toBeGreaterThan(dialogIndex);
     });
+  });
+
+  it("selectively reverts AI edits via history.undoSource('agent') while preserving subsequent manual edits", async () => {
+    render(<CopilotWithModalHarness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Assistente AI" }));
+    await screen.findByRole("complementary", { name: "Assistente AI" });
+
+    const agent = getUiSdkAgent()!;
+    const actRes = await agent.act({
+      steps: [
+        {
+          ref: "Titolo posizione",
+          action: "setValue",
+          args: ["Backend Engineer"],
+        },
+      ],
+    });
+    expect(actRes.ok, actRes.error?.message).toBe(true);
+    expect(screen.getByLabelText("Titolo posizione")).toHaveValue(
+      "Backend Engineer",
+    );
+
+    // User makes a manual edit on a different field after the agent edit.
+    const notesInput = screen.getByLabelText("Note interne");
+    fireEvent.input(notesInput, { target: { value: "Modifica manuale utente" } });
+    expect(notesInput).toHaveValue("Modifica manuale utente");
+
+    const undoButton = await screen.findByRole("button", {
+      name: /Annulla AI \(1\)/,
+    });
+    fireEvent.click(undoButton);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Titolo posizione")).toHaveValue("");
+    });
+    expect(screen.getByLabelText("Note interne")).toHaveValue(
+      "Modifica manuale utente",
+    );
   });
 });

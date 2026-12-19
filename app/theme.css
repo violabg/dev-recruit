@@ -2,7 +2,16 @@
    palette: racing green #00331E and celeste #197BB8 (light surfaces) / #2C9CE2
    (dark surfaces), with violet, green and red as secondary colours. */
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark {
+  &:where(.dark, .dark *, [data-color-scheme="dark"], [data-color-scheme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-color-scheme="system"], [data-color-scheme="system"] *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -188,9 +197,18 @@
   --guide-ai-stroke: #8b4dff;
 }
 
-/* Also set on a single block (with `bg-brand-green`) to draw it as a brand
-   cover on the racing green, whatever the theme of the page. */
-.dark {
+:root,
+[data-color-scheme="system"] {
+  color-scheme: light dark;
+}
+
+[data-color-scheme="light"] {
+  color-scheme: light;
+}
+
+.dark,
+[data-color-scheme="dark"] {
+  color-scheme: dark;
   /* Surfaces: neutral graphite, so the racing green stays on the sidebar and the
      brand covers only */
   --logo: oklch(1 0 0);
@@ -270,6 +288,88 @@
   --guide-warn-stroke: #d9a43a;
   --guide-ai-fill: #271a44;
   --guide-ai-stroke: #a97aff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-color-scheme="system"] {
+    color-scheme: dark;
+    --logo: oklch(1 0 0);
+    --background: oklch(0.165 0 0);
+    --foreground: oklch(0.95 0 0);
+    --card: oklch(0.215 0 0);
+    --card-foreground: oklch(0.95 0 0);
+    --popover: oklch(0.235 0 0);
+    --popover-foreground: oklch(0.95 0 0);
+    --primary: oklch(0.664 0.142 241.9);
+    --primary-foreground: oklch(0.16 0 0);
+    --secondary: oklch(0.32 0 0);
+    --secondary-foreground: oklch(0.96 0 0);
+    --muted: oklch(0.265 0 0);
+    --muted-foreground: oklch(0.77 0 0);
+    --skeleton: oklch(0.31 0 0);
+    --accent: oklch(0.3 0.03 242);
+    --accent-foreground: oklch(0.97 0 0);
+    --destructive: oklch(0.684 0.198 24);
+    --border: oklch(0.33 0 0);
+    --input: oklch(0.4 0 0);
+    --field: color-mix(in oklab, var(--input) 30%, transparent);
+    --field-hover: color-mix(in oklab, var(--input) 50%, transparent);
+    --ring: oklch(0.664 0.142 241.9);
+    --heading: oklch(1 0 0);
+    --band: oklch(0.215 0 0);
+    --primary-ink: oklch(0.76 0.115 241.9);
+    --track-rail: oklch(0.38 0 0);
+    --track-done: oklch(0.58 0.135 129.7);
+    --track-warn: oklch(0.66 0.11 70);
+    --chart-1: oklch(0.667 0.073 168.2);
+    --chart-2: oklch(0.664 0.142 241.9);
+    --chart-3: oklch(0.685 0.191 297.4);
+    --chart-4: oklch(0.651 0.154 129.7);
+    --chart-5: oklch(0.684 0.198 24);
+    --sidebar: oklch(0.283 0.064 159.6);
+    --sidebar-foreground: oklch(0.93 0.008 165);
+    --sidebar-primary: oklch(0.664 0.142 241.9);
+    --sidebar-primary-foreground: oklch(0.16 0.01 165);
+    --sidebar-accent: oklch(0.37 0.065 166);
+    --sidebar-accent-foreground: oklch(1 0 0);
+    --sidebar-border: oklch(0.37 0.06 166);
+    --sidebar-ring: oklch(0.664 0.142 241.9);
+    --success: oklch(0.72 0.16 129.7);
+    --warning: oklch(0.8 0.14 72);
+    --stage-pending: oklch(0.8 0.14 72);
+    --stage-progress: oklch(0.664 0.142 241.9);
+    --stage-done: oklch(0.72 0.16 129.7);
+    --stage-cancelled: oklch(0.72 0.09 15);
+    --stage-expired: oklch(0.78 0.12 55);
+    --section-positions: oklch(0.76 0.085 165);
+    --section-candidates: oklch(0.76 0.105 215.8);
+    --section-exercises: oklch(0.76 0.15 129.7);
+    --section-presets: oklch(0.74 0.15 297.4);
+    --section-settings: oklch(0.77 0 0);
+    --shiki-foreground: oklch(0.95 0 0);
+    --shiki-background: oklch(0.185 0 0);
+    --shiki-token-constant: oklch(0.78 0.13 305);
+    --shiki-token-string: oklch(0.8 0.14 155);
+    --shiki-token-comment: oklch(0.65 0.03 250);
+    --shiki-token-keyword: oklch(0.78 0.14 290);
+    --shiki-token-parameter: oklch(0.8 0.12 60);
+    --shiki-token-function: oklch(0.78 0.13 250);
+    --shiki-token-string-expression: oklch(0.8 0.1 185);
+    --shiki-token-punctuation: oklch(0.72 0.02 250);
+    --shiki-token-link: oklch(0.664 0.142 241.9);
+    --guide-entity-fill: #2c9ce2;
+    --guide-entity-stroke: #7cc3ee;
+    --guide-step-fill: #2a2a2a;
+    --guide-step-stroke: #6b6b6b;
+    --guide-outcome-fill: #22330f;
+    --guide-outcome-stroke: #70a12b;
+    --guide-danger-fill: #3a1717;
+    --guide-danger-stroke: #fc5a5a;
+    --guide-warn-fill: #33280f;
+    --guide-warn-stroke: #d9a43a;
+    --guide-ai-fill: #271a44;
+    --guide-ai-stroke: #a97aff;
+  }
 }
 
 /* Brand cover: controls and lines drawn on the racing green take its tint */

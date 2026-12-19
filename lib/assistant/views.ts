@@ -1,18 +1,19 @@
-/** Read-only assistant views omit scores, decisions and CV links. */
-import { fullName } from "@/lib/presentation/person";
+/** Read-only assistant views omit emails, scores, decisions and CV links. */
+import type { CandidateWithRelations } from "@/lib/data/candidates";
+import type { SessionLiveView, SessionPreparationView } from "@/lib/data/sessions";
 import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
 import { getApplicationStagePresentation } from "@/lib/presentation/application-stage";
+import { fullName } from "@/lib/presentation/person";
 import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import { ENGAGEMENT_TYPE_LABEL } from "@/lib/presentation/position-status";
 import {
+  EXERCISE_OUTCOME_LABEL,
   PREPARATION_ITEM_ORIGIN_LABEL,
   SESSION_STATUS_PRESENTATION,
-  EXERCISE_OUTCOME_LABEL,
 } from "@/lib/presentation/session";
-import type { SessionPreparationView } from "@/lib/data/sessions";
+import { routes } from "@/lib/routes";
 import type { ApplicationView } from "@/lib/services/visibility";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
-import { routes } from "@/lib/routes";
 import { wrapCv } from "./cv";
 
 export function buildApplicationView(
@@ -154,8 +155,106 @@ export function buildSessionView(
       : null,
     path: routes.session(session.id),
     livePath: routes.sessionLive(session.id),
+    feedbackPath: routes.sessionFeedback(session.id),
     ...(cvText !== undefined
       ? { cv: cvText ? wrapCv(cvText) : "CV non disponibile o non leggibile." }
       : {}),
+  };
+}
+
+// ====================
+// CANDIDATE (STRICT PRIVACY)
+// ====================
+
+/**
+ * Candidate detail for the assistant: omits email, date of birth, raw CV URL,
+ * scores and decision details. CV text is attached only when explicitly asked.
+ */
+export function buildCandidateView(
+  candidate: CandidateWithRelations,
+  cvText?: string | null,
+) {
+  return {
+    id: candidate.id,
+    name: fullName(candidate),
+    hasResume: Boolean(candidate.resumeUrl),
+    doNotContact: candidate.doNotContact,
+    doNotContactNote: candidate.doNotContactNote,
+    path: routes.candidate(candidate.id),
+    editPath: routes.candidateEdit(candidate.id),
+    applications: candidate.applications.map((application) => ({
+      applicationId: application.id,
+      positionId: application.positionId,
+      positionTitle: application.position.title,
+      stage: getApplicationStagePresentation(application.stage).label,
+      path: routes.application(application.id),
+    })),
+    ...(cvText !== undefined
+      ? { cv: cvText ? wrapCv(cvText) : "CV non disponibile o non leggibile." }
+      : {}),
+  };
+}
+
+// ====================
+// SESSION FEEDBACK (STRICT PRIVACY)
+// ====================
+
+const ATTEMPT_STATUS_LABEL: Record<string, string> = {
+  pending: "In attesa di avvio",
+  in_progress: "In corso",
+  completed: "Completato",
+  expired: "Scaduto",
+};
+
+/**
+ * Viewer's own feedback draft/status and attempt progress for one session.
+ * Never exposes numeric scores, colleague feedbacks or candidate exercise token.
+ */
+export function buildSessionFeedbackView(live: SessionLiveView) {
+  const rawAnswers = live.exerciseAttempt?.answers;
+  const answeredCount =
+    rawAnswers && typeof rawAnswers === "object" && !Array.isArray(rawAnswers)
+      ? Object.values(rawAnswers).filter(
+          (answer) => typeof answer === "string" && answer.trim().length > 0,
+        ).length
+      : 0;
+
+  return {
+    sessionId: live.id,
+    status: SESSION_STATUS_PRESENTATION[live.status].label,
+    scheduledAt: formatSessionDateTime(live.scheduledAt),
+    candidateName: fullName(live.candidate),
+    positionTitle: live.position.title,
+    phaseName: live.phase.name,
+    isInterviewer: live.isInterviewer,
+    path: routes.session(live.id),
+    livePath: routes.sessionLive(live.id),
+    feedbackPath: routes.sessionFeedback(live.id),
+    myFeedback: live.myFeedback
+      ? {
+          status: live.myFeedback.status === "submitted" ? "Inviato" : "Bozza",
+          notes: live.myFeedback.notes,
+          exerciseOutcome: live.myFeedback.exerciseOutcome
+            ? EXERCISE_OUTCOME_LABEL[live.myFeedback.exerciseOutcome]
+            : null,
+          practicalInfo: live.myFeedback.practicalInfo,
+          items: live.myFeedback.items.map((item) => ({
+            kind: item.kind,
+            text: item.text,
+            checked: item.checked,
+            note: item.note,
+          })),
+        }
+      : null,
+    exerciseAttempt: live.exerciseAttempt
+      ? {
+          status:
+            ATTEMPT_STATUS_LABEL[live.exerciseAttempt.status] ??
+            live.exerciseAttempt.status,
+          totalQuestions: live.exerciseAttempt.questions.length,
+          answeredCount,
+          hasEvaluation: Boolean(live.exerciseAttempt.evaluation),
+        }
+      : null,
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 import { routes } from "@/lib/routes";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Preset } from "@/lib/data/presets";
@@ -94,11 +95,17 @@ export function EditExerciseForm({
     hasQuestionChanges,
   } = useEditExerciseForm({ exercise, position, mode, positionPhaseId, onSaveSuccess });
 
-  const handleCancel = () => {
+  const handleCancel = async () => {
     if (isDirty) {
-      const confirmed = window.confirm(
-        "Hai modifiche non salvate. Sei sicuro di voler abbandonare la pagina?",
-      );
+      const confirmed = await confirmDialog({
+        title: "Modifiche non salvate",
+        description:
+          "Hai modifiche non salvate. Sei sicuro di voler abbandonare la pagina?",
+        confirmLabel: "Abbandona",
+        cancelLabel: "Resta sulla pagina",
+        destructive: true,
+        agentConfirm: "Abbandonare le modifiche non salvate all'esercizio?",
+      });
       if (!confirmed) return;
       // Reset form to prevent popstate handler from blocking navigation
       form.reset();

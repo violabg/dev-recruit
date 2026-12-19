@@ -20,6 +20,13 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@/components/ui/scroll-area";
+import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
@@ -31,6 +38,14 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar";
+import {
+  Stepper,
+  StepperItem,
+  StepperList,
+  StepperPanel,
+  StepperSeparator,
+  StepperTrigger,
+} from "@/components/ui/stepper";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UrlPagination } from "@/components/ui/url-pagination";
 import { cn } from "cn";
@@ -146,6 +161,39 @@ export function NavigationStories() {
             </SidebarContent>
           </Sidebar>
         </SidebarProvider>
+      </Story>
+      <Story title="Stepper" file="ui/stepper">
+        <Stepper defaultValue="step-1" aria-label="Esempio flusso">
+          <StepperList className="mb-3">
+            <StepperItem value="step-1">
+              <StepperTrigger>1. Posizione</StepperTrigger>
+            </StepperItem>
+            <StepperSeparator />
+            <StepperItem value="step-2">
+              <StepperTrigger>2. Dati</StepperTrigger>
+            </StepperItem>
+          </StepperList>
+          <StepperPanel value="step-1" className="text-sm text-muted-foreground">
+            Selezione della posizione aperta.
+          </StepperPanel>
+          <StepperPanel value="step-2" className="text-sm text-muted-foreground">
+            Compilazione dei dati del candidato.
+          </StepperPanel>
+        </Stepper>
+      </Story>
+      <Story title="ScrollArea" file="ui/scroll-area">
+        <ScrollArea className="h-28 w-72 rounded-lg border">
+          <ScrollAreaViewport className="h-full overflow-y-auto p-3">
+            <ScrollAreaContent className="space-y-2 text-xs">
+              {Array.from({ length: 8 }, (_, idx) => (
+                <p key={idx}>Elemento scorrevole {idx + 1}</p>
+              ))}
+            </ScrollAreaContent>
+          </ScrollAreaViewport>
+          <ScrollAreaScrollbar orientation="vertical">
+            <ScrollAreaThumb />
+          </ScrollAreaScrollbar>
+        </ScrollArea>
       </Story>
     </>
   );

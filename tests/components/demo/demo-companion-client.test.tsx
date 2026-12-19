@@ -173,7 +173,7 @@ describe("DemoCompanionClient", () => {
     ).toBeInTheDocument();
 
     // Jump directly to Chapter 3
-    fireEvent.click(screen.getByRole("button", { name: /Colloqui e team/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Colloqui e team/i }));
 
     fireEvent.click(
       screen.getByRole("button", { name: "Entra come Marco Rossi" }),

@@ -109,7 +109,12 @@ export function ReferenceDataTable({
           </TableRow>
         </TableHeader>
         <SortableList
+          aria-label={`Ordine voci ${category}`}
           value={itemIds}
+          items={items.map((item) => ({
+            value: item.id,
+            label: item.label,
+          }))}
           onValueChange={handleReorder}
           disabled={isPending || !canManage}
           render={<TableBody />}

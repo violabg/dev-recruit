@@ -9,9 +9,15 @@ import {
   type ReorderReason,
 } from "@ui-sdk/core";
 
+export type SortableListItemMeta = {
+  value: string;
+  label: string;
+};
+
 export type SortableListOptions = {
   value?: string[];
   defaultValue?: string[];
+  items?: SortableListItemMeta[];
   onValueChange?: (
     value: string[],
     details: ChangeDetails<ReorderReason>,
@@ -23,6 +29,7 @@ export type SortableListOptions = {
 
 type SortableListState = {
   value: string[];
+  items: SortableListItemMeta[];
   moving: ReorderDraft | null;
   disabled: boolean;
   orientation: ReorderOrientation;
@@ -56,6 +63,7 @@ export const sortableList = definePrimitive({
   options: {
     value: "list",
     defaultValue: "list",
+    items: "list",
     onValueChange: "callback",
     disabled: "boolean",
     orientation: "string",
@@ -63,12 +71,14 @@ export const sortableList = definePrimitive({
   controlled: ["value"],
   state: (options: SortableListOptions): SortableListState => ({
     value: options.value ?? options.defaultValue ?? [],
+    items: options.items ?? [],
     moving: null,
     disabled: options.disabled ?? false,
     orientation: options.orientation ?? "vertical",
   }),
   sync: (options: SortableListOptions) => ({
     ...(options.value !== undefined ? { value: options.value } : {}),
+    ...(options.items !== undefined ? { items: options.items } : {}),
     disabled: options.disabled ?? false,
     orientation: options.orientation ?? "vertical",
   }),
@@ -90,6 +100,7 @@ export const sortableList = definePrimitive({
 
     return {
       reorder,
+      getItems: () => context.store.get().items,
       move: (key: string, index: number) => {
         if (context.store.get().disabled) return false;
         return reorder.move(key, index);
@@ -164,5 +175,6 @@ export const sortableList = definePrimitive({
   }),
   agent: {
     actions: ["move", "setValue"],
+    items: (api) => api.getItems(),
   },
 });

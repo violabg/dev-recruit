@@ -35,6 +35,7 @@ export function CompleteSessionButton({
       description="I riscontri diventano inviabili e l'esercizio viene chiuso."
       label="Termina la sessione"
       destructive={false}
+      agentConfirm="Terminare la sessione? I riscontri diventano inviabili e l'esercizio viene chiuso."
       successMessage="Sessione conclusa"
       onSuccess={onSuccess}
     >

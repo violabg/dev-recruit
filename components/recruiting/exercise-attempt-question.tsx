@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/resizable";
 import { FlexibleQuestion } from "@/lib/schemas";
 import Editor from "@monaco-editor/react";
-import { useTheme } from "next-themes";
+import { useAppTheme } from "@/lib/preferences";
 import { useEffect, useState } from "react";
 
 type QuestionAnswer = string | { code: string } | null;
@@ -38,7 +38,7 @@ export function ExerciseAttemptQuestion({
   currentAnswer,
   exerciseAttemptToken,
 }: QuestionProps) {
-  const { theme, resolvedTheme } = useTheme();
+  const { theme, resolvedTheme } = useAppTheme();
 
   // Use resolvedTheme to handle 'system' theme properly
   const monacoTheme =

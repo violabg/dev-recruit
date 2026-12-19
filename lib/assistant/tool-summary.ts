@@ -5,6 +5,25 @@
 
 const MAX_TEXT = 140;
 
+const SESSION_STATUS_LABELS: Record<string, string> = {
+  active: "attive",
+  scheduled: "pianificate",
+  in_progress: "in corso",
+  completed: "concluse",
+  cancelled: "annullate",
+  no_show: "non presentati",
+  all: "tutte",
+};
+
+const APPLICATION_STAGE_LABELS: Record<string, string> = {
+  all: "tutte",
+  triage: "triage",
+  in_phases: "in selezione",
+  hired: "assunti",
+  engaged: "ingaggiati",
+  rejected: "scartati",
+};
+
 const POSITION_STATUS: Record<string, string> = {
   draft: "bozze",
   open: "aperte",
@@ -73,12 +92,38 @@ export function describeToolInput(name: string, input: unknown): string | null {
     case "list_sessions": {
       const parts: string[] = [];
       if (args.mineOnly === true) parts.push("solo le mie");
+      const status = text(args.status);
+      if (status && status !== "active") {
+        parts.push(SESSION_STATUS_LABELS[status] ?? status);
+      }
       const from = formatDay(args.from);
       const to = formatDay(args.to);
       if (from && to) parts.push(`dal ${from} al ${to}`);
       else if (from) parts.push(`dal ${from}`);
       else if (to) parts.push(`fino al ${to}`);
       return parts.length > 0 ? parts.join(" · ") : null;
+    }
+    case "list_applications": {
+      const parts: string[] = [];
+      const stage = text(args.stage);
+      if (stage && stage !== "all") {
+        parts.push(APPLICATION_STAGE_LABELS[stage] ?? stage);
+      }
+      const search = text(args.search);
+      if (search) parts.push(`"${search}"`);
+      return parts.length > 0 ? parts.join(" · ") : null;
+    }
+    case "list_exercises": {
+      const parts: string[] = [];
+      const level = text(args.experienceLevel);
+      if (level) parts.push(level);
+      const search = text(args.search);
+      if (search) parts.push(`"${search}"`);
+      return parts.length > 0 ? parts.join(" · ") : null;
+    }
+    case "list_presets": {
+      const search = text(args.search);
+      return search ? `"${search}"` : null;
     }
     case "search_candidates": {
       const search = text(args.search);
@@ -247,6 +292,47 @@ export function describeToolOutput(
       const data = record(result.data);
       const count = Array.isArray(data.sessions) ? data.sessions.length : 0;
       return { text: plural(count, "sessione trovata", "sessioni trovate"), failed: false };
+    }
+    case "list_applications": {
+      const data = record(result.data);
+      const shown = Array.isArray(data.applications) ? data.applications.length : 0;
+      const total = typeof data.totalCount === "number" ? data.totalCount : shown;
+      return {
+        text:
+          total > shown
+            ? `${plural(total, "candidatura trovata", "candidature trovate")} (${shown} mostrate)`
+            : plural(total, "candidatura trovata", "candidature trovate"),
+        failed: false,
+      };
+    }
+    case "list_exercises": {
+      const data = record(result.data);
+      const shown = Array.isArray(data.exercises) ? data.exercises.length : 0;
+      const total = typeof data.totalCount === "number" ? data.totalCount : shown;
+      return {
+        text:
+          total > shown
+            ? `${plural(total, "esercizio trovato", "esercizi trovati")} (${shown} mostrati)`
+            : plural(total, "esercizio trovato", "esercizi trovati"),
+        failed: false,
+      };
+    }
+    case "list_presets": {
+      const data = record(result.data);
+      const shown = Array.isArray(data.presets) ? data.presets.length : 0;
+      const total = typeof data.totalCount === "number" ? data.totalCount : shown;
+      return {
+        text:
+          total > shown
+            ? `${plural(total, "preset trovato", "preset trovati")} (${shown} mostrati)`
+            : plural(total, "preset trovato", "preset trovati"),
+        failed: false,
+      };
+    }
+    case "list_reasons": {
+      const data = record(result.data);
+      const count = Array.isArray(data.reasons) ? data.reasons.length : 0;
+      return { text: plural(count, "motivo trovato", "motivi trovati"), failed: false };
     }
     case "search_candidates": {
       const data = record(result.data);

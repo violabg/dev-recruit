@@ -317,7 +317,12 @@ export function PositionPhasesEditor({
 
       {orderedPhases.length > 0 ? (
         <SortableList
+          aria-label="Ordine delle fasi del percorso"
           value={phaseIds}
+          items={orderedPhases.map((phase) => ({
+            value: phase.id,
+            label: phase.name,
+          }))}
           onValueChange={commitOrder}
           disabled={readOnly || isPending}
           render={<ol className="bg-card border rounded-xl divide-y" />}

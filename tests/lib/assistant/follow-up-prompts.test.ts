@@ -68,7 +68,7 @@ describe("getVerifiedQuickPrompts", () => {
     const prompts = getVerifiedQuickPrompts("/dashboard", interviewerControls);
     const texts = prompts.map((p) => p.prompt);
     expect(texts).not.toContain("Vai a creare una nuova posizione");
-    expect(texts).toContain("Quali colloqui ho in programma questa settimana?");
+    expect(texts).toContain("Quali sessioni ho in programma questa settimana?");
     expect(prompts.every((p) => p.mode === "send")).toBe(true);
   });
 
@@ -195,16 +195,16 @@ describe("getVerifiedQuickPrompts", () => {
     expect(draftTexts).toContain("Pubblica la posizione");
   });
 
-  it("gates session actions strictly on scheduled vs completed controls", () => {
-    const scheduledSession: PageControlsSnapshot = {
-      buttons: ["Aggiungi domanda", "Copia riepilogo"],
+  it("gates session actions strictly on scheduled, in_progress and completed controls", () => {
+    const scheduledWithCv: PageControlsSnapshot = {
+      buttons: ["Genera dal CV", "Aggiungi domanda", "Copia riepilogo"],
       tabs: [],
       links: [],
       hasFormFields: true,
     };
     const scheduledTexts = getVerifiedQuickPrompts(
       "/dashboard/sessions/s1",
-      scheduledSession,
+      scheduledWithCv,
     ).map((p) => p.prompt);
     expect(scheduledTexts).toContain(
       "Proponi una domanda personalizzata dal CV del candidato",
@@ -216,10 +216,45 @@ describe("getVerifiedQuickPrompts", () => {
       "Apri il modulo di riscontro per questa sessione",
     );
 
+    const scheduledNoCv: PageControlsSnapshot = {
+      buttons: ["Aggiungi domanda", "Copia riepilogo"],
+      tabs: [],
+      links: [],
+      hasFormFields: true,
+    };
+    const noCvTexts = getVerifiedQuickPrompts(
+      "/dashboard/sessions/s1",
+      scheduledNoCv,
+    ).map((p) => p.prompt);
+    expect(noCvTexts).not.toContain(
+      "Proponi una domanda personalizzata dal CV del candidato",
+    );
+    expect(noCvTexts).toContain(
+      "Aggiungi una domanda personalizzata per questa sessione: [tema da approfondire]",
+    );
+
+    const liveSession: PageControlsSnapshot = {
+      buttons: ["Termina la sessione"],
+      tabs: [],
+      links: [
+        { label: "Durante la call", href: "/dashboard/sessions/s1/live" },
+        { label: "Riscontri", href: "/dashboard/sessions/s1/feedback" },
+      ],
+      hasFormFields: false,
+    };
+    expect(
+      getVerifiedQuickPrompts("/dashboard/sessions/s1", liveSession).map(
+        (p) => p.prompt,
+      ),
+    ).toContain("Apri la modalità live della sessione");
+
     const completedSession: PageControlsSnapshot = {
       buttons: ["Copia riepilogo"],
       tabs: [],
-      links: [{ label: "Riscontri", href: "/dashboard/sessions/s1/feedback" }],
+      links: [
+        { label: "Durante la call", href: "/dashboard/sessions/s1/live" },
+        { label: "Riscontri", href: "/dashboard/sessions/s1/feedback" },
+      ],
       hasFormFields: false,
     };
     const completedTexts = getVerifiedQuickPrompts(
@@ -232,6 +267,36 @@ describe("getVerifiedQuickPrompts", () => {
     expect(completedTexts).toContain(
       "Apri il modulo di riscontro per questa sessione",
     );
+  });
+
+  it("returns no quick prompts outside /dashboard (e.g. /admin routes)", () => {
+    expect(
+      getVerifiedQuickPrompts("/admin/positions", EMPTY_PAGE_CONTROLS),
+    ).toEqual([]);
+  });
+
+  it("never mentions non-existent fields on exercise edit and candidate new", () => {
+    const exPrompts = getVerifiedQuickPrompts("/dashboard/exercises/ex1/edit", {
+      buttons: ["Genera domanda con AI"],
+      tabs: [],
+      links: [],
+      hasFormFields: true,
+      formTitle: "Quiz TypeScript",
+    }).map((p) => p.prompt);
+    expect(exPrompts).toContain(
+      "Migliora il titolo di «Quiz TypeScript» in anteprima",
+    );
+    expect(exPrompts.join(" ")).not.toContain("descrizione");
+
+    const candPrompts = getVerifiedQuickPrompts("/dashboard/candidates/new", {
+      buttons: ["Crea candidato"],
+      tabs: [],
+      links: [],
+      hasFormFields: true,
+      formTitle: "Mario Rossi",
+    }).map((p) => p.prompt);
+    expect(candPrompts.join(" ")).not.toContain("ruolo");
+    expect(candPrompts.join(" ")).not.toContain("note");
   });
 
   it("distinguishes creating vs editing an exercise on phase preparation pages", () => {
@@ -484,7 +549,7 @@ describe("buildFollowUpPrompts", () => {
       mode: "send",
     });
     expect(result.prompts.map((p) => p.prompt)).toContain(
-      "Quali colloqui ho in programma questa settimana?",
+      "Quali sessioni ho in programma questa settimana?",
     );
     expect(result.prompts.map((p) => p.prompt)).not.toContain(
       "Vai a creare una nuova posizione",
@@ -550,7 +615,7 @@ describe("buildFollowUpPrompts", () => {
       pathname: "/dashboard/agenda",
       messages: [
         userMessage(
-          "Quali colloqui ho in programma questa settimana?\n\n[Modifiche manuali recenti dell'utente: foo]",
+          "Quali sessioni ho in programma questa settimana?\n\n[Modifiche manuali recenti dell'utente: foo]",
         ),
         assistantMessage([
           toolPart("list_sessions", { error: "Errore temporaneo" }),
@@ -564,7 +629,7 @@ describe("buildFollowUpPrompts", () => {
 
     const texts = result.prompts.map((p) => p.prompt);
     expect(texts).not.toContain(
-      "Quali colloqui ho in programma questa settimana?",
+      "Quali sessioni ho in programma questa settimana?",
     );
     expect(texts).toContain(
       "Cosa devo fare oggi? Riassumi le attività in sospeso",
