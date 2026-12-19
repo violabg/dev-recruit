@@ -27,11 +27,14 @@ export function PositionStatusActions({
   positionId,
   status,
   hasPhases,
+  allPhasesPrepared = false,
 }: {
   positionId: string;
   status: PositionStatus;
   /** Opening needs at least one phase: without, the button leads to the path */
   hasPhases: boolean;
+  /** Highlights Publish as primary when a draft has every phase ready */
+  allPhasesPrepared?: boolean;
 }) {
   const router = useRouter();
   const { run, isPending } = useAction();
@@ -66,8 +69,9 @@ export function PositionStatusActions({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant={status === "draft" && allPhasesPrepared ? "default" : "outline"}
       size="sm"
+      data-demo-target={status === "draft" ? "publish-position" : undefined}
       onClick={handleClick}
       disabled={isPending}
     >

@@ -2,6 +2,7 @@
 
 import { routes } from "@/lib/routes";
 import { EditExerciseForm } from "@/components/exercises/edit-exercise-form";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import {
@@ -46,11 +47,14 @@ export type PhaseExerciseSectionProps = {
   exercisesPromise: Promise<ExerciseCopyOption[]>;
   languageOptions?: React.ReactNode;
   skillSuggestions?: string[];
+  /** Shown as a reminder when the preparation form above has unsaved edits */
+  hasUnsavedPreparation?: boolean;
 };
 
 /**
- * The exercise of a phase: the current one, or the actions to create it or copy
- * an existing one. Saving goes through upsertExerciseAction with the phase id.
+ * The practical exercise of a phase: the current one, or the actions to create
+ * it or copy an existing one. Managed independently from the interview
+ * preparation above.
  */
 export function PhaseExerciseSection({
   positionId,
@@ -62,6 +66,7 @@ export function PhaseExerciseSection({
   exercisesPromise,
   languageOptions,
   skillSuggestions,
+  hasUnsavedPreparation = false,
 }: PhaseExerciseSectionProps) {
   const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
@@ -75,13 +80,19 @@ export function PhaseExerciseSection({
   };
 
   return (
-    <Card className="border-s-4 border-s-section-exercises">
+    <Card id="esercizio" className="scroll-mt-6 border-s-4 border-s-section-exercises">
       <CardHeader className="flex flex-wrap flex-row items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <CardTitle>4. Esercizio</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>Esercizio pratico (facoltativo)</CardTitle>
+            <Badge variant="outline" className="text-xs font-normal">
+              Gestito a parte
+            </Badge>
+          </div>
           <CardDescription>
-            Facoltativo. L&apos;intervistatore lo apre durante la call e
-            incolla il link nella chat della riunione. Si salva a parte.
+            Prova pratica per il candidato (codice, quiz o codebase).
+            L&apos;intervistatore la apre durante la call e condivide il link;
+            si salva separatamente dalla preparazione sopra.
           </CardDescription>
         </div>
         {exercise ? (
@@ -119,6 +130,7 @@ export function PhaseExerciseSection({
               type="button"
               variant="outline"
               size="sm"
+              data-demo-target="phase-create-exercise"
               onClick={() => setCreateOpen(true)}
             >
               <Plus className="mr-1 size-4" />
@@ -131,12 +143,18 @@ export function PhaseExerciseSection({
           </div>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-2">
+        {hasUnsavedPreparation && (
+          <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
+            Hai modifiche non salvate nella preparazione del colloquio sopra:
+            salvale prima di uscire da questa pagina.
+          </p>
+        )}
         {exercise ? (
           <p className="font-medium">{exercise.title}</p>
         ) : (
           <p className="text-muted-foreground text-sm">
-            Nessun esercizio per questa fase.
+            Nessun esercizio pratico collegato a questa fase.
           </p>
         )}
       </CardContent>
@@ -144,13 +162,14 @@ export function PhaseExerciseSection({
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Nuovo esercizio</DialogTitle>
+            <DialogTitle>Nuovo esercizio pratico</DialogTitle>
           </DialogHeader>
           <EditExerciseForm
             exercise={blankExercise}
             position={position}
             mode="create"
             positionPhaseId={positionPhaseId}
+            onCancel={() => setCreateOpen(false)}
             onSaveSuccess={() => {
               setCreateOpen(false);
               router.refresh();

@@ -16,6 +16,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useEffect } from "react";
 import {
   useFieldArray,
   useForm,
@@ -34,11 +35,14 @@ type PhasePreparationFormProps = {
   users: { id: string; name: string }[];
   /** Contextual link shown in the save bar for the next step */
   nextStep?: { href: Route; label: string };
+  /** Notifies the parent workspace when sections 1–3 have unsaved edits */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 /**
- * The preparation of one phase: checklist items, questions, AI proposal and
- * predefined interviewers. Saves the whole preparation with its version.
+ * The preparation of one phase: checklist items, interview questions, AI
+ * proposal and predefined interviewers. Saves the whole preparation with its
+ * version.
  */
 export function PhasePreparationForm({
   positionPhaseId,
@@ -47,6 +51,7 @@ export function PhasePreparationForm({
   interviewerIds,
   users,
   nextStep,
+  onDirtyChange,
 }: PhasePreparationFormProps) {
   const { run: save, isPending: isSaving } = useAction();
   const { run: generate, isPending: isGenerating } = useAction();
@@ -73,6 +78,9 @@ export function PhasePreparationForm({
   });
 
   const isDirty = form.formState.isDirty;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
   const entries = useWatch({ control, name: "items" });
   const panel = useWatch({ control, name: "interviewerIds" });
   const valid = entries.filter((item) => item.text.trim().length >= 3);
@@ -194,7 +202,7 @@ export function PhasePreparationForm({
                 : "Scegli un intervistatore"}
           </strong>
           <p className="text-sm text-muted-foreground">
-            Checklist · {checks} / Domande · {valid.length - checks} /
+            Checklist · {checks} / Traccia colloquio · {valid.length - checks} /
             Intervistatori · {panel.length}
           </p>
         </div>
@@ -202,6 +210,7 @@ export function PhasePreparationForm({
           type="button"
           variant="outline"
           size="sm"
+          data-demo-target="phase-ai-generate"
           onClick={handleGenerate}
           disabled={isGenerating || isSaving}
         >
@@ -221,15 +230,15 @@ export function PhasePreparationForm({
       <div className="grid gap-4 @6xl/page:grid-cols-2">
         <WorkSection
           tone="active"
-          title="1. Checklist"
-          description="Cosa verificare in sessione. Serve almeno una voce."
+          title="1. Checklist di valutazione"
+          description="Cosa verificare durante il colloquio. Serve almeno una voce."
         >
           {renderItems("checklist")}
         </WorkSection>
         <WorkSection
           tone="active"
-          title="2. Domande"
-          description="Facoltative e uguali per tutti. Personalizza le domande nella singola sessione."
+          title="2. Traccia domande del colloquio"
+          description="Facoltativa, per guidare l'intervistatore. Uguale per tutti; le domande su un solo CV si aggiungono nella sua sessione."
         >
           {renderItems("question")}
         </WorkSection>
@@ -239,27 +248,29 @@ export function PhasePreparationForm({
         title="3. Intervistatori predefiniti"
         description="Scegline almeno uno. Puoi cambiare il gruppo quando pianifichi la sessione."
       >
-        <MultiSelectField<PhasePreparationFormData>
-          control={control}
-          name="interviewerIds"
-          ariaLabel="Intervistatori predefiniti"
-          options={users.map((user) => ({
-            value: user.id,
-            label: user.name,
-          }))}
-          placeholder="Scegli gli intervistatori..."
-          showClear
-        />
+        <div data-demo-target="phase-interviewers">
+          <MultiSelectField<PhasePreparationFormData>
+            control={control}
+            name="interviewerIds"
+            ariaLabel="Intervistatori predefiniti"
+            options={users.map((user) => ({
+              value: user.id,
+              label: user.name,
+            }))}
+            placeholder="Scegli gli intervistatori..."
+            showClear
+          />
+        </div>
       </WorkSection>
       <ActionBar
         hint={
           isDirty ? (
             <span className="mr-auto font-medium text-warning text-sm">
-              Modifiche non salvate (sezioni 1–3)
+              Modifiche non salvate nella preparazione del colloquio
             </span>
           ) : (
             <span className="mr-auto text-muted-foreground text-xs">
-              Salva checklist, domande e intervistatori (sezioni 1–3).
+              Salva checklist, traccia domande e intervistatori.
             </span>
           )
         }
@@ -267,6 +278,7 @@ export function PhasePreparationForm({
         {nextStep && (
           <Link
             href={nextStep.href}
+            data-demo-target="phase-next-step"
             className={buttonVariants({
               variant: "outline",
               className: "h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere",
@@ -276,7 +288,11 @@ export function PhasePreparationForm({
             <ArrowRight className="ml-1 size-4" />
           </Link>
         )}
-        <Button type="submit" disabled={isSaving}>
+        <Button
+          type="submit"
+          data-demo-target="phase-save-preparation"
+          disabled={isSaving}
+        >
           {isSaving ? (
             <>
               <Loader2 className="mr-2 size-4 animate-spin" />

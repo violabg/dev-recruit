@@ -109,6 +109,9 @@ export async function PositionHeader({ params }: Props) {
               positionId={position.id}
               status={position.status}
               hasPhases={phases.length > 0}
+              allPhasesPrepared={
+                phases.length > 0 && phases.every((phase) => phase.isPrepared)
+              }
             />
             {position.status === "open" && (
               <CopyApplyLinkButton positionId={position.id} />

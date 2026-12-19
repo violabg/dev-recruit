@@ -3,6 +3,9 @@ import path from "node:path";
 import type { PrismaClient } from "@/lib/prisma/client";
 import { uploadResumeToR2 } from "@/lib/services/r2-storage";
 import {
+  HR_DEMO_DRAFT_PHASE_TECH_ID,
+  HR_DEMO_DRAFT_POSITION_ID,
+  HR_DEMO_DRAFT_TITLE,
   HR_DEMO_MAIN_POSITION_ID,
   HR_DEMO_MAIN_TITLE,
   HR_DEMO_SECONDARY_POSITION_ID,
@@ -13,10 +16,15 @@ import type { HrDemoHealth } from "./walkthrough";
 
 export type { HrDemoHealth };
 
-export { HR_DEMO_MAIN_POSITION_ID, HR_DEMO_SECONDARY_POSITION_ID };
+export {
+  HR_DEMO_DRAFT_POSITION_ID,
+  HR_DEMO_MAIN_POSITION_ID,
+  HR_DEMO_SECONDARY_POSITION_ID,
+};
 export const HR_DEMO_POSITION_IDS = [
   HR_DEMO_MAIN_POSITION_ID,
   HR_DEMO_SECONDARY_POSITION_ID,
+  HR_DEMO_DRAFT_POSITION_ID,
 ] as const;
 
 export const HR_DEMO_EXERCISE_ID = "hr-demo-orders";
@@ -362,7 +370,7 @@ async function insertHrDemoRecords(
           createdBy: ownerId,
           createdAt: at(day - 1),
           durationMinutes: 60,
-          scheduledAt: at(scheduled ? 1 : day),
+          scheduledAt: at(scheduled ? 2 : day),
           status: scheduled ? "scheduled" : "completed",
           ...(!scheduled && { startedAt: at(day), endedAt: at(day, 11) }),
           interviewers: {
@@ -437,6 +445,70 @@ async function insertHrDemoRecords(
           { id: "hr-demo-app-alice-api", candidateId: "hr-demo-alice" },
         ],
       },
+    },
+  });
+
+  // Draft position for Chapter 1 (path setup, AI phase preparation, exercise, publish)
+  await tx.position.create({
+    data: {
+      id: HR_DEMO_DRAFT_POSITION_ID,
+      ownerId,
+      createdBy: ownerId,
+      status: "draft",
+      engagementType: "internal",
+      title: HR_DEMO_DRAFT_TITLE,
+      description:
+        "Sviluppo del nuovo portale clienti in React e TypeScript. Collaborerai con il team backend per integrare le API ordini e curare accessibilità e performance. Posizione dimostrativa in bozza, non inviare dati reali.",
+      experienceLevel: "Mid-Level",
+      contractType: "Tempo indeterminato",
+      skills: ["TypeScript", "React", "Next.js"],
+      softSkills: ["Collaborazione", "Attenzione al dettaglio"],
+      createdAt: at(-1),
+    },
+  });
+
+  await tx.positionPhase.create({
+    data: {
+      id: `${HR_DEMO_DRAFT_POSITION_ID}-0`,
+      positionId: HR_DEMO_DRAFT_POSITION_ID,
+      name: "Conoscitivo",
+      type: "screening",
+      order: 1,
+      preparation: {
+        create: {
+          interviewers: {
+            create: [{ userId: giulia }],
+          },
+          items: {
+            create: [
+              {
+                id: "hr-demo-draft-item-0-0",
+                text: "Verificare esperienza su applicazioni web moderne e motivazione",
+                origin: "manual",
+                order: 1,
+                kind: "checklist",
+              },
+              {
+                id: "hr-demo-draft-item-0-1",
+                text: "Qual è il progetto frontend di cui vai più fiero?",
+                origin: "manual",
+                order: 2,
+                kind: "question",
+              },
+            ],
+          },
+        },
+      },
+    },
+  });
+
+  await tx.positionPhase.create({
+    data: {
+      id: HR_DEMO_DRAFT_PHASE_TECH_ID,
+      positionId: HR_DEMO_DRAFT_POSITION_ID,
+      name: "Colloquio tecnico",
+      type: "technical",
+      order: 2,
     },
   });
 }
@@ -599,7 +671,21 @@ export async function inspectHrDemoState(
     await Promise.all([
       db.position.findMany({
         where: { id: { in: positionIds } },
-        select: { id: true, status: true },
+        select: {
+          id: true,
+          status: true,
+          phases: {
+            select: {
+              id: true,
+              _count: { select: { exercises: true } },
+              preparation: {
+                select: {
+                  _count: { select: { items: true, interviewers: true } },
+                },
+              },
+            },
+          },
+        },
       }),
       db.application.findMany({
         where: { positionId: { in: positionIds } },
@@ -642,15 +728,35 @@ export async function inspectHrDemoState(
     return {
       state: "missing",
       reasons: [
-        "Una o entrambe le posizioni Demo HR mancano dal database.",
+        "Una o più posizioni Demo HR mancano dal database (usa Ripristina per caricare lo scenario aggiornato).",
       ],
     };
   }
 
   const reasons: string[] = [];
 
-  if (positions.some((p) => p.status !== "open")) {
-    reasons.push("Una posizione Demo HR non è più nello stato Aperta.");
+  for (const pos of positions) {
+    if (pos.id === HR_DEMO_DRAFT_POSITION_ID) {
+      if (pos.status !== "draft") {
+        reasons.push(
+          "La posizione in bozza del Capitolo 1 (Frontend Engineer) è già stata pubblicata o chiusa.",
+        );
+      }
+      const phases = pos.phases ?? [];
+      const techPhase = phases.find((p) => p.id === HR_DEMO_DRAFT_PHASE_TECH_ID);
+      if (
+        phases.length !== 2 ||
+        (techPhase?._count?.exercises ?? 0) > 0 ||
+        (techPhase?.preparation?._count?.items ?? 0) > 0 ||
+        (techPhase?.preparation?._count?.interviewers ?? 0) > 0
+      ) {
+        reasons.push(
+          "Il percorso o la fase tecnica della posizione in bozza sono stati già modificati.",
+        );
+      }
+    } else if (pos.status !== "open") {
+      reasons.push("Una posizione Demo HR aperta non è più nello stato Aperta.");
+    }
   }
 
   const expectedAppSet = new Set<string>(EXPECTED_APPLICATION_IDS);

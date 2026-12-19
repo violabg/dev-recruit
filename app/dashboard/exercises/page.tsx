@@ -1,13 +1,37 @@
 import PageHeader from "@/components/page-header";
+import { CreateExerciseForPhaseDialog } from "@/components/exercises/create-exercise-for-phase-dialog";
 import PositionLevelOptions from "@/components/positions/position-level-options";
 import { SearchAndFilterExercises } from "@/components/exercises/search-and-filter-exercises";
+import { ButtonSkeleton } from "@/components/skeletons";
+import { getCurrentUser } from "@/lib/auth-server";
+import { getPhasesWithoutExercise } from "@/lib/data/position-phases";
 import { getPositionItemsForSelect } from "@/lib/data/positions";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { FiltersSkeleton, ExerciseListSkeleton } from "./fallbacks";
 import {
   ExercisesRuntimeSection,
   type ExercisesSearchParams,
 } from "./runtime-section";
+
+async function CreateExerciseAction() {
+  await connection();
+  const [user, phases] = await Promise.all([
+    getCurrentUser(),
+    getPhasesWithoutExercise(),
+  ]);
+  if (!user) return null;
+
+  const editable =
+    user.actor === "admin"
+      ? phases
+      : phases.filter(
+          (phase) =>
+            phase.ownerId === user.id || phase.interviewerIds.includes(user.id),
+        );
+
+  return <CreateExerciseForPhaseDialog phases={editable} />;
+}
 
 /**
  * CACHE COMPONENTS ARCHITECTURE:
@@ -39,7 +63,12 @@ export default async function ExercisesPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Esercizi"
-        description="Gli esercizi delle fasi delle posizioni. Per crearne uno nuovo apri la preparazione della fase."
+        description="Gli esercizi pratici delle fasi delle posizioni. Ogni fase può avere un esercizio, creato da zero o copiato dalla libreria."
+        actionBtns={
+          <Suspense fallback={<ButtonSkeleton size="sm" className="w-48" />}>
+            <CreateExerciseAction />
+          </Suspense>
+        }
       />
       <div className="@container flex flex-col gap-6">
         <Suspense fallback={<FiltersSkeleton />}>

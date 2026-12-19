@@ -87,7 +87,14 @@ export function AddExistingExercisesDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        render={<Button type="button" variant="outline" size="sm" />}
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-demo-target="phase-copy-exercise"
+          />
+        }
       >
         <CopyPlus className="mr-1 size-4" />
         Copia un esercizio esistente

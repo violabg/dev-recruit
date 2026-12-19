@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { target } from "@/lib/demo/targets";
-import { clearDemoHighlight, highlightDemoTarget } from "@/lib/demo/highlight";
+import {
+  clearDemoHighlight,
+  getHighlightedElement,
+  highlightDemoTarget,
+} from "@/lib/demo/highlight";
 
 vi.mock("@/lib/ui-sdk-agent", () => ({ getUiSdkAgent: () => null }));
 
@@ -25,14 +29,19 @@ describe("highlightDemoTarget", () => {
     vi.restoreAllMocks();
   });
 
-  const highlighted = () =>
-    Array.from(document.querySelectorAll("[data-demo-highlighted]")).map(
-      (el) => el.textContent,
-    );
+  const highlighted = () => {
+    const el = getHighlightedElement();
+    return el ? [el.textContent] : [];
+  };
 
-  it("prefers the control whose text is exactly the label", () => {
-    expect(highlightDemoTarget("Invia")).toBe(true);
+  it("prefers the control whose text is exactly the label and mounts an overlay without mutating target attributes", () => {
+    expect(highlightDemoTarget("Invia", { stepIndex: 2 })).toBe(true);
     expect(highlighted()).toEqual(["Invia"]);
+    const el = getHighlightedElement()!;
+    expect(el.attributes).toHaveLength(0);
+    const overlay = document.querySelector("[data-demo-overlay]");
+    expect(overlay).not.toBeNull();
+    expect(overlay?.querySelector("[data-demo-overlay-badge]")?.textContent).toBe("2");
   });
 
   it("finds a card link by the name it starts with", () => {
@@ -44,10 +53,7 @@ describe("highlightDemoTarget", () => {
     expect(
       highlightDemoTarget("Tocca a Luca Ferri · Riscontro · Prova tecnica"),
     ).toBe(true);
-    expect(document.querySelector("p")).toHaveAttribute("data-demo-highlighted");
-    expect(document.querySelector("div")).not.toHaveAttribute(
-      "data-demo-highlighted",
-    );
+    expect(getHighlightedElement()).toBe(document.querySelector("p"));
   });
 
   it("reports labels that are absent or hidden, and keeps one highlight at a time", () => {
@@ -55,12 +61,14 @@ describe("highlightDemoTarget", () => {
     expect(highlightDemoTarget("Pianifica sessione")).toBe(false);
     expect(highlightDemoTarget("Nascosto")).toBe(false);
     expect(highlighted()).toEqual([]);
+    expect(document.querySelector("[data-demo-overlay]")).toBeNull();
   });
 
-  it("clears the highlight", () => {
+  it("clears the highlight and removes the overlay", () => {
     highlightDemoTarget("Invia");
     clearDemoHighlight();
     expect(highlighted()).toEqual([]);
+    expect(document.querySelector("[data-demo-overlay]")).toBeNull();
   });
 
   it("ignores sidebar chrome aria-labels and hidden agent controls when matching short labels like Apri", () => {
@@ -89,11 +97,10 @@ describe("highlightDemoTarget", () => {
     expect(highlighted()).toEqual(["Apri"]);
 
     expect(highlightDemoTarget("Candidati")).toBe(true);
-    const active = document.querySelector("[data-demo-highlighted]");
-    expect(active?.getAttribute("role")).toBe("tab");
+    expect(getHighlightedElement()?.getAttribute("role")).toBe("tab");
 
     expect(highlightDemoTarget("Sofia Riva")).toBe(true);
-    expect(document.querySelector("[data-demo-highlighted]")?.tagName).toBe("A");
+    expect(getHighlightedElement()?.tagName).toBe("A");
   });
 
   it("returns false for Apri when only icon-only chrome buttons start with Apri in aria-label", () => {
@@ -122,9 +129,7 @@ describe("highlightDemoTarget", () => {
     `;
 
     expect(highlightDemoTarget("Registra la decisione")).toBe(true);
-    expect(document.querySelector("[data-demo-highlighted]")?.tagName).toBe(
-      "BUTTON",
-    );
+    expect(getHighlightedElement()?.tagName).toBe("BUTTON");
 
     expect(highlightDemoTarget("In attesa dei riscontri di Luca Ferri")).toBe(
       true,
@@ -132,9 +137,7 @@ describe("highlightDemoTarget", () => {
     expect(highlighted()).toEqual(["In attesa dei riscontri di Luca Ferri."]);
 
     expect(highlightDemoTarget("Riscontri inviati")).toBe(true);
-    expect(document.querySelector("[data-demo-highlighted]")?.tagName).toBe(
-      "SUMMARY",
-    );
+    expect(getHighlightedElement()?.tagName).toBe("SUMMARY");
   });
 
   it("distinguishes a summary link, its queue heading and the specific application row", () => {
@@ -163,8 +166,9 @@ describe("highlightDemoTarget", () => {
       <div hidden><button data-apply-position="hr-demo-integration">${label}</button></div>
     `;
     expect(highlightDemoTarget(label + "|applyBackend")).toBe(true);
-    expect(document.querySelector("[data-demo-highlighted]")).toHaveAttribute(
-      "data-apply-position", "hr-demo-backend",
+    expect(getHighlightedElement()).toHaveAttribute(
+      "data-apply-position",
+      "hr-demo-backend",
     );
     expect(highlightDemoTarget(label + "|applyIntegration")).toBe(false);
     expect(highlighted()).toEqual([]);
@@ -180,9 +184,12 @@ describe("highlightDemoTarget", () => {
         <a data-application-id="hr-demo-app-sofia" href="/feedback">Sofia Riva</a>
       </div>
     `;
-    for (const [key, href] of [["upcomingSofia", "/session"], ["feedbackSofia", "/feedback"]]) {
+    for (const [key, href] of [
+      ["upcomingSofia", "/session"],
+      ["feedbackSofia", "/feedback"],
+    ]) {
       expect(highlightDemoTarget("Sofia Riva|" + key)).toBe(true);
-      expect(document.querySelector("[data-demo-highlighted]")).toHaveAttribute("href", href);
+      expect(getHighlightedElement()).toHaveAttribute("href", href);
     }
   });
 

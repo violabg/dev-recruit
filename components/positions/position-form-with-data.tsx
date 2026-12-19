@@ -63,7 +63,9 @@ export async function PositionFormWithData({
  */
 export function PositionFormLoading(props: PositionFormWithDataProps) {
   return (
-    <Suspense fallback={<PositionFormSkeleton />}>
+    <Suspense
+      fallback={<PositionFormSkeleton mode={props.position ? "edit" : "new"} />}
+    >
       <PositionFormWithData {...props} />
     </Suspense>
   );

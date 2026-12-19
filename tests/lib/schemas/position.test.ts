@@ -75,16 +75,22 @@ describe("positionCreateSchema: the four creation fields", () => {
     ).toMatchObject({ ownerId: "owner-1" });
   });
 
-  it("strips experience level, skills and every other extra field", () => {
+  it("accepts optional creation details (level, contract, skills) and strips status/unknown fields", () => {
     const parsed = positionCreateSchema.parse({
       ...valid,
       experienceLevel: "senior",
+      contractType: "Tempo indeterminato",
       skills: ["React"],
+      softSkills: ["Comunicazione"],
       status: "open",
     } as never);
 
-    expect(parsed).not.toHaveProperty("experienceLevel");
-    expect(parsed).not.toHaveProperty("skills");
+    expect(parsed).toMatchObject({
+      experienceLevel: "senior",
+      contractType: "Tempo indeterminato",
+      skills: ["React"],
+      softSkills: ["Comunicazione"],
+    });
     expect(parsed).not.toHaveProperty("status");
   });
 

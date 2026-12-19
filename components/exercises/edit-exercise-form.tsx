@@ -52,6 +52,8 @@ type EditExerciseFormProps = {
   mode?: "edit" | "create";
   /** The phase the new exercise belongs to (create mode only) */
   positionPhaseId?: string;
+  /** Optional cancel handler (e.g. closing the dialog on a phase page) */
+  onCancel?: () => void;
   onSaveSuccess?: (result?: SaveExerciseResult) => void;
   languageOptions?: React.ReactNode;
   /** Optional tag suggestions (languages, frameworks, tools) for codebase questions */
@@ -67,6 +69,7 @@ export function EditExerciseForm({
   position,
   mode = "edit",
   positionPhaseId,
+  onCancel,
   onSaveSuccess,
   languageOptions,
   skillSuggestions,
@@ -99,6 +102,10 @@ export function EditExerciseForm({
       if (!confirmed) return;
       // Reset form to prevent popstate handler from blocking navigation
       form.reset();
+    }
+    if (onCancel) {
+      onCancel();
+      return;
     }
     if (mode === "edit") {
       router.push(routes.exercise(exercise.id));

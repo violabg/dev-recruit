@@ -5,7 +5,16 @@ import {
   HR_DEMO_MAIN_TITLE,
   HR_DEMO_SECONDARY_TITLE,
 } from "./scenario-info";
-import { SOFIA_APPLICATION, target } from "./targets";
+import {
+  ALICE_APPLICATION,
+  DIEGO_APPLICATION,
+  DRAFT_POSITION_PATH,
+  DRAFT_TECH_PHASE,
+  ELISA_APPLICATION,
+  SOFIA_APPLICATION,
+  target,
+  targetToken,
+} from "./targets";
 
 export const HR_DEMO_SOFIA_PDF_PUBLIC =
   "/demo/DevRecruit-CV-Sofia-Riva-demo.pdf";
@@ -52,377 +61,476 @@ export const DEMO_PERSONAS = {
   },
 } as const satisfies Record<string, DemoPersona>;
 
+/** One numbered action inside a step, optionally bound to an auto-highlight target. */
+export type DemoActionItem = {
+  text: string;
+  /** Target token (without «») highlighted automatically when this action is active */
+  highlight?: string;
+};
+
 /**
  * One card of the demo guide. UI labels the presenter must find on screen are
- * written between «» and rendered in bold.
+ * written between «» and rendered as interactive highlight triggers.
  */
 export type DemoStep = {
   id: string;
   title: string;
+  optional?: boolean;
   persona: DemoPersona | null;
   href: string;
+  /** Additional pathname prefixes reached while completing this step. */
+  matchPaths?: string[];
   actionLabel: string;
   secondaryLink?: { href: string; label: string };
-  /** Where you are in the story and who you are playing. */
+  /** Explicit 1-line cue clarifying who you are playing right now. */
+  roleCue: string;
+  /** What this step demonstrates, in one sentence. */
   context: string;
-  /** The clicks, in order. */
-  actions: string[];
-  /** What you see on screen when the card is done. */
+  /** Ordered interactive actions with optional progressive highlight targets. */
+  actions: DemoActionItem[];
+  /** What you see on screen when the step is done. */
   doneWhen: string;
-  /** The point to make to the HR audience. */
+  /** Talking point for the presenter (toggleable). */
   highlightText: string;
   copyPrompt?: string;
 };
 
-export type DemoPhaseGroup = {
+export type DemoChapter = {
   id: string;
   badge: string;
   title: string;
+  shortTitle: string;
   duration: string;
+  rolesSummary: string;
+  summary: string;
+  /** Show downloadable test CVs inside this chapter. */
+  showDownloads?: boolean;
   steps: DemoStep[];
 };
 
-/** The story the whole demo follows, shown above the cards. */
-export const HR_DEMO_STORY =
-  "Anna Conti cerca un Backend Engineer per un cliente di logistica. Nella Parte 1 provi due modi per ricevere un CV. Dalla Parte 2 segui Sofia Riva, già presente nel sistema, fino alla decisione di Anna. Giulia, Marco e Luca conducono le tre sessioni.";
+export type DemoPhaseGroup = DemoChapter;
 
-const SCHEDULE_WHEN =
-  "Scegli una «Data» futura dal calendario e inserisci ore e minuti in «Ora» (es. 10:30). Lascia 60 minuti di durata e il link vuoto. Puoi iniziare subito la simulazione.";
-
-const FIND_SESSION =
-  `In ${target(queues.upcomingSessions, "sessions")} clicca la riga di ${target("Sofia Riva", "upcomingSofia")} con il pulsante Apri. Se manca, verifica di aver pianificato la sessione nel passo precedente.`;
-
-const END_SESSION =
-  "Attendi che compaia Salvato, poi clicca «Termina la sessione» e «Conferma». Si apre la pagina Riscontri.";
-
-const SEND_FEEDBACK =
-  "Rileggi le note e clicca «Invia». Dopo l’invio il riscontro non è più modificabile.";
-
-const FEEDBACK_SENT =
-  "Vedi «Il tuo riscontro» in sola lettura e il messaggio che ora tocca ad Anna decidere.";
-
-export const HR_DEMO_PHASES: DemoPhaseGroup[] = [
+export const HR_DEMO_CHAPTERS: DemoChapter[] = [
   {
-    id: "ingresso",
-    badge: "Parte 1",
-    title: "Come arrivano i candidati",
-    duration: "3 min",
-    steps: [
-      {
-        id: "public-apply",
-        title: "Un candidato si propone dal sito",
-        persona: null,
-        href: routes.recruiting(),
-        actionLabel: "Apri la pagina delle posizioni",
-        context:
-          "Prova il sito pubblico con dati di fantasia. Usa solo le due posizioni con la dicitura Demo HR.",
-        actions: [
-          `Apri «${HR_DEMO_MAIN_TITLE}» se i dettagli sono chiusi. Al suo interno clicca ${target("Candidati per questa posizione", "applyBackend")}.`,
-          "Quando leggi 1 posizione scelta, clicca «Continua». Controlla il titolo sotto «Ti candidi per».",
-          "Compila «Nome», «Cognome» ed «Email» (es. Emma Test, emma.prova@example.com). In «Curriculum» allega il PDF di Sofia come file di prova.",
-          `Clicca «Aggiungi altre posizioni». Apri «${HR_DEMO_SECONDARY_TITLE}» e clicca ${target("Candidati per questa posizione", "applyIntegration")} dentro questa seconda posizione.`,
-          "Con 2 posizioni scelte clicca «Continua». Verifica entrambi i titoli, i dati e il PDF, poi clicca «Invia candidatura».",
-        ],
-        doneWhen: "Compare «Candidatura inviata».",
-        highlightText:
-          "Con un solo modulo il candidato si propone per più posizioni, senza perdere quello che ha già scritto.",
-      },
-      {
-        id: "manual-candidate",
-        title: "Anna inserisce un CV arrivato per email",
-        persona: DEMO_PERSONAS.anna,
-        href: routes.newCandidate(HR_DEMO_MAIN_POSITION_ID),
-        actionLabel: "Apri Nuovo candidato",
-        context:
-          "Ora sei Anna Conti. Registra un secondo profilo usando il CV arrivato per email.",
-        actions: [
-          "Inserisci Irene in «Nome», Moretti in «Cognome» e un indirizzo nuovo in «Email» (es. irene.prova@example.com).",
-          "In «Curriculum Vitae» allega il file Word di Irene Moretti.",
-          `Verifica che ${target("Posizioni", "positions")} contenga già ${HR_DEMO_MAIN_TITLE}, poi clicca «Crea candidato».`,
-        ],
-        doneWhen: "Nel profilo di Irene, sotto «Candidature», vedi la posizione in Triage.",
-        highlightText:
-          "I CV arrivati per email o da segnalazioni entrano nello stesso percorso delle candidature dal sito.",
-      },
-    ],
-  },
-  {
-    id: "triage",
-    badge: "Parte 2",
-    title: "Anna valuta il CV di Sofia",
+    id: "setup",
+    badge: "Cap. 1",
+    title: "Preparare una posizione",
+    shortTitle: "Posizione e fasi",
     duration: "4 min",
+    rolesSummary: "Solo Responsabile · Anna",
+    summary:
+      "Mostra come si costruisce il percorso di selezione: fasi, preparazione AI, esercizio pratico e pubblicazione.",
     steps: [
       {
-        id: "anna-action-center",
-        title: "Le mie azioni di Anna",
+        id: "setup-draft-path",
+        title: "Personalizzare il percorso della bozza",
         persona: DEMO_PERSONAS.anna,
-        href: routes.home(),
-        actionLabel: "Apri Le mie azioni di Anna",
+        href: DRAFT_POSITION_PATH,
+        actionLabel: "Apri la bozza Frontend Engineer",
+        roleCue: "Sei Anna Conti (Responsabile): stai configurando una nuova ricerca in bozza.",
         context:
-          "Da ora segui solo Sofia Riva. Le mie azioni riunisce il lavoro di Anna su tutte le posizioni.",
+          "La posizione nasce in Bozza con uno stepper chiaro: Conoscitivo è già pronto, Colloquio tecnico è ancora da preparare.",
         actions: [
-          `In alto trovi i conteggi per ${target(queues.triage, "triageCount")}, ${target(queues.readyForDecision, "readyCount")}, ${target(queues.withoutSession, "unscheduledCount")}, ${target(queues.phasesToPrepare, "preparationCount")} e ${target(queues.finalDecisions, "decisionCount")}.`,
-          `Clicca il numero di ${target(queues.triage, "triageCount")}. Nella sezione ${target(queues.triage, "triage")} cerca ${target("Sofia Riva", "triageSofia")} per Backend Engineer. Lascia chiusa la riga.`,
-          `Scorri fino a ${target(queues.finalDecisions, "decisions")}. Elisa Fontana è già alla fine del percorso. Non aprirla.`,
+          {
+            text: `Osserva lo stepper in alto (1 di 2 fasi pronte). In fondo, compila ${target("Aggiungi una fase al percorso", "addPhaseForm")} con “Incontro finale” (tipo Finale) e clicca ${target("Aggiungi fase", "addPhaseSubmit")}.`,
+            highlight: targetToken("Aggiungi fase", "addPhaseSubmit"),
+          },
+          {
+            text: `Clicca ${target("Prepara la fase", "prepareFirstPhase")} sulla riga di Colloquio tecnico per aprire checklist, intervistatori ed esercizio.`,
+            highlight: targetToken("Prepara la fase", "prepareFirstPhase"),
+          },
         ],
-        doneWhen: "Hai individuato la riga di Sofia con il pulsante Triage. Passa alla posizione con il pulsante della prossima tappa.",
+        doneWhen:
+          "Si apre la pagina di preparazione di Colloquio tecnico.",
         highlightText:
-          "Ogni numero porta alla sezione corrispondente. Ogni riga apre la pagina dove svolgere l’attività.",
+          "Ogni posizione ha un percorso su misura: i chip su ogni riga dicono subito cosa è pronto e cosa manca prima di pubblicare.",
       },
       {
-        id: "position-overview",
-        title: "La posizione a colpo d'occhio",
+        id: "setup-prepare-phase",
+        title: "Preparare la fase con AI e collegare un esercizio",
         persona: DEMO_PERSONAS.anna,
-        href: routes.position(HR_DEMO_MAIN_POSITION_ID),
-        actionLabel: "Apri la posizione",
+        href: DRAFT_TECH_PHASE,
+        actionLabel: "Apri preparazione Colloquio tecnico",
+        roleCue: "Sei Anna Conti: prepari la traccia del colloquio e scegli l’esercizio pratico.",
         context:
-          "Anna vede le candidature per Backend Engineer divise per fase.",
+          "Checklist, traccia domande e intervistatori si salvano insieme; l’esercizio pratico è gestito a parte nel riquadro dedicato.",
         actions: [
-          `Nel tab ${target("Candidati", "candidatesTab")} trova ${target("Sofia Riva", "boardSofia")} nella colonna Triage. Il badge ${target("Tocca a te", "sofiaBadge")} indica che Anna deve valutare il CV.`,
-          `Apri «Percorso». Controlla le tre fasi e gli intervistatori assegnati, poi torna su ${target("Candidati", "candidatesTab")}.`,
+          {
+            text: `Clicca ${target("Proponi checklist e domande con AI", "phaseAiGenerate")} e attendi le proposte (in alternativa aggiungi una voce a mano).`,
+            highlight: targetToken("Proponi checklist e domande con AI", "phaseAiGenerate"),
+          },
+          {
+            text: `In ${target("3. Intervistatori predefiniti", "phaseInterviewers")} seleziona Marco Rossi.`,
+            highlight: targetToken("3. Intervistatori predefiniti", "phaseInterviewers"),
+          },
+          {
+            text: `Clicca ${target("Salva la preparazione", "phaseSavePreparation")} per rendere pronta la fase.`,
+            highlight: targetToken("Salva la preparazione", "phaseSavePreparation"),
+          },
+          {
+            text: `Nel riquadro separato Esercizio pratico clicca ${target("Copia un esercizio esistente", "phaseCopyExercise")} (oppure ${target("Crea un esercizio", "phaseCreateExercise")}), scegli “API ordini · richieste duplicate” e clicca «Aggiungi».`,
+            highlight: targetToken("Copia un esercizio esistente", "phaseCopyExercise"),
+          },
         ],
-        doneWhen: "Vedi di nuovo Sofia in Triage. Apri la candidatura nella prossima tappa.",
+        doneWhen:
+          "Vedi “Requisiti soddisfatti” in alto e il titolo dell’esercizio collegato nel riquadro in fondo.",
         highlightText:
-          "Ogni posizione ha il suo percorso, e la pagina dice subito chi deve fare cosa.",
+          "La preparazione è unica per tutti i candidati della fase e gli esercizi si riutilizzano dalla libreria come copie indipendenti.",
       },
       {
-        id: "sofia-triage",
-        title: "Prima lettura del CV",
+        id: "setup-publish",
+        title: "Pubblicare la posizione",
         persona: DEMO_PERSONAS.anna,
-        href: SOFIA_APPLICATION,
-        actionLabel: "Apri Sofia Riva",
+        href: DRAFT_POSITION_PATH,
+        actionLabel: "Torna al Percorso della bozza",
+        roleCue: "Sei Anna Conti: la fase tecnica è pronta, ora apri la posizione alle candidature.",
         context:
-          "Anna legge il CV di Sofia e decide se ammetterla alla prima fase.",
+          "Quando le fasi sono pronte, lo stepper si aggiorna e il pulsante Pubblica diventa l’azione principale.",
         actions: [
-          "Clicca «Apri il CV» per leggere il PDF, poi torna alla finestra dell’app.",
-          "Clicca «Genera sintesi AI del CV» e attendi il risultato. Mostra i punti di forza e gli aspetti da verificare. Se l’AI non è disponibile puoi proseguire con la lettura del CV.",
-          "Clicca «In selezione» e attendi che si apra la fase Conoscitivo.",
+          {
+            text: "Controlla i chip aggiornati su Colloquio tecnico (checklist, Marco Rossi, Esercizio collegato).",
+          },
+          {
+            text: `Clicca ${target("Pubblica", "publishPosition")} in alto (o «Pubblica posizione» nello stepper).`,
+            highlight: targetToken("Pubblica", "publishPosition"),
+          },
         ],
-        doneWhen: "Nella fase Conoscitivo compare «Pianifica sessione».",
+        doneWhen:
+          "Il badge passa da Bozza ad Aperta e compare «Copia link candidatura».",
         highlightText:
-          "Il punteggio dell'AI è solo un aiuto alla lettura: chi entra in selezione lo decide sempre Anna.",
+          "Solo le posizioni Aperte compaiono sul sito pubblico: finché è in bozza puoi preparare tutto con calma.",
       },
       {
-        id: "sofia-schedule-screening",
-        title: "Fissare il colloquio conoscitivo",
-        persona: DEMO_PERSONAS.anna,
-        href: SOFIA_APPLICATION,
-        actionLabel: "Apri Sofia Riva",
-        context:
-          "Resta sulla candidatura di Sofia come Anna. Se l’hai chiusa, riaprila qui.",
-        actions: [
-          "In Conoscitivo clicca «Pianifica sessione».",
-          SCHEDULE_WHEN,
-          "Verifica che in Intervistatori ci sia Giulia Bianchi e clicca «Pianifica».",
-        ],
-        doneWhen: "Si apre la sessione Conoscitivo con Giulia Bianchi. Mostra «.ics» e «Copia riepilogo» senza inviare inviti.",
-        highlightText:
-          "Intervistatori, checklist e domande arrivano già dalla fase: Anna sceglie solo quando.",
-      },
-    ],
-  },
-  {
-    id: "conoscitivo",
-    badge: "Parte 3",
-    title: "Il colloquio conoscitivo",
-    duration: "4 min",
-    steps: [
-      {
-        id: "sofia-screening-session",
-        title: "Giulia fa il colloquio",
-        persona: DEMO_PERSONAS.giulia,
-        href: routes.home(),
-        actionLabel: "Apri Le mie azioni di Giulia",
-        context:
-          "Come Giulia Bianchi simula la prima sessione, Conoscitivo.",
-        actions: [
-          FIND_SESSION,
-          "Clicca «Inizia la sessione». In «Note libere» scrivi ad esempio “Disponibile fra 30 giorni, preferisce Milano”.",
-          END_SESSION,
-          "In «Checklist e note» spunta la voce sulla disponibilità. In «Informazioni pratiche» inserisci ad esempio 50000 per la RAL attesa, 30 giorni di preavviso, Ibrido e Milano.",
-          SEND_FEEDBACK,
-        ],
-        doneWhen: FEEDBACK_SENT,
-        highlightText:
-          "Le note passano dalla sessione al riscontro. Anna può leggere i dati raccolti da Giulia e scegliere quali importare nella candidatura.",
-      },
-      {
-        id: "sofia-advance-screening",
-        title: "Anna fa avanzare Sofia",
-        persona: DEMO_PERSONAS.anna,
-        href: SOFIA_APPLICATION,
-        actionLabel: "Apri Sofia Riva come Anna",
-        context:
-          "Come Anna, verifica il riscontro di Giulia e pianifica la Prova tecnica.",
-        actions: [
-          `In Conoscitivo leggi il riscontro di Giulia. Clicca il pulsante ${target("Avanti", "advance")} accanto a Stop.`,
-          "Attendi che si apra Prova tecnica e clicca «Pianifica sessione».",
-          SCHEDULE_WHEN,
-          "Verifica che ci siano sia Marco Rossi sia Luca Ferri. Clicca «Pianifica».",
-        ],
-        doneWhen: "La sessione Prova tecnica è pianificata con entrambi gli intervistatori.",
-        highlightText:
-          "La decisione di passare alla fase successiva resta sempre ad Anna.",
-      },
-    ],
-  },
-  {
-    id: "tecnico",
-    badge: "Parte 4",
-    title: "La prova tecnica, con due intervistatori",
-    duration: "6 min",
-    steps: [
-      {
-        id: "sofia-technical-session",
-        title: "Marco conduce la prova tecnica",
-        persona: DEMO_PERSONAS.marco,
-        href: routes.home(),
-        actionLabel: "Apri Le mie azioni di Marco",
-        context:
-          "Come Marco Rossi prepara le domande prima di avviare la Prova tecnica.",
-        actions: [
-          FIND_SESSION,
-          "Clicca «Apri il CV», poi torna all’app. In «Solo per Sofia» clicca «Genera dal CV» e attendi la finestra Proposta dal CV.",
-          "Lascia selezionata almeno una domanda, clicca «Aggiungi le selezionate» e poi «Salva domande». Se l’AI non risponde puoi usare «Aggiungi domanda», scriverne una e salvarla.",
-          "Dopo il salvataggio clicca «Inizia la sessione», poi «Apri esercizio». Mostra il link senza condividerlo. In «Note libere» scrivi ad esempio “Gestisce gli ordini duplicati”.",
-          END_SESSION,
-          "In «Esito dell'esercizio» scegli «Positivo» per simulare una prova superata. Spunta le voci in «Checklist e note» e clicca «Invia».",
-        ],
-        doneWhen: "Sotto «Il tuo riscontro» leggi «In attesa dei riscontri di Luca Ferri».",
-        highlightText:
-          "L'intervistatore ha in una pagina sola CV, domande personalizzate e prova pratica.",
-      },
-      {
-        id: "sofia-blocked",
-        title: "Di chi manca il riscontro?",
-        persona: DEMO_PERSONAS.anna,
-        href: routes.home(),
-        actionLabel: "Apri Le mie azioni di Anna",
-        secondaryLink: {
-          href: SOFIA_APPLICATION,
-          label: "Vai diretto a Sofia",
-        },
-        context:
-          "Come Anna verifica perché Sofia non può ancora avanzare.",
-        actions: [
-          `In ${target(queues.waitingForFeedback, "waiting")} cerca ${target("Sofia Riva", "waitingSofia")} per Prova tecnica. Anche Diego attende Luca. Apri la riga di Sofia.`,
-          "Sotto il nome di Sofia leggi «Tocca a Luca Ferri · riscontro». In Prova tecnica è arrivato solo il riscontro di Marco.",
-        ],
-        doneWhen: "Vedi 1 di 2 riscontri inviati. Passa a Luca nella prossima tappa.",
-        highlightText:
-          "Anna vede chi deve ancora rispondere direttamente dalla pagina Le mie azioni.",
-      },
-      {
-        id: "sofia-luca-feedback",
-        title: "Luca invia il suo riscontro",
-        persona: DEMO_PERSONAS.luca,
-        href: routes.home(),
-        actionLabel: "Apri Le mie azioni di Luca",
-        context:
-          "Come Luca Ferri completa il secondo riscontro per la Prova tecnica.",
-        actions: [
-          `In ${target(queues.feedbackToWrite, "feedback")} clicca la riga di ${target("Sofia Riva", "feedbackSofia")} con il pulsante Scrivi i riscontri.`,
-          "In «Esito dell'esercizio» scegli «Positivo». Scrivi un commento in «Note» e spunta le voci in «Checklist e note».",
-          SEND_FEEDBACK,
-        ],
-        doneWhen: "Sotto «Riscontri degli altri intervistatori» puoi leggere anche il riscontro di Marco.",
-        highlightText:
-          "Ogni intervistatore scrive il proprio riscontro senza vedere quello degli altri finché non ha inviato il suo: nessuno si fa influenzare.",
-      },
-      {
-        id: "sofia-advance-technical",
-        title: "Anna fa avanzare Sofia all'incontro con il cliente",
-        persona: DEMO_PERSONAS.anna,
-        href: SOFIA_APPLICATION,
-        actionLabel: "Apri Sofia Riva come Anna",
-        context:
-          "Come Anna, leggi entrambi i riscontri e pianifica l’ultima sessione.",
-        actions: [
-          `In Prova tecnica verifica che Marco e Luca abbiano inviato i riscontri, poi clicca il pulsante ${target("Avanti", "advance")} accanto a Stop.`,
-          "Attendi che si apra Incontro con il cliente e clicca «Pianifica sessione».",
-          SCHEDULE_WHEN,
-          "Verifica che ci sia Giulia Bianchi e clicca «Pianifica».",
-        ],
-        doneWhen: "La sessione Incontro con il cliente è pianificata con Giulia Bianchi.",
-        highlightText:
-          "Anche i colloqui con il cliente fanno parte dello stesso percorso e restano tracciati.",
-      },
-    ],
-  },
-  {
-    id: "decisione",
-    badge: "Parte 5",
-    title: "Incontro con il cliente e decisione finale",
-    duration: "4 min",
-    steps: [
-      {
-        id: "sofia-client-session",
-        title: "Giulia raccoglie il parere del cliente",
-        persona: DEMO_PERSONAS.giulia,
-        href: routes.home(),
-        actionLabel: "Apri Le mie azioni di Giulia",
-        context:
-          "Come Giulia raccogli il parere del referente durante l’Incontro con il cliente.",
-        actions: [
-          FIND_SESSION,
-          "Clicca «Inizia la sessione». In «Note libere» scrivi ad esempio “Il cliente è soddisfatto e chiede un affiancamento iniziale”.",
-          END_SESSION,
-          "In «Checklist e note» spunta la voce sul parere del referente. Clicca «Invia».",
-        ],
-        doneWhen: FEEDBACK_SENT,
-        highlightText:
-          "Il parere del cliente arriva ad Anna insieme a tutti gli altri riscontri.",
-      },
-      {
-        id: "sofia-final-decision",
-        title: "Anna prende la decisione finale",
-        persona: DEMO_PERSONAS.anna,
-        href: SOFIA_APPLICATION,
-        actionLabel: "Apri Sofia Riva come Anna",
-        context:
-          "Come Anna chiudi l’ultima fase e registra l’assunzione di Sofia.",
-        actions: [
-          `Nella fase Incontro con il cliente leggi il parere raccolto da Giulia e clicca il pulsante ${target("Avanti", "advance")} accanto a Stop.`,
-          "Nella sezione Decisione clicca «Decisione finale».",
-          "In «Esito delle fasi» apri «Riscontri inviati» sotto Conoscitivo per rileggere le informazioni pratiche di Giulia.",
-          "Apri il menu «Esito» e scegli «Assunto». Inserisci 50000 in «RAL (€)» e scegli Tempo indeterminato in «Tipo di contratto».",
-          "Clicca «Registra la decisione». Verifica nome, importo e contratto nel riepilogo prima di cliccare «Conferma decisione».",
-        ],
-        doneWhen: "Vedi «Decisione registrata» e l’esito Assunto. Clicca «Vai alla candidatura» per mostrare il percorso completo.",
-        highlightText:
-          "Tutto quello che serve per decidere è in una pagina, la conferma esplicita evita errori e dal CV al contratto resta tutto tracciato.",
-      },
-    ],
-  },
-  {
-    id: "assistente",
-    badge: "Extra",
-    title: "L'assistente AI",
-    duration: "2 min",
-    steps: [
-      {
-        id: "assistant-draft",
-        title: "Preparare una nuova posizione parlando con l'assistente",
+        id: "setup-assistant-optional",
+        title: "Creare da zero con l’Assistente AI",
+        optional: true,
         persona: DEMO_PERSONAS.anna,
         href: routes.newPosition(),
         actionLabel: "Apri Nuova posizione",
+        roleCue: "Passo facoltativo · Sei Anna Conti: mostri la compilazione assistita in anteprima.",
         context:
-          "Prova a preparare una bozza senza creare una posizione.",
+          "In Nuova posizione puoi aprire i dettagli opzionali o chiedere all’Assistente AI di preparare una bozza senza salvare.",
         actions: [
-          `Clicca Copia accanto al testo di esempio in questa guida. Nell’app apri ${target("Assistente", "assistant")} in alto a destra (oppure Cmd/Ctrl+J).`,
-          "Incolla la richiesta nel campo in basso e premi Invio. Attendi l’anteprima.",
-          "Controlla il titolo e la Job Description. Usa Ripristina nell’assistente per scartare l’anteprima. Non cliccare Crea posizione.",
+          {
+            text: `Espandi ${target("Dettagli aggiuntivi (facoltativi)", "positionExtras")} per mostrare livello, contratto e competenze già in creazione.`,
+            highlight: targetToken("Dettagli aggiuntivi (facoltativi)", "positionExtras"),
+          },
+          {
+            text: `Copia il prompt qui sotto, apri ${target("Assistente", "assistant")} (o Cmd/Ctrl+J), incolla e premi Invio.`,
+            highlight: targetToken("Assistente", "assistant"),
+          },
+          {
+            text: "Mostra i campi compilati in anteprima, poi usa «Ripristina» nell’assistente per scartare senza salvare.",
+            highlight: targetToken("Ripristina"),
+          },
         ],
-        doneWhen: "Hai visto i campi compilati in anteprima e rimosso la proposta senza creare una posizione.",
+        doneWhen:
+          "Hai mostrato l’anteprima AI e ripristinato il form senza creare posizioni extra.",
         highlightText:
-          "L'assistente prepara una bozza, ma a salvare è sempre una persona.",
+          "L’assistente propone una bozza direttamente nei campi del form, ma a salvare è sempre una persona.",
         copyPrompt:
           "Compila in anteprima il titolo e la Job Description per un Backend Engineer senior a Milano, lavoro ibrido, TypeScript e PostgreSQL, progetto ordini. Non salvare.",
       },
     ],
   },
+  {
+    id: "intake",
+    badge: "Cap. 2",
+    title: "Arrivo candidati e Triage",
+    shortTitle: "Ingresso e Triage",
+    duration: "4 min",
+    rolesSummary: "Sito pubblico + Anna",
+    summary:
+      "Due canali di ingresso (candidatura multi-posizione dal sito e CV da email) più la valutazione iniziale con sintesi AI.",
+    showDownloads: true,
+    steps: [
+      {
+        id: "intake-public-apply",
+        title: "Candidatura multi-posizione dal sito",
+        persona: null,
+        href: routes.recruiting(),
+        matchPaths: ["/recruiting"],
+        actionLabel: "Apri il sito pubblico",
+        roleCue: "Ora sei un candidato esterno che visita la pagina pubblica /recruiting.",
+        context:
+          "Un candidato può candidarsi a più posizioni aperte compilando un solo modulo.",
+        actions: [
+          {
+            text: `Apri «${HR_DEMO_MAIN_TITLE}» e clicca ${target("Candidati per questa posizione", "applyBackend")}.`,
+            highlight: targetToken("Candidati per questa posizione", "applyBackend"),
+          },
+          {
+            text: "Clicca «Continua», compila Nome, Cognome, Email di fantasia (es. emma.prova@example.com) e allega il PDF di prova.",
+            highlight: targetToken("Continua"),
+          },
+          {
+            text: `Clicca «Aggiungi altre posizioni», apri «${HR_DEMO_SECONDARY_TITLE}» e clicca ${target("Candidati per questa posizione", "applyIntegration")}.`,
+            highlight: targetToken("Aggiungi altre posizioni"),
+          },
+          {
+            text: "Torna su «Continua» (2 posizioni scelte, dati conservati) e clicca «Invia candidatura».",
+            highlight: targetToken("Invia candidatura"),
+          },
+        ],
+        doneWhen: "Compare la conferma «Candidatura inviata».",
+        highlightText:
+          "Un unico modulo permette al candidato di proporsi su più posizioni senza reinserire dati o CV.",
+      },
+      {
+        id: "intake-manual-cv",
+        title: "Inserire un CV ricevuto via email",
+        persona: DEMO_PERSONAS.anna,
+        href: routes.newCandidate(HR_DEMO_MAIN_POSITION_ID),
+        actionLabel: "Apri Nuovo candidato",
+        roleCue: "Torni Anna Conti (Responsabile): registri un profilo arrivato fuori dal sito.",
+        context:
+          "Anche i CV arrivati per email (inclusi file Word .docx) entrano nello stesso flusso di Triage.",
+        actions: [
+          {
+            text: "Inserisci Irene Moretti con un’email di fantasia (es. irene.prova@example.com) e allega il file Word di Irene.",
+          },
+          {
+            text: `Verifica che ${target("Posizioni", "positions")} abbia già Backend Engineer, poi clicca «Crea candidato».`,
+            highlight: targetToken("Crea candidato"),
+          },
+        ],
+        doneWhen:
+          "Nel profilo di Irene compare la candidatura in Triage sotto «Candidature».",
+        highlightText:
+          "Candidature dal sito, segnalazioni ed email confluiscono tutte nella stessa bacheca.",
+      },
+      {
+        id: "intake-triage-sofia",
+        title: "Valutare il CV di Sofia con AI",
+        persona: DEMO_PERSONAS.anna,
+        href: SOFIA_APPLICATION,
+        actionLabel: "Apri Sofia Riva (in Triage)",
+        roleCue: "Sei Anna Conti: fai il triage sul CV già presente di Sofia Riva.",
+        context:
+          "Leggi il CV, genera una sintesi AI di supporto e decidi se ammettere Sofia alla prima fase.",
+        actions: [
+          {
+            text: "Clicca «Apri il CV» per mostrare il PDF, poi torna alla scheda dell’app.",
+            highlight: targetToken("Apri il CV"),
+          },
+          {
+            text: "Clicca «Genera sintesi AI del CV» e attendi punti di forza e aspetti da verificare.",
+            highlight: targetToken("Genera sintesi AI del CV"),
+          },
+          {
+            text: "Clicca «In selezione» per portare Sofia nella prima fase (Conoscitivo).",
+            highlight: targetToken("In selezione"),
+          },
+        ],
+        doneWhen:
+          "Sofia entra in Conoscitivo e compare «Pianifica sessione» (con Giulia già precompilata dalla fase).",
+        highlightText:
+          "L’AI riassume il CV rispetto ai requisiti della posizione, ma la decisione di ammettere resta sempre ad Anna.",
+      },
+    ],
+  },
+  {
+    id: "interviews",
+    badge: "Cap. 3",
+    title: "Colloqui, esercizio e team",
+    shortTitle: "Colloqui e team",
+    duration: "5 min",
+    rolesSummary: "Marco → Anna → Luca → Anna",
+    summary:
+      "Ogni tappa parte da candidati già pronti: prova tecnica con esercizio live (Marta), blocco riscontri (Diego) e avanzamento (Alice).",
+    steps: [
+      {
+        id: "interview-marco-tech",
+        title: "Marco conduce la prova tecnica con esercizio",
+        persona: DEMO_PERSONAS.marco,
+        href: routes.home(),
+        matchPaths: ["/dashboard/sessions/hr-demo-session-marta-1"],
+        actionLabel: "Entra come Marco Rossi",
+        roleCue: "Cambio ruolo → Sei Marco Rossi (Intervistatore): hai già in agenda la prova tecnica di Marta Neri.",
+        context:
+          "In un’unica schermata l’intervistatore prepara domande sul CV, avvia la sessione, apre l’esercizio pratico e invia il riscontro.",
+        actions: [
+          {
+            text: `In ${target(queues.upcomingSessions, "sessions")} apri la riga di ${target("Marta Neri", "upcomingMarta")}.`,
+            highlight: targetToken("Marta Neri", "upcomingMarta"),
+          },
+          {
+            text: "In «Solo per Marta» clicca «Genera dal CV», lascia selezionata una domanda, clicca «Aggiungi le selezionate» e «Salva domande».",
+            highlight: targetToken("Genera dal CV"),
+          },
+          {
+            text: "Clicca «Inizia la sessione», poi «Apri esercizio» per mostrare la prova pratica del candidato.",
+            highlight: targetToken("Inizia la sessione"),
+          },
+          {
+            text: "Scrivi una nota breve, clicca «Termina la sessione» → «Conferma», scegli esito «Positivo» e clicca «Invia».",
+            highlight: targetToken("Termina la sessione"),
+          },
+        ],
+        doneWhen:
+          "Il riscontro di Marco è inviato e in sola lettura, con l’avviso che si attende ancora Luca Ferri.",
+        highlightText:
+          "CV, domande personalizzate, esercizio e note live stanno tutti nella stessa pagina di sessione.",
+      },
+      {
+        id: "interview-anna-blocked",
+        title: "Anna vede di chi manca il riscontro",
+        persona: DEMO_PERSONAS.anna,
+        href: routes.home(),
+        matchPaths: [DIEGO_APPLICATION],
+        actionLabel: "Torna come Anna Conti",
+        secondaryLink: {
+          href: DIEGO_APPLICATION,
+          label: "Vai diretto a Diego Costa",
+        },
+        roleCue: "Cambio ruolo → Torni Anna Conti (Responsabile): controlli cosa sta bloccando l’avanzamento.",
+        context:
+          "Per Diego Costa la prova tecnica è conclusa, Marco ha già risposto ma manca ancora il riscontro di Luca.",
+        actions: [
+          {
+            text: `In ${target(queues.waitingForFeedback, "waiting")} clicca la riga di ${target("Diego Costa", "waitingDiego")}.`,
+            highlight: targetToken("Diego Costa", "waitingDiego"),
+          },
+          {
+            text: "Mostra lo stato «Tocca a Luca Ferri · riscontro» e il conteggio 1 di 2 riscontri inviati nella Prova tecnica.",
+          },
+        ],
+        doneWhen:
+          "È evidente che la fase resta ferma finché non arrivano tutti i riscontri del panel.",
+        highlightText:
+          "Nessun sollecito a memoria: Le mie azioni mostra subito chi deve ancora inviare il proprio riscontro.",
+      },
+      {
+        id: "interview-luca-independent",
+        title: "Luca invia il riscontro indipendente",
+        persona: DEMO_PERSONAS.luca,
+        href: routes.home(),
+        matchPaths: ["/dashboard/sessions/hr-demo-session-diego-1"],
+        actionLabel: "Entra come Luca Ferri",
+        roleCue: "Cambio ruolo → Sei Luca Ferri (secondo Intervistatore): completi la tua valutazione su Diego Costa.",
+        context:
+          "Luca non può leggere il riscontro di Marco finché non invia il proprio, eliminando il bias di gruppo.",
+        actions: [
+          {
+            text: `In ${target(queues.feedbackToWrite, "feedback")} apri ${target("Diego Costa", "feedbackDiego")} («Scrivi i riscontri»).`,
+            highlight: targetToken("Diego Costa", "feedbackDiego"),
+          },
+          {
+            text: "Scegli «Positivo» in «Esito dell'esercizio», scrivi una breve nota e spunta la checklist.",
+            highlight: targetToken("Positivo"),
+          },
+          {
+            text: "Clicca «Invia» e guarda comparire il blocco «Riscontri degli altri intervistatori» con il parere di Marco.",
+            highlight: targetToken("Invia"),
+          },
+        ],
+        doneWhen:
+          "Dopo l’invio il riscontro di Luca diventa definitivo e si sblocca la lettura del riscontro di Marco.",
+        highlightText:
+          "Valutazione indipendente by design: ogni intervistatore giudica in autonomia prima di confrontarsi.",
+      },
+      {
+        id: "interview-anna-advance",
+        title: "Anna fa avanzare Alice alla fase successiva",
+        persona: DEMO_PERSONAS.anna,
+        href: ALICE_APPLICATION,
+        actionLabel: "Apri Alice Serra come Anna",
+        roleCue: "Cambio ruolo → Sei Anna Conti: per Alice Serra entrambi i riscontri tecnici sono già arrivati.",
+        context:
+          "Quando tutti i riscontri sono presenti, il responsabile decide se proseguire o fermare il candidato.",
+        actions: [
+          {
+            text: "Mostra i due riscontri inviati nella Prova tecnica di Alice Serra.",
+          },
+          {
+            text: `Clicca ${target("Avanti", "advance")} (accanto a Stop) per portare Alice nell’Incontro con il cliente.`,
+            highlight: targetToken("Avanti", "advance"),
+          },
+        ],
+        doneWhen:
+          "Si apre la fermata Incontro con il cliente con il pulsante «Pianifica sessione» pronto.",
+        highlightText:
+          "Gli intervistatori valutano, ma la regia del percorso resta sempre al responsabile della posizione.",
+      },
+    ],
+  },
+  {
+    id: "decision",
+    badge: "Cap. 4",
+    title: "Controllo e decisione finale",
+    shortTitle: "Controllo e esito",
+    duration: "3 min",
+    rolesSummary: "Solo Responsabile · Anna",
+    summary:
+      "Vista d’insieme su tutte le posizioni (Le mie azioni e board) e registrazione dell’assunzione finale con riepilogo e conferma.",
+    steps: [
+      {
+        id: "decision-overview",
+        title: "Cruscotto operativo e board della posizione",
+        persona: DEMO_PERSONAS.anna,
+        href: routes.home(),
+        actionLabel: "Apri Le mie azioni di Anna",
+        secondaryLink: {
+          href: routes.position(HR_DEMO_MAIN_POSITION_ID),
+          label: "Apri board Backend Engineer",
+        },
+        roleCue: "Sei Anna Conti (Responsabile): mostri come tieni sotto controllo tutte le selezioni.",
+        context:
+          "Le mie azioni raccoglie ogni coda prioritaria; nella pagina della posizione la board mostra chi aspetta un’azione.",
+        actions: [
+          {
+            text: `Mostra i contatori in alto (${target(queues.triage, "triageCount")}, ${target(queues.readyForDecision, "readyCount")}, ${target(queues.finalDecisions, "decisionCount")}).`,
+            highlight: targetToken(queues.finalDecisions, "decisionCount"),
+          },
+          {
+            text: "Apri la board di Backend Engineer (pulsante qui sopra) per mostrare le colonne per fase e i badge «Tocca a te».",
+          },
+        ],
+        doneWhen:
+          "È chiaro come Anna sa sempre dove intervenire senza rincorrere fogli o chat.",
+        highlightText:
+          "Un solo cruscotto azionabile: ogni contatore porta direttamente alla riga su cui agire.",
+      },
+      {
+        id: "decision-final-hire",
+        title: "Registrare l’assunzione di Elisa Fontana",
+        persona: DEMO_PERSONAS.anna,
+        href: ELISA_APPLICATION,
+        matchPaths: [ELISA_APPLICATION],
+        actionLabel: "Apri Elisa Fontana",
+        roleCue: "Sei Anna Conti: Elisa Fontana ha superato tutte e 3 le fasi ed è pronta per la decisione finale.",
+        context:
+          "Tutti i riscontri, inclusi quelli del colloquio conoscitivo e del cliente, confluiscono nella schermata di decisione.",
+        actions: [
+          {
+            text: "Nella sezione Decisione clicca «Decisione finale».",
+            highlight: targetToken("Decisione finale"),
+          },
+          {
+            text: "Apri «Riscontri inviati» sotto Conoscitivo per rivedere RAL e preavviso raccolti da Giulia.",
+            highlight: targetToken("Riscontri inviati"),
+          },
+          {
+            text: "Scegli «Assunto» in «Esito», inserisci 50000 in «RAL (€)» e «Tempo indeterminato» nel contratto.",
+            highlight: targetToken("Esito"),
+          },
+          {
+            text: "Clicca «Registra la decisione», verifica il riepilogo e clicca «Conferma decisione».",
+            highlight: targetToken("Registra la decisione"),
+          },
+        ],
+        doneWhen:
+          "Compare «Decisione registrata» con esito Assunto e l’intero storico resta tracciato nella candidatura.",
+        highlightText:
+          "Dal CV iniziale al contratto finale tutto resta in un unico dossier, con doppia conferma prima di chiudere.",
+      },
+    ],
+  },
 ];
 
-export const ALL_HR_DEMO_STEPS: DemoStep[] = HR_DEMO_PHASES.flatMap(
-  (phase) => phase.steps,
+/** Backward-compatible alias */
+export const HR_DEMO_PHASES = HR_DEMO_CHAPTERS;
+
+export const ALL_HR_DEMO_STEPS: DemoStep[] = HR_DEMO_CHAPTERS.flatMap(
+  (chapter) => chapter.steps,
 );

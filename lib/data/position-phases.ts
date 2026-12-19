@@ -9,7 +9,7 @@
 
 import { isPhasePrepared } from "@/lib/utils/phase-readiness";
 import prisma from "@/lib/prisma";
-import type { PhaseType } from "@/lib/prisma/client";
+import type { PhaseType, PositionStatus } from "@/lib/prisma/client";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
@@ -95,6 +95,66 @@ function phaseSummary(phase: {
     interviewerNames,
     hasExercise: phase._count.exercises > 0,
   };
+}
+
+export type PhaseWithoutExerciseOption = {
+  id: string;
+  name: string;
+  type: PhaseType;
+  positionId: string;
+  positionTitle: string;
+  positionStatus: PositionStatus;
+  ownerId: string;
+  interviewerIds: string[];
+};
+
+/**
+ * Active (draft or open) position phases that do not have a practical exercise
+ * yet. Used on the Exercises library page to jump straight into creating one.
+ */
+export async function getPhasesWithoutExercise(): Promise<
+  PhaseWithoutExerciseOption[]
+> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(
+    CacheTags.POSITION_PHASES,
+    CacheTags.PHASE_PREPARATIONS,
+    CacheTags.POSITIONS,
+    CacheTags.EXERCISES,
+  );
+
+  const phases = await prisma.positionPhase.findMany({
+    where: {
+      exercises: { none: {} },
+      position: { status: { in: ["draft", "open"] } },
+    },
+    orderBy: [{ position: { createdAt: "desc" } }, { order: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      positionId: true,
+      position: {
+        select: { title: true, status: true, ownerId: true },
+      },
+      preparation: {
+        select: { interviewers: { select: { userId: true } } },
+      },
+    },
+  });
+
+  return phases.map((phase) => ({
+    id: phase.id,
+    name: phase.name,
+    type: phase.type,
+    positionId: phase.positionId,
+    positionTitle: phase.position.title,
+    positionStatus: phase.position.status,
+    ownerId: phase.position.ownerId,
+    interviewerIds:
+      phase.preparation?.interviewers.map((entry) => entry.userId) ?? [],
+  }));
 }
 
 

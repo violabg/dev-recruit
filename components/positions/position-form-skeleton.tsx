@@ -6,7 +6,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ENGAGEMENT_TYPE_OPTIONS } from "@/lib/presentation/position-status";
-import { Brain, Briefcase, Sparkles } from "lucide-react";
+import { Brain, Briefcase, ChevronDown, Sparkles } from "lucide-react";
 
 /**
  * Mirrors <PositionForm>: "Dettagli posizione" and "Descrizione AI" cards on
@@ -82,6 +82,26 @@ export function PositionFormSkeleton({
             )}
           </CardContent>
         </Card>
+
+        {!isEditing && (
+          <Card>
+            <CardHeader className="py-3.5">
+              <div className="flex w-full items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Brain className="size-4 text-primary shrink-0" />
+                    <span>Dettagli aggiuntivi (facoltativi)</span>
+                  </CardTitle>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Livello di esperienza, contratto, tech stack e soft skills —
+                    usati anche per la generazione AI della descrizione.
+                  </p>
+                </div>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              </div>
+            </CardHeader>
+          </Card>
+        )}
 
         <Card className="relative overflow-hidden">
           <div className="top-0 right-0 absolute opacity-10 p-4">

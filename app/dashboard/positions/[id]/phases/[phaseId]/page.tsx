@@ -1,9 +1,6 @@
 import { routes } from "@/lib/routes";
-import { PhasePreparationForm } from "@/components/positions/phase-preparation-form";
-import {
-  PhaseExerciseSection,
-  type PhaseExerciseSectionProps,
-} from "@/components/positions/phase-exercise-section";
+import { PhasePreparationWorkspace } from "@/components/positions/phase-preparation-workspace";
+import type { PhaseExerciseSectionProps } from "@/components/positions/phase-exercise-section";
 import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import PageHeader from "@/components/page-header";
 import { ProgrammingLanguageSelectItems } from "@/components/exercises/programming-language-select-items";
@@ -177,20 +174,17 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
       />
 
       <div className="flex flex-wrap items-start gap-8">
-        <div className="flex flex-col flex-[999_1_36rem] gap-4 min-w-0">
-          <PhasePreparationForm
-            positionPhaseId={preparation.positionPhaseId}
-            version={preparation.version}
-            items={preparation.items}
-            interviewerIds={preparation.interviewers.map(
-              (entry) => entry.userId,
-            )}
-            users={interviewers}
-            nextStep={nextStep}
-          />
-
-          <PhaseExerciseSection {...exerciseSectionProps} />
-        </div>
+        <PhasePreparationWorkspace
+          positionPhaseId={preparation.positionPhaseId}
+          version={preparation.version}
+          items={preparation.items}
+          interviewerIds={preparation.interviewers.map(
+            (entry) => entry.userId,
+          )}
+          users={interviewers}
+          nextStep={nextStep}
+          exerciseSectionProps={exerciseSectionProps}
+        />
 
         <aside
           aria-label={

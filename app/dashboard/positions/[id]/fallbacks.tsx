@@ -125,34 +125,51 @@ export function PositionDetailsSkeleton() {
   );
 }
 
-/** Mirrors PositionPhasesEditor: the numbered phases with their actions. */
+/** Mirrors PositionPhasesEditor: the numbered phases with their chips and actions. */
 export function PositionPathSkeleton() {
   return (
-    <ol className="bg-card border rounded-xl divide-y">
-      {Array.from({ length: 3 }, (_, i) => (
-        <li
-          key={i}
-          className="items-start gap-x-4 gap-y-3 grid grid-cols-[auto_minmax(0,1fr)] @2xl/page:grid-cols-[auto_minmax(0,1fr)_auto] p-4"
-        >
-          <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 font-display font-bold text-primary-ink tabular-nums">
-            {i + 1}
-          </span>
-          <div className="flex flex-col gap-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <TextSkeleton lineClassName="h-7" className="w-40 h-5" />
-              <BadgeSkeleton />
+    <div className="flex flex-col gap-6">
+      <ol className="bg-card border rounded-xl divide-y">
+        {Array.from({ length: 3 }, (_, i) => (
+          <li
+            key={i}
+            className="items-start gap-x-4 gap-y-3 grid grid-cols-[auto_minmax(0,1fr)] @2xl/page:grid-cols-[auto_minmax(0,1fr)_auto] p-4"
+          >
+            <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 font-display font-bold text-primary-ink tabular-nums">
+              {i + 1}
+            </span>
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <TextSkeleton lineClassName="h-7" className="w-40 h-5" />
+                <BadgeSkeleton />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <BadgeSkeleton className="w-28" />
+                <BadgeSkeleton className="w-28" />
+                <BadgeSkeleton className="w-32" />
+                <BadgeSkeleton className="w-28" />
+              </div>
             </div>
-            <TextSkeleton className="w-80 max-w-full" />
-          </div>
-          <div className="flex flex-wrap items-center gap-1 col-start-2 @2xl/page:col-start-3">
-            <ButtonSkeleton className="w-36" />
-            {Array.from({ length: 4 }, (_, b) => (
-              <ButtonSkeleton key={b} size="icon" />
-            ))}
-          </div>
-        </li>
-      ))}
-    </ol>
+            <div className="flex flex-wrap items-center gap-1 col-start-2 @2xl/page:col-start-3">
+              <ButtonSkeleton className="w-36" />
+              {Array.from({ length: 4 }, (_, b) => (
+                <ButtonSkeleton key={b} size="icon" />
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="rounded-xl border border-dashed bg-card/60 p-4">
+        <p className="mb-3 text-sm font-medium text-foreground">
+          Aggiungi una fase al percorso
+        </p>
+        <div className="flex flex-col gap-3 @2xl/page:flex-row @2xl/page:items-end">
+          <Skeleton className="h-9 flex-1 rounded-md" />
+          <Skeleton className="h-9 @2xl/page:w-52 rounded-md" />
+          <ButtonSkeleton className="w-32" />
+        </div>
+      </div>
+    </div>
   );
 }
 

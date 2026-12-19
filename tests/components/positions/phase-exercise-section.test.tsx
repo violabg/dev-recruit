@@ -100,7 +100,9 @@ describe("PhaseExerciseSection: exercise of the phase", () => {
   it("offers the creation actions when the phase has no exercise", () => {
     renderSection(null);
 
-    expect(screen.getByText("Nessun esercizio per questa fase.")).toBeTruthy();
+    expect(
+      screen.getByText("Nessun esercizio pratico collegato a questa fase."),
+    ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Crea un esercizio" }),
     ).toBeTruthy();

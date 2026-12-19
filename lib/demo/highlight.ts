@@ -4,10 +4,10 @@ import { elementOf } from "@ui-sdk/core/observe";
 import { getUiSdkAgent } from "@/lib/ui-sdk-agent";
 import { DEMO_TARGETS } from "./targets";
 
-const ATTRIBUTE = "data-demo-highlighted";
+const OVERLAY_ID = "devrecruit-demo-highlight-overlay";
 const SIDEBAR = "[data-slot=sidebar]";
 const CONTROLS =
-  "button,a[href],[role=button],[role=tab],[role=option],[role=radiogroup],[role=radiogroup] label,summary";
+  "button,a[href],[role=button],[role=tab],[role=option],[role=radiogroup],[role=radiogroup] label,summary,[role=combobox]";
 const HEADINGS = "label,legend,h1,h2,h3,h4,[data-slot=card-title]";
 const TEXT = "p,span,div,li,dd,dt,strong,td,th";
 
@@ -98,47 +98,166 @@ function findByText(label: string): HTMLElement | null {
   return (
     Array.from(document.querySelectorAll(`${SIDEBAR} a[href]`))
       .filter(isVisible)
-      .find((el) => !el.closest("[data-agent-hidden]") && exactMatches(el, label)) ?? null
+      .find(
+        (el) => !el.closest("[data-agent-hidden]") && exactMatches(el, label),
+      ) ?? null
   );
 }
 
-let current: HTMLElement | null = null;
+/** Explicit selector keys that match directly without requiring label text inside. */
+const DIRECT_SELECTOR_KEYS = new Set<string>([
+  "assistant",
+  "positions",
+  "positionExtras",
+  "addPhaseForm",
+  "addPhaseSubmit",
+  "prepareFirstPhase",
+  "phaseAiGenerate",
+  "phaseInterviewers",
+  "phaseSavePreparation",
+  "phaseCopyExercise",
+  "phaseCreateExercise",
+  "phaseNextStep",
+  "publishPosition",
+  "exercisesCreateForPhase",
+]);
 
-export function clearDemoHighlight(): void {
-  current?.removeAttribute(ATTRIBUTE);
-  current = null;
-}
-
-/** An explicit target is resolved locally, never as a selector from another tab. */
-export function highlightDemoTarget(token: string): boolean {
-  clearDemoHighlight();
+function resolveElement(token: string): HTMLElement | null {
   const [label, key] = token.split("|");
   const wanted = normalize(label);
-  if (!wanted) return false;
+  if (!wanted) return null;
 
   if (key) {
-    if (!Object.hasOwn(DEMO_TARGETS, key)) return false;
+    if (!Object.hasOwn(DEMO_TARGETS, key)) return null;
     const selector = DEMO_TARGETS[key as keyof typeof DEMO_TARGETS];
-    current =
+    return (
       Array.from(document.querySelectorAll(selector))
         .filter(isVisible)
         .find((el) => {
-          if (key === "assistant" || key === "positions") return true;
-          if (key === "advance" || key === "candidatesTab") {
+          if (DIRECT_SELECTOR_KEYS.has(key)) return true;
+          if (key === "advance" || key === "candidatesTab" || key === "pathTab") {
             return exactMatches(el, wanted);
           }
           return visibleTextOf(el).includes(wanted);
-        }) ?? null;
-  } else {
-    current = findByText(wanted);
+        }) ?? null
+    );
   }
-  if (!current) return false;
+  return findByText(wanted);
+}
 
-  current.setAttribute(ATTRIBUTE, "");
-  current.scrollIntoView({
-    block: "center",
-    inline: "nearest",
-    behavior: "instant",
-  });
+let current: HTMLElement | null = null;
+let overlayEl: HTMLDivElement | null = null;
+let cleanupTracking: (() => void) | null = null;
+
+function removeOverlay(): void {
+  cleanupTracking?.();
+  cleanupTracking = null;
+  overlayEl?.remove();
+  overlayEl = null;
+}
+
+function mountOverlay(target: HTMLElement, stepIndex?: number): void {
+  removeOverlay();
+  if (typeof document === "undefined" || !document.body) return;
+
+  const box = document.createElement("div");
+  box.id = OVERLAY_ID;
+  box.setAttribute("aria-hidden", "true");
+  box.setAttribute("data-demo-overlay", "");
+
+  if (typeof stepIndex === "number" && stepIndex > 0) {
+    const badge = document.createElement("span");
+    badge.setAttribute("data-demo-overlay-badge", "");
+    badge.textContent = String(stepIndex);
+    box.appendChild(badge);
+  }
+
+  document.body.appendChild(box);
+  overlayEl = box;
+
+  const positionOverlay = () => {
+    if (!overlayEl || !target.isConnected) {
+      removeOverlay();
+      return;
+    }
+    const rect = target.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      overlayEl.style.opacity = "0";
+      return;
+    }
+    const pad = 4;
+    overlayEl.style.opacity = "1";
+    overlayEl.style.left = `${Math.max(2, rect.left - pad)}px`;
+    overlayEl.style.top = `${Math.max(2, rect.top - pad)}px`;
+    overlayEl.style.width = `${rect.width + pad * 2}px`;
+    overlayEl.style.height = `${rect.height + pad * 2}px`;
+  };
+
+  positionOverlay();
+
+  let rafId = 0;
+  const schedulePosition = () => {
+    if (rafId) return;
+    rafId = window.requestAnimationFrame(() => {
+      rafId = 0;
+      positionOverlay();
+    });
+  };
+
+  window.addEventListener("scroll", schedulePosition, true);
+  window.addEventListener("resize", schedulePosition);
+  const resizeObserver =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(schedulePosition)
+      : null;
+  resizeObserver?.observe(target);
+
+  cleanupTracking = () => {
+    if (rafId) window.cancelAnimationFrame(rafId);
+    window.removeEventListener("scroll", schedulePosition, true);
+    window.removeEventListener("resize", schedulePosition);
+    resizeObserver?.disconnect();
+  };
+}
+
+export function clearDemoHighlight(): void {
+  current = null;
+  removeOverlay();
+}
+
+export function getHighlightedElement(): HTMLElement | null {
+  return current;
+}
+
+export type HighlightOptions = {
+  stepIndex?: number;
+  scroll?: boolean;
+};
+
+/**
+ * Resolves and highlights a demo target locally (never using an arbitrary
+ * selector from another tab). Uses a viewport-fixed overlay on document.body
+ * without mutating attributes on React-owned nodes (preventing hydration
+ * mismatches while Suspense boundaries stream in).
+ */
+export function highlightDemoTarget(
+  token: string,
+  options: HighlightOptions = {},
+): boolean {
+  clearDemoHighlight();
+  const matched = resolveElement(token);
+  if (!matched) return false;
+
+  current = matched;
+
+  if (options.scroll !== false && typeof current.scrollIntoView === "function") {
+    current.scrollIntoView({
+      block: "center",
+      inline: "nearest",
+      behavior: "instant",
+    });
+  }
+
+  mountOverlay(current, options.stepIndex);
   return true;
 }

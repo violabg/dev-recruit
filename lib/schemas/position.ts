@@ -6,8 +6,9 @@ import { baseSchemas } from "./base";
 // ====================
 
 // Creation input: title, description, engagement type, optional path model
-// (omitted or empty creates an empty path to build from scratch) and optional
-// responsible (set by the service from the actor when absent).
+// (omitted or empty creates an empty path to build from scratch), optional
+// responsible (set by the service from the actor when absent), and optional
+// details (level, contract, skills) that also feed the AI description draft.
 export const positionCreateSchema = z.object({
   title: z.string().trim().min(2, "Il titolo deve avere almeno 2 caratteri"),
   description: baseSchemas.description,
@@ -18,6 +19,10 @@ export const positionCreateSchema = z.object({
     .transform((value) => (value ? value : undefined))
     .optional(),
   ownerId: z.string().min(1).optional(),
+  experienceLevel: z.string().trim().max(100).optional(),
+  skills: z.array(z.string().trim().min(1)).max(30).optional(),
+  softSkills: z.array(z.string().trim().min(1)).max(30).optional(),
+  contractType: z.string().trim().max(100).optional(),
 });
 
 // Edit input: the extended fields are optional and feed the AI description

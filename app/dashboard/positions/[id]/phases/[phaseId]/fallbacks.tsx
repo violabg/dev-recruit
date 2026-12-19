@@ -55,14 +55,14 @@ export function PhasePreparationSkeleton() {
           <div className="grid gap-4 @6xl/page:grid-cols-2">
             <WorkSection
               tone="active"
-              title="1. Checklist"
+              title="1. Checklist di valutazione"
               description={<TextSkeleton className="w-64 max-w-full" />}
             >
               <ItemsSkeleton rows={3} />
             </WorkSection>
             <WorkSection
               tone="active"
-              title="2. Domande"
+              title="2. Traccia domande del colloquio"
               description={<TextSkeleton className="w-64 max-w-full" />}
             >
               <ItemsSkeleton rows={3} />
@@ -81,7 +81,7 @@ export function PhasePreparationSkeleton() {
           </ActionBar>
           <Card className="border-s-4 border-s-section-exercises">
             <CardHeader>
-              <CardTitle>4. Esercizio</CardTitle>
+              <CardTitle>Esercizio pratico (facoltativo)</CardTitle>
             </CardHeader>
             <CardContent>
               <TextSkeleton className="w-60" />

@@ -3,6 +3,11 @@ import { useAction } from "@/hooks/use-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -27,7 +32,7 @@ import {
 } from "@/lib/schemas";
 import { errorMessage } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Brain, Briefcase, Loader2, Sparkles } from "lucide-react";
+import { Brain, Briefcase, ChevronDown, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -115,6 +120,7 @@ export function PositionForm({
   const [isGeneratingDescription, startDescriptionGeneration] = useTransition();
   const [pendingTransfer, setPendingTransfer] =
     useState<PositionFormValues | null>(null);
+  const [extrasOpen, setExtrasOpen] = useState(false);
 
   const isEditing = !!position;
 
@@ -165,6 +171,15 @@ export function PositionForm({
 
   const engagementType = useWatch({ control, name: "engagementType" });
   const selectedTemplateId = useWatch({ control, name: "pathTemplateId" });
+  const watchedExperienceLevel = useWatch({ control, name: "experienceLevel" });
+  const watchedContractType = useWatch({ control, name: "contractType" });
+  const watchedSkills = useWatch({ control, name: "skills" });
+  const watchedSoftSkills = useWatch({ control, name: "softSkills" });
+  const filledExtrasCount =
+    (watchedExperienceLevel?.trim() ? 1 : 0) +
+    (watchedContractType?.trim() ? 1 : 0) +
+    ((watchedSkills?.length ?? 0) > 0 ? 1 : 0) +
+    ((watchedSoftSkills?.length ?? 0) > 0 ? 1 : 0);
   const selectedTemplate = pathTemplates.find(
     (template) => template.id === selectedTemplateId,
   );
@@ -197,6 +212,10 @@ export function PositionForm({
               engagementType: values.engagementType ?? "internal",
               pathTemplateId: chosenTemplateId,
               ownerId: values.ownerId,
+              experienceLevel: values.experienceLevel,
+              contractType: values.contractType,
+              skills: values.skills,
+              softSkills: values.softSkills,
             }),
       { errorTitle: "Impossibile salvare la posizione" },
     );
@@ -466,6 +485,87 @@ export function PositionForm({
               )}
             </CardContent>
           </Card>
+
+          {!isEditing && (
+            <Collapsible open={extrasOpen} onOpenChange={setExtrasOpen}>
+              <Card>
+                <CardHeader className="py-3.5">
+                  <CollapsibleTrigger
+                    type="button"
+                    data-demo-target="position-extras-trigger"
+                    className="flex w-full items-center justify-between gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                  >
+                    <div className="min-w-0">
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <Brain className="size-4 text-primary shrink-0" />
+                        <span>Dettagli aggiuntivi (facoltativi)</span>
+                        {filledExtrasCount > 0 && (
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-ink">
+                            {filledExtrasCount} compilati
+                          </span>
+                        )}
+                      </CardTitle>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Livello di esperienza, contratto, tech stack e soft
+                        skills — usati anche per la generazione AI della
+                        descrizione.
+                      </p>
+                    </div>
+                    <ChevronDown
+                      className={`size-4 shrink-0 text-muted-foreground transition-transform ${
+                        extrasOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </CollapsibleTrigger>
+                </CardHeader>
+                <CollapsibleContent>
+                  <CardContent className="grid grid-cols-1 gap-6 border-t pt-5 @3xl/page:grid-cols-2">
+                    <SelectField<PositionFormValues>
+                      control={control}
+                      name="experienceLevel"
+                      label="Livello di esperienza"
+                      description="Indica il livello di esperienza richiesto"
+                      placeholder="Seleziona un livello"
+                      triggerProps={{ className: "w-full" }}
+                    >
+                      {experienceLevels.map((level) => (
+                        <SelectItem key={level} value={level}>
+                          {level}
+                        </SelectItem>
+                      ))}
+                    </SelectField>
+
+                    <PositionContractField
+                      control={control}
+                      contractTypes={contractTypes}
+                    />
+
+                    <InputWithTagField<PositionFormValues>
+                      control={control}
+                      name="skills"
+                      label="Tech Stack"
+                      description="Competenze tecniche richieste"
+                      placeholder="Aggiungi una competenza..."
+                      showClear
+                    />
+
+                    <InputWithTagField<PositionFormValues>
+                      control={control}
+                      name="softSkills"
+                      label="Soft Skills"
+                      description="Competenze trasversali"
+                      placeholder="Aggiungi una soft skill..."
+                      showClear
+                    />
+
+                    <div className="@3xl/page:col-span-2">
+                      <ReferenceDataLink />
+                    </div>
+                  </CardContent>
+                </CollapsibleContent>
+              </Card>
+            </Collapsible>
+          )}
 
           <Card className="relative overflow-hidden">
             <div className="top-0 right-0 absolute opacity-10 p-4">

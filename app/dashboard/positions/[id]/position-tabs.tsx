@@ -38,10 +38,16 @@ export function PositionTabs({
     >
       <TabsList variant="line">
         {showCandidates && (
-          <TabsTrigger value="candidati">Candidati</TabsTrigger>
+          <TabsTrigger value="candidati" data-demo-target="tab-candidati">
+            Candidati
+          </TabsTrigger>
         )}
-        <TabsTrigger value="percorso">Percorso</TabsTrigger>
-        <TabsTrigger value="dettagli">Dettagli</TabsTrigger>
+        <TabsTrigger value="percorso" data-demo-target="tab-percorso">
+          Percorso
+        </TabsTrigger>
+        <TabsTrigger value="dettagli" data-demo-target="tab-dettagli">
+          Dettagli
+        </TabsTrigger>
       </TabsList>
       {children}
     </Tabs>

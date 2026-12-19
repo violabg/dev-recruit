@@ -14,6 +14,7 @@ import {
   reorderPositionPhasesAction,
   updatePositionPhaseAction,
 } from "@/lib/actions/position-phases";
+import { updatePositionStatusAction } from "@/lib/actions/positions";
 import type { PositionPhaseRow } from "@/lib/data/position-phases";
 import {
   positionPhaseFormSchema,
@@ -25,7 +26,19 @@ import {
   SortableItem,
   SortableList,
 } from "@/components/ui/sortable-list-parts";
-import { ArrowDown, ArrowUp, GripVertical, Loader2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  FileCode2,
+  GripVertical,
+  ListChecks,
+  Loader2,
+  MessageSquareText,
+  Send,
+  Users,
+} from "lucide-react";
+import { cn } from "cn";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -47,23 +60,58 @@ type PositionPhasesEditorProps = {
   readOnly?: boolean;
 };
 
-/** One line on what the preparation holds, or what it still lacks. */
-function preparationSummary(phase: PositionPhaseRow): string {
-  const missing = [
-    phase.checklistCount === 0 && "la checklist",
-    phase.interviewerNames.length === 0 && "gli intervistatori",
-  ].filter(Boolean);
+/** Visual chips showing what is already configured in a phase and what is missing. */
+function PhaseSummaryChips({ phase }: { phase: PositionPhaseRow }) {
+  const missingChecklist = phase.checklistCount === 0;
+  const missingInterviewers = phase.interviewerNames.length === 0;
 
-  const parts = [
-    `${phase.checklistCount} ${phase.checklistCount === 1 ? "voce" : "voci"} di checklist`,
-    `${phase.questionCount} ${phase.questionCount === 1 ? "domanda" : "domande"}`,
-    phase.hasExercise ? "con esercizio" : "senza esercizio",
-    phase.interviewerNames.length > 0 && phase.interviewerNames.join(", "),
-  ].filter(Boolean);
-
-  return missing.length > 0
-    ? `${missing.length > 1 ? "Mancano" : "Manca"} ${missing.join(" e ")}. ${parts.join(" · ")}`
-    : parts.join(" · ");
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 rounded-md border px-2 py-0.5",
+          missingChecklist
+            ? "border-warning/40 bg-warning/10 font-medium text-warning"
+            : "bg-muted/50 text-muted-foreground",
+        )}
+      >
+        <ListChecks className="size-3 shrink-0" aria-hidden="true" />
+        {missingChecklist
+          ? "Manca checklist"
+          : `${phase.checklistCount} ${phase.checklistCount === 1 ? "voce" : "voci"} checklist`}
+      </span>
+      <span className="inline-flex items-center gap-1 rounded-md border bg-muted/50 px-2 py-0.5 text-muted-foreground">
+        <MessageSquareText className="size-3 shrink-0" aria-hidden="true" />
+        {phase.questionCount === 0
+          ? "Nessuna traccia"
+          : `${phase.questionCount} ${phase.questionCount === 1 ? "domanda" : "domande"} traccia`}
+      </span>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 rounded-md border px-2 py-0.5",
+          missingInterviewers
+            ? "border-warning/40 bg-warning/10 font-medium text-warning"
+            : "bg-muted/50 text-muted-foreground",
+        )}
+      >
+        <Users className="size-3 shrink-0" aria-hidden="true" />
+        {missingInterviewers
+          ? "Mancano intervistatori"
+          : phase.interviewerNames.join(", ")}
+      </span>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 rounded-md border px-2 py-0.5",
+          phase.hasExercise
+            ? "border-section-exercises/40 bg-section-exercises/10 font-medium text-foreground"
+            : "bg-muted/30 text-muted-foreground",
+        )}
+      >
+        <FileCode2 className="size-3 shrink-0" aria-hidden="true" />
+        {phase.hasExercise ? "Esercizio collegato" : "Senza esercizio"}
+      </span>
+    </div>
+  );
 }
 
 /**
@@ -92,8 +140,13 @@ export function PositionPhasesEditor({
     () => orderedPhases.map((phase) => phase.id),
     [orderedPhases],
   );
-  const firstUnpreparedId = orderedPhases.find((phase) => !phase.isPrepared)?.id;
+  const firstUnprepared = orderedPhases.find((phase) => !phase.isPrepared);
+  const firstUnpreparedId = firstUnprepared?.id;
+  const preparedCount = orderedPhases.filter((phase) => phase.isPrepared).length;
+  const allPrepared =
+    orderedPhases.length > 0 && preparedCount === orderedPhases.length;
   const { run, isPending } = useAction();
+  const { run: runPublish, isPending: isPublishing } = useAction();
 
   const form = useForm<PositionPhaseFormData>({
     resolver: zodResolver(positionPhaseFormSchema),
@@ -132,20 +185,134 @@ export function PositionPhasesEditor({
     });
   };
 
+  const handlePublish = () => {
+    runPublish(
+      () => updatePositionStatusAction({ positionId, status: "open" }),
+      {
+        success: "Posizione pubblicata",
+        onSuccess: () => router.refresh(),
+      },
+    );
+  };
+
+  const draftSteps = [
+    {
+      label: "Dati base",
+      detail: "Posizione creata",
+      done: true,
+    },
+    {
+      label: "Fasi del percorso",
+      detail:
+        orderedPhases.length > 0
+          ? `${orderedPhases.length} ${orderedPhases.length === 1 ? "fase definita" : "fasi definite"}`
+          : "Aggiungi almeno una fase",
+      done: orderedPhases.length > 0,
+    },
+    {
+      label: "Preparazione fasi",
+      detail:
+        orderedPhases.length === 0
+          ? "Checklist, intervistatori, esercizio"
+          : `${preparedCount} di ${orderedPhases.length} pronte`,
+      done: allPrepared,
+    },
+    {
+      label: "Pubblica",
+      detail:
+        orderedPhases.length === 0
+          ? "Serve almeno una fase"
+          : allPrepared
+            ? "Pronta per le candidature"
+            : "Puoi pubblicare anche prima",
+      done: false,
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
       {readOnly ? (
         <p className="text-muted-foreground text-sm">
-          Apri una fase per preparare o aggiornare checklist, domande ed
-          esercizio.
+          Apri una fase per preparare o aggiornare checklist, traccia domande ed
+          esercizio pratico.
         </p>
-      ) : positionStatus === "draft" && phases.length > 0 ? (
-        <p className="rounded-lg border bg-card px-4 py-3 text-muted-foreground text-sm">
-          Posizione in <strong className="text-foreground">Bozza</strong>:
-          personalizza o prepara le fasi qui sotto, poi clicca{" "}
-          <strong className="text-foreground">Pubblica</strong> in alto per
-          iniziare a raccogliere candidature.
-        </p>
+      ) : positionStatus === "draft" ? (
+        <section
+          aria-label="Avanzamento preparazione bozza"
+          className="rounded-xl border bg-band p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-display text-sm font-bold text-heading">
+                Posizione in Bozza · Come prepararla e pubblicarla
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Definisci le fasi, apri ciascuna fase per impostare checklist,
+                intervistatori ed eventuale esercizio pratico, poi pubblica.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {firstUnprepared && (
+                <Link
+                  href={routes.positionPhase(positionId, firstUnprepared.id)}
+                  className={buttonVariants({
+                    variant: allPrepared ? "outline" : "default",
+                    size: "sm",
+                  })}
+                >
+                  Prepara: {firstUnprepared.name}
+                </Link>
+              )}
+              {orderedPhases.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={allPrepared ? "default" : "outline"}
+                  disabled={isPublishing || isPending}
+                  onClick={handlePublish}
+                >
+                  {isPublishing ? (
+                    <Loader2 className="mr-1 size-4 animate-spin" />
+                  ) : (
+                    <Send className="mr-1 size-4" />
+                  )}
+                  Pubblica posizione
+                </Button>
+              )}
+            </div>
+          </div>
+          <ol className="mt-3 grid gap-2 @2xl/page:grid-cols-4">
+            {draftSteps.map((step, i) => (
+              <li
+                key={step.label}
+                className={cn(
+                  "flex items-start gap-2 rounded-lg border px-3 py-2 text-xs",
+                  step.done
+                    ? "border-success/30 bg-success/5"
+                    : "bg-card",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                    step.done
+                      ? "bg-success text-white"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {step.done ? <Check className="size-2.5" strokeWidth={3} /> : i + 1}
+                </span>
+                <div className="min-w-0">
+                  <div className="font-semibold text-foreground">
+                    {step.label}
+                  </div>
+                  <div className="text-muted-foreground">{step.detail}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
       ) : null}
 
       {orderedPhases.length > 0 ? (
@@ -204,13 +371,13 @@ export function PositionPhasesEditor({
                         </Badge>
                       )}
                     </div>
-                    <p className="text-muted-foreground text-sm">
-                      {preparationSummary(phase)}
-                    </p>
+                    <PhaseSummaryChips phase={phase} />
                   </div>
                   <div className="flex flex-wrap items-center gap-1 @2xl/page:justify-end col-start-2 @2xl/page:col-start-3">
                     <Link
                       href={href}
+                      data-demo-target={primary ? "prepare-first-phase" : undefined}
+                      data-demo-phase-name={phase.name}
                       className={buttonVariants({
                         variant: primary ? "default" : "outline",
                       })}
@@ -267,44 +434,58 @@ export function PositionPhasesEditor({
       )}
 
       {!readOnly && (
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="flex flex-col gap-3 @2xl/page:flex-row @2xl/page:items-end"
-          noValidate
+        <section
+          aria-label="Aggiungi una nuova fase"
+          data-demo-target="add-phase-form"
+          className="rounded-xl border border-dashed bg-card/60 p-4"
         >
-          <div className="flex-1">
-            <InputField<PositionPhaseFormData>
-              control={form.control}
-              name="name"
-              label="Nome della fase"
-              placeholder="es. Fase tecnica"
-            />
-          </div>
-          <div className="@2xl/page:w-52">
-            <SelectField<PositionPhaseFormData>
-              control={form.control}
-              name="type"
-              label="Tipo di fase"
-              triggerProps={{ className: "w-full" }}
+          <p className="mb-3 text-sm font-medium text-foreground">
+            Aggiungi una fase al percorso
+          </p>
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="flex flex-col gap-3 @2xl/page:flex-row @2xl/page:items-end"
+            noValidate
+          >
+            <div className="flex-1">
+              <InputField<PositionPhaseFormData>
+                control={form.control}
+                name="name"
+                label="Nome della fase"
+                placeholder="es. Fase tecnica"
+              />
+            </div>
+            <div className="@2xl/page:w-52">
+              <SelectField<PositionPhaseFormData>
+                control={form.control}
+                name="type"
+                label="Tipo di fase"
+                triggerProps={{ className: "w-full" }}
+              >
+                {PHASE_TYPE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectField>
+            </div>
+            <Button
+              type="submit"
+              size="lg"
+              data-demo-target="add-phase-submit"
+              disabled={isPending}
             >
-              {PHASE_TYPE_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectField>
-          </div>
-          <Button type="submit" size="lg" disabled={isPending}>
-            {isPending ? (
-              <>
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                Aggiunta...
-              </>
-            ) : (
-              "Aggiungi fase"
-            )}
-          </Button>
-        </form>
+              {isPending ? (
+                <>
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  Aggiunta...
+                </>
+              ) : (
+                "Aggiungi fase"
+              )}
+            </Button>
+          </form>
+        </section>
       )}
     </div>
   );

@@ -71,8 +71,39 @@ function makeCleanApplications(now: Date) {
   ];
 }
 
+function makeCleanPositions() {
+  return [
+    { id: "hr-demo-backend", status: "open", phases: [] },
+    { id: "hr-demo-integration", status: "open", phases: [] },
+    {
+      id: "hr-demo-frontend-draft",
+      status: "draft",
+      phases: [
+        {
+          id: "hr-demo-frontend-draft-0",
+          _count: { exercises: 0 },
+          preparation: { _count: { items: 2, interviewers: 1 } },
+        },
+        {
+          id: "hr-demo-frontend-draft-1",
+          _count: { exercises: 0 },
+          preparation: null,
+        },
+      ],
+    },
+  ];
+}
+
 function makeInspectDb(overrides?: {
-  positions?: Array<{ id: string; status: string }>;
+  positions?: Array<{
+    id: string;
+    status: string;
+    phases?: Array<{
+      id: string;
+      _count?: { exercises: number };
+      preparation?: { _count: { items: number; interviewers: number } } | null;
+    }>;
+  }>;
   applications?: ReturnType<typeof makeCleanApplications>;
   extraCandidates?: number;
   evaluations?: number;
@@ -82,12 +113,9 @@ function makeInspectDb(overrides?: {
     now,
     db: {
       position: {
-        findMany: vi.fn().mockResolvedValue(
-          overrides?.positions ?? [
-            { id: "hr-demo-backend", status: "open" },
-            { id: "hr-demo-integration", status: "open" },
-          ],
-        ),
+        findMany: vi
+          .fn()
+          .mockResolvedValue(overrides?.positions ?? makeCleanPositions()),
       },
       application: {
         findMany: vi
@@ -175,7 +203,7 @@ describe("resetHrDemoScenario", () => {
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       position: {
-        deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 3 }),
         create: vi.fn().mockResolvedValue({}),
       },
       positionPhase: {
@@ -224,10 +252,10 @@ describe("resetHrDemoScenario", () => {
 
     expect(summary).toEqual({
       ownerId: "uid-anna.conti@example.com",
-      positions: 2,
+      positions: 3,
       candidates: 7,
       applications: 8,
-      removedPositions: 2,
+      removedPositions: 3,
       removedCandidates: 2,
       hasSofiaResume: true,
     });

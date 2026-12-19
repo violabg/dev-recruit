@@ -1,8 +1,15 @@
 /**
- * The HR demo guide (/demo) follows Sofia Riva from triage to the final
- * decision. This test seeds the real demo scenario in the in-memory database,
- * then plays every card of the guide through the real services and checks
- * that each persona finds on screen what the card tells them to look for.
+ * The HR POC demo guide (/demo) is organized into 4 independent chapters that
+ * can be played in any order on the seeded scenario:
+ * 1. Draft position setup (path, AI preparation, exercise, publish)
+ * 2. Candidate intake & Sofia's triage
+ * 3. Interviews & teamwork (Marta technical session by Marco, Diego waiting
+ *    and independent feedback by Luca, Alice advance by Anna)
+ * 4. Overview & Elisa's final hiring decision
+ *
+ * This test seeds the real demo scenario in the in-memory database and plays
+ * each independent chapter through the real services to guarantee that every
+ * persona sees on screen what the chapter tells them to expect.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
@@ -13,110 +20,82 @@ vi.mock("@/lib/prisma", async () => ({
 
 import { turnLabel } from "@/components/people/person-label";
 import { seedHrDemoIfMissing } from "@/lib/demo/hr-demo-scenario";
-import { ALL_HR_DEMO_STEPS } from "@/lib/demo/walkthrough";
+import {
+  ALICE_APPLICATION_ID,
+  DIEGO_APPLICATION_ID,
+  ELISA_APPLICATION_ID,
+  HR_DEMO_DRAFT_PHASE_TECH_ID,
+  HR_DEMO_DRAFT_POSITION_ID,
+  MARTA_APPLICATION_ID,
+  SOFIA_APPLICATION_ID,
+} from "@/lib/demo/scenario-info";
+import { ALL_HR_DEMO_STEPS, HR_DEMO_CHAPTERS } from "@/lib/demo/walkthrough";
 import {
   getActionCenterForUser,
   getApplicationDetail,
 } from "@/lib/data/applications";
 import { getAgendaSessions } from "@/lib/data/sessions";
-import { advanceApplicationPhase } from "@/lib/services/application-phases";
 import { recordFinalDecision } from "@/lib/services/application-decisions";
+import { advanceApplicationPhase } from "@/lib/services/application-phases";
 import { triageApplication } from "@/lib/services/applications";
+import { savePhasePreparation } from "@/lib/services/phase-preparations";
+import { addPositionPhase } from "@/lib/services/position-phases";
+import { updatePositionStatus } from "@/lib/services/positions";
 import { submitFeedback } from "@/lib/services/session-feedback";
-import {
-  completeSession,
-  scheduleSession,
-  startSession,
-} from "@/lib/services/sessions";
+import { completeSession, startSession } from "@/lib/services/sessions";
 import { applicationTurn } from "@/lib/utils/application-turn";
 
-const SOFIA = "hr-demo-app-sofia";
 const USERS = {
-  anna: { id: "u-anna", name: "Anna Conti", email: "anna.conti@example.com", actor: "owner" },
-  marco: { id: "u-marco", name: "Marco Rossi", email: "marco.rossi@example.com", actor: "interviewer" },
-  giulia: { id: "u-giulia", name: "Giulia Bianchi", email: "giulia.bianchi@example.com", actor: "interviewer" },
-  luca: { id: "u-luca", name: "Luca Ferri", email: "luca.ferri@example.com", actor: "interviewer" },
+  anna: {
+    id: "u-anna",
+    name: "Anna Conti",
+    email: "anna.conti@example.com",
+    actor: "owner",
+  },
+  marco: {
+    id: "u-marco",
+    name: "Marco Rossi",
+    email: "marco.rossi@example.com",
+    actor: "interviewer",
+  },
+  giulia: {
+    id: "u-giulia",
+    name: "Giulia Bianchi",
+    email: "giulia.bianchi@example.com",
+    actor: "interviewer",
+  },
+  luca: {
+    id: "u-luca",
+    name: "Luca Ferri",
+    email: "luca.ferri@example.com",
+    actor: "interviewer",
+  },
 } as const;
 type Persona = keyof typeof USERS;
 
 const now = new Date("2026-12-12T09:00:00Z");
-/** Sessions scheduled days ahead still appear in Le mie azioni */
-/** Each phase's interview a day after the previous one: an application's interviews never overlap */
-let booked = 4;
-const nextDay = () => new Date(now.getTime() + (booked += 1) * 86_400_000).toISOString();
-const actor = (who: Persona) => ({ userId: USERS[who].id, role: "user" as const });
-
+const actor = (who: Persona) => ({
+  userId: USERS[who].id,
+  role: "user" as const,
+});
 const db = () => memoryPrisma.snapshot();
+
 const step = (id: string) => {
   const found = ALL_HR_DEMO_STEPS.find((s) => s.id === id);
-  if (!found) throw new Error(`The guide has no card ${id}`);
+  if (!found) throw new Error(`The guide has no step ${id}`);
   return found;
 };
 
-async function turnFor(viewer: Persona) {
-  const detail = await getApplicationDetail(SOFIA);
+async function turnFor(applicationId: string, viewer: Persona) {
+  const detail = await getApplicationDetail(applicationId);
   const turn = detail && applicationTurn(detail);
   return turn ? turnLabel(turn, USERS[viewer].id) : null;
-}
-
-/** Sofia's current application phase and its position phase name */
-function currentPhase() {
-  const tables = db();
-  const orderOf = (id: unknown) =>
-    tables.positionPhase!.find((p) => p.id === id)!.order as number;
-  const phase = tables
-    .applicationPhase!.filter((p) => p.applicationId === SOFIA)
-    .sort((a, b) => orderOf(a.positionPhaseId) - orderOf(b.positionPhaseId))
-    .find((p) => p.status !== "advanced")!;
-  const name = tables.positionPhase!.find((p) => p.id === phase.positionPhaseId)!
-    .name as string;
-  return { id: phase.id as string, positionPhaseId: phase.positionPhaseId as string, name };
-}
-
-/** The interviewers the phase preparation proposes in the schedule form */
-function proposedInterviewers(positionPhaseId: string) {
-  const tables = db();
-  const preparation = tables.phasePreparation!.find(
-    (p) => p.positionPhaseId === positionPhaseId,
-  )!;
-  return tables
-    .phasePreparationInterviewer!.filter((i) => i.preparationId === preparation.id)
-    .map((i) => i.userId as string);
-}
-
-async function schedule(expectedPhase: string, expectedPanel: Persona[]) {
-  const phase = currentPhase();
-  expect(phase.name).toBe(expectedPhase);
-  const panel = proposedInterviewers(phase.positionPhaseId);
-  expect(panel.sort()).toEqual(expectedPanel.map((p) => USERS[p].id).sort());
-  const { sessionId } = await scheduleSession(actor("anna"), {
-    applicationPhaseId: phase.id,
-    scheduledAt: nextDay(),
-    durationMinutes: 60,
-    interviewerIds: panel,
-  });
-  return sessionId;
-}
-
-/** "Le mie azioni" and the Agenda of an interviewer both list Sofia's session */
-async function interviewerSeesSession(who: Persona, sessionId: string) {
-  const center = await getActionCenterForUser(
-    { id: USERS[who].id, actor: "interviewer" },
-    { now },
-  );
-  expect(
-    center.data.upcomingSessions.map((s) => [s.sessionId, s.candidateName]),
-  ).toContainEqual([sessionId, "Sofia Riva"]);
-  const agenda = (await getAgendaSessions()).filter((s) =>
-    s.interviewers.some((i) => i.userId === USERS[who].id),
-  );
-  expect(agenda.map((s) => s.sessionId)).toContain(sessionId);
 }
 
 async function sendFeedback(
   who: Persona,
   sessionId: string,
-  extra: { exerciseOutcome?: "positive"; practicalInfo?: object } = {},
+  extra: { exerciseOutcome?: "positive" } = {},
 ) {
   const tables = db();
   const feedback = tables.sessionFeedback!.find(
@@ -134,109 +113,156 @@ async function sendFeedback(
   });
 }
 
-async function conduct(who: Persona, sessionId: string, extra = {}) {
-  await interviewerSeesSession(who, sessionId);
-  await startSession(actor(who), { sessionId });
-  await completeSession(actor(who), { sessionId });
-  await sendFeedback(who, sessionId, extra);
-}
-
-async function advance(expectedPhase: string) {
-  expect(await turnFor("anna")).toBe("Tocca a te · avanti o stop");
-  const phase = currentPhase();
-  expect(phase.name).toBe(expectedPhase);
-  await advanceApplicationPhase(actor("anna"), { applicationPhaseId: phase.id });
-}
-
-describe("HR demo guide, played on the seeded scenario", () => {
+describe("HR POC demo chapters, played independently on the seeded scenario", () => {
   beforeAll(async () => {
     memoryPrisma.load({
-      user: Object.values(USERS).map((u) => ({ ...u, banned: false, emailVerified: true, role: "user" })),
+      user: Object.values(USERS).map((u) => ({
+        ...u,
+        banned: false,
+        emailVerified: true,
+        role: "user",
+      })),
       reason: [],
     });
-    const seeded = await seedHrDemoIfMissing(memoryPrisma.client as never, { now });
+    const seeded = await seedHrDemoIfMissing(memoryPrisma.client as never, {
+      now,
+    });
     expect(seeded.created).toBe(true);
   });
 
-  let session = "";
+  it("exposes 4 independent chapters covering setup, intake, interviews and decision", () => {
+    expect(HR_DEMO_CHAPTERS.map((c) => c.id)).toEqual([
+      "setup",
+      "intake",
+      "interviews",
+      "decision",
+    ]);
+  });
 
-  it("anna-action-center: Sofia and Elisa wait in Anna's queues", async () => {
-    step("anna-action-center");
-    const center = await getActionCenterForUser(
-      { id: USERS.anna.id, actor: "owner" },
-      { now },
+  it("Cap. 1 (setup): draft position starts with 1 prepared + 1 unprepared phase, Anna prepares and publishes it", async () => {
+    step("setup-draft-path");
+    step("setup-prepare-phase");
+    step("setup-publish");
+
+    const beforePhases = db().positionPhase!.filter(
+      (p) => p.positionId === HR_DEMO_DRAFT_POSITION_ID,
     );
-    expect(center.data.triage.map((t) => t.applicationId)).toContain(SOFIA);
-    expect(center.data.finalDecisions.map((d) => d.candidateName)).toContain(
-      "Elisa Fontana",
+    expect(beforePhases).toHaveLength(2);
+    const techPrepBefore = db().phasePreparation!.find(
+      (p) => p.positionPhaseId === HR_DEMO_DRAFT_PHASE_TECH_ID,
     );
-  });
+    expect(techPrepBefore).toBeUndefined();
 
-  it("sofia-triage: Sofia waits in triage for Anna", async () => {
-    step("sofia-triage");
-    expect(await turnFor("anna")).toBe("Tocca a te · triage");
-    await triageApplication(actor("anna"), { applicationId: SOFIA, outcome: "in_selection" });
-    expect(await turnFor("anna")).toBe("Tocca a te · pianificare la sessione");
-  });
-
-  it("sofia-schedule-screening: the Conoscitivo proposes Giulia", async () => {
-    step("sofia-schedule-screening");
-    session = await schedule("Conoscitivo", ["giulia"]);
-  });
-
-  it("sofia-screening-session: Giulia finds and conducts it", async () => {
-    step("sofia-screening-session");
-    await conduct("giulia", session, {
-      practicalInfo: {
-        expectedCompensation: 50000,
-        noticePeriod: "30 giorni",
-        workMode: "hybrid",
-        location: "Milano",
-      },
+    await addPositionPhase(actor("anna"), HR_DEMO_DRAFT_POSITION_ID, {
+      name: "Incontro finale",
+      type: "final",
     });
-  });
 
-  it("sofia-advance-screening: Anna advances and the Prova tecnica proposes Marco and Luca", async () => {
-    step("sofia-advance-screening");
-    await advance("Conoscitivo");
-    session = await schedule("Prova tecnica", ["marco", "luca"]);
-  });
+    await savePhasePreparation(actor("anna"), {
+      positionPhaseId: HR_DEMO_DRAFT_PHASE_TECH_ID,
+      version: 0,
+      items: [
+        {
+          kind: "checklist",
+          text: "Verificare architettura componenti React",
+          origin: "manual",
+        },
+      ],
+      interviewerIds: [USERS.marco.id],
+    });
 
-  it("sofia-technical-session: Marco finds and conducts it", async () => {
-    step("sofia-technical-session");
-    await conduct("marco", session, { exerciseOutcome: "positive" });
-  });
-
-  it("sofia-blocked: Anna sees Sofia in waitingForFeedback and reads that Luca's feedback is missing", async () => {
-    step("sofia-blocked");
-    expect(step("sofia-blocked").actions.join(" ")).toContain(
-      "«Tocca a Luca Ferri · riscontro»",
+    const afterPhases = db().positionPhase!.filter(
+      (p) => p.positionId === HR_DEMO_DRAFT_POSITION_ID,
     );
+    expect(afterPhases).toHaveLength(3);
+    const techPrepAfter = db().phasePreparation!.find(
+      (p) => p.positionPhaseId === HR_DEMO_DRAFT_PHASE_TECH_ID,
+    );
+    expect(techPrepAfter).toBeDefined();
+
+    await updatePositionStatus(
+      actor("anna"),
+      HR_DEMO_DRAFT_POSITION_ID,
+      "open",
+    );
+    const published = db().position!.find(
+      (p) => p.id === HR_DEMO_DRAFT_POSITION_ID,
+    );
+    expect(published?.status).toBe("open");
+  });
+
+  it("Cap. 2 (intake): Sofia waits in triage for Anna and moves into Conoscitivo", async () => {
+    step("intake-triage-sofia");
+    expect(await turnFor(SOFIA_APPLICATION_ID, "anna")).toBe(
+      "Tocca a te · triage",
+    );
+    await triageApplication(actor("anna"), {
+      applicationId: SOFIA_APPLICATION_ID,
+      outcome: "in_selection",
+    });
+    expect(await turnFor(SOFIA_APPLICATION_ID, "anna")).toBe(
+      "Tocca a te · pianificare la sessione",
+    );
+  });
+
+  it("Cap. 3 (interviews): Marco conducts Marta's pre-scheduled technical session", async () => {
+    step("interview-marco-tech");
     const center = await getActionCenterForUser(
+      { id: USERS.marco.id, actor: "interviewer" },
+      { now },
+    );
+    const martaRow = center.data.upcomingSessions.find(
+      (s) => s.candidateName === "Marta Neri",
+    );
+    expect(martaRow).toBeDefined();
+
+    const agenda = (await getAgendaSessions()).filter((s) =>
+      s.interviewers.some((i) => i.userId === USERS.marco.id),
+    );
+    expect(agenda.map((s) => s.sessionId)).toContain(martaRow!.sessionId);
+
+    await startSession(actor("marco"), { sessionId: martaRow!.sessionId });
+    await completeSession(actor("marco"), { sessionId: martaRow!.sessionId });
+    await sendFeedback("marco", martaRow!.sessionId, {
+      exerciseOutcome: "positive",
+    });
+
+    expect(await turnFor(MARTA_APPLICATION_ID, "anna")).toBe(
+      "Tocca a Luca Ferri · riscontro",
+    );
+  });
+
+  it("Cap. 3 (interviews): Anna sees Diego waiting on Luca, and Luca submits independent feedback", async () => {
+    step("interview-anna-blocked");
+    step("interview-luca-independent");
+
+    const annaBefore = await getActionCenterForUser(
       { id: USERS.anna.id, actor: "owner" },
       { now },
     );
-    expect(center.data.waitingForFeedback).toContainEqual(
+    expect(annaBefore.data.waitingForFeedback).toContainEqual(
       expect.objectContaining({
-        applicationId: SOFIA,
-        candidateName: "Sofia Riva",
+        applicationId: DIEGO_APPLICATION_ID,
+        candidateName: "Diego Costa",
         missingInterviewers: [{ id: USERS.luca.id, name: "Luca Ferri" }],
       }),
     );
-    expect(await turnFor("anna")).toBe("Tocca a Luca Ferri · riscontro");
-  });
+    expect(await turnFor(DIEGO_APPLICATION_ID, "anna")).toBe(
+      "Tocca a Luca Ferri · riscontro",
+    );
 
-  it("sofia-luca-feedback: Luca has it under Riscontri da scrivere and submitting clears Anna's waiting queue", async () => {
-    step("sofia-luca-feedback");
-    const center = await getActionCenterForUser(
+    const lucaCenter = await getActionCenterForUser(
       { id: USERS.luca.id, actor: "interviewer" },
       { now },
     );
-    expect(center.data.feedbackToWrite.map((f) => [f.sessionId, f.candidateName])).toContainEqual([
-      session,
-      "Sofia Riva",
-    ]);
-    await sendFeedback("luca", session, { exerciseOutcome: "positive" });
+    const diegoFeedback = lucaCenter.data.feedbackToWrite.find(
+      (f) => f.candidateName === "Diego Costa",
+    );
+    expect(diegoFeedback).toBeDefined();
+
+    await sendFeedback("luca", diegoFeedback!.sessionId, {
+      exerciseOutcome: "positive",
+    });
 
     const annaAfter = await getActionCenterForUser(
       { id: USERS.anna.id, actor: "owner" },
@@ -244,30 +270,45 @@ describe("HR demo guide, played on the seeded scenario", () => {
     );
     expect(
       annaAfter.data.waitingForFeedback?.map((row) => row.applicationId),
-    ).not.toContain(SOFIA);
+    ).not.toContain(DIEGO_APPLICATION_ID);
   });
 
-  it("sofia-advance-technical: Anna advances and the client meeting proposes Giulia", async () => {
-    step("sofia-advance-technical");
-    await advance("Prova tecnica");
-    session = await schedule("Incontro con il cliente", ["giulia"]);
+  it("Cap. 3 (interviews): Anna advances Alice Serra to the client meeting", async () => {
+    step("interview-anna-advance");
+    expect(await turnFor(ALICE_APPLICATION_ID, "anna")).toBe(
+      "Tocca a te · avanti o stop",
+    );
+    await advanceApplicationPhase(actor("anna"), {
+      applicationPhaseId: `${ALICE_APPLICATION_ID}-1`,
+    });
+    expect(await turnFor(ALICE_APPLICATION_ID, "anna")).toBe(
+      "Tocca a te · pianificare la sessione",
+    );
   });
 
-  it("sofia-client-session: Giulia finds and conducts it", async () => {
-    step("sofia-client-session");
-    await conduct("giulia", session);
-  });
+  it("Cap. 4 (decision): Anna sees Elisa in final decisions and records the hire", async () => {
+    step("decision-overview");
+    step("decision-final-hire");
 
-  it("sofia-final-decision: Anna advances and records the hiring", async () => {
-    step("sofia-final-decision");
-    await advance("Incontro con il cliente");
-    expect(await turnFor("anna")).toBe("Tocca a te · decisione finale");
+    const center = await getActionCenterForUser(
+      { id: USERS.anna.id, actor: "owner" },
+      { now },
+    );
+    expect(center.data.finalDecisions.map((d) => d.candidateName)).toContain(
+      "Elisa Fontana",
+    );
+    expect(await turnFor(ELISA_APPLICATION_ID, "anna")).toBe(
+      "Tocca a te · decisione finale",
+    );
+
     await recordFinalDecision(actor("anna"), {
-      applicationId: SOFIA,
+      applicationId: ELISA_APPLICATION_ID,
       outcome: "hired",
       salary: 50000,
       contractType: "Tempo indeterminato",
     });
-    expect((await getApplicationDetail(SOFIA))?.stage).toBe("hired");
+    expect((await getApplicationDetail(ELISA_APPLICATION_ID))?.stage).toBe(
+      "hired",
+    );
   });
 });

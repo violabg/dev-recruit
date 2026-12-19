@@ -12,8 +12,8 @@ const meta = GUIDE_SECTION.posizione;
 
 const flow = `flowchart LR
     A["<b>1. Dati</b><br/>titolo, descrizione, tipo di ingaggio"]:::step --> B["<b>2. Percorso</b><br/>fasi dal modello, riordinabili"]:::entity
-    B --> C["<b>3. Preparazione</b><br/>checklist, intervistatori, domande"]:::step
-    B --> D["<b>4. Esercizio</b><br/>facoltativo, uno per fase"]:::step
+    B --> C["<b>3. Preparazione</b><br/>checklist, intervistatori, traccia"]:::step
+    B --> D["<b>Esercizio pratico</b><br/>facoltativo, uno per fase"]:::step
     C --> E["<b>Fase pronta</b><br/>checklist + intervistatore"]:::outcome
     D --> E
     E --> F["<b>Pubblica</b><br/>la posizione è Aperta"]:::outcome`;
@@ -46,8 +46,10 @@ export function PosizioneSection() {
             body: (
               <>
                 Titolo, descrizione (la <strong>Job Description</strong> può
-                essere generata con AI e si modifica a mano), livello di
-                esperienza, tipo di contratto, tech stack e soft skills. Il{" "}
+                essere generata con AI e si modifica a mano) e, già in creazione
+                nel blocco espandibile <strong>Dettagli aggiuntivi (facoltativi)</strong>{" "}
+                o successivamente in modifica, livello di esperienza, tipo di
+                contratto, tech stack e soft skills. Il{" "}
                 <strong>tipo di ingaggio</strong> è{" "}
                 <strong>Assunzione interna</strong> o{" "}
                 <strong>Risorsa esterna</strong> e cambia il percorso proposto e
@@ -101,24 +103,26 @@ export function PosizioneSection() {
             title: "Preparazione della fase",
             body: (
               <>
-                Un&apos;unica preparazione, uguale per tutti i candidati della
-                fase, in quattro blocchi: <strong>1. Checklist</strong> (cosa
+                Un&apos;unica preparazione del colloquio, uguale per tutti i
+                candidati della fase, in tre blocchi salvati insieme:{" "}
+                <strong>1. Checklist di valutazione</strong> (cosa
                 l&apos;intervistatore deve verificare),{" "}
-                <strong>2. Domande</strong> (facoltative, aiutano a condurre la
-                sessione), <strong>3. Intervistatori predefiniti</strong> (chiunque, anche il
-                responsabile) e{" "}
-                <strong>4. Esercizio</strong>. Il pulsante{" "}
+                <strong>2. Traccia domande del colloquio</strong> (facoltativa,
+                aiuta a condurre la sessione) e{" "}
+                <strong>3. Intervistatori predefiniti</strong> (chiunque, anche
+                il responsabile). Sotto, gestito a parte, c&apos;è il riquadro{" "}
+                <strong>Esercizio pratico (facoltativo)</strong>. Il pulsante{" "}
                 <strong>Proponi checklist e domande con AI</strong> aggiunge
                 checklist e domande a partire dal testo della posizione: la
                 proposta si controlla e si salva con{" "}
                 <strong>Salva la preparazione</strong>. Il riepilogo sopra la
-                checklist indica cosa manca. La barra di salvataggio resta visibile
-                per le sezioni 1–3. L’esercizio si salva a parte.
-                La preparano il responsabile, gli intervistatori predefiniti
-                della fase o un Amministratore; gli intervistatori predefiniti
-                li sceglie solo il responsabile o un Amministratore.
-                Le domande che riguardano
-                un solo candidato non vanno qui: stanno nella sua sessione.
+                checklist indica cosa manca. La barra di salvataggio resta
+                visibile per checklist, traccia domande e intervistatori;
+                l&apos;esercizio pratico si salva separatamente. La preparano il
+                responsabile, gli intervistatori predefiniti della fase o un
+                Amministratore; gli intervistatori predefiniti li sceglie solo il
+                responsabile o un Amministratore. Le domande che riguardano un
+                solo candidato non vanno qui: stanno nella sua sessione.
               </>
             ),
           },
@@ -141,7 +145,9 @@ export function PosizioneSection() {
             body: (
               <>
                 Una fase ha <strong>al massimo un esercizio</strong>, che
-                appartiene a quella fase. <strong>Crea un esercizio</strong> lo
+                appartiene a quella fase. Puoi aggiungerlo dalla preparazione
+                della fase oppure partendo da <strong>Libreria → Esercizi → Crea esercizio per una fase</strong>.{" "}
+                <strong>Crea un esercizio</strong> lo
                 crea da zero. Per riusarne uno già fatto in un&apos;altra fase,
                 finché la fase non ne ha uno,{" "}
                 <strong>Copia un esercizio esistente</strong> apre una finestra
