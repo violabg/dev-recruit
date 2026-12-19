@@ -12,10 +12,17 @@ UI primitives come from `@ui-sdk/react` wrapped in `components/ui/` (see the `ui
 ## Tokens
 
 - Colours are OKLCH tokens in the shared theme stylesheet, defined for light and dark and exposed as Tailwind colours. A new colour is a new token there.
-- `primary` (brand blue) and `secondary` (brand green) are company colours: NEVER change their values. Blue as text or link uses `primary-ink`.
+- Spindox palette: `brand-green` (sidebar and brand covers) and `primary` (celeste). NEVER change their values. Celeste as text or link uses `primary-ink`.
+- A brand cover (public pages, landing, guide) is a `dark bg-brand-green text-foreground` block in both themes. Apart from covers and sidebar, dark surfaces are neutral graphite, never green-tinted.
+- Every form field sits on `bg-field`, lighter than the page in both themes: never another background.
+- Controls side by side have the same height: one button size per group, `icon-sm`/`icon`/`icon-lg` matching `sm`/default/`lg`; beside a form field `lg` or `icon-lg`.
+- `DialogHeader` goes first, directly inside `DialogContent`: it stays in view while the content scrolls.
+- Radius: `rounded-md` for fields and buttons, `rounded-xl` for containers (cards, dialogs), `rounded-sm` for marks inside a control.
+- A new section hue also needs its brighter value in the `.ink` scope (sidebar icons).
+- Brand marks come only from `SpindoxLogo`, `SpindoxSegno` and `BrandLockup`. The logo is black or white, never recoloured; the segno may take a palette colour.
 - Semantic roles: `success` positive, `warning` caution (waiting, unprepared, unsaved), `destructive` errors, deletes, negative outcome. The `stage-*` family colours states of applications, phases and sessions; `track-*` the flow tracks; `section-<key>` the identity hue of a dashboard section.
 - Prefer a tint (`bg-success/10 text-success`) over a filled background. Only `primary`, `secondary` and `accent` have a `-foreground`: on a filled `success`/`destructive` use `text-primary-foreground`.
-- Titles use `font-display` and `heading`; body text `font-sans`.
+- Page titles, and section titles of the landing and the guide, use `font-title` at regular weight; other headings and numbers `font-display`, body text `font-sans`. Titles take `heading`.
 
 ## Presentation maps
 
@@ -47,6 +54,7 @@ UI primitives come from `@ui-sdk/react` wrapped in `components/ui/` (see the `ui
 - An admin list is one `defineAdminList` definition read by the page (`AdminListHeader`, `AdminListTable`) and its fallback (`AdminListFallback`), so the skeleton mirrors the page. The session pages share `SessionPageHeader`.
 - List search, filters and reset are the URL filter components over `useUrlParams`; pagination is `UrlPagination`. Every link and redirect takes its URL from `routes`.
 - A skeleton that repeats fixed copy of its page renders the same shared component, never a copy of the text.
+- `/storyboard` (development only, never linked from the app) shows every `components/ui/` component. A new component, variant, size or state is added to its group in `components/storyboard/stories/` in the same change, with made-up data and no server action; check visual changes there in both themes and on every surface.
 
 ## Prohibitions
 

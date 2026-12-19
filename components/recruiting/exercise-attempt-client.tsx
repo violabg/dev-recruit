@@ -1,4 +1,5 @@
 "use client";
+import { BrandLockup } from "@/components/brand/spindox";
 import {
   ExerciseInstructions,
   ExerciseLeaveWarning,
@@ -35,7 +36,7 @@ import { ExerciseAttemptStatus, type SavedQuestion } from "@/lib/schemas";
 import { unwrap, errorMessage } from "@/lib/utils/action-result";
 import { getRemainingSeconds } from "@/lib/utils/exercise-attempt-utils";
 import { splitExerciseQuestions } from "@/lib/utils/question-utils";
-import { AlertTriangle, BrainCircuit } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useExerciseAnswers, type ExerciseAnswers } from "@/hooks/use-exercise-answers";
 import { toast } from "@/components/ui/toast";
@@ -236,10 +237,9 @@ export function ExerciseAttemptClient({
       <div className="flex flex-col justify-center items-center p-4 min-h-dvh">
         <Card className="w-full max-w-xl">
           <CardHeader>
-            <div className="flex justify-center items-center gap-2 text-primary">
-              <BrainCircuit className="w-6 h-6" />
-              <h2 className="font-bold text-xl">DevRecruit AI</h2>
-            </div>
+            <div className="flex justify-center">
+            <BrandLockup />
+          </div>
             <CardTitle className="text-2xl text-center">
               Benvenuto all&apos;esercizio tecnico
             </CardTitle>
@@ -321,10 +321,7 @@ export function ExerciseAttemptClient({
     <div className="flex flex-col min-h-dvh">
       <header className="top-0 z-10 sticky bg-background border-b">
         <div className="flex justify-between items-center m-auto h-16 container">
-          <div className="flex items-center gap-2">
-            <BrainCircuit className="w-5 h-5 text-primary" />
-            <span className="font-bold">DevRecruit AI</span>
-          </div>
+          <BrandLockup />
           <div className="flex items-center gap-4">
             <ExerciseAttemptTimer
               timeRemaining={timeRemaining}

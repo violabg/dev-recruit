@@ -1,3 +1,4 @@
+import { BrandLockup } from "@/components/brand/spindox";
 import {
   ExerciseInstructions,
   ExerciseLeaveWarning,
@@ -12,7 +13,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BrainCircuit } from "lucide-react";
 
 const DETAIL_ROWS = [
   ["Titolo:", "w-40"],
@@ -30,9 +30,8 @@ export function ExerciseAttemptSkeleton() {
     <div className="flex flex-col justify-center items-center p-4 min-h-dvh">
       <Card className="w-full">
         <CardHeader>
-          <div className="flex justify-center items-center gap-2 text-primary">
-            <BrainCircuit className="w-6 h-6" />
-            <h2 className="font-bold text-xl">DevRecruit AI</h2>
+          <div className="flex justify-center">
+            <BrandLockup />
           </div>
           <CardTitle className="text-2xl text-center">
             Benvenuto all&apos;esercizio tecnico

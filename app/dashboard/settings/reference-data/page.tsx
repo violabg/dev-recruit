@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import PageHeader from "@/components/page-header";
 import { ReferenceDataForm } from "@/components/reference-data/reference-data-form";
 import { ReferenceDataTable } from "@/components/reference-data/reference-data-table";
@@ -116,7 +117,12 @@ async function ReferenceDataSection({
 }: {
   category: ReferenceCategory;
 }) {
-  const [data, user] = await Promise.all([getReferenceDataByCategory(category), getCurrentUser()]);
+  // The session is a request value: never read it while prerendering
+  await connection();
+  const [data, user] = await Promise.all([
+    getReferenceDataByCategory(category),
+    getCurrentUser(),
+  ]);
 
   return <ReferenceDataTable data={data} category={category} canManage={isAdmin(user)} />;
 }

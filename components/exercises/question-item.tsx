@@ -44,6 +44,8 @@ type Question = z.infer<typeof questionSchemas.flexible>;
 type QuestionItemProps = {
   exerciseId?: string;
   field: Question & { id: string }; // Note: 'id' is from useFieldArray, 'dbId' is the database ID
+  /** Same on the server and in the browser, unlike field.id */
+  accordionValue: string;
   actualIndex: number;
   isExpanded: boolean;
   form: UseFormReturn<EditExerciseFormData>;
@@ -58,6 +60,7 @@ type QuestionItemProps = {
 export const QuestionItem = ({
   exerciseId,
   field,
+  accordionValue,
   actualIndex,
   isExpanded,
   form,
@@ -102,7 +105,7 @@ export const QuestionItem = ({
 
   return (
     <AccordionItem
-      value={field.id}
+      value={accordionValue}
       render={
         <Card
           className={cn(
@@ -312,7 +315,6 @@ export const QuestionItem = ({
                 }
                 required
                 maxLength={500}
-                className="bg-background"
               />
             </div>
 

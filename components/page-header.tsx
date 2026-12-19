@@ -36,18 +36,17 @@ type PageHeaderProps = {
 
 /** Shared title styling (also used by PageHeaderSkeleton). */
 export const PAGE_TITLE_CLASS =
-  "font-display font-extrabold text-heading text-[1.875rem] @5xl/page:text-[2.125rem] text-balance leading-[2.25rem] @5xl/page:leading-[2.5rem] tracking-[-0.025em]";
+  "font-title text-heading text-[1.75rem] @5xl/page:text-[2rem] text-balance leading-[2.25rem] @5xl/page:leading-[2.5rem] tracking-[-0.01em]";
 
 /**
  * The white band at the top of a page: spans the content area (globals.css).
- * Relative: SectionMark draws the section stripe along its top edge.
  */
 export const PAGE_BAND_CLASS =
-  "page-band relative flex flex-col gap-6 bg-band mb-8 pt-6 @3xl/page:pt-8 pb-6 border-b";
+  "relative page-band flex flex-col gap-6 bg-band mb-8 pt-6 @3xl/page:pt-8 pb-6 border-b";
 
 /**
- * Page header band: breadcrumbs (inner pages), section mark (stripe + eyebrow
- * in the section's hue), title, context and actions, then the optional flow
+ * Page header band: breadcrumbs (inner pages), section mark (segno, eyebrow
+ * and bottom line in the section's hue), title, context and actions, then the optional flow
  * content. Actions: next step first, delete last.
  */
 const PageHeader = ({

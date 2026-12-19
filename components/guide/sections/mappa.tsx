@@ -74,10 +74,11 @@ export function MappaSection() {
 
       <GuideSubsection id="mappa-pagina" title="Come si legge una pagina">
         <GuideText>
-          In alto, nella fascia bianca, il colore della sezione: la riga lungo
-          il bordo superiore e, sopra il titolo, l&apos;icona della{" "}
-          <strong>sidebar</strong> con il nome del gruppo (nella pagina
-          principale) o della sezione (nelle pagine interne). Seguono il
+          In alto, nella fascia bianca, il segno Spindox nel colore della sezione
+          (lo stesso dell&apos;icona nella <strong>sidebar</strong>) con il
+          nome del gruppo (nella pagina principale) o della sezione (nelle
+          pagine interne); una riga sottile dello stesso colore chiude la
+          fascia in basso. Seguono il
           titolo, il contesto (per esempio il nome del candidato e la
           posizione) e i pulsanti. I <strong>breadcrumbs</strong> riportano i
           nomi reali (Posizioni / Senior Frontend Developer / Percorso) e sono

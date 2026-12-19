@@ -2,8 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "./lib/auth";
 
-/** Sign-in, candidate pages and the guide are public. */
-const PUBLIC_PREFIXES = ["/auth", "/recruiting", "/guida"];
+/**
+ * Sign-in, candidate pages and the guide are public. So is the component
+ * storyboard, which exists in development only.
+ */
+const PUBLIC_PREFIXES = [
+  "/auth",
+  "/recruiting",
+  "/guida",
+  ...(process.env.NODE_ENV === "development" ? ["/storyboard"] : []),
+];
 
 export async function proxy(request: NextRequest) {
   const session = await auth.api.getSession({

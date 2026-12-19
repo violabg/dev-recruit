@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import PageHeader from "@/components/page-header";
 import { PresetsClient } from "@/components/presets/presets-client";
 import { buttonVariants } from "@/components/ui/button";
@@ -49,6 +50,8 @@ async function PresetsContent({
     page,
     pageSize: DEFAULT_PAGE_SIZE,
   });
+  // The session is a request value: never read it while prerendering
+  await connection();
   const canManage = isAdmin(await getCurrentUser());
 
   return (

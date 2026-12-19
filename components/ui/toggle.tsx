@@ -13,7 +13,7 @@ const toggleVariants = cva(
         default:
           "bg-transparent hover:bg-muted hover:text-foreground data-pressed:bg-muted data-pressed:text-foreground",
         outline:
-          "border border-border bg-background hover:bg-muted hover:text-foreground data-pressed:border-primary/40 data-pressed:bg-muted data-pressed:text-foreground",
+          "border border-input bg-card hover:bg-muted dark:not-data-pressed:bg-input/30 dark:not-data-pressed:hover:bg-input/50 hover:text-foreground data-pressed:border-primary/40 data-pressed:bg-muted data-pressed:text-foreground",
         ghost:
           "bg-transparent hover:bg-muted hover:text-foreground data-pressed:text-foreground",
       },

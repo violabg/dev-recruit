@@ -43,6 +43,7 @@ export function PositionPhaseAdminList({
                 phase={phase}
                 save={adminUpdatePositionPhaseAction}
                 withReason
+                triggerSize="sm"
               />
               <CorrectionConfirm
                 action={(reason) =>

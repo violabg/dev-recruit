@@ -74,7 +74,7 @@ export function LoginForm({
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">Accedi</CardTitle>
+          <CardTitle className="font-title font-normal text-2xl">Accedi</CardTitle>
           <CardDescription>
             Inserisci la tua email per accedere al tuo account
           </CardDescription>

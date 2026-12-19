@@ -134,7 +134,7 @@ Reference data categories: `programmingLanguage` Linguaggi · `framework` Framew
 | `app/recruiting/` | Public candidate pages: apply form and single-position apply, exercise attempt by token |
 | `app/auth/` | Login, sign-up and password pages |
 | `app/api/` | Route handlers: auth library, resume-evaluation stream, position-description stream |
-| `proxy.ts` | Redirects every visitor without a session to `/auth/login?callbackUrl=…`, except `/auth`, `/recruiting`, `/guida`; same in both modes |
+| `proxy.ts` | Redirects every visitor without a session to `/auth/login?callbackUrl=…`, except `/auth`, `/recruiting`, `/guida` (and `/storyboard`, in development only); same in both modes |
 | `lib/data/` | Cached reads, one module per entity; `pagination.ts` (`toPaging`, `pageMeta`, `paginate`, `parsePageParam`) |
 | `lib/actions/` | Server actions, one module per entity, plus `run-action.ts` |
 | `lib/services/` | Domain logic without Next.js: positions and paths, candidates, applications and phases, sessions and feedback, decisions, exercises, questions, presets, reference data, exercise attempts and evaluations, exercise-question sync, reasons, R2 storage, logger, `UserError`, `findOrThrow` |

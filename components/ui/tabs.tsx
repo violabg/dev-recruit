@@ -5,8 +5,10 @@ import * as TabsPrimitive from "@ui-sdk/react/tabs"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import {
+  switchTrackCustomClass,
   tabsListLineCustomClass,
   tabsTriggerLineCustomClass,
+  tabsTriggerPillCustomClass,
 } from "@/components/ui/ui-customizations"
 
 function Tabs({
@@ -31,7 +33,7 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-muted",
+        default: switchTrackCustomClass,
         line: cn("gap-1 bg-transparent", tabsListLineCustomClass),
       },
     },
@@ -68,6 +70,7 @@ function TabsTrigger({
         "data-[selected]:bg-background data-[selected]:text-foreground dark:data-[selected]:border-input dark:data-[selected]:bg-input/30 dark:data-[selected]:text-foreground",
         "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[selected]:after:opacity-100",
         tabsTriggerLineCustomClass,
+        tabsTriggerPillCustomClass,
         className
       )}
       {...props}

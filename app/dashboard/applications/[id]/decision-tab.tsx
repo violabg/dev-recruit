@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { routes } from "@/lib/routes";
 import { APPLICATION_PHASE_STATUS_PRESENTATION } from "@/lib/presentation/application-phase";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
@@ -17,6 +18,8 @@ type Props = {
 /** Decisione stop body: the outcomes of the phases and the final decision. */
 export async function DecisionStopBody({ params, ownerName }: Props) {
   const { id } = await params;
+  // The session is a request value: never read it while prerendering
+  await connection();
   const detail = await getApplicationFor(id, viewerOf(await getCurrentUser()));
 
   if (!detail || detail.access === "interviewer") return null;

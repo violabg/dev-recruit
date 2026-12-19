@@ -122,6 +122,7 @@ export function SessionActions({
           <Button
             type="button"
             variant={isInterviewer ? "default" : "outline"}
+            size="sm"
             disabled={isPending}
             onClick={start}
           >
@@ -161,6 +162,7 @@ export function SessionActions({
             href={routes.sessionLive(session.id)}
             className={buttonVariants({
               variant: isInterviewer ? "default" : "outline",
+              size: "sm",
             })}
           >
             <Radio className="size-4" />
@@ -168,6 +170,7 @@ export function SessionActions({
           </Link>
           <CompleteSessionButton
             sessionId={session.id}
+            size="sm"
             onSuccess={() => router.refresh()}
           />
         </>
@@ -178,6 +181,7 @@ export function SessionActions({
           href={routes.sessionFeedback(session.id)}
           className={buttonVariants({
             variant: myFeedbackSubmitted ? "outline" : "default",
+            size: "sm",
           })}
         >
           <ClipboardCheck className="size-4" />

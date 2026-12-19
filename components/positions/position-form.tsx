@@ -467,7 +467,7 @@ export function PositionForm({
             </CardContent>
           </Card>
 
-          <Card className="relative bg-primary/10 border-primary/20 overflow-hidden">
+          <Card className="relative overflow-hidden">
             <div className="top-0 right-0 absolute opacity-10 p-4">
               <Sparkles className="size-24 text-primary" />
             </div>
@@ -480,7 +480,7 @@ export function PositionForm({
             <CardContent className="z-10 relative flex flex-col gap-4 pt-4">
               <PositionDescriptionField
                 control={control}
-                className="bg-background/50 backdrop-blur-sm min-h-48"
+                className="min-h-48"
                 disabled={isGeneratingDescription || isPending}
               />
               <div className="flex justify-end">

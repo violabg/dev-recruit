@@ -2,7 +2,7 @@ import { candidateViewer } from "@/app/dashboard/candidates/access";
 import { routes } from "@/lib/routes";
 import { fullName } from "@/lib/presentation/person";
 import { cn } from "cn";
-import PageHeader from "@/components/page-header";
+import PageHeader, { PAGE_TITLE_CLASS } from "@/components/page-header";
 import { CandidateForm } from "@/components/candidates/candidate-form";
 import { buttonVariants } from "@/components/ui/button";
 import { SECTIONS } from "@/components/dashboard/sections";
@@ -43,7 +43,7 @@ async function CandidateEditContent({ params }: CandidateEditPageProps) {
     return (
       <div className="flex flex-col gap-6">
         <div>
-          <h1 className="font-display font-extrabold text-heading text-[2.125rem] @5xl/page:text-[2.5rem] text-balance leading-[2.5rem] @5xl/page:leading-[2.875rem] tracking-[-0.03em]">Candidato non trovato</h1>
+          <h1 className={PAGE_TITLE_CLASS}>Candidato non trovato</h1>
           <p className="text-muted-foreground">
             Il candidato richiesto non esiste o non è più disponibile.
           </p>

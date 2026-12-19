@@ -26,6 +26,25 @@ type QuestionsListProps = {
   skillSuggestions?: string[];
 };
 
+/**
+ * Accordion value of each question, by useFieldArray id. The accordion writes
+ * it into DOM ids, and the useFieldArray id is random: the server and the
+ * browser would render different HTML. The database id is the same on both; a
+ * question without one, or added twice, exists only in the browser and keeps
+ * its useFieldArray id.
+ */
+function accordionValuesOf(fields: Array<Question & { id: string }>) {
+  const used = new Set<string>();
+  const values = new Map<string, string>();
+  for (const field of fields) {
+    const value =
+      field.dbId && !used.has(field.dbId) ? field.dbId : field.id;
+    used.add(value);
+    values.set(field.id, value);
+  }
+  return values;
+}
+
 export const QuestionsList = ({
   exerciseId,
   filteredQuestions,
@@ -54,7 +73,10 @@ export const QuestionsList = ({
     );
   }
 
-  const expandedValues = Array.from(expandedQuestions);
+  const accordionValues = accordionValuesOf(fields);
+  const expandedValues = fields
+    .filter((field) => expandedQuestions.has(field.id))
+    .map((field) => accordionValues.get(field.id)!);
 
   return (
     <Accordion
@@ -62,11 +84,10 @@ export const QuestionsList = ({
       value={expandedValues}
       onValueChange={(next) => {
         const nextSet = new Set(next);
-        for (const id of expandedValues) {
-          if (!nextSet.has(id)) onToggleExpansion(id);
-        }
-        for (const id of next) {
-          if (!expandedQuestions.has(id)) onToggleExpansion(id);
+        for (const [id, value] of accordionValues) {
+          if (nextSet.has(value) !== expandedQuestions.has(id)) {
+            onToggleExpansion(id);
+          }
         }
       }}
       className="gap-4"
@@ -78,6 +99,7 @@ export const QuestionsList = ({
         return (
           <QuestionItem
             key={field.id}
+            accordionValue={accordionValues.get(field.id)!}
             exerciseId={exerciseId}
             field={field}
             actualIndex={actualIndex}

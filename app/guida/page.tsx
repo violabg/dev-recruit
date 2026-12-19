@@ -1,3 +1,4 @@
+import { BrandLockup, SpindoxSegno } from "@/components/brand/spindox";
 import { AiSection } from "@/components/guide/sections/ai";
 import { ArrivoSection } from "@/components/guide/sections/arrivo";
 import { AssistenteSection } from "@/components/guide/sections/assistente";
@@ -14,7 +15,7 @@ import { GuideToc } from "@/components/guide/guide-toc";
 import { GUIDE_SECTIONS, type GuideSectionId } from "@/components/guide/sections";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
-import { ArrowUpRight, BrainCircuit } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -50,12 +51,9 @@ export default function GuidaPage() {
         <div className="flex items-center gap-2.5 mx-auto px-4 md:px-6 h-14 w-full max-w-[1320px]">
           <Link
             href="/"
-            className="flex items-center gap-2.5 rounded-md font-display font-semibold tracking-tight hover:opacity-80 transition-opacity"
+            className="rounded-md hover:opacity-80 transition-opacity"
           >
-            <span className="grid place-items-center bg-primary rounded-lg size-8 text-primary-foreground aspect-square">
-              <BrainCircuit className="size-4.5" />
-            </span>
-            DevRecruit
+            <BrandLockup />
           </Link>
           <span className="bg-border w-px h-4" aria-hidden />
           <span className="text-muted-foreground text-sm">Guida operativa</span>
@@ -73,29 +71,27 @@ export default function GuidaPage() {
       </header>
 
       <main>
-        <section className="relative overflow-hidden bg-[#0b1b3a] text-white">
-          <div
-            aria-hidden
-            className="bg-[radial-gradient(circle_at_15%_0%,rgba(59,130,246,0.45),transparent_55%),radial-gradient(circle_at_85%_100%,rgba(37,99,235,0.4),transparent_50%)] inset-0 absolute"
-          />
-          <div className="relative mx-auto px-5 md:px-6 py-14 md:py-20 w-full max-w-[1320px]">
-            <span className="inline-block bg-white/12 mb-4 px-3 py-1 border border-white/25 rounded-full text-[0.68rem] tracking-[0.14em] uppercase">
+        {/* Brand cover: racing green in both themes */}
+        <section className="dark bg-brand-green text-foreground">
+          <div className="mx-auto px-5 md:px-6 py-14 md:py-20 w-full max-w-[1320px]">
+            <span className="inline-block mb-6 px-3 py-1 border border-foreground/30 rounded-full text-[0.68rem] tracking-[0.14em] uppercase">
               POC · Guida operativa
             </span>
-            <h1 className="font-display font-extrabold text-3xl md:text-[3.25rem] tracking-[-0.03em] leading-[1.05] text-balance">
+            <SpindoxSegno className="mb-4 w-24 text-primary" />
+            <h1 className="font-title text-heading text-3xl md:text-5xl leading-tight text-balance">
               DevRecruit
               <br />
               come si usa
             </h1>
-            <p className="mt-4 max-w-[46ch] text-sm text-white/80 md:text-lg leading-relaxed">
+            <p className="mt-4 max-w-[46ch] text-sm text-foreground/85 md:text-lg leading-relaxed">
               Dalla posizione alla decisione: dove si trova ogni cosa, qual è
               l&apos;ordine dei passi e cosa vede il candidato.
             </p>
-            <div className="flex flex-wrap items-center gap-2 mt-6 text-white/70 text-xs">
+            <div className="flex flex-wrap items-center gap-2 mt-6 text-foreground/80 text-xs">
               {COVER_CHIPS.map((chip) => (
                 <span
                   key={chip}
-                  className="bg-white/10 px-3 py-1.5 rounded-lg backdrop-blur-sm"
+                  className="bg-foreground/10 px-3 py-1.5 rounded-lg"
                 >
                   {chip}
                 </span>
@@ -136,7 +132,6 @@ export default function GuidaPage() {
       <footer className="border-t">
         <div className="flex md:flex-row flex-col md:justify-between md:items-center gap-3 mx-auto px-4 md:px-6 py-8 w-full max-w-[1320px] text-muted-foreground text-xs">
           <p className="flex items-center gap-2">
-            <BrainCircuit className="size-4 shrink-0" />
             Le schermate usano dati di esempio; nomi di candidati, posizioni e
             utenti sono fittizi.
           </p>

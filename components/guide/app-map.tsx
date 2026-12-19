@@ -1,6 +1,6 @@
 import { SECTIONS, type SectionKey } from "@/components/dashboard/sections";
 import { cn } from "cn";
-import { BrainCircuit } from "lucide-react";
+import { BrandLockup } from "@/components/brand/spindox";
 
 /**
  * The map of the application, section 2 of the guide: a sitemap with the
@@ -108,12 +108,7 @@ export function AppMap() {
   return (
     <div className="flex flex-col gap-5 bg-card p-5 md:p-6 rounded-xl ring-1 ring-border">
       <div className="flex items-center gap-3">
-        <span className="grid place-items-center bg-primary rounded-lg size-9 text-primary-foreground aspect-square">
-          <BrainCircuit className="size-5" />
-        </span>
-        <span className="font-display font-extrabold text-heading text-lg tracking-[-0.02em]">
-          DevRecruit
-        </span>
+        <BrandLockup />
         <span className="text-muted-foreground text-sm">· menu laterale</span>
       </div>
 
