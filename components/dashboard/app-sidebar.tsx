@@ -1,9 +1,9 @@
 "use client";
 
+import { SpindoxLogo, SpindoxSegno } from "@/components/brand/spindox";
 import { routes } from "@/lib/routes";
 import {
   ArrowLeftRight,
-  BrainCircuit,
   LayoutDashboard,
   ShieldCheck,
 } from "lucide-react";
@@ -76,8 +76,8 @@ function ActorNavMain({ actor }: { actor: ActorType }) {
 }
 
 /**
- * Sidebar: navy ink rail in both themes. The `ink` class (globals.css)
- * re-tunes text and section hues for the navy; it's applied on each slot so
+ * Sidebar: racing green rail in both themes. The `ink` class (globals.css)
+ * re-tunes text and section hues for the green; it's applied on each slot so
  * the mobile sheet gets it too.
  *
  * The entries are those of the current actor, received from the server:
@@ -100,19 +100,17 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              tooltip="DevRecruit AI"
+              tooltip="DevRecruit · Spindox"
               render={<Link href={home} />}
               className="hover:bg-sidebar-accent/70"
             >
-              <div className="flex justify-center items-center bg-primary rounded-lg size-8 aspect-square text-primary-foreground">
-                <BrainCircuit className="size-5" />
-              </div>
-              <div className="flex-1 grid text-left leading-tight">
-                <span className="font-display font-semibold text-[1.05rem] text-sidebar-foreground tracking-tight truncate">
-                  DevRecruit
-                </span>
-                <span className="text-sidebar-foreground/60 text-xs truncate">
-                  Selezione tecnica con AI
+              {/* The collapsed rail has no room for the wordmark: the segno
+                  stands for it */}
+              <SpindoxSegno className="hidden group-data-[collapsible=icon]:block w-8! h-auto! text-sidebar-primary" />
+              <div className="group-data-[collapsible=icon]:hidden flex-1 gap-1.5 grid px-0.5 text-left leading-tight">
+                <SpindoxLogo className="w-26" />
+                <span className="text-sidebar-foreground/80 text-xs truncate">
+                  DevRecruit · Selezione tecnica
                 </span>
               </div>
             </SidebarMenuButton>

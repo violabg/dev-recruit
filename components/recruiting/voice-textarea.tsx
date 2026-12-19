@@ -169,7 +169,6 @@ export function VoiceTextarea({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onClick={handleClearMessage}
             className="hover:bg-destructive/10 text-destructive hover:text-destructive"
             disabled={disabled}

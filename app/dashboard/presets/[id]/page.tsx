@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { routes } from "@/lib/routes";
 import { Fact, FactStrip } from "@/components/detail-blocks";
 import PageHeader from "@/components/page-header";
@@ -70,6 +71,8 @@ async function PresetDetailContent({
   params,
 }: PresetDetailPageProps) {
   const { id } = await params;
+  // The session is a request value: never read it while prerendering
+  await connection();
   const [preset, user] = await Promise.all([getPresetData(id), getCurrentUser()]);
 
   if (!preset) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { SpindoxSegno } from "@/components/brand/spindox";
 import {
   NAV_BY_ACTOR,
   SECTIONS,
@@ -44,40 +45,25 @@ export function SectionMarkPlaceholder() {
 }
 
 /**
- * Section identity in the header band, from the URL: a stripe in the
- * section's hue along the top of the band (positioned against it) and an
- * eyebrow with the sidebar icon. On a section's main page the eyebrow names
- * the sidebar group; on an inner page it names the section.
+ * Section identity in the header band, from the URL: the Spindox segno in the
+ * section's hue, above the title as the brand sets its headings, an eyebrow,
+ * and a thin line of the same hue that closes the band (positioned against
+ * it). On a section's main page the eyebrow names the sidebar group; on an
+ * inner page it names the section.
  */
 export function SectionMark() {
   const pathname = usePathname();
   const section = sectionFor(pathname);
-  const Icon = section.icon;
   const isMain = pathname === section.href;
   const label = isMain
     ? (GROUP_OF.get(section.key) ?? section.label)
     : section.label;
 
   return (
-    <>
-      <span
-        aria-hidden
-        className={cn("top-0 absolute inset-x-0 h-[3px]", section.rule)}
-      />
-      <div className="flex items-center gap-2 mb-2 h-6">
-        <span
-          aria-hidden
-          className={cn(
-            "inline-flex justify-center items-center rounded-md ring-1 size-6",
-            section.tile,
-          )}
-        >
-          <Icon className={cn("size-3.5", section.text)} />
-        </span>
-        <span className={cn("font-semibold text-sm", section.text)}>
-          {label}
-        </span>
-      </div>
-    </>
+    <div className={cn("flex items-center gap-3 mb-2 h-6", section.text)}>
+      <SpindoxSegno />
+      <span className="font-semibold text-sm">{label}</span>
+      <span aria-hidden className="-bottom-px absolute inset-x-0 bg-current h-0.5" />
+    </div>
   );
 }

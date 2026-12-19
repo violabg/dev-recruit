@@ -12,13 +12,18 @@ import { useTheme } from "next-themes";
  * The icons are switched by CSS, not by state, so the server and the client
  * render the same markup.
  */
-export function ThemeToggle() {
+export function ThemeToggle({
+  size = "icon-sm",
+}: {
+  /** The height of the buttons it stands next to */
+  size?: "icon-sm" | "icon" | "icon-lg";
+}) {
   const { resolvedTheme, setTheme } = useTheme();
 
   return (
     <Button
       variant="ghost"
-      size="icon-sm"
+      size={size}
       className="text-muted-foreground"
       title="Cambia tema"
       aria-label="Cambia tema"

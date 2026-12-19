@@ -165,6 +165,7 @@ export function UrlResetButton({ active }: { active: boolean }) {
   return (
     <Button
       variant="ghostDestructive"
+      size="lg"
       render={<Link href={resetHref} />}
       disabled={isPending}
     >

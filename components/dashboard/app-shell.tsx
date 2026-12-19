@@ -24,7 +24,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 /**
- * Shared shell of the work area and the admin area: navy rail on the left
+ * Shared shell of the work area and the admin area: racing green rail on the left
  * (both themes); on the right a white band (top bar + page header) above the
  * grey canvas. Breadcrumbs live in each page header; the top bar holds the
  * user selector under the POC flag and the navigation and theme controls.

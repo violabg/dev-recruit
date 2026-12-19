@@ -5,7 +5,7 @@ import { Brain, Briefcase, Sparkles } from "lucide-react";
 
 /**
  * Mirrors <PositionForm>: 12-col grid with "Dettagli Posizione" and
- * "Descrizione IA" cards on the left (8), sticky "Competenze" card (4).
+ * "Descrizione AI" cards on the left (8), sticky "Competenze" card (4).
  */
 export function PositionFormSkeleton() {
   return (
@@ -28,14 +28,14 @@ export function PositionFormSkeleton() {
             </CardContent>
           </Card>
 
-          <Card className="relative bg-primary/10 border-primary/20 overflow-hidden">
+          <Card className="relative overflow-hidden">
             <div className="top-0 right-0 absolute opacity-10 p-4">
               <Sparkles className="size-24 text-primary" />
             </div>
             <CardHeader className="z-10 relative pb-0">
               <CardTitle className="flex items-center gap-2 text-primary text-lg">
                 <Sparkles className="size-5" />
-                Descrizione IA
+                Descrizione AI
               </CardTitle>
             </CardHeader>
             <CardContent className="z-10 relative flex flex-col gap-4 pt-4">

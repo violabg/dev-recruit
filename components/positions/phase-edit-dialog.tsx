@@ -38,6 +38,7 @@ export function PhaseEditDialog({
   phase,
   save,
   withReason = false,
+  triggerSize = "default",
 }: {
   phase: { id: string; name: string; type: PhaseType };
   save: (
@@ -46,6 +47,8 @@ export function PhaseEditDialog({
     reason: string,
   ) => Promise<ActionResult | void>;
   withReason?: boolean;
+  /** The size of the buttons the trigger stands next to */
+  triggerSize?: "default" | "sm";
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -84,7 +87,7 @@ export function PhaseEditDialog({
       }}
     >
       <DialogTrigger
-        render={<Button type="button" variant="outline" size="sm" />}
+        render={<Button type="button" variant="outline" size={triggerSize} />}
       >
         Rinomina
       </DialogTrigger>

@@ -57,7 +57,7 @@ export const MultipleChoiceForm = ({ index }: MultipleChoiceFormProps) => {
 
                 <Button
                   type="button"
-                  size="icon"
+                  size="icon-lg"
                   variant="ghost"
                   onClick={() => remove(optIdx)}
                   disabled={fields.length <= 4}

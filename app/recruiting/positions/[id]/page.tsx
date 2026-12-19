@@ -53,7 +53,7 @@ async function PositionApplyContent({ params }: PageProps) {
     <>
       <PublicHeader title={position.title}>
         <span className="text-muted-foreground">{positionMeta(position)}</span>
-        <Link href="/recruiting" className="text-primary hover:underline">
+        <Link href="/recruiting" className="text-primary-ink hover:underline">
           Vedi tutte le posizioni aperte
         </Link>
       </PublicHeader>

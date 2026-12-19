@@ -12,10 +12,18 @@ UI primitives come from `@ui-sdk/react` wrapped in `components/ui/` (see the `ui
 ## Tokens
 
 - Colours are OKLCH tokens in the shared theme stylesheet, defined for light and dark and exposed as Tailwind colours. A new colour is a new token there.
-- `primary` (brand blue) and `secondary` (brand green) are company colours: NEVER change their values. Blue as text or link uses `primary-ink`.
+- The palette is Spindox's: `brand-green` (racing green #00331E: sidebar and brand covers), `primary` (celeste: #197BB8 on light, #2C9CE2 with black text on dark), violet, green and red as secondary colours. NEVER change the values of `brand-green` and `primary`. Celeste as text or link uses `primary-ink`.
+- A brand cover (public pages, landing, guide) is a block with `dark bg-brand-green text-foreground`: the same in both themes.
+- Dark surfaces (canvas, header band, cards, tables, popovers) are neutral graphite, never green-tinted: racing green belongs to the sidebar and the covers.
+- Form fields (input, select, textarea, date, time, number, tags, checkbox) all sit on `bg-field`, lighter than the page in both themes (near white on light, a light veil on dark): never give one another background, `bg-transparent` included.
+- Controls side by side have the same height: one button size per group (a header's actions, a form's footer, a row), `icon-sm`/`icon`/`icon-lg` to match `sm`/default/`lg`. Beside a form field (36px) use `lg` or `icon-lg`. Different groups may use different sizes.
+- In a dialog the content scrolls while `DialogHeader` and the close button stay in view: put `DialogHeader` first, directly inside `DialogContent`.
+- One radius for every field and button: `rounded-md` and `rounded-lg` are the same 4px. `rounded-sm` is for marks inside a control; containers (cards, dialogs) use `rounded-xl`.
+- On the sidebar, icons take the bright hues of the `.ink` scope (contrast over 7:1 on the green): a new section hue needs its `.ink` value too.
+- The logo is only black or white and never recoloured: use `SpindoxLogo`, `SpindoxSegno` and `BrandLockup` from `components/brand/spindox`, never a copy of the mark. The segno may take a palette colour; it sits above an H1 title.
 - Semantic roles: `success` positive, `warning` caution (waiting, unprepared, unsaved), `destructive` errors, deletes, negative outcome. The `stage-*` family colours states of applications, phases and sessions; `track-*` the flow tracks; `section-<key>` the identity hue of a dashboard section.
 - Prefer a tint (`bg-success/10 text-success`) over a filled background. Only `primary`, `secondary` and `accent` have a `-foreground`: on a filled `success`/`destructive` use `text-primary-foreground`.
-- Titles use `font-display` and `heading`; body text `font-sans`.
+- H1 titles use `font-title` (Libre Caslon Text, regular weight); H2, H3 and numbers `font-display`, body text `font-sans` (both Red Hat Display). Titles take `heading`.
 
 ## Presentation maps
 

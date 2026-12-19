@@ -1073,13 +1073,13 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   disabled={isUndoing}
                   aria-keyshortcuts={undoHint.ariaKeyshortcuts}
                   onClick={handleUndoStep}
                   title={`Annulla l'ultima richiesta dell'assistente (${undoHint.text})`}
                 >
-                  <Undo2 className="size-3" />
+                  <Undo2 className="size-3.5" />
                   Annulla ({undoCheckpoints.length})
                 </Button>
               )}
@@ -1087,14 +1087,14 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon-xs"
+                  size="icon-sm"
                   disabled={isUndoing}
                   aria-label="Ripeti modifica annullata"
                   aria-keyshortcuts={redoHint.ariaKeyshortcuts}
                   title={`Ripeti modifica annullata (${redoHint.text})`}
                   onClick={handleRedoStep}
                 >
-                  <Redo2 className="size-3" />
+                  <Redo2 className="size-3.5" />
                 </Button>
               )}
               {messages.length > 0 && (

@@ -39,7 +39,7 @@ export function GuideSection({
         </span>
         <h2
           id={`${meta.id}-title`}
-          className="font-display font-extrabold text-heading text-xl md:text-2xl text-balance tracking-[-0.02em]"
+          className="font-title text-heading text-xl md:text-2xl text-balance"
         >
           <a
             href={`#${meta.id}`}

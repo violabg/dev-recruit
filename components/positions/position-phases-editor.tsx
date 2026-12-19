@@ -213,7 +213,6 @@ export function PositionPhasesEditor({
                       href={href}
                       className={buttonVariants({
                         variant: primary ? "default" : "outline",
-                        size: "sm",
                       })}
                     >
                       {phase.isPrepared ? PHASE_PREPARATION_LINK.edit : PHASE_PREPARATION_LINK.prepare}
@@ -295,7 +294,7 @@ export function PositionPhasesEditor({
               ))}
             </SelectField>
           </div>
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" size="lg" disabled={isPending}>
             {isPending ? (
               <>
                 <Loader2 className="mr-2 size-4 animate-spin" />

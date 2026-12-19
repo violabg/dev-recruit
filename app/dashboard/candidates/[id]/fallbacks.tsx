@@ -19,9 +19,9 @@ export function CandidateHeaderSkeleton() {
       }
       actions={
         <>
-          <ButtonSkeleton className="w-28" />
-          <ButtonSkeleton className="w-28" />
-          <ButtonSkeleton className="w-24" />
+          <ButtonSkeleton size="sm" className="w-28" />
+          <ButtonSkeleton size="sm" className="w-28" />
+          <ButtonSkeleton size="sm" className="w-24" />
           <ButtonSkeleton size="sm" />
         </>
       }

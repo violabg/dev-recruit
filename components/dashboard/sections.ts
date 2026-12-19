@@ -25,9 +25,9 @@ import {
 /**
  * Dashboard sections and their visual identity.
  *
- * Each section owns one hue (see `--section-*` tokens in app/globals.css).
- * The same hue tints the sidebar icon and the header band (stripe and
- * eyebrow, see SectionMark), so the colour alone tells the user which area
+ * Each section owns one hue (see `--section-*` tokens in app/theme.css).
+ * The same hue tints the sidebar icon and the header band (segno,
+ * eyebrow and bottom line, see SectionMark), so the colour alone tells the user which area
  * they are in. Class strings are written out in full so Tailwind can detect
  * them.
  */
@@ -63,8 +63,6 @@ export type Section = {
   text: string;
   /** Soft tinted background for icon tiles */
   tile: string;
-  /** Solid fill for the header band stripe */
-  rule: string;
 };
 
 export const SECTIONS: Record<SectionKey, Section> = {
@@ -75,7 +73,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: LayoutDashboard,
     text: "text-primary",
     tile: "bg-primary/12 ring-primary/20",
-    rule: "bg-primary",
   },
   positions: {
     key: "positions",
@@ -84,7 +81,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: Briefcase,
     text: "text-section-positions",
     tile: "bg-section-positions/12 ring-section-positions/20",
-    rule: "bg-section-positions",
   },
   // Same hue as the candidates: no section token exists for applications
   applications: {
@@ -95,7 +91,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: SquareKanban,
     text: "text-section-candidates",
     tile: "bg-section-candidates/12 ring-section-candidates/20",
-    rule: "bg-section-candidates",
   },
   candidates: {
     key: "candidates",
@@ -104,7 +99,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: Users,
     text: "text-section-candidates",
     tile: "bg-section-candidates/12 ring-section-candidates/20",
-    rule: "bg-section-candidates",
   },
   // Same hue as the candidates: sessions belong to the hiring workflow
   agenda: {
@@ -114,7 +108,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: CalendarDays,
     text: "text-section-candidates",
     tile: "bg-section-candidates/12 ring-section-candidates/20",
-    rule: "bg-section-candidates",
   },
   exercises: {
     key: "exercises",
@@ -123,7 +116,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: FileQuestion,
     text: "text-section-exercises",
     tile: "bg-section-exercises/12 ring-section-exercises/20",
-    rule: "bg-section-exercises",
   },
   presets: {
     key: "presets",
@@ -132,7 +124,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: Sparkles,
     text: "text-section-presets",
     tile: "bg-section-presets/12 ring-section-presets/20",
-    rule: "bg-section-presets",
   },
   settings: {
     key: "settings",
@@ -141,7 +132,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: Settings,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   // The admin area shares the settings hue: it is configuration and lists
   users: {
@@ -151,7 +141,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: UserCog,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminHome: {
     key: "adminHome",
@@ -160,7 +149,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: ShieldCheck,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminPositions: {
     key: "adminPositions",
@@ -169,7 +157,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: Briefcase,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminPathTemplates: {
     key: "adminPathTemplates",
@@ -178,7 +165,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: RouteIcon,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminCandidates: {
     key: "adminCandidates",
@@ -187,7 +173,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: Users,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminApplications: {
     key: "adminApplications",
@@ -196,7 +181,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: SquareKanban,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminSessions: {
     key: "adminSessions",
@@ -205,7 +189,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: CalendarClock,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminFeedbacks: {
     key: "adminFeedbacks",
@@ -214,7 +197,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: MessageSquareText,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminDecisions: {
     key: "adminDecisions",
@@ -223,7 +205,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: Gavel,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminExercises: {
     key: "adminExercises",
@@ -232,7 +213,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: FileQuestion,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminQuestions: {
     key: "adminQuestions",
@@ -241,7 +221,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: ListChecks,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminReasons: {
     key: "adminReasons",
@@ -250,7 +229,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: Tags,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
   adminHistory: {
     key: "adminHistory",
@@ -259,7 +237,6 @@ export const SECTIONS: Record<SectionKey, Section> = {
     icon: History,
     text: "text-section-settings",
     tile: "bg-section-settings/12 ring-section-settings/20",
-    rule: "bg-section-settings",
   },
 };
 

@@ -58,14 +58,14 @@ function NavItem({ item, isActive }: { item: Section; isActive: boolean }) {
           />
         }
         className={cn(
-          "relative h-9 text-sidebar-foreground/75 transition-colors",
+          "relative h-9 text-sidebar-foreground/90 transition-colors",
           "hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
           "data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground",
           // Active marker on the rail edge
           "before:absolute before:inset-y-2 before:left-0 before:rounded-r-full before:w-[3px] before:bg-sidebar-ring before:opacity-0 data-active:before:opacity-100 group-data-[collapsible=icon]:before:hidden"
         )}
       >
-        <Icon className={item.text} />
+        <Icon strokeWidth={2.25} className={cn("size-4.5!", item.text)} />
         <span>{item.label}</span>
         <PendingDot />
       </SidebarMenuButton>
@@ -94,7 +94,7 @@ function NavGroups({
   return groups.map((group, i) => (
     <SidebarGroup key={group.label ?? i} className="py-1">
       {group.label && (
-        <SidebarGroupLabel className="text-sidebar-foreground/55">
+        <SidebarGroupLabel className="text-sidebar-foreground/70">
           {group.label}
         </SidebarGroupLabel>
       )}

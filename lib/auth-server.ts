@@ -109,8 +109,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
  * whether a score is still hidden.
  *
  * The current actor is a request value: a server component that reads it must
- * first await a request value (`await connection()` or `await searchParams`),
- * because it is never read inside a "use cache" scope.
+ * first `await connection()` (`await searchParams` is not enough: reading the
+ * session calls `new Date()`, which still fails while prerendering). It
+ * is never read inside a "use cache" scope.
  *
  * Never use it to authorize: guards and server actions call getCurrentUser().
  */
@@ -166,8 +167,7 @@ export async function requireAdmin(): Promise<CurrentUser> {
 
 /**
  * Require an administrator in an admin-area server component; anyone else
- * gets the not-found page. Call it after awaiting a request value
- * (`await connection()` or `await searchParams`), never inside "use cache".
+ * gets the not-found page. Call it after `await connection()`, never inside "use cache".
  */
 export async function requireAdminPage(): Promise<CurrentUser> {
   const user = await getCurrentUser();

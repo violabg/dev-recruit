@@ -1,4 +1,5 @@
 "use client";
+import { BrandLockup } from "@/components/brand/spindox";
 import {
   Card,
   CardContent,
@@ -6,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { BrainCircuit, CheckCircle } from "lucide-react";
+import { CheckCircle } from "lucide-react";
 
 export function ExerciseAttemptComplete() {
   return (
@@ -26,9 +27,8 @@ export function ExerciseAttemptComplete() {
             Le tue risposte sono state registrate con successo. Il recruiter
             esaminerà i risultati e ti contatterà per i prossimi passi.
           </p>
-          <div className="flex justify-center items-center gap-2 text-primary">
-            <BrainCircuit className="w-5 h-5" />
-            <span className="font-bold">DevRecruit AI</span>
+          <div className="flex justify-center">
+            <BrandLockup />
           </div>
         </CardContent>
       </Card>

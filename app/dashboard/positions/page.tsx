@@ -115,6 +115,8 @@ const PositionsTable = async ({
   const query = params.q?.trim();
   const status = normalizeStatus(params.status);
   const page = parsePageParam(params.page);
+  // The session is a request value: never read it while prerendering
+  await connection();
   const user = await getCurrentUser();
   const viewerId = user?.id ?? "";
   const isInterviewer = user?.actor === "interviewer";

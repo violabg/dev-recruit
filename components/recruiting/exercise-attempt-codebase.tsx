@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLockup } from "@/components/brand/spindox";
 import { ExerciseAttemptTimer } from "@/components/recruiting/exercise-attempt-timer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +20,6 @@ import { formatArchiveSize, isSafeHttpUrl } from "@/lib/utils/codebase-url";
 import { getRemainingSeconds } from "@/lib/utils/exercise-attempt-utils";
 import {
   AlertTriangle,
-  BrainCircuit,
   CheckCircle,
   Clock,
   Copy,
@@ -110,10 +110,9 @@ export function ExerciseAttemptCodebase({
       <div className="flex flex-col justify-center items-center p-4 min-h-dvh">
         <Card className="w-full max-w-xl">
           <CardHeader className="text-center">
-            <div className="flex justify-center items-center gap-2 text-primary">
-              <BrainCircuit className="w-6 h-6" />
-              <h2 className="font-bold text-xl">DevRecruit AI</h2>
-            </div>
+            <div className="flex justify-center">
+            <BrandLockup />
+          </div>
             {hasCompletedRegularQuestions && (
               <div className="flex justify-center items-center gap-2 bg-success/10 mx-auto mt-2 px-3 py-1.5 rounded-full text-success text-sm">
                 <CheckCircle className="size-4" />
@@ -177,10 +176,7 @@ export function ExerciseAttemptCodebase({
     <div className="flex flex-col min-h-dvh">
       <header className="top-0 z-10 sticky bg-background border-b">
         <div className="flex justify-between items-center m-auto px-4 h-16 container">
-          <div className="flex items-center gap-2">
-            <BrainCircuit className="w-5 h-5 text-primary" />
-            <span className="font-bold">DevRecruit AI</span>
-          </div>
+          <BrandLockup />
           <div className="flex items-center gap-4">
             {timeLimit ? (
               <ExerciseAttemptTimer

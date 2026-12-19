@@ -5,6 +5,11 @@ import * as DialogPrimitive from "@ui-sdk/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
+import {
+  dialogCloseSlotClass,
+  dialogContentCustomClass,
+  dialogHeaderCustomClass,
+} from "@/components/ui/ui-customizations"
 import { XIcon } from "lucide-react"
 
 const Dialog = DialogPrimitive.Dialog
@@ -47,6 +52,7 @@ function DialogContent<Payload = unknown>({
       <DialogPrimitive.DialogContent<Payload>
         className={cn(
           "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 transition-[opacity,scale] duration-150 outline-none sm:max-w-sm data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none",
+          dialogContentCustomClass,
           className
         )}
         {...props}
@@ -55,18 +61,14 @@ function DialogContent<Payload = unknown>({
           <>
             {typeof children === "function" ? children(state) : children}
             {showCloseButton && (
-              <DialogPrimitive.DialogClose
-                render={
-                  <Button
-                    variant="ghost"
-                    className="absolute top-2 right-2"
-                    size="icon-sm"
-                  />
-                }
-              >
-                <XIcon />
-                <span className="sr-only">Chiudi</span>
-              </DialogPrimitive.DialogClose>
+              <div className={dialogCloseSlotClass}>
+                <DialogPrimitive.DialogClose
+                  render={<Button variant="ghost" size="icon-sm" />}
+                >
+                  <XIcon />
+                  <span className="sr-only">Chiudi</span>
+                </DialogPrimitive.DialogClose>
+              </div>
             )}
           </>
         )}
@@ -79,7 +81,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex flex-col gap-2", dialogHeaderCustomClass, className)}
       {...props}
     />
   )

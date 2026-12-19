@@ -55,7 +55,7 @@ export const AIExerciseGenerationDialog = ({
         </DialogHeader>
         <div className="flex flex-col gap-6 pr-2">
           <div className="gap-6 grid md:grid-cols-5">
-            <div className="md:col-span-3 bg-panel p-6 border border-border rounded-2xl">
+            <div className="md:col-span-3 bg-panel p-6 border border-border rounded-xl">
               <ExerciseGenerationForm
                 position={{
                   id: position.id,

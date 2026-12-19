@@ -269,8 +269,7 @@ export function PhasePreparationForm({
             href={nextStep.href}
             className={buttonVariants({
               variant: "outline",
-              size: "sm",
-              className: "h-auto max-w-full whitespace-normal wrap-anywhere",
+              className: "h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere",
             })}
           >
             {nextStep.label}

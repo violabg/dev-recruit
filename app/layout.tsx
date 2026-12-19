@@ -8,23 +8,23 @@ import { isPocMode } from "@/lib/poc";
 import type { Metadata, Viewport } from "next";
 import {
   Geist_Mono,
-  IBM_Plex_Sans,
-  Schibsted_Grotesk,
+  Libre_Caslon_Text,
+  Red_Hat_Display,
 } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
 import "./globals.css";
 
-/** UI + body text: engineered, highly legible, tabular figures available */
-const plexSans = IBM_Plex_Sans({
+/** Spindox brand font: body, H2, H3, numbers and controls */
+const redHat = Red_Hat_Display({
   subsets: ["latin"],
-  variable: "--font-sans",
-  axes: ["wdth"],
+  variable: "--font-red-hat",
 });
 
-/** Display: titles, counts and station labels */
-const schibsted = Schibsted_Grotesk({
+/** Spindox brand font for H1 titles */
+const caslon = Libre_Caslon_Text({
   subsets: ["latin"],
-  variable: "--font-display",
+  weight: ["400", "700"],
+  variable: "--font-caslon",
 });
 
 const geistMono = Geist_Mono({
@@ -33,7 +33,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DevRecruit AI",
+  title: "DevRecruit · Spindox",
   description: "AI-powered technical recruitment platform",
 };
 
@@ -44,11 +44,11 @@ export const viewport: Viewport = {
   themeColor: [
     {
       media: "(prefers-color-scheme: light)",
-      color: "oklch(0.962 0.009 247)",
+      color: "oklch(0.957 0.004 165)",
     },
     {
       media: "(prefers-color-scheme: dark)",
-      color: "oklch(0.185 0.028 257)",
+      color: "oklch(0.165 0 0)",
     },
   ],
 };
@@ -64,8 +64,8 @@ export default function RootLayout({
       lang="it"
       data-scroll-behavior="smooth"
       className={cn(
-        plexSans.variable,
-        schibsted.variable,
+        redHat.variable,
+        caslon.variable,
         geistMono.variable,
       )}
       suppressHydrationWarning
