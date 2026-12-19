@@ -44,7 +44,7 @@ export async function getPathTemplateById(
 ): Promise<PathTemplateRow | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(CacheTags.PATH_TEMPLATES, entityTag.pathTemplate(id));
+  cacheTag(entityTag.pathTemplate(id));
 
   return prisma.pathTemplate.findUnique({
     where: { id },

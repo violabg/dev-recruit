@@ -1,20 +1,23 @@
 /**
  * Centralized Cache Invalidation Utilities
  *
- * Each entity has one plan builder (`xxxPlan`) that lists the tags and the
- * paths a change expires, written once. `invalidateXxxCache` applies it from a
- * Server Action with updateTag for read-your-own-writes.
+ * Each entity has one plan builder (`xxxPlan`) that lists the tags a change
+ * expires, written once. `invalidateXxxCache` applies it from a Server Action
+ * with updateTag, which also renders the current page again in the response of
+ * the action and clears the pages the browser of the caller has prefetched.
  *
  * TAGGING RULE (prevents stale data):
- * Every cached read must `cacheTag()` the collection tag of EVERY entity it
- * reads, including joined/included relations (e.g. a candidate list that
- * includes exercise attempt status is tagged CANDIDATES + EXERCISE_ATTEMPTS + POSITIONS).
+ * - A list tags the collection of EVERY entity it reads, joined relations
+ *   included (a candidate list with exercise attempt status is tagged
+ *   CANDIDATES + EXERCISE_ATTEMPTS + POSITIONS).
+ * - A detail tags the entity tag of every row it depends on, never their
+ *   collections: a change to another row leaves it cached. Ids known only from
+ *   the row are tagged after the query.
  * Every mutation calls the helper of its own entity, and deletes pass
  * `deleted: true` so collections removed by DB cascades are expired too.
  */
 
-import { revalidatePath, updateTag } from "next/cache";
-import { routes } from "@/lib/routes";
+import { updateTag } from "next/cache";
 
 // ============================================================================
 // Cache Tag Constants
@@ -49,6 +52,8 @@ export const CacheTags = {
   PHASE_SESSIONS: "phase-sessions",
   // Submitted feedbacks of a session with their items
   SESSION_FEEDBACKS: "session-feedbacks",
+  // Notices of the corrections made by an administrator
+  CORRECTIONS: "corrections",
 } as const;
 
 /**
@@ -57,8 +62,10 @@ export const CacheTags = {
 export const entityTag = {
   exercise: (id: string) => `exercise-${id}`,
   question: (id: string) => `question-${id}`,
-  // Plural for historical reasons: renaming it would orphan cached entries
+  // The position, its phases and their preparations; not its applications.
+  // Plural: renaming it would orphan cached entries
   position: (id: string) => `positions-${id}`,
+  // The candidate and everything that happens in their applications
   candidate: (id: string) => `candidate-${id}`,
   exerciseAttempt: (id: string) => `exercise-attempt-${id}`,
   evaluation: (id: string) => `evaluation-${id}`,
@@ -128,28 +135,19 @@ const CASCADE_ON_DELETE = {
 // Plans and their application
 // ============================================================================
 
-/** What one change expires: cache tags and page paths, in order */
-export type InvalidationPlan = { tags: string[]; paths: string[] };
+/** The cache tags one change expires, in order, each once */
+export type InvalidationPlan = string[];
 
-function plan(tags: (string | false | undefined)[], paths: (string | false | undefined)[]): InvalidationPlan {
-  return {
-    tags: tags.filter((tag): tag is string => Boolean(tag)),
-    paths: paths.filter((path): path is string => Boolean(path)),
-  };
+function plan(...tags: (string | false | undefined)[]): InvalidationPlan {
+  return [...new Set(tags.filter((tag): tag is string => Boolean(tag)))];
 }
 
-/** Merge plans; each tag and path is expired once, first occurrence first */
+/** Merge plans; each tag is expired once, first occurrence first */
 export function mergePlans(...plans: InvalidationPlan[]): InvalidationPlan {
-  return {
-    tags: [...new Set(plans.flatMap((p) => p.tags))],
-    paths: [...new Set(plans.flatMap((p) => p.paths))],
-  };
+  return plan(...plans.flat());
 }
 
-function apply({ tags, paths }: InvalidationPlan) {
-  for (const tag of new Set(tags)) updateTag(tag);
-  for (const path of new Set(paths)) revalidatePath(path);
-}
+const apply = (tags: InvalidationPlan) => tags.forEach((tag) => updateTag(tag));
 
 // ============================================================================
 // Exercises and questions
@@ -165,18 +163,11 @@ type ExerciseChange = {
 export function exercisePlan(options: ExerciseChange = {}): InvalidationPlan {
   const { exerciseId, positionId, deleted } = options;
   return plan(
-    [
-      CacheTags.EXERCISES,
-      CacheTags.QUESTIONS,
-      ...(deleted ? CASCADE_ON_DELETE.exercise : []),
-      exerciseId && entityTag.exercise(exerciseId),
-      positionId && entityTag.position(positionId),
-    ],
-    [
-      exerciseId && routes.exercise(exerciseId),
-      exerciseId && routes.exerciseEdit(exerciseId),
-      routes.exercises(),
-    ],
+    CacheTags.EXERCISES,
+    CacheTags.QUESTIONS,
+    ...(deleted ? CASCADE_ON_DELETE.exercise : []),
+    exerciseId && entityTag.exercise(exerciseId),
+    positionId && entityTag.position(positionId),
   );
 }
 
@@ -189,13 +180,10 @@ type QuestionChange = { questionId?: string; exerciseId?: string };
 export function questionPlan(options: QuestionChange = {}): InvalidationPlan {
   const { questionId, exerciseId } = options;
   return plan(
-    [
-      CacheTags.QUESTIONS,
-      questionId && entityTag.question(questionId),
-      exerciseId && CacheTags.EXERCISES,
-      exerciseId && entityTag.exercise(exerciseId),
-    ],
-    [],
+    CacheTags.QUESTIONS,
+    questionId && entityTag.question(questionId),
+    exerciseId && CacheTags.EXERCISES,
+    exerciseId && entityTag.exercise(exerciseId),
   );
 }
 
@@ -215,16 +203,9 @@ export function positionPlan(
   },
 ): InvalidationPlan {
   return plan(
-    [
-      CacheTags.POSITIONS,
-      ...(options?.deleted ? CASCADE_ON_DELETE.position : []),
-      positionId && entityTag.position(positionId),
-    ],
-    [
-      positionId && routes.position(positionId),
-      positionId && routes.positionEdit(positionId),
-      routes.positions(),
-    ],
+    CacheTags.POSITIONS,
+    ...(options?.deleted ? CASCADE_ON_DELETE.position : []),
+    positionId && entityTag.position(positionId),
   );
 }
 
@@ -249,15 +230,12 @@ export function positionPhasePlan(
   },
 ): InvalidationPlan {
   return plan(
-    [
-      CacheTags.POSITION_PHASES,
-      CacheTags.PHASE_PREPARATIONS,
-      CacheTags.POSITIONS,
-      entityTag.position(positionId),
-      phaseId && entityTag.positionPhase(phaseId),
-      ...(options?.deleted ? CASCADE_ON_DELETE.positionPhase : []),
-    ],
-    [routes.position(positionId), routes.home()],
+    CacheTags.POSITION_PHASES,
+    CacheTags.PHASE_PREPARATIONS,
+    CacheTags.POSITIONS,
+    entityTag.position(positionId),
+    phaseId && entityTag.positionPhase(phaseId),
+    ...(options?.deleted ? CASCADE_ON_DELETE.positionPhase : []),
   );
 }
 
@@ -273,20 +251,12 @@ export function phasePreparationPlan(
   phaseId: string,
 ): InvalidationPlan {
   return plan(
-    [
-      CacheTags.PHASE_PREPARATIONS,
-      CacheTags.EXERCISES,
-      CacheTags.USERS,
-      // The phase list of the position shows whether the phase is prepared
-      CacheTags.POSITION_PHASES,
-      entityTag.positionPhase(phaseId),
-      entityTag.position(positionId),
-    ],
-    [
-      routes.positionPhase(positionId, phaseId),
-      routes.position(positionId),
-      routes.home(),
-    ],
+    CacheTags.PHASE_PREPARATIONS,
+    CacheTags.EXERCISES,
+    // The phase list of the position shows whether the phase is prepared
+    CacheTags.POSITION_PHASES,
+    entityTag.positionPhase(phaseId),
+    entityTag.position(positionId),
   );
 }
 
@@ -296,154 +266,24 @@ export const invalidatePhasePreparationCache = (
 ) => apply(phasePreparationPlan(positionId, phaseId));
 
 // ============================================================================
-// Applications, their phases, sessions and feedbacks
-// ============================================================================
-
-/** The ids every write on an application returns */
-export type ApplicationRef = {
-  applicationId: string;
-  candidateId: string;
-  positionId: string;
-};
-
-type ApplicationPhaseChange = ApplicationRef & {
-  applicationPhaseId?: string;
-  phaseIds?: string[];
-};
-
-/**
- * The progress of an application through the phases of its position after a
- * triage, an advance/stop or a phase entry.
- */
-export function applicationPhasePlan(
-  options: ApplicationPhaseChange,
-): InvalidationPlan {
-  return plan(
-    [
-      CacheTags.APPLICATION_PHASES,
-      CacheTags.CANDIDATES,
-      CacheTags.POSITIONS,
-      CacheTags.POSITION_PHASES,
-      entityTag.candidate(options.candidateId),
-      entityTag.position(options.positionId),
-      options.applicationPhaseId &&
-        entityTag.applicationPhase(options.applicationPhaseId),
-      ...(options.phaseIds ?? []).map(entityTag.applicationPhase),
-    ],
-    [
-      routes.application(options.applicationId),
-      routes.position(options.positionId),
-      routes.home(),
-    ],
-  );
-}
-
-export const invalidateApplicationPhaseCache = (
-  options: ApplicationPhaseChange,
-) => apply(applicationPhasePlan(options));
-
-type SessionChange = ApplicationRef & {
-  sessionId?: string;
-  applicationPhaseId: string;
-  /** Session was deleted: also expire its exercise attempts and feedbacks */
-  deleted?: boolean;
-};
-
-/**
- * The sessions of an application phase after scheduling, rescheduling,
- * starting, ending, cancelling or a no-show.
- */
-export function sessionPlan(options: SessionChange): InvalidationPlan {
-  const { sessionId } = options;
-  return plan(
-    [
-      CacheTags.PHASE_SESSIONS,
-      CacheTags.SESSION_FEEDBACKS,
-      ...(options.deleted ? CASCADE_ON_DELETE.phaseSession : []),
-      sessionId && entityTag.phaseSession(sessionId),
-    ],
-    [
-      sessionId && routes.session(sessionId),
-      sessionId && routes.sessionLive(sessionId),
-      sessionId && routes.sessionFeedback(sessionId),
-      routes.agenda(),
-      routes.application(options.applicationId),
-      routes.home(),
-      routes.admin.sessions(),
-    ],
-  );
-}
-
-export const invalidateSessionCache = (options: SessionChange) =>
-  apply(sessionPlan(options));
-
-type SessionFeedbackChange = {
-  sessionId: string;
-  applicationPhaseId: string;
-  applicationId: string;
-};
-
-/** The feedbacks of a session after a draft save or a submission */
-export function sessionFeedbackPlan(
-  options: SessionFeedbackChange,
-): InvalidationPlan {
-  return plan(
-    [CacheTags.SESSION_FEEDBACKS],
-    [
-      routes.sessionFeedback(options.sessionId),
-      routes.session(options.sessionId),
-      routes.sessionLive(options.sessionId),
-      routes.application(options.applicationId),
-      routes.admin.feedbacks(),
-    ],
-  );
-}
-
-export const invalidateSessionFeedbackCache = (
-  options: SessionFeedbackChange,
-) => apply(sessionFeedbackPlan(options));
-
-// ============================================================================
 // Candidates (applications have no tag of their own)
 // ============================================================================
 
 type CandidateChange = {
   candidateId?: string;
-  positionId?: string;
-  positionIds?: string[];
-  applicationId?: string;
-  applicationIds?: string[];
   /** Candidate was deleted: also expire cascaded exercise attempts, evaluations and sessions */
   deleted?: boolean;
 };
 
 /**
- * A candidate after create/update/delete. An application write uses it with
- * the candidate, the position(s) and the application id(s).
+ * A candidate after create/update/delete, or one of their applications: the
+ * candidate tag covers the details of all of them.
  */
 export function candidatePlan(options: CandidateChange = {}): InvalidationPlan {
-  const positionIds = [
-    ...(options.positionId ? [options.positionId] : []),
-    ...(options.positionIds ?? []),
-  ];
-  const applicationIds = [
-    ...(options.applicationId ? [options.applicationId] : []),
-    ...(options.applicationIds ?? []),
-  ];
   return plan(
-    [
-      CacheTags.CANDIDATES,
-      ...(options.deleted ? CASCADE_ON_DELETE.candidate : []),
-      options.candidateId && entityTag.candidate(options.candidateId),
-      ...positionIds.map(entityTag.position),
-    ],
-    [
-      options.candidateId && routes.candidate(options.candidateId),
-      ...positionIds.map((id) => routes.position(id)),
-      routes.candidates(),
-      ...applicationIds.map(routes.application),
-      routes.home(),
-    ],
+    CacheTags.CANDIDATES,
+    ...(options.deleted ? CASCADE_ON_DELETE.candidate : []),
+    options.candidateId && entityTag.candidate(options.candidateId),
   );
 }
 
@@ -451,10 +291,11 @@ export const invalidateCandidateCache = (options?: CandidateChange) =>
   apply(candidatePlan(options));
 
 // ============================================================================
-// Composite changes of the selection flow
+// Applications, their phases, sessions and feedbacks
 // ============================================================================
 
-type ApplicationProgressChange = ApplicationRef & {
+type ApplicationProgressChange = {
+  candidateId: string;
   applicationPhaseId?: string;
   phaseIds?: string[];
   /** The application was deleted: also expire its cascaded rows */
@@ -462,20 +303,19 @@ type ApplicationProgressChange = ApplicationRef & {
 };
 
 /**
- * A change to the progress of an application: its phases, plus the candidate
- * and the position that show it.
+ * The progress of an application through the phases of its position: a triage,
+ * an advance/stop, a phase entry, a decision. The position itself does not
+ * change, so its tags are not expired.
  */
 export function applicationProgressPlan(
   change: ApplicationProgressChange,
 ): InvalidationPlan {
-  return mergePlans(
-    applicationPhasePlan(change),
-    candidatePlan({
-      candidateId: change.candidateId,
-      positionId: change.positionId,
-      applicationId: change.applicationId,
-      deleted: change.deleted,
-    }),
+  return plan(
+    CacheTags.APPLICATION_PHASES,
+    ...candidatePlan(change),
+    change.applicationPhaseId &&
+      entityTag.applicationPhase(change.applicationPhaseId),
+    ...(change.phaseIds ?? []).map(entityTag.applicationPhase),
   );
 }
 
@@ -483,40 +323,66 @@ export const invalidateApplicationProgress = (
   change: ApplicationProgressChange,
 ) => apply(applicationProgressPlan(change));
 
+type SessionChange = {
+  candidateId: string;
+  applicationPhaseId?: string;
+  sessionId?: string;
+  /** Session was deleted: also expire its exercise attempts and feedbacks */
+  deleted?: boolean;
+  /** Set (even to null) when the exercise attempt of the session changed */
+  exerciseAttemptId?: string | null;
+};
+
 /**
- * A change to a session (schedule, start, end, cancel, delete...): the
- * session, the application progress and, when given, its exercise attempt.
+ * A change to a session (schedule, start, end, cancel, no-show, delete...):
+ * the session, the application progress and, when given, its exercise attempt.
  */
-export function invalidateSessionChange(
-  ref: ApplicationRef & { sessionId?: string; applicationPhaseId: string },
-  options?: {
-    deleted?: boolean;
-    /** Set (even to null) when the exercise attempt of the session changed */
-    exerciseAttemptId?: string | null;
-  },
-) {
-  apply(
-    mergePlans(
-      sessionPlan({ ...ref, deleted: options?.deleted }),
-      applicationProgressPlan(ref),
-      ...(options?.exerciseAttemptId !== undefined
-        ? [
-            exerciseAttemptPlan({
-              exerciseAttemptId: options.exerciseAttemptId ?? undefined,
-              sessionId: ref.sessionId,
-            }),
-          ]
-        : []),
+export function sessionPlan(change: SessionChange): InvalidationPlan {
+  const { sessionId, candidateId, applicationPhaseId } = change;
+  return mergePlans(
+    plan(
+      CacheTags.PHASE_SESSIONS,
+      CacheTags.SESSION_FEEDBACKS,
+      ...(change.deleted ? CASCADE_ON_DELETE.phaseSession : []),
+      sessionId && entityTag.phaseSession(sessionId),
     ),
+    applicationProgressPlan({ candidateId, applicationPhaseId }),
+    change.exerciseAttemptId !== undefined
+      ? exerciseAttemptPlan({
+          exerciseAttemptId: change.exerciseAttemptId ?? undefined,
+        })
+      : [],
   );
 }
 
-/** A change to a session feedback: the feedbacks and the application progress */
-export function invalidateFeedbackChange(
-  ref: ApplicationRef & { sessionId: string; applicationPhaseId: string },
+export function invalidateSessionChange(
+  ref: Pick<SessionChange, "candidateId" | "applicationPhaseId" | "sessionId">,
+  options?: Pick<SessionChange, "deleted" | "exerciseAttemptId">,
 ) {
-  apply(mergePlans(sessionFeedbackPlan(ref), applicationProgressPlan(ref)));
+  apply(sessionPlan({ ...ref, ...options }));
 }
+
+/** After a feedback draft is saved: no cached read holds a draft */
+export const invalidateFeedbackDraft = () =>
+  apply(plan(CacheTags.SESSION_FEEDBACKS));
+
+/** A change to a session feedback: the feedbacks and the application progress */
+export function sessionFeedbackPlan(ref: {
+  candidateId: string;
+  applicationPhaseId: string;
+}): InvalidationPlan {
+  return mergePlans(
+    plan(CacheTags.SESSION_FEEDBACKS),
+    applicationProgressPlan({
+      candidateId: ref.candidateId,
+      applicationPhaseId: ref.applicationPhaseId,
+    }),
+  );
+}
+
+export const invalidateFeedbackChange = (
+  ref: Parameters<typeof sessionFeedbackPlan>[0],
+) => apply(sessionFeedbackPlan(ref));
 
 // ============================================================================
 // Exercise attempts and evaluations
@@ -524,8 +390,6 @@ export function invalidateFeedbackChange(
 
 type ExerciseAttemptChange = {
   exerciseAttemptId?: string;
-  exerciseId?: string;
-  sessionId?: string;
   /** Exercise attempt(s) deleted: also expire cascaded evaluations */
   deleted?: boolean;
 };
@@ -534,17 +398,10 @@ export function exerciseAttemptPlan(
   options: ExerciseAttemptChange = {},
 ): InvalidationPlan {
   return plan(
-    [
-      CacheTags.EXERCISE_ATTEMPTS,
-      ...(options.deleted ? CASCADE_ON_DELETE.exerciseAttempt : []),
-      options.exerciseAttemptId &&
-        entityTag.exerciseAttempt(options.exerciseAttemptId),
-    ],
-    [
-      options.exerciseId && routes.exercise(options.exerciseId),
-      options.sessionId && routes.sessionLive(options.sessionId),
-      routes.home(),
-    ],
+    CacheTags.EXERCISE_ATTEMPTS,
+    ...(options.deleted ? CASCADE_ON_DELETE.exerciseAttempt : []),
+    options.exerciseAttemptId &&
+      entityTag.exerciseAttempt(options.exerciseAttemptId),
   );
 }
 
@@ -560,14 +417,11 @@ type EvaluationChange = {
 
 export function evaluationPlan(options: EvaluationChange = {}): InvalidationPlan {
   return plan(
-    [
-      CacheTags.EVALUATIONS,
-      options.evaluationId && entityTag.evaluation(options.evaluationId),
-      options.exerciseAttemptId &&
-        entityTag.evaluationExerciseAttempt(options.exerciseAttemptId),
-      options.candidateId && entityTag.evaluationCandidate(options.candidateId),
-    ],
-    [options.candidateId && routes.candidate(options.candidateId)],
+    CacheTags.EVALUATIONS,
+    options.evaluationId && entityTag.evaluation(options.evaluationId),
+    options.exerciseAttemptId &&
+      entityTag.evaluationExerciseAttempt(options.exerciseAttemptId),
+    options.candidateId && entityTag.evaluationCandidate(options.candidateId),
   );
 }
 
@@ -578,75 +432,52 @@ export const invalidateEvaluationCache = (options?: EvaluationChange) =>
 // Settings, presets, reference data, users, reasons, path templates
 // ============================================================================
 
-export const invalidatePresetCache = (presetId?: string) =>
-  apply(
-    plan(
-      [CacheTags.PRESETS, presetId && entityTag.preset(presetId)],
-      [
-        presetId && routes.preset(presetId),
-        presetId && routes.presetEdit(presetId),
-        routes.presets(),
-      ],
-    ),
-  );
+export const presetPlan = (presetIds: string[]): InvalidationPlan =>
+  plan(CacheTags.PRESETS, ...presetIds.map(entityTag.preset));
+
+export const invalidatePresetCache = (...presetIds: string[]) =>
+  apply(presetPlan(presetIds));
 
 export const invalidateReferenceDataCache = (category?: string) =>
   apply(
     plan(
-      [CacheTags.REFERENCE_DATA, category && entityTag.referenceCategory(category)],
-      [],
+      CacheTags.REFERENCE_DATA,
+      category && entityTag.referenceCategory(category),
     ),
   );
-
-/** The profile pages of the current user */
-export const invalidateProfileCache = () =>
-  apply(plan([], [routes.profile(), routes.profileEdit(), routes.home()]));
 
 /**
  * Every change to a user: creation, name, email, actor, email verification,
  * password, ban, unban, sessions. Users have no entity tag: the collection
  * tag covers the list, the detail and the participant options.
  */
-export const invalidateUserCache = (userId?: string) =>
-  apply(
-    plan(
-      [CacheTags.USERS],
-      [routes.admin.users(), userId && routes.admin.user(userId), routes.admin.home()],
-    ),
+export const invalidateUserCache = () => apply(plan(CacheTags.USERS));
+
+/** After the responsible dismisses the notice of a correction */
+export const invalidateCorrectionCache = () =>
+  apply(plan(CacheTags.CORRECTIONS));
+
+export const reasonPlan = (
+  reasonId?: string,
+  options?: { deleted?: boolean },
+): InvalidationPlan =>
+  plan(
+    CacheTags.REASONS,
+    reasonId && entityTag.reason(reasonId),
+    options?.deleted && CacheTags.CANDIDATES,
+    options?.deleted && CacheTags.APPLICATION_PHASES,
   );
 
 export const invalidateReasonCache = (
   reasonId?: string,
   options?: { deleted?: boolean },
-) =>
-  apply(
-    plan(
-      [
-        CacheTags.REASONS,
-        reasonId && entityTag.reason(reasonId),
-        options?.deleted && CacheTags.CANDIDATES,
-        options?.deleted && CacheTags.APPLICATION_PHASES,
-      ],
-      [
-        routes.admin.reasons(),
-        reasonId && !options?.deleted && routes.admin.reason(reasonId),
-        routes.admin.home(),
-        routes.home(),
-      ],
-    ),
+) => apply(reasonPlan(reasonId, options));
+
+export const pathTemplatePlan = (templateId?: string): InvalidationPlan =>
+  plan(
+    CacheTags.PATH_TEMPLATES,
+    templateId && entityTag.pathTemplate(templateId),
   );
 
-export const invalidatePathTemplateCache = (
-  templateId?: string,
-  options?: { deleted?: boolean },
-) =>
-  apply(
-    plan(
-      [CacheTags.PATH_TEMPLATES, templateId && entityTag.pathTemplate(templateId)],
-      [
-        routes.admin.pathTemplates(),
-        templateId && !options?.deleted && routes.admin.pathTemplate(templateId),
-        routes.admin.home(),
-      ],
-    ),
-  );
+export const invalidatePathTemplateCache = (templateId?: string) =>
+  apply(pathTemplatePlan(templateId));

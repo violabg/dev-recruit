@@ -161,11 +161,7 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
         toast.success("Piano completato");
         if (lastCompletedPath && lastCompletedPath !== pathname) {
           router.push(lastCompletedPath as Route);
-        } else {
-          router.refresh();
         }
-      } else {
-        router.refresh();
       }
     }
   };

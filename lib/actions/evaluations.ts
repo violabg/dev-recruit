@@ -102,17 +102,8 @@ export async function syncResumeEvaluationAction(input: unknown) {
       },
     });
 
-    const application = await prisma.application.findUnique({
-      where: { candidateId_positionId: { candidateId, positionId } },
-      select: { id: true },
-    });
-
     invalidateEvaluationCache({ candidateId });
-    invalidateCandidateCache({
-      candidateId,
-      positionId,
-      applicationId: application?.id,
-    });
+    invalidateCandidateCache({ candidateId });
 
     return { evaluation };
   });

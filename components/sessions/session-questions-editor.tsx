@@ -18,7 +18,6 @@ import {
 } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import type { z } from "zod";
 import type { ResumeSupport } from "@/lib/utils/file-validation";
@@ -54,7 +53,6 @@ export function SessionQuestionsEditor({
   cv: ResumeSupport;
 }) {
   const [proposal, setProposal] = useState<SessionQuestion[] | null>(null);
-  const router = useRouter();
   const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof saveSessionQuestionsSchema>,
@@ -88,7 +86,6 @@ export function SessionQuestionsEditor({
       success: "Domande personalizzate salvate",
       onSuccess: () => {
         form.reset(values);
-        router.refresh();
       },
     });
   const save = form.handleSubmit((values) => persist(values));

@@ -138,7 +138,7 @@ describe("AssistantPlanCard", () => {
       expect(screen.getByText("1/3")).toBeInTheDocument();
     });
     expect(mocks.executeStep).toHaveBeenCalledTimes(1);
-    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(mocks.push).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: /Riprendi piano/i }));
 

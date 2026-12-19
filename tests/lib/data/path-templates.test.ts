@@ -58,10 +58,7 @@ describe("getPathTemplateById", () => {
     db.pathTemplate.findUnique.mockResolvedValueOnce(row);
 
     expect(await getPathTemplateById("t1")).toEqual(row);
-    expect(cacheTag).toHaveBeenCalledWith(
-      CacheTags.PATH_TEMPLATES,
-      entityTag.pathTemplate("t1"),
-    );
+    expect(cacheTag).toHaveBeenCalledWith(entityTag.pathTemplate("t1"));
     expect(db.pathTemplate.findUnique).toHaveBeenCalledWith({
       where: { id: "t1" },
       select,

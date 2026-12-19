@@ -66,7 +66,7 @@ export async function getPresetsData(
 export async function getPresetData(presetId: string): Promise<Preset | null> {
   "use cache";
   cacheLife("minutes");
-  cacheTag(CacheTags.PRESETS, entityTag.preset(presetId));
+  cacheTag(entityTag.preset(presetId));
 
   return prisma.preset.findUnique({
     where: { id: presetId },

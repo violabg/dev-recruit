@@ -5,7 +5,6 @@ import { syncResumeEvaluationAction } from "@/lib/actions/evaluations";
 import type { OverallEvaluation } from "@/lib/schemas";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { parsePartialEvaluation } from "./streaming-utils";
@@ -28,7 +27,6 @@ export function StreamingSummary({
   positionId: string;
   hasResume: boolean;
 }) {
-  const router = useRouter();
   const [streaming, setStreaming] = useState<Partial<OverallEvaluation> | null>(
     null,
   );
@@ -83,7 +81,6 @@ export function StreamingSummary({
         });
         setDone(true);
         toast.success("Sintesi del CV generata");
-        router.refresh();
       } catch (error) {
         setStreaming(null);
         toast.error(errorMessage(error, "Errore durante la generazione"));

@@ -248,6 +248,16 @@ export async function getExercises({
   };
 }
 
+/** The position and the questions an exercise detail shows, known from its row */
+const tagExerciseRelations = (exercise: {
+  positionId: string;
+  exerciseQuestions: { questionId: string }[];
+}) =>
+  cacheTag(
+    entityTag.position(exercise.positionId),
+    ...exercise.exerciseQuestions.map((row) => entityTag.question(row.questionId)),
+  );
+
 /**
  * Fetch exercise with full details including position information
  */
@@ -256,12 +266,7 @@ export const getExerciseData = async (
 ): Promise<{ exercise: ExerciseForEdit; position: PositionDetails } | null> => {
   "use cache";
   cacheLife("hours");
-  cacheTag(
-    CacheTags.EXERCISES,
-    CacheTags.POSITIONS,
-    CacheTags.QUESTIONS,
-    entityTag.exercise(exerciseId),
-  );
+  cacheTag(entityTag.exercise(exerciseId));
 
   const exercise = await prisma.exercise.findFirst({
     where: { id: exerciseId },
@@ -271,6 +276,7 @@ export const getExerciseData = async (
   if (!exercise || !exercise.position) {
     return null;
   }
+  tagExerciseRelations(exercise);
 
   const hydratedExercise: ExerciseForEdit = {
     id: exercise.id,
@@ -393,12 +399,7 @@ export const getExerciseById = async (
 ): Promise<ExerciseDetail | null> => {
   "use cache";
   cacheLife("hours");
-  cacheTag(
-    CacheTags.EXERCISES,
-    CacheTags.POSITIONS,
-    CacheTags.QUESTIONS,
-    entityTag.exercise(exerciseId),
-  );
+  cacheTag(entityTag.exercise(exerciseId));
 
   const exercise = await prisma.exercise.findFirst({
     where: { id: exerciseId },
@@ -408,6 +409,7 @@ export const getExerciseById = async (
   if (!exercise) {
     return null;
   }
+  tagExerciseRelations(exercise);
 
   return {
     id: exercise.id,

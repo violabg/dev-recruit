@@ -11,8 +11,6 @@ vi.mock("@/lib/actions/exercises", () => ({
   upsertExerciseAction: vi.fn(),
 }));
 
-const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import {
@@ -117,7 +115,6 @@ const pickExercise = async (title: string) => {
 
 beforeEach(() => {
   vi.mocked(upsertExerciseAction).mockReset();
-  refresh.mockClear();
 });
 
 describe("AddExistingExercisesDialog", () => {
@@ -176,7 +173,7 @@ describe("AddExistingExercisesDialog", () => {
     expect(confirm.hasAttribute("disabled")).toBe(true);
   });
 
-  it("copies the chosen exercise into the phase and refreshes the page", async () => {
+  it("copies the chosen exercise into the phase", async () => {
     vi.mocked(upsertExerciseAction).mockResolvedValue({
       success: true,
       id: "new-exercise",
@@ -199,7 +196,6 @@ describe("AddExistingExercisesDialog", () => {
         "Esercizio aggiunto alla fase",
       ),
     );
-    expect(refresh).toHaveBeenCalled();
   });
 
   it("shows the error and keeps the dialog open with the selection", async () => {
@@ -217,7 +213,6 @@ describe("AddExistingExercisesDialog", () => {
         "La fase è obbligatoria per creare un esercizio",
       ),
     );
-    expect(refresh).not.toHaveBeenCalled();
     expect(screen.getByText("Copia un esercizio esistente", { selector: "h2" }))
       .toBeTruthy();
     expect(screen.getByRole("button", { name: "Aggiungi" })).toBeTruthy();

@@ -11,14 +11,16 @@ export async function seedDefaultPresetsAction() {
   return runAction("seedDefaultPresetsAction", async () => {
     await requireUser();
 
-    const created = await prisma.$transaction(async (tx) => {
+    const { removed, created } = await prisma.$transaction(async (tx) => {
+      const removed = await tx.preset.findMany({ select: { id: true } });
       await tx.preset.deleteMany({});
-      return Promise.all(
+      const created = await Promise.all(
         DEFAULT_PRESETS.map((preset) => tx.preset.create({ data: preset })),
       );
+      return { removed, created };
     });
 
-    invalidatePresetCache();
+    invalidatePresetCache(...removed.map((preset) => preset.id));
 
     return {
       message: `${created.length} preset predefiniti creati`,

@@ -16,8 +16,7 @@ import {
 import type { ActionResult } from "../utils/action-result";
 import {
   invalidateApplicationProgress,
-  invalidateExerciseAttemptCache,
-  invalidateSessionCache,
+  invalidateSessionChange,
 } from "../utils/cache-utils";
 import { runAction } from "./run-action";
 
@@ -60,20 +59,13 @@ export async function stopApplicationAction(
 
     const result = await stopApplication(toActor(user), payload);
 
-    invalidateApplicationProgress({
-      ...result,
-      applicationPhaseId: result.applicationPhaseId ?? undefined,
-    });
-
-    if (result.applicationPhaseId) {
-      invalidateSessionCache({
-        applicationPhaseId: result.applicationPhaseId,
-        applicationId: result.applicationId,
+    // The stop also closes the open session and its exercise attempt
+    invalidateSessionChange(
+      {
         candidateId: result.candidateId,
-        positionId: result.positionId,
-      });
-    }
-
-    invalidateExerciseAttemptCache();
+        applicationPhaseId: result.applicationPhaseId ?? undefined,
+      },
+      { exerciseAttemptId: null },
+    );
   });
 }

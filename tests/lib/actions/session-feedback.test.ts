@@ -15,9 +15,7 @@ vi.mock("@/lib/services/ai/transcription", () => ({
 }));
 
 const cache = vi.hoisted(() => ({
-  invalidateSessionFeedbackCache: vi.fn(),
-  invalidateApplicationPhaseCache: vi.fn(),
-  invalidateCandidateCache: vi.fn(),
+  invalidateFeedbackDraft: vi.fn(),
   invalidateFeedbackChange: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
@@ -57,11 +55,7 @@ describe("saveSessionFeedbackDraftAction", () => {
     const result = await saveSessionFeedbackDraftAction(input);
 
     expect(result).toEqual({ success: true, feedbackId: "fb-1" });
-    expect(cache.invalidateSessionFeedbackCache).toHaveBeenCalledWith({
-      sessionId: "sess-1",
-      applicationPhaseId: "ap-1",
-      applicationId: "app-1",
-    });
+    expect(cache.invalidateFeedbackDraft).toHaveBeenCalled();
   });
 
   it("returns the Italian message of a refused draft", async () => {
@@ -73,7 +67,7 @@ describe("saveSessionFeedbackDraftAction", () => {
       success: false,
       error: "I riscontri sono già stati inviati",
     });
-    expect(cache.invalidateSessionFeedbackCache).not.toHaveBeenCalled();
+    expect(cache.invalidateFeedbackDraft).not.toHaveBeenCalled();
   });
 
   it("refuses invalid input before the service", async () => {

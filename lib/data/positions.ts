@@ -99,7 +99,7 @@ export const getPositionById = cache(
   async (positionId: string): Promise<PositionWithOwner | null> => {
     "use cache";
     cacheLife("hours");
-    cacheTag(CacheTags.POSITIONS, entityTag.position(positionId));
+    cacheTag(entityTag.position(positionId));
     return prisma.position.findFirst({
       where: {
         id: positionId,
@@ -226,7 +226,7 @@ export const getPublicPositionById = cache(
   ): Promise<(PublicPosition & { status: PositionStatus }) | null> => {
     "use cache";
     cacheLife("hours");
-    cacheTag(CacheTags.POSITIONS, entityTag.position(positionId));
+    cacheTag(entityTag.position(positionId));
 
     return prisma.position.findUnique({
       where: { id: positionId },

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => {
-  const preset = { deleteMany: vi.fn(), create: vi.fn() };
+  const preset = { findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() };
   return {
     default: {
       preset,
@@ -29,7 +29,8 @@ import { invalidatePresetCache } from "@/lib/utils/cache-utils";
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireUser).mockResolvedValue({ id: "user-123" } as any);
-  vi.mocked(prisma.preset.deleteMany).mockResolvedValue({ count: 3 });
+  vi.mocked(prisma.preset.findMany).mockResolvedValue([{ id: "old" }] as any);
+  vi.mocked(prisma.preset.deleteMany).mockResolvedValue({ count: 1 });
   vi.mocked(prisma.preset.create).mockResolvedValue({ id: "preset" } as any);
 });
 
@@ -50,7 +51,8 @@ describe("seedDefaultPresetsAction", () => {
     expect(result.count).toBeGreaterThan(0);
     expect(prisma.preset.create).toHaveBeenCalledTimes(result.count);
     expect(result.message).toContain(String(result.count));
-    expect(invalidatePresetCache).toHaveBeenCalled();
+    // The pages of the presets it replaced
+    expect(invalidatePresetCache).toHaveBeenCalledWith("old");
   });
 
   it("seeds the shared default presets with every question type and unique names", async () => {

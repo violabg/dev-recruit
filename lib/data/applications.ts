@@ -313,18 +313,8 @@ export async function getApplicationDetail(
 ): Promise<ApplicationDetail | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(
-    CacheTags.CANDIDATES,
-    CacheTags.POSITIONS,
-    CacheTags.POSITION_PHASES,
-    CacheTags.PHASE_PREPARATIONS,
-    CacheTags.APPLICATION_PHASES,
-    CacheTags.PHASE_SESSIONS,
-    CacheTags.SESSION_FEEDBACKS,
-    CacheTags.EXERCISE_ATTEMPTS,
-    CacheTags.EVALUATIONS,
-    CacheTags.REASONS,
-  );
+  // The labels of every reason it shows
+  cacheTag(CacheTags.REASONS);
 
   const application = await prisma.application.findUnique({
     where: { id },
@@ -450,12 +440,23 @@ export async function getApplicationDetail(
   });
 
   if (!application) {
+    // The undo of a correction can bring it back
+    cacheTag(CacheTags.CANDIDATES);
     return null;
   }
 
+  // The candidate covers the phases, the sessions and the feedbacks; the
+  // exercise attempts change also from the public page, without the candidate
+  const attemptIds = application.phases.flatMap((phase) =>
+    phase.sessions.flatMap((session) =>
+      session.exerciseAttempt ? [session.exerciseAttempt.id] : [],
+    ),
+  );
   cacheTag(
     entityTag.candidate(application.candidateId),
     entityTag.position(application.positionId),
+    ...attemptIds.map(entityTag.exerciseAttempt),
+    ...attemptIds.map(entityTag.evaluationExerciseAttempt),
   );
 
   const resumeEvaluation = await prisma.evaluation.findFirst({
@@ -598,19 +599,7 @@ export async function getFinalDecisionPage(
 ): Promise<(ApplicationDetail & { canDecide: boolean }) | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(
-    CacheTags.CANDIDATES,
-    CacheTags.POSITIONS,
-    CacheTags.POSITION_PHASES,
-    CacheTags.PHASE_PREPARATIONS,
-    CacheTags.APPLICATION_PHASES,
-    CacheTags.PHASE_SESSIONS,
-    CacheTags.SESSION_FEEDBACKS,
-    CacheTags.EXERCISE_ATTEMPTS,
-    CacheTags.EVALUATIONS,
-    CacheTags.REASONS,
-  );
-
+  // The tags of the detail apply here too
   const detail = await getApplicationDetail(applicationId);
   if (!detail) return null;
 
@@ -1320,7 +1309,7 @@ export async function getCandidateApplicationPositionIds(
 ): Promise<string[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag(CacheTags.CANDIDATES, entityTag.candidate(candidateId));
+  cacheTag(entityTag.candidate(candidateId));
 
   const rows = await prisma.application.findMany({
     where: { candidateId },

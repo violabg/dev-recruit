@@ -136,7 +136,7 @@ describe("getPhasePreparation", () => {
     });
   });
 
-  it("tags the preparation, the phase, the exercises, the users and the position", async () => {
+  it("tags the phase and its position", async () => {
     vi.mocked(prisma.positionPhase.findUnique).mockResolvedValueOnce({
       id: "ph1",
       positionId: "p1",
@@ -149,13 +149,7 @@ describe("getPhasePreparation", () => {
     await getPhasePreparation("ph1");
 
     expect(cacheLife).toHaveBeenCalledWith("hours");
-    expect(cacheTag).toHaveBeenCalledWith(
-      "phase-preparations",
-      "position-phases",
-      "exercises",
-      "users",
-      "position-phase-ph1",
-    );
+    expect(cacheTag).toHaveBeenCalledWith("position-phase-ph1");
     expect(cacheTag).toHaveBeenCalledWith("positions-p1");
   });
 

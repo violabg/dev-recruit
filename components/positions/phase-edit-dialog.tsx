@@ -20,7 +20,6 @@ import {
 } from "@/lib/schemas/position-phase";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -50,7 +49,6 @@ export function PhaseEditDialog({
   /** The size of the buttons the trigger stands next to */
   triggerSize?: "default" | "sm";
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const { run, isPending } = useAction();
   const [reason, setReason] = useState("");
@@ -66,7 +64,6 @@ export function PhaseEditDialog({
       onSuccess: () => {
         setOpen(false);
         setReason("");
-        router.refresh();
       },
     });
   };

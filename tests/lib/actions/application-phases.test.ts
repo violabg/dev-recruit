@@ -7,10 +7,7 @@ const services = vi.hoisted(() => ({
 vi.mock("@/lib/services/application-phases", () => services);
 
 const cache = vi.hoisted(() => ({
-  invalidateApplicationPhaseCache: vi.fn(),
-  invalidateExerciseAttemptCache: vi.fn(),
-  invalidateCandidateCache: vi.fn(),
-  invalidateSessionCache: vi.fn(),
+  invalidateSessionChange: vi.fn(),
   invalidateApplicationProgress: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
@@ -125,30 +122,22 @@ describe("stopApplicationAction", () => {
     });
 
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
-      expect.objectContaining({
-        applicationId: "app-1",
-        candidateId: "cand-1",
-        positionId: "pos-1",
-        applicationPhaseId: "ap-1",
-      }),
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(
+      { candidateId: "cand-1", applicationPhaseId: "ap-1" },
+      { exerciseAttemptId: null },
     );
-    expect(cache.invalidateSessionCache).toHaveBeenCalledWith({
-      applicationPhaseId: "ap-1",
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-    });
-    expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalled();
   });
 
-  it("skips the session invalidation without a current phase", async () => {
+  it("invalidates the candidate without a current phase", async () => {
     services.stopApplication.mockResolvedValue({
       ...ref,
       applicationPhaseId: null,
     });
     await stopApplicationAction({ applicationId: "app-1", reasonId: "reason-1" });
-    expect(cache.invalidateSessionCache).not.toHaveBeenCalled();
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(
+      { candidateId: "cand-1", applicationPhaseId: undefined },
+      { exerciseAttemptId: null },
+    );
   });
 
   it("requires a reason in the schema", async () => {

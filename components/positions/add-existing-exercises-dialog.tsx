@@ -36,7 +36,6 @@ import {
 } from "@/lib/utils/exercise-picker";
 import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
 import { CopyPlus, Loader2, Search } from "lucide-react";
-import { useRouter } from "next/navigation";
 import {
   Suspense,
   use,
@@ -141,7 +140,6 @@ function AddExistingExercisesContent({
 }: AddExistingExercisesContentProps) {
   const all = use(exercisesPromise);
   const options = useMemo(() => all, [all]);
-  const router = useRouter();
   const { run, isPending } = useAction();
   const [filters, setFilters] = useState<ExercisePickerFilters>(
     DEFAULT_EXERCISE_PICKER_FILTERS,
@@ -208,7 +206,6 @@ function AddExistingExercisesContent({
       onSuccess: () => {
         setSelected(null);
         onClose();
-        router.refresh();
       },
     });
   };

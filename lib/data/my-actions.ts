@@ -5,6 +5,8 @@ import {
 import { getCorrectionNotices, type CorrectionNotice } from "@/lib/data/history";
 import { getAgendaSessions, type AgendaSession } from "@/lib/data/sessions";
 import type { ActorType } from "@/lib/prisma/client";
+import { CacheTags } from "@/lib/utils/cache-utils";
+import { cacheTag } from "next/cache";
 
 /**
  * What waits for one person, as their pages show it. Every read is
@@ -29,6 +31,7 @@ export async function getMyCorrectionNotices(
   viewerId: string,
 ): Promise<CorrectionNotice[]> {
   "use cache: private";
+  cacheTag(CacheTags.CORRECTIONS);
   return getCorrectionNotices(viewerId);
 }
 

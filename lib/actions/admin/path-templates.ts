@@ -62,6 +62,6 @@ export async function deletePathTemplateAction(
 
     await deletePathTemplate(templateId);
 
-    invalidatePathTemplateCache(templateId, { deleted: true });
+    invalidatePathTemplateCache(templateId);
   });
 }

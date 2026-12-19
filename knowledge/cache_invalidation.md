@@ -23,34 +23,38 @@ Cache Components and Partial Prefetching are on; `"use cache"`, `cacheLife`, `ca
 ## Tags
 
 - Build tags only with `CacheTags.*` (collections) and `entityTag.*` (one row) from the cache utils; no literal strings. Never rename an existing tag string.
-- Dependency-tag rule: a cached read tags the collection of every entity it reads, relations pulled through `include`/`select` included, plus the entity tag of its target. An entity id known only from the row is tagged with a second `cacheTag` after the query. Mutations expire only their own entities, so a missing tag means stale UI.
+- A list (any read of many rows, counts and options included) tags the collection of every entity it reads, relations pulled through `include`/`select` included.
+- A detail (one row by id) tags the entity tag of every row it depends on and no collection, so a change to another row leaves it cached. An id known only from the row is tagged with a second `cacheTag` after the query. A collection is allowed only where the detail shows all of it, or labels without an id in the result (users to pick, reasons).
+- What each entity tag covers: `position` = the position, its phases, preparations and exercises, not its applications; `candidate` = the candidate and everything in their applications (phases, sessions, feedbacks, decision); `exerciseAttempt` and `evaluationExerciseAttempt` change also without the candidate, so a read that shows an attempt tags them.
+- A read that finds no application, application phase or session tags its collection: the undo of a correction can bring the row back with the same id.
+- A missing tag means stale UI. `tests/lib/data/cache-tags.test.ts` states which details each change expires: a new detail read or plan is added there.
 
 ```ts
 export async function getThingDetail(id: string) {
   "use cache";
   cacheLife("hours");
-  cacheTag(CacheTags.THINGS, CacheTags.OWNERS, entityTag.thing(id));
+  cacheTag(entityTag.thing(id));
   const row = await prisma.thing.findUnique({ where: { id }, include: { owner: true } });
   if (row) cacheTag(entityTag.owner(row.ownerId));
   return row;
 }
 ```
 
-- Child rows without a tag of their own are covered by their parent's collection. `Application` has no tag: it is covered by the candidates collection plus the candidate and position entity tags.
+- Child rows without a tag of their own are covered by their parent. `Application` has no tag: lists are covered by the candidates collection, details by the candidate entity tag.
 
 ## Invalidation
 
-- Every write calls the matching `invalidate*Cache` helper with every id it touched, never `updateTag`, `revalidateTag` or `revalidatePath` directly: the helpers also refresh the dashboard paths, built from `routes`. A write with no fitting helper extends the helpers.
-- Each entity has one invalidation plan (its tags and paths); the matching helper applies it. A change that always touches several entities (application progress, a session change, a feedback change) has a composite helper that merges their plans: use it instead of listing the single helpers in each action.
-- Server actions use the standard helper (`updateTag`, read-your-own-writes).
+- Every write calls the matching `invalidate*` helper with the ids it touched, never `updateTag`, `revalidateTag` or `revalidatePath` directly. A write with no fitting helper extends the helpers.
+- Each entity has one invalidation plan (its tags); the matching helper applies it with `updateTag`. A change that always touches several entities (application progress, a session change, a feedback change) has a composite plan: use its helper instead of listing the single helpers in each action.
+- No paths: `revalidatePath` expires every cached read of a page whatever its tags, which cancels the entity tags. The only exception is the reset of the demo data.
+- `updateTag` renders the current page again in the response of the action, uncached reads included, and clears the pages the caller's browser keeps. So a component never calls `router.refresh()` after an action; it is only for a button that reads the server again without writing.
+- Only the caller's browser is cleared: other people see a change when their page is read again, within 5 minutes for a personal read.
 - Services and the data layer never invalidate; the caller (action) does. Admin actions invalidate what the overridden flow action invalidates.
-- A page with uncached, untagged data is refreshed by path only.
 
 ## Deletes and relations
 
 - A delete of an entity with cascading children passes `deleted: true`, so the helper also expires the collections listed in `CASCADE_ON_DELETE`.
 - Adding or changing an `onDelete: Cascade` or `SetNull` relation updates `CASCADE_ON_DELETE` or the parent's helper in the same change: `SetNull` changes child rows too.
-- When an application's positions change, pass the removed positions as well as the added ones.
 
 ## Passing server data to client components
 
@@ -64,6 +68,6 @@ NEVER fetch lists in a client component (`useEffect`, or an action on mount). Fe
 ## Prohibitions
 
 - NEVER delete without `deleted: true`.
-- NEVER write to an application without its id and its candidate and position ids.
+- NEVER write to an application without passing its candidate id to the helper.
 - NEVER cache an unsubmitted feedback, a live note or a live session read, or read the actor inside `"use cache"`.
 - NEVER call a standard helper from a route handler.

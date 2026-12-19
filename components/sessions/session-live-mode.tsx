@@ -180,9 +180,7 @@ export function SessionLiveMode({
   );
 
   const start = () => {
-    run(() => startSessionAction({ sessionId: session.id }), {
-      onSuccess: () => router.refresh(),
-    });
+    run(() => startSessionAction({ sessionId: session.id }));
   };
 
   const openExercise = () => {
@@ -303,10 +301,7 @@ export function SessionLiveMode({
       {editable && session.status === "in_progress" && (
         <LiveQuestionForm
           sessionId={session.id}
-          onAdded={async () => {
-            await flush();
-            router.refresh();
-          }}
+          onAdded={flush}
         />
       )}
 
@@ -436,7 +431,7 @@ function LiveQuestionForm({
   onAdded,
 }: {
   sessionId: string;
-  onAdded: () => Promise<void>;
+  onAdded: () => Promise<unknown>;
 }) {
   const { run, isPending } = useAction();
   const [text, setText] = useState("");

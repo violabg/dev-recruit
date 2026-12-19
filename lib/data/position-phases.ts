@@ -43,20 +43,15 @@ const phaseSelect = {
 
 /**
  * The phases of a position, ordered by order, each with its prepared state.
- * Tagged positions and preparations: a phase change, a preparation save and a
- * exercise save all invalidate it.
+ * A phase change, a preparation save and an exercise save all expire the
+ * position tag.
  */
 export async function getPositionPhases(
   positionId: string,
 ): Promise<PositionPhaseRow[]> {
   "use cache";
   cacheLife("minutes");
-  cacheTag(
-    CacheTags.POSITION_PHASES,
-    CacheTags.PHASE_PREPARATIONS,
-    CacheTags.POSITIONS,
-    entityTag.position(positionId),
-  );
+  cacheTag(entityTag.position(positionId));
 
   const phases = await prisma.positionPhase.findMany({
     where: { positionId },

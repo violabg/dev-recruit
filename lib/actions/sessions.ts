@@ -37,7 +37,6 @@ import { resumePublicUrl } from "../services/r2-storage";
 import type { ActionResult } from "../utils/action-result";
 import {
   invalidateExerciseAttemptCache,
-  invalidateSessionCache,
   invalidateSessionChange,
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
@@ -233,18 +232,8 @@ export async function openSessionExerciseAction(
 
     const result = await openSessionExercise(toActor(user), payload);
 
-    const session = await loadSession(prisma, result.sessionId);
-
-    invalidateExerciseAttemptCache({
+    invalidateSessionChange(result, {
       exerciseAttemptId: result.exerciseAttemptId,
-      sessionId: result.sessionId,
-    });
-    invalidateSessionCache({
-      sessionId: result.sessionId,
-      applicationPhaseId: session.applicationPhaseId,
-      applicationId: result.applicationId,
-      candidateId: result.candidateId,
-      positionId: result.positionId,
     });
 
     const requestHeaders = await headers();

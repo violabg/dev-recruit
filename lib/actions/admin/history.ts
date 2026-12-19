@@ -22,7 +22,7 @@ import {
   invalidateFeedbackChange,
   invalidatePositionCache,
   invalidateQuestionCache,
-  invalidateSessionCache,
+  invalidateSessionChange,
 } from "@/lib/utils/cache-utils";
 import { runAction } from "../run-action";
 
@@ -78,7 +78,7 @@ export async function adminReopenEvaluationAction(
     const id = baseSchemas.id.parse(evaluationId);
     const refs = await prisma.$transaction((tx) => adminReopenEvaluation(tx, by, id));
     invalidateEvaluationCache({ evaluationId: id });
-    invalidateExerciseAttemptCache({ sessionId: refs.sessionId });
+    invalidateExerciseAttemptCache();
     invalidateFeedbackChange(refs);
   });
 }
@@ -91,8 +91,7 @@ export async function adminBackToPhaseAction(
     const by = await correctionBy(reason);
     const id = baseSchemas.id.parse(applicationPhaseId);
     const refs = await prisma.$transaction((tx) => adminBackToPhase(tx, by, id));
-    invalidateApplicationProgress({ ...refs, applicationPhaseId: id });
-    invalidateSessionCache({ ...refs, applicationPhaseId: id, deleted: true });
+    invalidateSessionChange({ ...refs, applicationPhaseId: id }, { deleted: true });
   });
 }
 
@@ -106,18 +105,14 @@ export async function undoCorrectionAction(
     const id = baseSchemas.id.parse(correctionId);
     const target = await prisma.$transaction((tx) => undoCorrection(tx, by, id));
 
-    if (target.applicationId && target.positionId) {
+    if (target.applicationId) {
       const application = await prisma.application.findUnique({
         where: { id: target.applicationId },
         select: { candidateId: true },
       });
-      const refs = {
-        applicationId: target.applicationId,
-        positionId: target.positionId,
-        candidateId: application?.candidateId ?? "",
-      };
-      invalidateApplicationProgress({ ...refs, deleted: !application });
-      invalidateSessionCache({ ...refs, applicationPhaseId: "", deleted: true });
+      // The undo may remove or bring back the sessions of the application
+      if (application) invalidateSessionChange(application, { deleted: true });
+      else invalidateCandidateCache({ deleted: true });
       return;
     }
     switch (target.entity) {
@@ -125,7 +120,10 @@ export async function undoCorrectionAction(
         invalidateCandidateCache({ candidateId: target.entityId });
         break;
       case "exercise":
-        invalidateExerciseCache({ exerciseId: target.entityId });
+        invalidateExerciseCache({
+          exerciseId: target.entityId,
+          positionId: target.positionId ?? undefined,
+        });
         break;
       case "question":
         invalidateQuestionCache({ questionId: target.entityId });

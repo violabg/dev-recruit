@@ -18,7 +18,6 @@ import {
   type RecordApplicationDecisionInput,
 } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
@@ -49,7 +48,6 @@ export function FinalDecisionForm({
   contractTypes: string[];
   reasons: { id: string; label: string }[];
 }) {
-  const router = useRouter();
   const { run, isPending } = useAction();
   const form = useForm<
     z.input<typeof recordApplicationDecisionSchema>,
@@ -88,7 +86,6 @@ export function FinalDecisionForm({
     if (!confirmed) return;
     run(() => recordApplicationDecisionAction(values), {
       success: "Decisione registrata",
-      onSuccess: () => router.refresh(),
     });
   });
 

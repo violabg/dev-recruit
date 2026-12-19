@@ -33,6 +33,7 @@ const services = vi.hoisted(() => ({
   startSession: vi.fn(),
   completeSession: vi.fn(),
   saveSessionQuestions: vi.fn(),
+  addLiveSessionQuestion: vi.fn(),
   openSessionExercise: vi.fn(),
   generateSessionQuestions: vi.fn(),
   extractResumeText: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock("@/lib/services/sessions", async (importOriginal) => ({
   startSession: services.startSession,
   completeSession: services.completeSession,
   saveSessionQuestions: services.saveSessionQuestions,
+  addLiveSessionQuestion: services.addLiveSessionQuestion,
 }));
 vi.mock("@/lib/services/session-exercises", () => ({
   openSessionExercise: services.openSessionExercise,
@@ -65,16 +67,13 @@ vi.mock("@/lib/services/r2-storage", () => ({
 }));
 
 const cache = vi.hoisted(() => ({
-  invalidateSessionCache: vi.fn(),
-  invalidateApplicationPhaseCache: vi.fn(),
-  invalidateCandidateCache: vi.fn(),
-  invalidateExerciseAttemptCache: vi.fn(),
   invalidateSessionChange: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
 import { redirect } from "next/navigation";
 import {
+  addLiveSessionQuestionAction,
   cancelSessionAction,
   completeSessionAction,
   generateSessionQuestionsAction,
@@ -287,6 +286,15 @@ describe("saveSessionQuestionsAction", () => {
 });
 
 describe("openSessionExerciseAction", () => {
+  it("expires the session when the panel adds a question, so the page shows it", async () => {
+    services.addLiveSessionQuestion.mockResolvedValue(ref);
+
+    expect(
+      await addLiveSessionQuestionAction({ sessionId: "sess-1", text: "Perché?" }),
+    ).toEqual({ success: true });
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(ref);
+  });
+
   it("returns the candidate link of the live exercise attempt", async () => {
     services.openSessionExercise.mockResolvedValue({
       ...ref,
@@ -301,9 +309,9 @@ describe("openSessionExerciseAction", () => {
       success: true,
       url: "http://localhost:3000/recruiting/token-1",
     });
-    expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalledWith({
-      exerciseAttemptId: "ass-1",
-      sessionId: "sess-1",
-    });
+    expect(cache.invalidateSessionChange).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "sess-1", candidateId: "cand-1" }),
+      { exerciseAttemptId: "ass-1" },
+    );
   });
 });

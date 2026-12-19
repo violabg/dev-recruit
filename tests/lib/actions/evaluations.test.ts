@@ -124,7 +124,6 @@ describe("syncResumeEvaluationAction", () => {
       weaknesses: [],
       evaluation: "Valutazione",
     });
-    prismaMock.application.findUnique.mockResolvedValue({ id: "app-1" });
 
     const result = await syncResumeEvaluationAction({
       candidateId: "cand-1",
@@ -137,14 +136,11 @@ describe("syncResumeEvaluationAction", () => {
     });
     expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationId: "app-1",
     });
   });
 
-  it("returns a null evaluation without an application", async () => {
+  it("returns a null evaluation when none is stored", async () => {
     prismaMock.evaluation.findFirst.mockResolvedValue(null);
-    prismaMock.application.findUnique.mockResolvedValue(null);
 
     expect(
       await syncResumeEvaluationAction({
@@ -154,8 +150,6 @@ describe("syncResumeEvaluationAction", () => {
     ).toEqual({ success: true, evaluation: null });
     expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationId: undefined,
     });
   });
 

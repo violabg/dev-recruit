@@ -8,7 +8,7 @@
 
 import prisma from "@/lib/prisma";
 import type { PhaseType } from "@/lib/prisma/client";
-import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
+import { entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
 export type PhasePreparationRow = {
@@ -37,13 +37,7 @@ export async function getPhasePreparation(
 ): Promise<PhasePreparationRow | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(
-    CacheTags.PHASE_PREPARATIONS,
-    CacheTags.POSITION_PHASES,
-    CacheTags.EXERCISES,
-    CacheTags.USERS,
-    entityTag.positionPhase(positionPhaseId),
-  );
+  cacheTag(entityTag.positionPhase(positionPhaseId));
 
   const phase = await prisma.positionPhase.findUnique({
     where: { id: positionPhaseId },

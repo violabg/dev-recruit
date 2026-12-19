@@ -16,7 +16,6 @@ import { SelectField, TextareaField } from "@/components/ui/rhf-inputs";
 import { stopApplicationAction } from "@/lib/actions/application-phases";
 import { reasonNoteSchema, type ReasonNoteInput } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactElement, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
@@ -116,7 +115,6 @@ export function StopApplicationButton({
   applicationId: string;
   reasons: { id: string; label: string }[];
 }) {
-  const router = useRouter();
   const { run } = useAction();
 
   return (
@@ -134,7 +132,6 @@ export function StopApplicationButton({
             }),
           {
             success: "Candidatura fermata",
-            onSuccess: () => router.refresh(),
           },
         )
       }

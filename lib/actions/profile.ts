@@ -11,7 +11,6 @@ import {
 } from "@/lib/schemas";
 import { headers } from "next/headers";
 import {
-  invalidateProfileCache,
   invalidateUserCache,
 } from "@/lib/utils/cache-utils";
 import { runAction, UserError } from "./run-action";
@@ -34,8 +33,7 @@ export async function updateProfileAction(values: ProfileFormData) {
       body: { name: fullName },
     });
 
-    invalidateProfileCache();
-    invalidateUserCache(user.id);
+    invalidateUserCache();
   });
 }
 

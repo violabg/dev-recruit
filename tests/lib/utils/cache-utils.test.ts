@@ -3,14 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CacheTags,
   entityTag,
-  invalidateApplicationPhaseCache,
+  invalidateApplicationProgress,
   invalidateExerciseAttemptCache,
   invalidateCandidateCache,
   invalidatePositionCache,
   invalidatePositionPhaseCache,
   invalidateExerciseCache,
-  invalidateSessionCache,
-  invalidateSessionFeedbackCache,
+  invalidateFeedbackChange,
   invalidateSessionChange,
   mergePlans,
 } from "@/lib/utils/cache-utils";
@@ -41,7 +40,6 @@ describe("invalidatePositionCache", () => {
     invalidatePositionCache("pos-1");
     expect(updateTag).toHaveBeenCalledWith(CacheTags.POSITIONS);
     expect(updateTag).toHaveBeenCalledWith(entityTag.position("pos-1"));
-    expect(revalidatePath).toHaveBeenCalledWith("/dashboard/positions/pos-1");
   });
 
   it("expires the cascaded collections on delete", () => {
@@ -76,14 +74,10 @@ describe("cascaded evaluations", () => {
   });
 
   it("expires evaluations when a session is deleted", () => {
-    invalidateSessionCache({
-      sessionId: "sess-1",
-      applicationPhaseId: "ap-1",
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
-      deleted: true,
-    });
+    invalidateSessionChange(
+      { sessionId: "sess-1", applicationPhaseId: "ap-1", candidateId: "cand-1" },
+      { deleted: true },
+    );
     expect(updateTag).toHaveBeenCalledWith(CacheTags.EVALUATIONS);
     expect(updateTag).toHaveBeenCalledWith(CacheTags.EXERCISE_ATTEMPTS);
   });
@@ -106,18 +100,10 @@ describe("invalidateExerciseCache", () => {
 });
 
 describe("invalidateCandidateCache", () => {
-  it("expires the candidate, its positions and applications", () => {
-    invalidateCandidateCache({
-      candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationId: "app-1",
-    });
+  it("expires the candidate", () => {
+    invalidateCandidateCache({ candidateId: "cand-1" });
     expect(updateTag).toHaveBeenCalledWith(CacheTags.CANDIDATES);
     expect(updateTag).toHaveBeenCalledWith(entityTag.candidate("cand-1"));
-    expect(updateTag).toHaveBeenCalledWith(entityTag.position("pos-1"));
-    expect(revalidatePath).toHaveBeenCalledWith(
-      "/dashboard/applications/app-1",
-    );
   });
 
   it("expires the cascaded collections on delete", () => {
@@ -136,10 +122,8 @@ describe("invalidateCandidateCache", () => {
 
 describe("application phase and session helpers", () => {
   it("expires the phase and its sessions", () => {
-    invalidateApplicationPhaseCache({
-      applicationId: "app-1",
+    invalidateApplicationProgress({
       candidateId: "cand-1",
-      positionId: "pos-1",
       applicationPhaseId: "ap-1",
     });
     expect(updateTag).toHaveBeenCalledWith(CacheTags.APPLICATION_PHASES);
@@ -147,12 +131,10 @@ describe("application phase and session helpers", () => {
   });
 
   it("expires a session and its submitted feedbacks", () => {
-    invalidateSessionCache({
+    invalidateSessionChange({
       sessionId: "sess-1",
       applicationPhaseId: "ap-1",
-      applicationId: "app-1",
       candidateId: "cand-1",
-      positionId: "pos-1",
     });
     expect(updateTag).toHaveBeenCalledWith(CacheTags.PHASE_SESSIONS);
     expect(updateTag).toHaveBeenCalledWith(entityTag.phaseSession("sess-1"));
@@ -160,19 +142,15 @@ describe("application phase and session helpers", () => {
   });
 
   it("expires the feedback collections", () => {
-    invalidateSessionFeedbackCache({
-      sessionId: "sess-1",
+    invalidateFeedbackChange({
       applicationPhaseId: "ap-1",
-      applicationId: "app-1",
+      candidateId: "cand-1",
     });
     expect(updateTag).toHaveBeenCalledWith(CacheTags.SESSION_FEEDBACKS);
-    expect(revalidatePath).toHaveBeenCalledWith(
-      "/dashboard/sessions/sess-1/feedback",
-    );
   });
 
-  it("expires an exercise attempt and its session", () => {
-    invalidateExerciseAttemptCache({ exerciseAttemptId: "ass-1", sessionId: "sess-1" });
+  it("expires an exercise attempt", () => {
+    invalidateExerciseAttemptCache({ exerciseAttemptId: "ass-1" });
     expect(updateTag).toHaveBeenCalledWith(CacheTags.EXERCISE_ATTEMPTS);
     expect(updateTag).toHaveBeenCalledWith(entityTag.exerciseAttempt("ass-1"));
   });
@@ -184,13 +162,8 @@ describe("application phase and session helpers", () => {
 });
 
 describe("composite changes", () => {
-  it("merges plans keeping the first occurrence of each tag and path", () => {
-    expect(
-      mergePlans(
-        { tags: ["a", "b"], paths: ["/x"] },
-        { tags: ["b", "c"], paths: ["/x", "/y"] },
-      ),
-    ).toEqual({ tags: ["a", "b", "c"], paths: ["/x", "/y"] });
+  it("merges plans keeping the first occurrence of each tag", () => {
+    expect(mergePlans(["a", "b"], ["b", "c"])).toEqual(["a", "b", "c"]);
   });
 
   it("expires a session change once per tag, with the application progress", () => {
@@ -198,9 +171,7 @@ describe("composite changes", () => {
       {
         sessionId: "sess-1",
         applicationPhaseId: "ap-1",
-        applicationId: "app-1",
         candidateId: "cand-1",
-        positionId: "pos-1",
       },
       { deleted: true, exerciseAttemptId: null },
     );
@@ -216,8 +187,8 @@ describe("composite changes", () => {
         CacheTags.EVALUATIONS,
       ]),
     );
-    expect(revalidatePath).toHaveBeenCalledWith("/dashboard/sessions/sess-1/live");
-    expect(revalidatePath).toHaveBeenCalledWith("/dashboard/candidates/cand-1");
+    // A path would expire every cached read of the page, whatever its tags
+    expect(revalidatePath).not.toHaveBeenCalled();
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 });

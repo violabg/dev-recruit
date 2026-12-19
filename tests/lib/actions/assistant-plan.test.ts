@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
   invalidatePositionPhaseCache: vi.fn(),
   invalidatePhasePreparationCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
-  invalidateApplicationPhaseCache: vi.fn(),
+  invalidateApplicationProgress: vi.fn(),
   invalidateSessionChange: vi.fn(),
   invalidatePresetCache: vi.fn(),
   invalidateReferenceDataCache: vi.fn(),
@@ -86,7 +86,7 @@ vi.mock("@/lib/utils/cache-utils", () => ({
   invalidatePositionPhaseCache: mocks.invalidatePositionPhaseCache,
   invalidatePhasePreparationCache: mocks.invalidatePhasePreparationCache,
   invalidateCandidateCache: mocks.invalidateCandidateCache,
-  invalidateApplicationPhaseCache: mocks.invalidateApplicationPhaseCache,
+  invalidateApplicationProgress: mocks.invalidateApplicationProgress,
   invalidateSessionChange: mocks.invalidateSessionChange,
   invalidatePresetCache: mocks.invalidatePresetCache,
   invalidateReferenceDataCache: mocks.invalidateReferenceDataCache,
@@ -359,8 +359,6 @@ describe("executeAssistantPlanStepAction", () => {
     expect(mocks.requireOpenPosition).toHaveBeenCalledWith(prisma, "pos-1");
     expect(mocks.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationId: "app-1",
     });
     expect(result.data.applicationId).toBe("app-1");
     expect(result.data.createdApplications).toEqual([
@@ -453,10 +451,8 @@ describe("executeAssistantPlanStepAction", () => {
       },
     );
     expect(triageResult.data.applicationPhaseId).toBe("ap-1");
-    expect(mocks.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
-      applicationId: "app-1",
+    expect(mocks.invalidateApplicationProgress).toHaveBeenCalledWith({
       candidateId: "cand-1",
-      positionId: "pos-1",
       applicationPhaseId: "ap-1",
     });
 

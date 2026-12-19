@@ -23,7 +23,6 @@ import {
   type PracticalInfo,
 } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -72,7 +71,6 @@ export function PracticalInfoEditor({
   engagementType: EngagementType;
   reported: ReportedPracticalInfo[];
 }) {
-  const router = useRouter();
   const { run, isPending } = useAction();
   const formValues = useMemo<z.input<typeof practicalInfoSchema>>(
     () => ({
@@ -109,7 +107,6 @@ export function PracticalInfoEditor({
         }),
       {
         success: "Informazioni pratiche salvate",
-        onSuccess: () => router.refresh(),
       },
     );
   });
@@ -133,7 +130,6 @@ export function PracticalInfoEditor({
             }),
           {
             success: "Valore importato",
-            onSuccess: () => router.refresh(),
           },
         ),
     });

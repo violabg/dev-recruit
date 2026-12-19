@@ -21,7 +21,6 @@ import {
 import { addCandidatesToPositionAction } from "@/lib/actions/applications";
 import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import { Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "@/components/ui/toast";
 
@@ -42,7 +41,6 @@ export function AssignPositionDialog({
   doNotContact: boolean;
   doNotContactNote: string | null;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [positionId, setPositionId] = useState("");
   const { run, isPending } = useAction();
@@ -73,8 +71,7 @@ export function AssignPositionDialog({
           );
           setPositionId("");
           setOpen(false);
-          if (onAssigned) onAssigned();
-          else router.refresh();
+          onAssigned?.();
         },
       },
     );

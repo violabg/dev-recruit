@@ -96,7 +96,6 @@ export function ExerciseEvaluation({
       {
         onSuccess: () => {
           onDirtyChange?.(false);
-          router.refresh();
         },
       },
     );
@@ -122,7 +121,6 @@ export function ExerciseEvaluation({
         success: "I tuoi punti sono salvati",
         onSuccess: () => {
           onDirtyChange?.(false);
-          router.refresh();
         },
       },
     );

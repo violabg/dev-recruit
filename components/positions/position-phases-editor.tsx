@@ -40,7 +40,6 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { PhaseEditDialog } from "./phase-edit-dialog";
@@ -125,7 +124,6 @@ export function PositionPhasesEditor({
   positionStatus,
   readOnly = false,
 }: PositionPhasesEditorProps) {
-  const router = useRouter();
   const [orderedPhases, setOrderedPhases] = useState(phases);
   const [prevPhases, setPrevPhases] = useState(phases);
   if (phases !== prevPhases) {
@@ -162,7 +160,6 @@ export function PositionPhasesEditor({
 
     setOrderedPhases(next);
     run(() => reorderPositionPhasesAction(positionId, nextIds), {
-      onSuccess: () => router.refresh(),
       onError: () => setOrderedPhases(previous),
     });
   };
@@ -180,7 +177,6 @@ export function PositionPhasesEditor({
     run(() => addPositionPhaseAction(positionId, values), {
       onSuccess: () => {
         form.reset({ name: "", type: "screening" });
-        router.refresh();
       },
     });
   };
@@ -190,7 +186,6 @@ export function PositionPhasesEditor({
       () => updatePositionStatusAction({ positionId, status: "open" }),
       {
         success: "Posizione pubblicata",
-        onSuccess: () => router.refresh(),
       },
     );
   };
@@ -420,7 +415,6 @@ export function PositionPhasesEditor({
                           iconOnly
                           variant="outline"
                           successMessage="Fase eliminata"
-                          onSuccess={() => router.refresh()}
                         />
                       </>
                     )}

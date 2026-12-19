@@ -107,7 +107,7 @@ export async function createUserAction(
       );
     }
 
-    invalidateUserCache(userId);
+    invalidateUserCache();
     return { userId };
   });
 }
@@ -123,7 +123,7 @@ export async function updateUserAction(
 
     await updateUserData(prisma, id, payload);
 
-    invalidateUserCache(id);
+    invalidateUserCache();
   });
 }
 
@@ -144,7 +144,7 @@ export async function setUserActorAction(
 
     await setUserActor(prisma, id, newActor);
 
-    invalidateUserCache(id);
+    invalidateUserCache();
   });
 }
 
@@ -174,7 +174,7 @@ export async function setUserEmailVerifiedAction(
       }),
     );
 
-    invalidateUserCache(id);
+    invalidateUserCache();
   });
 }
 
@@ -198,7 +198,7 @@ export async function setUserPasswordAction(
       }),
     );
 
-    invalidateUserCache(id);
+    invalidateUserCache();
   });
 }
 
@@ -218,7 +218,7 @@ export async function banUserAction(
     // Permanent ban (no expiry); it also ends every session of the user.
     await banUser(prisma, id, payload.reason);
 
-    invalidateUserCache(id);
+    invalidateUserCache();
   });
 }
 
@@ -229,7 +229,7 @@ export async function unbanUserAction(userId: string): Promise<ActionResult> {
 
     await unbanUser(prisma, id);
 
-    invalidateUserCache(id);
+    invalidateUserCache();
   });
 }
 
@@ -260,7 +260,7 @@ export async function revokeUserSessionAction(
       }),
     );
 
-    invalidateUserCache(id);
+    invalidateUserCache();
   });
 }
 
@@ -281,6 +281,6 @@ export async function revokeUserSessionsAction(
       }),
     );
 
-    invalidateUserCache(id);
+    invalidateUserCache();
   });
 }

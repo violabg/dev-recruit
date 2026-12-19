@@ -44,7 +44,7 @@ import {
 import { viewerOf } from "@/lib/services/visibility";
 import type { ActionResult } from "@/lib/utils/action-result";
 import {
-  invalidateApplicationPhaseCache,
+  invalidateApplicationProgress,
   invalidateCandidateCache,
   invalidatePhasePreparationCache,
   invalidatePositionCache,
@@ -403,12 +403,7 @@ export async function executeAssistantPlanStepAction(
           select: { id: true, positionId: true },
         });
 
-        for (const positionId of created.positionIds) {
-          invalidateCandidateCache({
-            candidateId: created.candidateId,
-            positionId,
-          });
-        }
+        invalidateCandidateCache({ candidateId: created.candidateId });
 
         return {
           stepId: step.id,
@@ -438,7 +433,7 @@ export async function executeAssistantPlanStepAction(
           step.params.candidateId,
           priorOutputs,
         );
-        const change = await updateCandidate(
+        await updateCandidate(
           candidateId,
           {
             firstName: step.params.firstName,
@@ -456,12 +451,7 @@ export async function executeAssistantPlanStepAction(
           null,
         );
 
-        for (const positionId of change.positionIds) {
-          invalidateCandidateCache({ candidateId, positionId });
-        }
-        if (change.positionIds.length === 0) {
-          invalidateCandidateCache({ candidateId });
-        }
+        invalidateCandidateCache({ candidateId });
 
         return {
           stepId: step.id,
@@ -488,12 +478,9 @@ export async function executeAssistantPlanStepAction(
           });
         });
 
-        for (const created of result.created) {
-          invalidateCandidateCache({
-            candidateId: created.candidateId,
-            positionId,
-            applicationId: created.applicationId,
-          });
+        // The skipped ones too: a page that offered them shows old data
+        for (const candidateId of candidateIds) {
+          invalidateCandidateCache({ candidateId });
         }
 
         const createdCount = result.created.length;
@@ -537,20 +524,10 @@ export async function executeAssistantPlanStepAction(
           note: step.params.note,
         });
 
-        invalidateCandidateCache({
+        invalidateApplicationProgress({
           candidateId: result.candidateId,
-          positionId: result.positionId,
-          applicationId: result.applicationId,
+          applicationPhaseId: result.applicationPhaseId ?? undefined,
         });
-
-        if (result.applicationPhaseId) {
-          invalidateApplicationPhaseCache({
-            applicationId: result.applicationId,
-            candidateId: result.candidateId,
-            positionId: result.positionId,
-            applicationPhaseId: result.applicationPhaseId,
-          });
-        }
 
         return {
           stepId: step.id,
@@ -574,11 +551,7 @@ export async function executeAssistantPlanStepAction(
           practicalInfo: step.params.practicalInfo,
         });
 
-        invalidateCandidateCache({
-          candidateId: ref.candidateId,
-          positionId: ref.positionId,
-          applicationId: ref.applicationId,
-        });
+        invalidateCandidateCache({ candidateId: ref.candidateId });
 
         return {
           stepId: step.id,

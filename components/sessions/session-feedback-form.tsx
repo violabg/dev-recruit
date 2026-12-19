@@ -38,7 +38,6 @@ import {
   type SaveSessionFeedbackInput,
 } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -90,7 +89,6 @@ export function SessionFeedbackForm({
     location?: string;
   } | null;
 }) {
-  const router = useRouter();
   const [scoresDirty, setScoresDirty] = useState(false);
   const unsavedPoints = scoresDirty;
   const { run, isPending } = useAction();
@@ -138,7 +136,6 @@ export function SessionFeedbackForm({
             : saveSessionFeedbackDraftAction(input),
         {
           success: submit ? "Riscontri inviati" : "Bozza salvata",
-          onSuccess: () => router.refresh(),
         },
       );
     })();
@@ -318,7 +315,6 @@ export function SessionFeedbackForm({
             sessionId={sessionId}
             variant="outline"
             size="sm"
-            onSuccess={() => router.refresh()}
           />
         </div>
       )}

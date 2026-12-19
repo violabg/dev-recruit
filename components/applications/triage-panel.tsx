@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/meter";
 import { triageApplicationAction } from "@/lib/actions/applications";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 type ResumeEvaluation = {
   fitScore: number | null;
@@ -61,7 +60,6 @@ export function TriagePanel({
   /** Without phases "In selezione" has nowhere to go: the panel links the path */
   hasPhases: boolean;
 }) {
-  const router = useRouter();
   const { run, isPending } = useAction();
 
   const submitTriage = (input: Parameters<typeof triageApplicationAction>[0]) =>
@@ -70,7 +68,6 @@ export function TriagePanel({
         input.outcome === "in_selection"
           ? "Candidatura in selezione"
           : "Candidatura scartata",
-      onSuccess: () => router.refresh(),
     });
 
   if (!current) {

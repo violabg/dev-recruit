@@ -18,7 +18,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { advanceApplicationPhaseAction } from "@/lib/actions/application-phases";
 import type { StoryPhase } from "@/lib/data/applications";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 /**
  * Body of a phase stop: the preparation link, sessions (each opens its page,
@@ -46,7 +45,6 @@ export function PhaseStopBody({
   /** The responsible, or null when the viewer is the responsible */
   ownerName: string | null;
 }) {
-  const router = useRouter();
   const { run, isPending } = useAction();
 
   const advance = () => {
@@ -57,7 +55,6 @@ export function PhaseStopBody({
         }),
       {
         success: "Fase avanzata",
-        onSuccess: () => router.refresh(),
       },
     );
   };

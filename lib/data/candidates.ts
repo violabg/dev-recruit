@@ -204,15 +204,9 @@ export const getCandidateWithDetails = async (
 ): Promise<CandidateWithRelations | null> => {
   "use cache";
   cacheLife("hours");
-  cacheTag(
-    CacheTags.CANDIDATES,
-    CacheTags.POSITIONS,
-    CacheTags.APPLICATION_PHASES,
-    CacheTags.EXERCISE_ATTEMPTS,
-    entityTag.candidate(id),
-  );
+  cacheTag(entityTag.candidate(id));
 
-  return prisma.candidate.findFirst({
+  const candidate = await prisma.candidate.findFirst({
     where: { id },
     include: {
       ...CANDIDATE_INCLUDE,
@@ -222,6 +216,14 @@ export const getCandidateWithDetails = async (
       },
     },
   });
+  if (!candidate) return null;
+
+  cacheTag(
+    ...candidate.applications.map((row) => entityTag.position(row.positionId)),
+    ...candidate.exerciseAttempts.map((row) => entityTag.exerciseAttempt(row.id)),
+  );
+
+  return candidate;
 };
 
 export const getCandidatesCount = async () => {

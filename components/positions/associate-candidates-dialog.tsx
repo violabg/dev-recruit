@@ -51,7 +51,6 @@ import {
 } from "@/lib/utils/candidate-picker";
 import { cn } from "cn";
 import { Loader2, Search, UserPlus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import {
   Suspense,
   use,
@@ -172,7 +171,6 @@ function AssociateCandidatesContent({
   onClose,
 }: AssociateCandidatesContentProps) {
   const options = use(candidatesPromise);
-  const router = useRouter();
   const { run, isPending } = useAction();
   const [filters, setFilters] = useState<CandidatePickerFilters>(
     DEFAULT_CANDIDATE_PICKER_FILTERS,
@@ -240,7 +238,6 @@ function AssociateCandidatesContent({
           );
           setSelected([]);
           onClose();
-          router.refresh();
         },
       },
     );

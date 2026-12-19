@@ -9,7 +9,6 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 vi.mock("@/lib/utils/cache-utils", () => ({
-  invalidateProfileCache: vi.fn(),
   invalidateUserCache: vi.fn(),
 }));
 
@@ -19,7 +18,6 @@ import { requireUser } from "@/lib/auth-server";
 import { getProfile } from "@/lib/data/profile";
 import prisma from "@/lib/prisma";
 import {
-  invalidateProfileCache,
   invalidateUserCache,
 } from "@/lib/utils/cache-utils";
 
@@ -97,8 +95,7 @@ describe("updateProfileAction", () => {
     expect(auth.api.updateUser).toHaveBeenCalledWith(
       expect.objectContaining({ body: { name: "Mario Rossi" } }),
     );
-    expect(invalidateProfileCache).toHaveBeenCalled();
-    expect(invalidateUserCache).toHaveBeenCalledWith("user-123");
+    expect(invalidateUserCache).toHaveBeenCalled();
   });
 
   it("returns the validation message for an invalid user name", async () => {

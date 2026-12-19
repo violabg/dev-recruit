@@ -158,11 +158,11 @@ export async function adminUpdateCandidateAction(
     const candidateId = baseSchemas.id.parse(id);
     const payload = adminCandidateFormSchema.parse(values);
 
-    const { positionIds } = await prisma.$transaction((tx) =>
+    await prisma.$transaction((tx) =>
       adminUpdateCandidate(tx, by, candidateId, payload),
     );
 
-    invalidateCandidateCache({ candidateId, positionIds });
+    invalidateCandidateCache({ candidateId });
   });
 }
 
@@ -174,7 +174,7 @@ export async function adminDeleteCandidateAction(
     const by = correctionBy(await requireAdmin(), reason);
     const candidateId = baseSchemas.id.parse(id);
 
-    const { positionIds, resumeUrl } = await prisma.$transaction((tx) =>
+    const { resumeUrl } = await prisma.$transaction((tx) =>
       adminDeleteCandidate(tx, by, candidateId),
     );
 
@@ -190,7 +190,7 @@ export async function adminDeleteCandidateAction(
       }
     }
 
-    invalidateCandidateCache({ candidateId, positionIds, deleted: true });
+    invalidateCandidateCache({ candidateId, deleted: true });
 
     redirect(routes.admin.candidates());
   });
@@ -210,11 +210,11 @@ export async function adminUpdateApplicationAction(
     const applicationId = baseSchemas.id.parse(id);
     const payload = adminApplicationFormSchema.parse(values);
 
-    const { candidateId, positionId } = await prisma.$transaction((tx) =>
+    const { candidateId } = await prisma.$transaction((tx) =>
       adminUpdateApplication(tx, by, applicationId, payload),
     );
 
-    invalidateApplicationProgress({ applicationId, candidateId, positionId });
+    invalidateApplicationProgress({ candidateId });
   });
 }
 
@@ -226,16 +226,11 @@ export async function adminDeleteApplicationAction(
     const by = correctionBy(await requireAdmin(), reason);
     const applicationId = baseSchemas.id.parse(id);
 
-    const { candidateId, positionId } = await prisma.$transaction((tx) =>
+    const { candidateId } = await prisma.$transaction((tx) =>
       adminDeleteApplication(tx, by, applicationId),
     );
 
-    invalidateApplicationProgress({
-      applicationId,
-      candidateId,
-      positionId,
-      deleted: true,
-    });
+    invalidateApplicationProgress({ candidateId, deleted: true });
 
     redirect(routes.admin.applications());
   });
@@ -251,15 +246,11 @@ export async function adminUpdateDecisionAction(
     const id = baseSchemas.id.parse(applicationId);
     const payload = adminDecisionFormSchema.parse(values);
 
-    const { candidateId, positionId } = await prisma.$transaction((tx) =>
+    const { candidateId } = await prisma.$transaction((tx) =>
       adminUpdateDecision(tx, by, id, payload),
     );
 
-    invalidateApplicationProgress({
-      applicationId: id,
-      candidateId,
-      positionId,
-    });
+    invalidateApplicationProgress({ candidateId });
   });
 }
 

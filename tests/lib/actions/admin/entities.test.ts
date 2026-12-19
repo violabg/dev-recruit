@@ -189,7 +189,7 @@ describe("positions", () => {
 });
 
 describe("candidates", () => {
-  it("updates and invalidates the candidate positions", async () => {
+  it("updates and invalidates the candidate", async () => {
     services.adminUpdateCandidate.mockResolvedValue({ positionIds: ["pos-1"] });
     const result = await adminUpdateCandidateAction(
       "cand-1",
@@ -205,7 +205,6 @@ describe("candidates", () => {
     expect(result).toEqual({ success: true });
     expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
-      positionIds: ["pos-1"],
     });
   });
 
@@ -218,7 +217,6 @@ describe("candidates", () => {
     expect(storage.deleteResumeFromR2).toHaveBeenCalledWith("cand-1/cv.pdf");
     expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
-      positionIds: ["pos-1"],
       deleted: true,
     });
     expect(redirect).toHaveBeenCalledWith("/admin/candidates");
@@ -250,9 +248,7 @@ describe("applications and decisions", () => {
     );
     expect(result).toEqual({ success: true });
     expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith({
-      applicationId: "app-1",
       candidateId: "cand-1",
-      positionId: "pos-1",
     });
   });
 
@@ -260,7 +256,7 @@ describe("applications and decisions", () => {
     services.adminDeleteApplication.mockResolvedValue(ref);
     await adminDeleteApplicationAction("app-1", reason);
     expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith(
-      expect.objectContaining({ applicationId: "app-1", deleted: true }),
+      expect.objectContaining({ candidateId: "cand-1", deleted: true }),
     );
     expect(redirect).toHaveBeenCalledWith("/admin/applications");
   });

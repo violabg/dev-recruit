@@ -5,9 +5,8 @@ vi.mock("@/lib/actions/exercises", () => ({
   removeExerciseFromPhaseAction: vi.fn(),
 }));
 
-const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh }),
+  useRouter: () => ({}),
   usePathname: () => "/",
 }));
 vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -39,7 +38,6 @@ const renderSection = (exercise: { id: string; title: string } | null) =>
 
 beforeEach(() => {
   vi.mocked(removeExerciseFromPhaseAction).mockReset();
-  refresh.mockClear();
 });
 
 describe("PhaseExerciseSection: exercise of the phase", () => {
@@ -52,7 +50,7 @@ describe("PhaseExerciseSection: exercise of the phase", () => {
     expect(screen.getByText("Test React")).toBeTruthy();
   });
 
-  it("detaches the exercise after the confirmation and refreshes the page", async () => {
+  it("detaches the exercise after the confirmation", async () => {
     vi.mocked(removeExerciseFromPhaseAction).mockResolvedValue({
       success: true,
       id: "exercise-1",
@@ -73,7 +71,6 @@ describe("PhaseExerciseSection: exercise of the phase", () => {
         "Esercizio rimosso dalla fase",
       ),
     );
-    expect(refresh).toHaveBeenCalled();
   });
 
   it("shows the error and leaves the exercise in place", async () => {
@@ -94,7 +91,6 @@ describe("PhaseExerciseSection: exercise of the phase", () => {
         "L'esercizio non è collegato a una fase.",
       ),
     );
-    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("offers the creation actions when the phase has no exercise", () => {

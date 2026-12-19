@@ -64,15 +64,7 @@ export async function getSchedulingData(
 ): Promise<SchedulingData | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(
-    CacheTags.APPLICATION_PHASES,
-    CacheTags.PHASE_SESSIONS,
-    CacheTags.PHASE_PREPARATIONS,
-    CacheTags.POSITION_PHASES,
-    CacheTags.USERS,
-    CacheTags.CANDIDATES,
-    CacheTags.POSITIONS,
-  );
+  cacheTag(CacheTags.USERS, entityTag.applicationPhase(applicationPhaseId));
 
   const phase = await prisma.applicationPhase.findUnique({
     where: { id: applicationPhaseId },
@@ -82,6 +74,7 @@ export async function getSchedulingData(
       positionPhaseId: true,
       application: {
         select: {
+          candidateId: true,
           candidate: { select: { firstName: true, lastName: true } },
           position: { select: { id: true, title: true } },
         },
@@ -104,7 +97,16 @@ export async function getSchedulingData(
     },
   });
 
-  if (!phase) return null;
+  if (!phase) {
+    // The undo of a correction can bring it back
+    cacheTag(CacheTags.APPLICATION_PHASES);
+    return null;
+  }
+
+  cacheTag(
+    entityTag.candidate(phase.application.candidateId),
+    entityTag.position(phase.application.position.id),
+  );
 
   const interviewerOptions = await prisma.user.findMany({
     // Anyone active can interview, the responsible included
@@ -356,16 +358,23 @@ export async function getSessionPreparation(
 ): Promise<SessionPreparationView | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(
-    CacheTags.PHASE_SESSIONS,
-    CacheTags.PHASE_PREPARATIONS,
-    CacheTags.EXERCISES,
-    CacheTags.CANDIDATES,
-    CacheTags.POSITIONS,
-    entityTag.phaseSession(sessionId),
-  );
+  cacheTag(entityTag.phaseSession(sessionId));
 
-  return readSessionPreparation(sessionId);
+  const view = await readSessionPreparation(sessionId);
+  if (!view) {
+    // The undo of a correction can bring it back
+    cacheTag(CacheTags.PHASE_SESSIONS);
+    return null;
+  }
+
+  cacheTag(
+    entityTag.candidate(view.candidate.id),
+    entityTag.position(view.position.id),
+  );
+  // A question removed from the exercise expires only the exercise
+  if (view.exercise) cacheTag(entityTag.exercise(view.exercise.exerciseId));
+
+  return view;
 }
 
 export type SessionLiveView = SessionPreparationView & {

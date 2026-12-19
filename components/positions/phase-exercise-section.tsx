@@ -25,7 +25,6 @@ import type { ExerciseForEdit } from "@/lib/data/exercises";
 import { cn } from "cn";
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   AddExistingExercisesDialog,
@@ -68,7 +67,6 @@ export function PhaseExerciseSection({
   skillSuggestions,
   hasUnsavedPreparation = false,
 }: PhaseExerciseSectionProps) {
-  const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
 
   const blankExercise: ExerciseForEdit = {
@@ -121,7 +119,6 @@ export function PhaseExerciseSection({
               destructive={false}
               successMessage="Esercizio rimosso dalla fase"
               errorMessage="Errore durante la rimozione dell'esercizio dalla fase"
-              onSuccess={() => router.refresh()}
             />
           </div>
         ) : (
@@ -170,10 +167,7 @@ export function PhaseExerciseSection({
             mode="create"
             positionPhaseId={positionPhaseId}
             onCancel={() => setCreateOpen(false)}
-            onSaveSuccess={() => {
-              setCreateOpen(false);
-              router.refresh();
-            }}
+            onSaveSuccess={() => setCreateOpen(false)}
             languageOptions={languageOptions}
             skillSuggestions={skillSuggestions}
             presetsPromise={presetsPromise}

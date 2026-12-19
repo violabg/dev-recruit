@@ -39,7 +39,6 @@ import type { ActionResult } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { cn } from "cn";
 import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
@@ -63,7 +62,6 @@ type UserAccessCardProps = {
  * disabled (the server refuses them too).
  */
 export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
-  const router = useRouter();
   const { run: runAction, isPending } = useAction();
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [banOpen, setBanOpen] = useState(false);
@@ -78,10 +76,7 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
   ) => {
     runAction(call, {
       success: successMessage,
-      onSuccess: () => {
-        onSuccess?.();
-        router.refresh();
-      },
+      onSuccess,
     });
   };
 

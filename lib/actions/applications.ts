@@ -28,7 +28,7 @@ import {
 } from "../services/applications";
 import type { ActionResult } from "../utils/action-result";
 import {
-  invalidateApplicationPhaseCache,
+  invalidateApplicationProgress,
   invalidateCandidateCache,
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
@@ -43,20 +43,10 @@ export async function triageApplicationAction(
 
     const result = await triageApplication(toActor(user), payload);
 
-    invalidateCandidateCache({
+    invalidateApplicationProgress({
       candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
+      applicationPhaseId: result.applicationPhaseId ?? undefined,
     });
-
-    if (result.applicationPhaseId) {
-      invalidateApplicationPhaseCache({
-        applicationId: result.applicationId,
-        candidateId: result.candidateId,
-        positionId: result.positionId,
-        applicationPhaseId: result.applicationPhaseId,
-      });
-    }
 
     return { stage: result.stage };
   });
@@ -73,19 +63,7 @@ export async function addApplicationToPositionAction(
 
     const result = await addApplicationToPosition(toActor(user), payload);
 
-    const source = await prisma.application.findUnique({
-      where: { id: payload.applicationId },
-      select: { positionId: true },
-    });
-
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionIds: [
-        source?.positionId ?? result.positionId,
-        result.positionId,
-      ],
-      applicationIds: [payload.applicationId, result.applicationId],
-    });
+    invalidateCandidateCache({ candidateId: result.candidateId });
 
     return {
       applicationId: result.applicationId,
@@ -115,12 +93,9 @@ export async function addCandidatesToPositionAction(
       return addCandidatesToPosition(tx, { positionId, candidateIds });
     });
 
-    for (const created of result.created) {
-      invalidateCandidateCache({
-        candidateId: created.candidateId,
-        positionId,
-        applicationId: created.applicationId,
-      });
+    // The skipped ones too: a page that offered them shows old data
+    for (const candidateId of candidateIds) {
+      invalidateCandidateCache({ candidateId });
     }
 
     return {
@@ -147,11 +122,7 @@ export async function updateApplicationPracticalInfoAction(
       payload,
     );
 
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateCandidateCache({ candidateId: result.candidateId });
   });
 }
 
@@ -165,10 +136,6 @@ export async function importPracticalInfoValueAction(
 
     const result = await importPracticalInfoValue(prisma, toActor(user), payload);
 
-    invalidateCandidateCache({
-      candidateId: result.candidateId,
-      positionId: result.positionId,
-      applicationId: result.applicationId,
-    });
+    invalidateCandidateCache({ candidateId: result.candidateId });
   });
 }

@@ -9,7 +9,6 @@ import {
   adminUpdatePositionPhaseAction,
 } from "@/lib/actions/admin/entities";
 import type { PositionPhaseRow } from "@/lib/data/position-phases";
-import { useRouter } from "next/navigation";
 
 /** Admin list of the phases of a position: edit name and type, or delete. */
 export function PositionPhaseAdminList({
@@ -17,8 +16,6 @@ export function PositionPhaseAdminList({
 }: {
   phases: PositionPhaseRow[];
 }) {
-  const router = useRouter();
-
   if (phases.length === 0) {
     return <p className="text-muted-foreground text-sm">Nessuna fase.</p>;
   }
@@ -55,7 +52,6 @@ export function PositionPhaseAdminList({
                 variant="destructive"
                 destructive
                 successMessage="Fase eliminata"
-                onSuccess={() => router.refresh()}
               />
             </div>
           </div>

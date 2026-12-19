@@ -16,7 +16,6 @@ import {
   type RescheduleSessionInput,
 } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import {
   SessionWhenFields,
@@ -43,7 +42,6 @@ export function RescheduleSessionDialog({
   session: RescheduleSessionDefaults;
   users: UserOption[];
 }) {
-  const router = useRouter();
   const { run, isPending } = useAction();
   const form = useForm<RescheduleSessionInput>({
     resolver: withLocalScheduledAt(zodResolver(rescheduleSessionSchema)),
@@ -61,7 +59,6 @@ export function RescheduleSessionDialog({
       success: "Sessione aggiornata",
       onSuccess: () => {
         onOpenChange(false);
-        router.refresh();
       },
     });
   });

@@ -47,7 +47,7 @@ export async function getActiveReasons(): Promise<
 export async function getReasonById(id: string): Promise<ReasonRow | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(CacheTags.REASONS, entityTag.reason(id));
+  cacheTag(entityTag.reason(id));
 
   return prisma.reason.findUnique({
     where: { id },

@@ -41,10 +41,7 @@ describe("getReasonById", () => {
 
     expect(await getReasonById("r1")).toEqual(row);
     expect(cacheLife).toHaveBeenCalledWith("hours");
-    expect(cacheTag).toHaveBeenCalledWith(
-      CacheTags.REASONS,
-      entityTag.reason("r1"),
-    );
+    expect(cacheTag).toHaveBeenCalledWith(entityTag.reason("r1"));
     expect(db.reason.findUnique).toHaveBeenCalledWith({
       where: { id: "r1" },
       select: { id: true, label: true, order: true, isActive: true },

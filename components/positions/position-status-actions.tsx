@@ -7,7 +7,6 @@ import { updatePositionStatusAction } from "@/lib/actions/positions";
 import type { PositionStatus } from "@/lib/schemas";
 import { Send } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 /** The single move offered from each status, with its success message */
 const NEXT_STATUS: Record<
@@ -36,7 +35,6 @@ export function PositionStatusActions({
   /** Highlights Publish as primary when a draft has every phase ready */
   allPhasesPrepared?: boolean;
 }) {
-  const router = useRouter();
   const { run, isPending } = useAction();
   const next = NEXT_STATUS[status];
 
@@ -49,7 +47,6 @@ export function PositionStatusActions({
         }),
       {
         success: next.success,
-        onSuccess: () => router.refresh(),
       },
     );
   };

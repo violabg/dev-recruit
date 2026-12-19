@@ -18,7 +18,6 @@ import {
 import { formatDateTime } from "@/lib/utils/dates";
 import type { UserSessionRow } from "@/lib/data/users";
 import type { ActionResult } from "@/lib/utils/action-result";
-import { useRouter } from "next/navigation";
 
 /** Active sessions of one user: close one, or close them all. */
 export function UserSessionsCard({
@@ -28,13 +27,11 @@ export function UserSessionsCard({
   userId: string;
   sessions: UserSessionRow[];
 }) {
-  const router = useRouter();
   const { run: runAction, isPending } = useAction();
 
   const run = (call: () => Promise<ActionResult>, successMessage: string) => {
     runAction(call, {
       success: successMessage,
-      onSuccess: () => router.refresh(),
     });
   };
 

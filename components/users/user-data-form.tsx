@@ -9,7 +9,6 @@ import type { UserDetail } from "@/lib/data/users";
 import { userDataSchema, type UserDataFormData } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 
 /**
@@ -36,7 +35,6 @@ function toFormValues(user: UserDetail): UserDataFormData {
 }
 
 export function UserDataForm({ user }: { user: UserDetail }) {
-  const router = useRouter();
   const { run, isPending } = useAction();
 
   // `values`, not defaultValues: the form follows the server data after a save
@@ -48,7 +46,6 @@ export function UserDataForm({ user }: { user: UserDetail }) {
   const onSubmit = (values: UserDataFormData) => {
     run(() => updateUserAction(user.id, values), {
       success: "Dati salvati",
-      onSuccess: () => router.refresh(),
     });
   };
 

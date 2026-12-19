@@ -17,7 +17,7 @@ vi.mock("@/lib/services/applications", () => services);
 
 const cache = vi.hoisted(() => ({
   invalidateCandidateCache: vi.fn(),
-  invalidateApplicationPhaseCache: vi.fn(),
+  invalidateApplicationProgress: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -56,20 +56,13 @@ describe("triageApplicationAction", () => {
     });
 
     expect(result).toEqual({ success: true, stage: "in_phases" });
-    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith({
       candidateId: "cand-1",
-      positionId: "pos-1",
-      applicationId: "app-1",
-    });
-    expect(cache.invalidateApplicationPhaseCache).toHaveBeenCalledWith({
-      applicationId: "app-1",
-      candidateId: "cand-1",
-      positionId: "pos-1",
       applicationPhaseId: "ap-1",
     });
   });
 
-  it("does not invalidate a phase when the application is rejected", async () => {
+  it("names no phase when the application is rejected", async () => {
     services.triageApplication.mockResolvedValue({
       ...ref,
       stage: "rejected",
@@ -80,7 +73,10 @@ describe("triageApplicationAction", () => {
       outcome: "rejected",
       reasonId: "reason-1",
     });
-    expect(cache.invalidateApplicationPhaseCache).not.toHaveBeenCalled();
+    expect(cache.invalidateApplicationProgress).toHaveBeenCalledWith({
+      candidateId: "cand-1",
+      applicationPhaseId: undefined,
+    });
   });
 
   it("returns the service refusal", async () => {
@@ -109,13 +105,12 @@ describe("triageApplicationAction", () => {
 });
 
 describe("addApplicationToPositionAction", () => {
-  it("creates the new application and invalidates both positions", async () => {
+  it("creates the new application and invalidates the candidate", async () => {
     services.addApplicationToPosition.mockResolvedValue({
       applicationId: "app-2",
       candidateId: "cand-1",
       positionId: "pos-2",
     });
-    prismaMock.application.findUnique.mockResolvedValue({ positionId: "pos-1" });
 
     const result = await addApplicationToPositionAction({
       applicationId: "app-1",
@@ -129,8 +124,6 @@ describe("addApplicationToPositionAction", () => {
     });
     expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
-      positionIds: ["pos-1", "pos-2"],
-      applicationIds: ["app-1", "app-2"],
     });
   });
 
@@ -140,7 +133,6 @@ describe("addApplicationToPositionAction", () => {
       candidateId: "cand-1",
       positionId: "pos-2",
     });
-    prismaMock.application.findUnique.mockResolvedValue({ positionId: "pos-1" });
     services.otherResponsibleNames.mockResolvedValue(["Anna Conti"]);
 
     const result = await addApplicationToPositionAction({
@@ -155,24 +147,6 @@ describe("addApplicationToPositionAction", () => {
     );
     expect(result).toEqual(
       expect.objectContaining({ responsibles: ["Anna Conti"] }),
-    );
-  });
-
-  it("falls back to the target position when the source is gone", async () => {
-    services.addApplicationToPosition.mockResolvedValue({
-      applicationId: "app-2",
-      candidateId: "cand-1",
-      positionId: "pos-2",
-    });
-    prismaMock.application.findUnique.mockResolvedValue(null);
-
-    await addApplicationToPositionAction({
-      applicationId: "app-1",
-      positionId: "pos-2",
-    });
-
-    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith(
-      expect.objectContaining({ positionIds: ["pos-2", "pos-2"] }),
     );
   });
 
@@ -233,7 +207,10 @@ describe("addCandidatesToPositionAction", () => {
       ["pos-1"],
       "user-owner",
     );
-    expect(cache.invalidateCandidateCache).toHaveBeenCalledTimes(2);
+    // The skipped one too: the page that offered it showed old data
+    for (const candidateId of ["c1", "c2", "c3"]) {
+      expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({ candidateId });
+    }
   });
 
   it("returns the service refusal of an unknown candidate", async () => {
@@ -265,7 +242,9 @@ describe("updateApplicationPracticalInfoAction", () => {
     });
 
     expect(result).toEqual({ success: true });
-    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith(ref);
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({
+      candidateId: "cand-1",
+    });
   });
 
   it("returns the validation message", async () => {

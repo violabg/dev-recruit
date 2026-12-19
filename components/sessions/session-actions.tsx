@@ -118,7 +118,6 @@ export function SessionActions({
       success: "Sessione aggiornata",
       onSuccess: () => {
         if (next) router.push(next);
-        else router.refresh();
       },
     });
 
@@ -174,7 +173,6 @@ export function SessionActions({
           <CompleteSessionButton
             sessionId={session.id}
             size="sm"
-            onSuccess={() => router.refresh()}
           />
         </>
       )}
