@@ -5,10 +5,23 @@
  * getSessionLive("s", panel) → also the candidate's attempt
  * getSessionLive("s", outsider) → null
  * Model the records by their intended audience. Insert them out of order.
+ *
+ * The preparation is cached, so it also names the rows it depends on:
+ *
+ * getSessionPreparation("s") → refreshed by the session, its candidate, its position, its exercise
+ * getSessionPreparation("ghost") → refreshed by any change to the sessions
+ *
+ * Removing a question changes the exercise alone, so a preparation that
+ * names only its position keeps counting the question. A missing session
+ * names no candidate or position, yet the undo of a correction can bring it
+ * back: only the whole collection covers it. The driver records the tags
+ * the read declares, the model names them from the rows of the history.
+ * Next.js, which expires the entries, is mocked.
  */
 import { differs, oracleProperty, pass, type Observation } from "@tanstack/oracles";
+import { cacheTag } from "next/cache";
 import { vi } from "vitest";
-import { getSessionLive, getSessionPreparationFor } from "@/lib/data/sessions";
+import { getSessionLive, getSessionPreparation, getSessionPreparationFor } from "@/lib/data/sessions";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 vi.mock("@/lib/prisma", async () => ({ default: (await import("../../mocks/memory-prisma")).memoryPrisma.client }));
 const checklist = [
@@ -190,6 +203,58 @@ oracleProperty({
       history: { enumerated: 0 },
       corrupt: (trace) =>
         trace.map((o) => ({ ...o, value: (o.value as object[]).map((v) => ({ ...v, questions: personalizedQuestions })) })),
+    },
+  ],
+});
+
+/** Every kind of exercise, and a session that does not exist */
+const reads = ["scored", "legacy", "ordinary", "unstarted", "absent"].flatMap((kind) =>
+  ["s", "ghost"].map((session) => ({ kind, session })),
+);
+type CachedRead = (typeof reads)[number];
+const PREPARATION_CACHE_LAW = "preparation cache";
+oracleProperty({
+  id: "session/preparation-cache",
+  histories: reads,
+  owns: ["lib/data/sessions.ts#getSessionPreparation"],
+  law: {
+    statement:
+      "For every session, the preparation declares as dependencies the session, the candidate, the position and, when there is one, the exercise. When the session does not exist, it declares the collection of the sessions.",
+    authority: "Decision by Paolo Bernardini (GitHub violabg), 2026-12-19: the statement above.",
+    limits: "Cache declarations only, with Next.js mocked. A missing session may also declare its own id.",
+  },
+  model: ({ kind, session }: CachedRead) =>
+    session === "ghost"
+      ? ["phase-sessions"]
+      : ["candidate-c", "phase-session-s", "positions-p", ...(kind === "absent" ? [] : ["exercise-ex"])].sort(),
+  async driver({ kind, session }: CachedRead, observe: (k: string, v: unknown) => void) {
+    seed(kind);
+    vi.mocked(cacheTag).mockClear();
+    try {
+      await getSessionPreparation(session);
+      observe("tags", vi.mocked(cacheTag).mock.calls.flat().sort());
+    } catch (e) {
+      observe("tags", String(e));
+    }
+  },
+  check({ session }: CachedRead, t: readonly Observation[], expected: unknown) {
+    const tags = t[0]?.value;
+    // The own id of a missing session is allowed, not owed
+    const judged = session === "ghost" && Array.isArray(tags) ? tags.filter((tag) => tag !== "phase-session-ghost") : tags;
+    return differs("tags", PREPARATION_CACHE_LAW, judged, expected) ?? pass;
+  },
+  calibrations: [
+    {
+      name: "a preparation that ignores its exercise",
+      law: PREPARATION_CACHE_LAW,
+      history: { enumerated: 0 },
+      corrupt: (trace) => trace.map((o) => ({ ...o, value: (o.value as string[]).filter((tag) => tag !== "exercise-ex") })),
+    },
+    {
+      name: "a missing session that declares only its own id",
+      law: PREPARATION_CACHE_LAW,
+      history: { enumerated: 1 },
+      corrupt: (trace) => trace.map((o) => ({ ...o, value: ["phase-session-ghost"] })),
     },
   ],
 });
