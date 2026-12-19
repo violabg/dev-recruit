@@ -1,7 +1,7 @@
 ---
 title: "testing"
 tier: "PerContext"
-keywords: ["test","vitest","mock","setup"]
+keywords: ["test","vitest","mock","setup","playwright","e2e"]
 intent: "When writing or changing tests: layout, global setup and mocks, and what service, action, data-layer and AI tests assert."
 editable: true
 ---
@@ -30,7 +30,16 @@ Vitest is the runner; its API is in the official docs. Only this project's conve
 - Data-layer tests provide read delegates only.
 - AI: mock `generateStructured` in service and action tests. A test reaching `generateStructured` mocks `ai` keeping the real exports (`importOriginal`), because strict mode uses them. Pass a zero retry delay.
 - Time: no fake timers; time-dependent rules take a `now` argument; build dates relative to `Date.now()`.
-- Network: stub `fetch`; never call a real database, network or AI provider.
+- Network (Vitest): stub `fetch`; never call a real database, network or AI provider.
+
+## End-to-end tests
+
+- `e2e/*.e2e.ts` run in Playwright, apart from Vitest: `pnpm test:e2e` builds the app with the testing API of `instant()`, serves it on port 3111 and opens it in the installed Chrome.
+- They need a signed-in session: `pnpm test:e2e:login`, with `pnpm dev` running, opens a browser where a person signs in, and saves it in `e2e/.auth` (git-ignored). It lasts 7 days, and a use after the first day renews it only in that run's browser: repeat the sign-in when the tests land on the login page.
+- They run on the configured database: only open pages, NEVER submit a form or call an action.
+- They prove that the five main pages open at once: what shows inside `instant()` is what comes before the server answers. Assert there the title or the fixed frame, and on a direct load also that a skeleton is still visible, otherwise nothing was paused.
+- Take the ids from the lists on screen, never from known rows.
+- Run them after a change to the `<Suspense>` boundaries, the caching or the prefetching of those pages. They are not part of the standard validation.
 
 ## Prohibitions
 

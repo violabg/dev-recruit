@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   typedRoutes: true,
   experimental: {
+    // `instant()` of the end-to-end tests. Only `pnpm test:e2e` sets it: a
+    // public deployment never exposes it.
+    exposeTestingApiInProductionBuild: process.env.EXPOSE_TESTING_API === "1",
     serverActions: {
       bodySizeLimit: "50mb",
     },

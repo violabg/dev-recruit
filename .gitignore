@@ -37,6 +37,10 @@ Thumbs.db
 .cache
 .parcel-cache
 coverage/
+test-results/
+playwright-report/
+# signed-in session of the end-to-end tests
+e2e/.auth/
 dist/
 .turbo/
 .eslintcache
