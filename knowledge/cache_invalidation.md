@@ -13,7 +13,7 @@ Cache Components and Partial Prefetching are on; `"use cache"`, `cacheLife`, `ca
 
 - `"use cache"` only in the data layer (one module per entity). Pages and components call it and never call Prisma.
 - `cacheLife("hours")`, or `cacheLife("minutes")` for short-lived data. No other profile.
-- Never cached: reads that depend on the current user or are live (live session, feedback page, unsubmitted feedbacks, user activity and sessions). The caller of such a read first does `await connection()`; awaiting only `params` or `searchParams` runs it at prerender and the route fails (the session read calls `new Date()`).
+- Never cached: reads that depend on the current user or are live (live session, feedback page, unsubmitted feedbacks, user activity and sessions). The caller of such a read first does `await connection()`; awaiting only `params` or `searchParams` is not enough and the route fails.
 - The current actor is a request value: NEVER read it inside `"use cache"`. Pass it in and filter outside the cached read.
 
 ## Tags

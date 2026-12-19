@@ -12,18 +12,17 @@ UI primitives come from `@ui-sdk/react` wrapped in `components/ui/` (see the `ui
 ## Tokens
 
 - Colours are OKLCH tokens in the shared theme stylesheet, defined for light and dark and exposed as Tailwind colours. A new colour is a new token there.
-- The palette is Spindox's: `brand-green` (racing green #00331E: sidebar and brand covers), `primary` (celeste: #197BB8 on light, #2C9CE2 with black text on dark), violet, green and red as secondary colours. NEVER change the values of `brand-green` and `primary`. Celeste as text or link uses `primary-ink`.
-- A brand cover (public pages, landing, guide) is a block with `dark bg-brand-green text-foreground`: the same in both themes.
-- Dark surfaces (canvas, header band, cards, tables, popovers) are neutral graphite, never green-tinted: racing green belongs to the sidebar and the covers.
-- Form fields (input, select, textarea, date, time, number, tags, checkbox) all sit on `bg-field`, lighter than the page in both themes (near white on light, a light veil on dark): never give one another background, `bg-transparent` included.
-- Controls side by side have the same height: one button size per group (a header's actions, a form's footer, a row), `icon-sm`/`icon`/`icon-lg` to match `sm`/default/`lg`. Beside a form field (36px) use `lg` or `icon-lg`. Different groups may use different sizes.
-- In a dialog the content scrolls while `DialogHeader` and the close button stay in view: put `DialogHeader` first, directly inside `DialogContent`.
-- One radius for every field and button: `rounded-md` and `rounded-lg` are the same 4px. `rounded-sm` is for marks inside a control; containers (cards, dialogs) use `rounded-xl`.
-- On the sidebar, icons take the bright hues of the `.ink` scope (contrast over 7:1 on the green): a new section hue needs its `.ink` value too.
-- The logo is only black or white and never recoloured: use `SpindoxLogo`, `SpindoxSegno` and `BrandLockup` from `components/brand/spindox`, never a copy of the mark. The segno may take a palette colour; it sits above an H1 title.
+- Spindox palette: `brand-green` (sidebar and brand covers) and `primary` (celeste). NEVER change their values. Celeste as text or link uses `primary-ink`.
+- A brand cover (public pages, landing, guide) is a `dark bg-brand-green text-foreground` block in both themes. Apart from covers and sidebar, dark surfaces are neutral graphite, never green-tinted.
+- Every form field sits on `bg-field`, lighter than the page in both themes: never another background.
+- Controls side by side have the same height: one button size per group, `icon-sm`/`icon`/`icon-lg` matching `sm`/default/`lg`; beside a form field `lg` or `icon-lg`.
+- `DialogHeader` goes first, directly inside `DialogContent`: it stays in view while the content scrolls.
+- Radius: `rounded-md` for fields and buttons, `rounded-xl` for containers (cards, dialogs), `rounded-sm` for marks inside a control.
+- A new section hue also needs its brighter value in the `.ink` scope (sidebar icons).
+- Brand marks come only from `SpindoxLogo`, `SpindoxSegno` and `BrandLockup`. The logo is black or white, never recoloured; the segno may take a palette colour.
 - Semantic roles: `success` positive, `warning` caution (waiting, unprepared, unsaved), `destructive` errors, deletes, negative outcome. The `stage-*` family colours states of applications, phases and sessions; `track-*` the flow tracks; `section-<key>` the identity hue of a dashboard section.
 - Prefer a tint (`bg-success/10 text-success`) over a filled background. Only `primary`, `secondary` and `accent` have a `-foreground`: on a filled `success`/`destructive` use `text-primary-foreground`.
-- H1 titles use `font-title` (Libre Caslon Text, regular weight); H2, H3 and numbers `font-display`, body text `font-sans` (both Red Hat Display). Titles take `heading`.
+- Page titles, and section titles of the landing and the guide, use `font-title` at regular weight; other headings and numbers `font-display`, body text `font-sans`. Titles take `heading`.
 
 ## Presentation maps
 
@@ -55,6 +54,7 @@ UI primitives come from `@ui-sdk/react` wrapped in `components/ui/` (see the `ui
 - An admin list is one `defineAdminList` definition read by the page (`AdminListHeader`, `AdminListTable`) and its fallback (`AdminListFallback`), so the skeleton mirrors the page. The session pages share `SessionPageHeader`.
 - List search, filters and reset are the URL filter components over `useUrlParams`; pagination is `UrlPagination`. Every link and redirect takes its URL from `routes`.
 - A skeleton that repeats fixed copy of its page renders the same shared component, never a copy of the text.
+- `/storyboard` (development only, never linked from the app) shows every `components/ui/` component. A new component, variant, size or state is added to its group in `components/storyboard/stories/` in the same change, with made-up data and no server action; check visual changes there in both themes and on every surface.
 
 ## Prohibitions
 
