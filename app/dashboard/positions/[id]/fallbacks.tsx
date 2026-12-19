@@ -4,6 +4,7 @@ import {
   PageHeaderSkeleton,
   TextSkeleton,
 } from "@/components/skeletons";
+import { ResponsibleLabelSkeleton } from "@/components/people/person-label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -18,21 +19,26 @@ export function PositionHeaderSkeleton() {
       info={
         <>
           <BadgeSkeleton className="w-16" />
-          <TextSkeleton className="w-40" />
+          <ResponsibleLabelSkeleton className="text-sm" />
           <TextSkeleton className="w-16" />
           <TextSkeleton className="w-36" />
         </>
       }
-      actions={
-        <>
-          <ButtonSkeleton size="sm" className="w-20" />
-          <ButtonSkeleton size="sm" className="w-28" />
-          <ButtonSkeleton size="sm" className="w-24" />
-        </>
-      }
+      actions={<PositionActionsSkeleton />}
     >
       <PositionPathTrackSkeleton />
     </PageHeaderSkeleton>
+  );
+}
+
+/** Mirrors the actions of PositionHeader: status, form link, edit. */
+export function PositionActionsSkeleton() {
+  return (
+    <>
+      <ButtonSkeleton size="sm" className="w-20" />
+      <ButtonSkeleton size="sm" className="w-28" />
+      <ButtonSkeleton size="sm" className="w-24" />
+    </>
   );
 }
 

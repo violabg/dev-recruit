@@ -6,31 +6,26 @@ import {
   SegmentedControlItem,
 } from "@/components/ui/segmented-control";
 import { useUrlParams } from "@/hooks/use-url-params";
-import { useState } from "react";
 
 type ViewTabsProps = {
-  defaultValue: "table" | "grid";
   tableContent: React.ReactNode;
   gridContent: React.ReactNode;
 };
 
+/** Table or grid, from the URL param `view`; both are already on the page. */
 export function ExerciseViewTabs({
-  defaultValue,
   tableContent,
   gridContent,
 }: ViewTabsProps) {
-  const { setParams } = useUrlParams();
-  const [value, setValue] = useState<"table" | "grid">(defaultValue);
-  const [lastDefaultValue, setLastDefaultValue] = useState(defaultValue);
-  if (defaultValue !== lastDefaultValue) {
-    setLastDefaultValue(defaultValue);
-    setValue(defaultValue);
-  }
+  const { get, setParams } = useUrlParams();
+  const value = get("view") === "grid" ? "grid" : "table";
 
   const handleViewChange = (next: string | null) => {
     if (!next) return;
-    setValue(next as "table" | "grid");
-    setParams({ view: next }, { keepPage: true, defaults: { view: "table" } });
+    setParams(
+      { view: next },
+      { keepPage: true, shallow: true, defaults: { view: "table" } },
+    );
   };
 
   return (

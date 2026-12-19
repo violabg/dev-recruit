@@ -46,4 +46,41 @@ describe("useUrlParams", () => {
     );
     expect(router.push).not.toHaveBeenCalled();
   });
+
+  it("adds a second change to the one still loading", () => {
+    const first = renderHook(() => useUrlParams());
+    const second = renderHook(() => useUrlParams());
+    act(() => {
+      first.result.current.setParams({ owner: "mine" });
+      second.result.current.setParams({ status: "open" });
+    });
+    expect(router.replace).toHaveBeenLastCalledWith(
+      "/dashboard/positions?q=java&status=open&owner=mine",
+      undefined,
+    );
+  });
+
+  it("starts again from the URL once the change has arrived", () => {
+    const { result } = renderHook(() => useUrlParams());
+    act(() => result.current.setParams({ owner: "mine" }));
+    act(() => result.current.setParams({ status: "open" }));
+    expect(router.replace).toHaveBeenLastCalledWith(
+      "/dashboard/positions?q=java&status=open",
+      undefined,
+    );
+  });
+
+  it("changes the URL without a navigation when shallow", () => {
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    const { result } = renderHook(() => useUrlParams());
+    act(() =>
+      result.current.setParams({ tab: "dettagli" }, { keepPage: true, shallow: true }),
+    );
+    expect(replaceState).toHaveBeenCalledWith(
+      null,
+      "",
+      "/dashboard/positions?q=java&page=3&status=draft&tab=dettagli",
+    );
+    expect(router.replace).not.toHaveBeenCalled();
+  });
 });

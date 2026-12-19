@@ -1,3 +1,4 @@
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { TabsContent } from "@/components/ui/tabs";
 import { requireViewer } from "@/lib/auth-server";
 import { getAllPositions, getPositionById } from "@/lib/data/positions";
@@ -13,10 +14,9 @@ import {
 import { PositionDetailsContent } from "./position-details-content";
 import { PositionHeader } from "./position-header";
 import { PositionPathContent } from "./position-path-content";
-import { PositionTabs, type PositionTab } from "./position-tabs";
+import { PositionTabs } from "./position-tabs";
 
 type PositionParams = Promise<{ id: string }>;
-type PositionSearchParams = Promise<{ tab?: string }>;
 
 export async function generateStaticParams() {
   const positions = await getAllPositions();
@@ -27,12 +27,10 @@ export async function generateStaticParams() {
   }));
 }
 
-export default async function PositionDetailPage({
+export default function PositionDetailPage({
   params,
-  searchParams,
 }: {
   params: PositionParams;
-  searchParams: PositionSearchParams;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -41,23 +39,16 @@ export default async function PositionDetailPage({
       </Suspense>
 
       <Suspense fallback={<PositionTabsSkeleton />}>
-        <PositionTabsSection params={params} searchParams={searchParams} />
+        <PositionTabsSection params={params} />
       </Suspense>
     </div>
   );
 }
 
-/** The tabs; the URL param `tab` chooses the one opened first. */
-async function PositionTabsSection({
-  params,
-  searchParams,
-}: {
-  params: PositionParams;
-  searchParams: PositionSearchParams;
-}) {
+/** The tabs of the viewer; `PositionTabs` opens the one in the URL. */
+async function PositionTabsSection({ params }: { params: PositionParams }) {
   const { id } = await params;
-  const [{ tab: rawTab }, position, user] = await Promise.all([
-    searchParams,
+  const [position, user] = await Promise.all([
     getPositionById(id),
     requireViewer(),
   ]);
@@ -68,32 +59,31 @@ async function PositionTabsSection({
 
   // Independence view rule: an interviewer never sees the candidate board
   const isInterviewer = user.actor === "interviewer";
-  const tab: PositionTab = isInterviewer
-    ? rawTab === "dettagli"
-      ? "dettagli"
-      : "percorso"
-    : rawTab === "dettagli" || rawTab === "percorso"
-      ? rawTab
-      : "candidati";
 
   return (
-    <PositionTabs tab={tab} showCandidates={!isInterviewer}>
+    <PositionTabs showCandidates={!isInterviewer}>
       {!isInterviewer && (
         <TabsContent value="candidati" className="flex flex-col gap-4 pt-4">
-          <Suspense fallback={<PositionSelectionSkeleton />}>
-            <Selection params={params} />
-          </Suspense>
+          <SectionErrorBoundary title="Candidati non disponibili">
+            <Suspense fallback={<PositionSelectionSkeleton />}>
+              <Selection params={params} />
+            </Suspense>
+          </SectionErrorBoundary>
         </TabsContent>
       )}
       <TabsContent value="percorso" className="flex flex-col gap-4 pt-4">
-        <Suspense fallback={<PositionPathSkeleton />}>
-          <PositionPathContent params={params} />
-        </Suspense>
+        <SectionErrorBoundary title="Percorso non disponibile">
+          <Suspense fallback={<PositionPathSkeleton />}>
+            <PositionPathContent params={params} />
+          </Suspense>
+        </SectionErrorBoundary>
       </TabsContent>
       <TabsContent value="dettagli" className="flex flex-col gap-4 pt-4">
-        <Suspense fallback={<PositionDetailsSkeleton />}>
-          <PositionDetailsContent params={params} />
-        </Suspense>
+        <SectionErrorBoundary title="Dettagli non disponibili">
+          <Suspense fallback={<PositionDetailsSkeleton />}>
+            <PositionDetailsContent params={params} />
+          </Suspense>
+        </SectionErrorBoundary>
       </TabsContent>
     </PositionTabs>
   );

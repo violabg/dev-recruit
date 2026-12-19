@@ -23,14 +23,13 @@ type ExerciseListSectionProps = NormalizedExercisesParams;
 
 /**
  * ExerciseListSection - Server component that renders the exercise list
- * Fetches cached exercise data and renders either table or grid view
+ * Fetches cached exercise data and renders the table and the grid view
  */
 export async function ExerciseListSection({
   search,
   sort,
   filter,
   positionId,
-  view,
   page,
   pageSize,
 }: ExerciseListSectionProps) {
@@ -73,7 +72,6 @@ export async function ExerciseListSection({
         ) : (
           <div className="flex flex-col gap-4">
             <ExerciseViewTabs
-              defaultValue={view}
               tableContent={<ExerciseTable exercises={exercises} />}
               gridContent={<ExerciseGrid exercises={exercises} />}
             />

@@ -4,12 +4,22 @@ import type { Route } from "next";
 import Link from "next/link";
 import * as React from "react";
 
+import {
+  OPEN_DETAIL_TRANSITION,
+  TitleTransition,
+} from "@/components/title-transition";
 import { cn } from "cn";
 
 interface TableRowLinkProps
   extends Omit<React.ComponentProps<typeof Link>, "href"> {
   href: Route;
   className?: string;
+  /**
+   * The children are the title of the linked page, which passes the same href
+   * as `titleTransitionName` to its header: opening the row moves the name
+   * into the title.
+   */
+  opensTitle?: boolean;
 }
 
 /**
@@ -33,6 +43,7 @@ export function TableRowLink({
   className,
   children,
   href,
+  opensTitle = false,
   ...props
 }: TableRowLinkProps) {
   const linkRef = React.useRef<HTMLAnchorElement>(null);
@@ -80,9 +91,14 @@ export function TableRowLink({
         "before:absolute before:inset-y-0 before:left-0 before:w-[var(--row-link-width,100%)] before:content-['']",
         className,
       )}
+      transitionTypes={opensTitle ? [OPEN_DETAIL_TRANSITION] : undefined}
       {...props}
     >
-      {children}
+      {opensTitle ? (
+        <TitleTransition href={href}>{children}</TitleTransition>
+      ) : (
+        children
+      )}
     </Link>
   );
 }

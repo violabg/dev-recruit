@@ -5,6 +5,7 @@ import { PositionTransferHistory } from "@/components/positions/position-transfe
 import { requireViewer } from "@/lib/auth-server";
 import { getPositionTransfers } from "@/lib/data/history";
 import { getPositionById } from "@/lib/data/positions";
+import { Suspense } from "react";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -12,20 +13,11 @@ type Props = {
 
 export async function PositionDetailsContent({ params }: Props) {
   const { id } = await params;
-  const [position, user] = await Promise.all([
-    getPositionById(id),
-    requireViewer(),
-  ]);
+  const position = await getPositionById(id);
 
   if (!position) {
     return null;
   }
-
-  await io(); // the transfers are a live read
-  const transfers =
-    user.actor !== "interviewer"
-      ? await getPositionTransfers(id)
-      : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -83,7 +75,23 @@ export async function PositionDetailsContent({ params }: Props) {
           )}
         </div>
       </div>
-      <PositionTransferHistory transfers={transfers} />
+      {/* Last on the page and empty for most positions: no placeholder */}
+      <Suspense fallback={null}>
+        <PositionTransfers positionId={id} />
+      </Suspense>
     </div>
+  );
+}
+
+/** The changes of responsible. An interviewer does not see them. */
+async function PositionTransfers({ positionId }: { positionId: string }) {
+  const user = await requireViewer();
+  if (user.actor === "interviewer") return null;
+
+  await io(); // a live read
+  return (
+    <PositionTransferHistory
+      transfers={await getPositionTransfers(positionId)}
+    />
   );
 }

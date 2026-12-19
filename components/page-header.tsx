@@ -11,6 +11,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { TitleTransition } from "@/components/title-transition";
 import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 
@@ -19,6 +20,11 @@ export type Crumb = { label: string; href?: Route };
 
 type PageHeaderProps = {
   title: string;
+  /**
+   * The href of this page, when a list links to it with `TableRowLink`: the
+   * name in the row grows into the title.
+   */
+  titleTransitionName?: Route;
   description?: string;
   info?: ReactNode;
   actionBtns?: ReactNode;
@@ -51,6 +57,7 @@ export const PAGE_BAND_CLASS =
  */
 const PageHeader = ({
   title,
+  titleTransitionName,
   description,
   actionBtns,
   info,
@@ -96,7 +103,15 @@ const PageHeader = ({
           <Suspense fallback={<SectionMarkPlaceholder />}>
             <SectionMark />
           </Suspense>
-          <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+          <h1 className={PAGE_TITLE_CLASS}>
+            {titleTransitionName ? (
+              <TitleTransition href={titleTransitionName}>
+                {title}
+              </TitleTransition>
+            ) : (
+              title
+            )}
+          </h1>
           {description && (
             <p className="mt-1.5 max-w-prose text-muted-foreground text-base">
               {description}

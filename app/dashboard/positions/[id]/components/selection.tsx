@@ -6,17 +6,16 @@ import { buttonVariants } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
 import { requireViewer } from "@/lib/auth-server";
 import {
-  getActionCenterForUser,
   getApplicationsByPosition,
   waitingApplicationIds,
 } from "@/lib/data/applications";
+import { getMyActionCenter } from "@/lib/data/my-actions";
 import { getCandidatePickerOptions } from "@/lib/data/candidates";
 import { getPositionById, getPositionItemsForSelect } from "@/lib/data/positions";
 import { getPositionPhases } from "@/lib/data/position-phases";
 import { cn } from "cn";
 import { ExternalLink, Plus, Users } from "lucide-react";
 import Link from "next/link";
-import { io } from "next/cache";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -31,21 +30,15 @@ export default async function Selection({ params }: Props) {
   const { id } = await params;
 
   const user = await requireViewer();
-  await io();
-  const waitingIds = waitingApplicationIds(
-    await getActionCenterForUser(
-      { id: user.id, actor: user.actor },
-      { now: new Date() },
-    ),
-  );
-
-  const [applications, phases, position, positionItems] = await Promise.all([
+  const [actions, applications, phases, position, positionItems] = await Promise.all([
+    getMyActionCenter(user),
     getApplicationsByPosition(id),
     getPositionPhases(id),
     getPositionById(id),
     getPositionItemsForSelect(),
   ]);
 
+  const waitingIds = waitingApplicationIds(actions);
   const isOpen = position?.status === "open";
   const candidatesPromise = getCandidatePickerOptions().catch(() => []);
   const newCandidateHref = routes.newCandidate(id);

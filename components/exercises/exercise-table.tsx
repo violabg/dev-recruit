@@ -45,7 +45,7 @@ export function ExerciseTable({ exercises }: ExerciseTableProps) {
           {exercises.map((exercise) => (
             <TableRow key={exercise.id} className="group">
               <TableCell className="relative font-medium">
-                <TableRowLink href={routes.exercise(exercise.id)}>
+                <TableRowLink href={routes.exercise(exercise.id)} opensTitle>
                   {exercise.title}
                 </TableRowLink>
               </TableCell>

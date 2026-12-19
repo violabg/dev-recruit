@@ -4,17 +4,14 @@ import { ActionCenterSkeleton } from "@/components/dashboard/action-center-skele
 import PageHeader from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { requireViewer } from "@/lib/auth-server";
-import { getActionCenterForUser } from "@/lib/data/applications";
-import { getCorrectionNotices } from "@/lib/data/history";
+import { getMyActionCenter, getMyCorrectionNotices } from "@/lib/data/my-actions";
 import { CalendarDays, Plus } from "lucide-react";
 import Link from "next/link";
-import { io } from "next/cache";
 import { Suspense } from "react";
 
 /**
  * Home "Le mie azioni": the queues of the current actor. The shell is static;
- * the request values (the actor and the clock) are read in the child, inside
- * Suspense.
+ * the actor is read in the child, inside Suspense.
  */
 export default function DashboardPage() {
   return (
@@ -28,14 +25,9 @@ export default function DashboardPage() {
 
 async function DashboardQueues() {
   const user = await requireViewer();
-  await io();
-
   const [{ data, actor }, notices] = await Promise.all([
-    getActionCenterForUser(
-      { id: user.id, actor: user.actor },
-      { now: new Date() },
-    ),
-    getCorrectionNotices(user.id),
+    getMyActionCenter(user),
+    getMyCorrectionNotices(user.id),
   ]);
 
   return (

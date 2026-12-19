@@ -44,17 +44,30 @@ export default function PhasePreparationPage({
   );
 }
 
+/** The exercises that can be copied into the phase, with their questions. */
+async function getExerciseCopies(): Promise<ExerciseCopyOption[]> {
+  const options = await getExercisePickerOptions();
+  const copies = await Promise.all(
+    options.map(async (option) => {
+      const exercise = await getExerciseById(option.id);
+      return exercise && { ...option, questions: exercise.questions };
+    }),
+  );
+  return copies.filter((copy) => copy !== null);
+}
+
 async function PhasePreparationContent({ params }: { params: PhasePageParams }) {
   const { id, phaseId } = await params;
   const presetsPromise = getAllPresets().catch(() => []);
   const favoriteQuestionsPromise = getFavoriteQuestions().catch(() => []);
 
-  const [preparation, position, users, pickerOptions, phases, user, fieldOptions] =
+  const exercisesPromise = getExerciseCopies().catch(() => []);
+
+  const [preparation, position, users, phases, user, fieldOptions] =
     await Promise.all([
       getPhasePreparation(phaseId),
       getPositionById(id),
       getSelectableUsers(),
-      getExercisePickerOptions(),
       getPositionPhases(id),
       requireViewer(),
       getPositionFieldOptions().catch(() => ({ allSkills: [] })),
@@ -73,16 +86,6 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
   // Anyone active can interview, the responsible included
   const interviewers = users.map((user) => ({ id: user.id, name: user.name }));
 
-  const exerciseCopies = (
-    await Promise.all(
-      pickerOptions.map(async (option) => {
-        const exercise = await getExerciseById(option.id);
-        if (!exercise) return null;
-        return { ...option, questions: exercise.questions };
-      }),
-    )
-  ).filter((option): option is ExerciseCopyOption => option !== null);
-
   const exerciseSectionProps: PhaseExerciseSectionProps = {
     positionId: position.id,
     positionPhaseId: preparation.positionPhaseId,
@@ -95,7 +98,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
     },
     presetsPromise,
     favoriteQuestionsPromise,
-    exercisesPromise: Promise.resolve(exerciseCopies),
+    exercisesPromise,
     skillSuggestions: fieldOptions.allSkills.map((skill) => skill.label),
     languageOptions: (
       <Suspense fallback={<SelectOptionsSkeleton />}>

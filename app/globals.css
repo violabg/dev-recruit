@@ -110,9 +110,44 @@ html {
   }
 }
 
+/* View transitions (components/title-transition.tsx). Only the named title
+   moves. The rest of the page, the open assistant included, is the root: it
+   switches at once, without the cross-fade of the browser, and stays
+   clickable. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-group(.title-morph) {
+  animation-duration: 220ms;
+  animation-timing-function: ease-out;
+}
+
+/* The name keeps its proportions while the box grows */
+::view-transition-old(.title-morph),
+::view-transition-new(.title-morph) {
+  width: auto;
+  height: 100%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 

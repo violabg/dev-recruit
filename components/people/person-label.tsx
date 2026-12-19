@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
 
 /** A person's name, or "tu" when it is the viewer. */
@@ -35,6 +36,24 @@ export function ResponsibleLabel({
       <span className="font-medium text-foreground">
         {personName(owner, viewerId)}
       </span>
+    </span>
+  );
+}
+
+/** Mirrors ResponsibleLabel while the viewer is read: the name or "tu". */
+export function ResponsibleLabelSkeleton({
+  className,
+}: {
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 text-muted-foreground",
+        className,
+      )}
+    >
+      Responsabile: <Skeleton className="w-24 h-3.5" />
     </span>
   );
 }

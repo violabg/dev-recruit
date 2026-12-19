@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useUrlParams } from "@/hooks/use-url-params";
 import {
   Pagination,
@@ -41,15 +40,12 @@ export function UrlPagination({
   itemLabel = "elemento",
   itemLabelPlural = "elementi",
 }: UrlPaginationProps) {
-  const { hrefWith, setParams, isPending } = useUrlParams();
+  const { get, hrefWith, setParams, isPending } = useUrlParams();
   const { currentPage, totalPages, totalCount } = pagination;
 
-  const [page, setPage] = useState(currentPage);
-  const [lastCurrentPage, setLastCurrentPage] = useState(currentPage);
-  if (currentPage !== lastCurrentPage) {
-    setLastCurrentPage(currentPage);
-    setPage(currentPage);
-  }
+  // The clicked page shows at once; then the server has the last word, since
+  // it corrects a page that does not exist
+  const page = isPending ? Number(get("page", "1")) : currentPage;
 
   if (totalPages <= 1) {
     return showCount && totalCount > 0 ? (
@@ -66,7 +62,6 @@ export function UrlPagination({
     );
 
   const navigateToPage = (nextPage: number) => {
-    setPage(nextPage);
     setParams(
       { page: String(nextPage) },
       { keepPage: true, push: true, defaults: { page: "1" } },
@@ -84,7 +79,6 @@ export function UrlPagination({
         page={page}
         pageCount={totalPages}
         siblings={siblingCount}
-        disabled={isPending}
         getHref={createPageUrl}
         onPageChange={(nextPage, details) => {
           details.event?.preventDefault();

@@ -80,7 +80,7 @@ export function PresetsTable({ presets, canManage = false }: PresetsTableProps) 
                         />
                         <div>
                           <p className="font-medium">
-                            <TableRowLink href={routes.preset(preset.id)}>
+                            <TableRowLink href={routes.preset(preset.id)} opensTitle>
                               {preset.label}
                             </TableRowLink>
                           </p>

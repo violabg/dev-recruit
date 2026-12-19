@@ -20,6 +20,7 @@ import {
 import { getReferenceDataByCategory } from "@/lib/data/reference-data";
 import { isAdmin, requireViewer } from "@/lib/auth-server";
 import { GripVertical, Plus } from "lucide-react";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { Suspense } from "react";
 
 const categories = referenceCategories.map((value) => ({
@@ -72,9 +73,11 @@ export default async function ReferenceDataPage() {
                 </DialogContent>
               </Dialog>
 
-              <Suspense fallback={<ReferenceDataTableSkeleton />}>
-                <ReferenceDataSection category={cat.value} />
-              </Suspense>
+              <SectionErrorBoundary title={`${cat.label}: voci non disponibili`}>
+                <Suspense fallback={<ReferenceDataTableSkeleton />}>
+                  <ReferenceDataSection category={cat.value} />
+                </Suspense>
+              </SectionErrorBoundary>
             </div>
           </TabsContent>
         ))}

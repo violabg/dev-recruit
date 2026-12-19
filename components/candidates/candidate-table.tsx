@@ -41,7 +41,7 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
               <TableRow key={candidate.id} className="group">
                 <TableCell className="relative font-medium">
                   <div className="flex flex-wrap items-center gap-2">
-                    <TableRowLink href={routes.candidate(candidate.id)}>
+                    <TableRowLink href={routes.candidate(candidate.id)} opensTitle>
                       {fullName(candidate)}
                     </TableRowLink>
                     {candidate.doNotContact && (

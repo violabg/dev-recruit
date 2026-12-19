@@ -1,4 +1,5 @@
 import { getRecentApplicationIds } from "@/lib/data/applications";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { Suspense } from "react";
 import { ApplicationHeader } from "./application-header";
 import { ApplicationSide } from "./application-side";
@@ -43,13 +44,17 @@ export default function ApplicationPage({
 
       <div className="flex flex-wrap items-start gap-8">
         <div className="flex-[999_1_36rem] min-w-0">
-          <Suspense fallback={<StorySkeleton />}>
-            <ApplicationStory params={params} searchParams={searchParams} />
-          </Suspense>
+          <SectionErrorBoundary title="Percorso della candidatura non disponibile">
+            <Suspense fallback={<StorySkeleton />}>
+              <ApplicationStory params={params} searchParams={searchParams} />
+            </Suspense>
+          </SectionErrorBoundary>
         </div>
-        <Suspense fallback={<SideSkeleton />}>
-          <ApplicationSide params={params} />
-        </Suspense>
+        <SectionErrorBoundary title="Informazioni non disponibili">
+          <Suspense fallback={<SideSkeleton />}>
+            <ApplicationSide params={params} />
+          </Suspense>
+        </SectionErrorBoundary>
       </div>
     </div>
   );

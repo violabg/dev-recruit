@@ -53,6 +53,7 @@ export async function ExerciseHeader({ params }: Props) {
   return (
     <PageHeader
       title={exercise.title}
+      titleTransitionName={routes.exercise(exercise.id)}
       breadcrumbs={sectionTrail(SECTIONS.exercises, { label: exercise.title })}
       info={
         <>

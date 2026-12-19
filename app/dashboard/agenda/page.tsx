@@ -7,9 +7,7 @@ import { AgendaToSchedule } from "@/components/sessions/agenda-to-schedule";
 import { AgendaListSkeleton } from "@/components/sessions/agenda-list-skeleton";
 import PageHeader from "@/components/page-header";
 import { requireViewer } from "@/lib/auth-server";
-import { getActionCenterForUser } from "@/lib/data/applications";
-import { getAgendaSessions } from "@/lib/data/sessions";
-import { io } from "next/cache";
+import { getAgendaNow, getMyActionCenter } from "@/lib/data/my-actions";
 import { Suspense } from "react";
 
 type AgendaSearchParams = Promise<{ mine?: string }>;
@@ -43,14 +41,10 @@ async function AgendaBody({
 }) {
   const { mine } = await searchParams;
   const user = await requireViewer();
-  await io();
-  const now = new Date();
   const isInterviewer = user.actor === "interviewer";
-  const [rows, actions] = await Promise.all([
-    getAgendaSessions(),
-    isInterviewer
-      ? Promise.resolve(null)
-      : getActionCenterForUser(user, { now }),
+  const [{ now, sessions: rows }, actions] = await Promise.all([
+    getAgendaNow(),
+    isInterviewer ? Promise.resolve(null) : getMyActionCenter(user),
   ]);
   const toSchedule = actions?.data.withoutSession ?? [];
 

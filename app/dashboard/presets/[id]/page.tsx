@@ -141,6 +141,7 @@ async function PresetDetailContent({
     <div className="flex flex-col gap-6">
       <PageHeader
         title={preset.label}
+        titleTransitionName={routes.preset(preset.id)}
         description={preset.description || "Nessuna descrizione fornita."}
         breadcrumbs={sectionTrail(SECTIONS.presets, { label: preset.name })}
         actionBtns={

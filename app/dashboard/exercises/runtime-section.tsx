@@ -13,7 +13,6 @@ export type ExercisesSearchParams = Promise<{
   sort?: string;
   filter?: string;
   positionId?: string;
-  view?: string;
   page?: string;
   pageSize?: string;
 }>;
@@ -23,10 +22,8 @@ export type ExercisesSearchParams = Promise<{
 // ===================
 
 type ExerciseSort = "newest" | "oldest" | "a-z" | "z-a";
-type ExerciseView = "table" | "grid";
 
 const SORT_VALUES: ExerciseSort[] = ["newest", "oldest", "a-z", "z-a"];
-const VIEW_VALUES: ExerciseView[] = ["table", "grid"];
 
 // ===================
 // NORMALIZATION FUNCTIONS
@@ -37,18 +34,12 @@ const normalizeSort = (value?: string): ExerciseSort =>
     ? (value as ExerciseSort)
     : "newest";
 
-const normalizeView = (value?: string): ExerciseView =>
-  value && VIEW_VALUES.includes(value as ExerciseView)
-    ? (value as ExerciseView)
-    : "table";
-
 
 export const normalizeSearchParams = (params: {
   search?: string;
   sort?: string;
   filter?: string;
   positionId?: string;
-  view?: string;
   page?: string;
   pageSize?: string;
 }) => ({
@@ -56,7 +47,6 @@ export const normalizeSearchParams = (params: {
   sort: normalizeSort(params.sort),
   filter: params.filter?.trim() || "all",
   positionId: params.positionId?.trim() || "all",
-  view: normalizeView(params.view),
   page: parsePageParam(params.page),
   pageSize: parsePageSizeParam(params.pageSize),
 });

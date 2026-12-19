@@ -78,15 +78,29 @@ function TabsTrigger({
   )
 }
 
+/**
+ * The hidden panels stay on the page inside `<Activity>`: going back to a tab
+ * finds its state and scroll, while its effects stop until it is shown.
+ */
 function TabsContent({
   className,
+  children,
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.TabsPanel>) {
+}: Omit<React.ComponentProps<typeof TabsPrimitive.TabsPanel>, "children"> & {
+  children?: React.ReactNode
+}) {
   return (
     <TabsPrimitive.TabsPanel
+      keepMounted
       className={cn("flex-1 text-sm outline-none", className)}
       {...props}
-    />
+    >
+      {({ selected }) => (
+        <React.Activity mode={selected ? "visible" : "hidden"}>
+          {children}
+        </React.Activity>
+      )}
+    </TabsPrimitive.TabsPanel>
   )
 }
 

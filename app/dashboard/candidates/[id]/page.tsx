@@ -1,4 +1,5 @@
 import { getRecentCandidateIds } from "@/lib/data/candidates";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { Suspense } from "react";
 import { CandidateDetailsContent } from "./candidate-details-content";
 import { CandidateHeader } from "./candidate-header";
@@ -26,13 +27,17 @@ export default async function CandidateDetailPage({
         <CandidateHeader params={params} />
       </Suspense>
 
-      <Suspense fallback={<CandidateDetailsSkeleton />}>
-        <CandidateDetailsContent params={params} />
-      </Suspense>
+      <SectionErrorBoundary title="Dati del candidato non disponibili">
+        <Suspense fallback={<CandidateDetailsSkeleton />}>
+          <CandidateDetailsContent params={params} />
+        </Suspense>
+      </SectionErrorBoundary>
 
-      <Suspense fallback={<CandidateApplicationsSkeleton />}>
-        <CandidateApplicationsContent params={params} />
-      </Suspense>
+      <SectionErrorBoundary title="Candidature non disponibili">
+        <Suspense fallback={<CandidateApplicationsSkeleton />}>
+          <CandidateApplicationsContent params={params} />
+        </Suspense>
+      </SectionErrorBoundary>
     </div>
   );
 }

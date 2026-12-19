@@ -13,9 +13,11 @@ Cache Components and Partial Prefetching are on; `"use cache"`, `cacheLife`, `ca
 
 - `"use cache"` only in the data layer (one module per entity). Pages and components call it and never call Prisma.
 - `cacheLife("hours")`, or `cacheLife("minutes")` for short-lived data. No other profile.
-- Never cached: reads that depend on the current user or are live (live session, feedback page, unsubmitted feedbacks, user activity and sessions). The caller of such a read, or of `new Date()`, first does `await io()` from `next/cache`; awaiting only `params`, `searchParams` or `requireViewer()` is not enough: the code also runs while a link is prefetched.
+- Never in a shared cache: reads that depend on the current user or are live (live session, feedback page, unsubmitted feedbacks, user activity and sessions). The caller of such a read, or of `new Date()`, first does `await io()` from `next/cache`; awaiting only `params`, `searchParams` or `requireViewer()` is not enough: the code also runs while a link is prefetched.
 - The current actor is a request value: NEVER read it inside `"use cache"`. Pass it in and filter outside the cached read.
 - Server components get the actor from `requireViewer()`: one read per request (`"use cache: private"` on `getIdentity`), no `connection()` before it. The admin area keeps `await connection()` and `requireAdminPage()`, which checks the database.
+- A personal read that a menu page shows (action center, correction notices, agenda time) goes in `lib/data/my-actions.ts` with `"use cache: private"`: the server keeps nothing, the rendered page stays in that person's browser for up to 5 minutes and its link opens at once. No `io()` in front of it. Not for live sessions and feedbacks.
+- The shell of a detail page is prerendered from cached reads of its entity; what depends on the viewer ("tu", actions, counts) goes in its own `<Suspense>` slot.
 - Never `"use cache: remote"`: it is billed by the host.
 
 ## Tags

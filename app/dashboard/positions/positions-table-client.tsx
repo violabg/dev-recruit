@@ -35,7 +35,7 @@ export function PositionsTableClient({
         return (
         <TableRow key={position.id} className="group">
           <TableCell className="relative font-medium">
-            <TableRowLink href={routes.position(position.id)}>
+            <TableRowLink href={routes.position(position.id)} opensTitle>
               {position.title}
             </TableRowLink>
           </TableCell>

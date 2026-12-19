@@ -1,0 +1,42 @@
+import {
+  getActionCenterForUser,
+  type ActionCenterForUser,
+} from "@/lib/data/applications";
+import { getCorrectionNotices, type CorrectionNotice } from "@/lib/data/history";
+import { getAgendaSessions, type AgendaSession } from "@/lib/data/sessions";
+import type { ActorType } from "@/lib/prisma/client";
+
+/**
+ * What waits for one person, as their pages show it. Every read is
+ * `"use cache: private"`: nothing is kept on the server, and the rendered
+ * page stays in the browser of that person for a few minutes, so a link to it
+ * opens at once. The viewer comes from `requireViewer()`.
+ */
+
+type Viewer = { id: string; actor: ActorType };
+
+/** The queues of the viewer. */
+export async function getMyActionCenter({
+  id,
+  actor,
+}: Viewer): Promise<ActionCenterForUser> {
+  "use cache: private";
+  return getActionCenterForUser({ id, actor });
+}
+
+/** The corrections of an administrator the viewer has not seen yet. */
+export async function getMyCorrectionNotices(
+  viewerId: string,
+): Promise<CorrectionNotice[]> {
+  "use cache: private";
+  return getCorrectionNotices(viewerId);
+}
+
+/** The sessions of the agenda and the time they were read, for "oggi". */
+export async function getAgendaNow(): Promise<{
+  now: Date;
+  sessions: AgendaSession[];
+}> {
+  "use cache: private";
+  return { now: new Date(), sessions: await getAgendaSessions() };
+}

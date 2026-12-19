@@ -17,7 +17,7 @@ import {
 import { useUrlParams } from "@/hooks/use-url-params";
 import { Loader2, Search, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useDebouncedCallback } from "use-debounce";
 
 /**
@@ -39,26 +39,25 @@ export function UrlSearchInput({
   placeholder: string;
   className?: string;
 }) {
-  const { get, setParams, isPending } = useUrlParams();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const urlValue = get(param);
-  // The typed text runs ahead of the URL; an outside change (Reset) wins
+  const { searchParams, setParams, isPending } = useUrlParams();
+  const urlValue = searchParams.get(param) ?? "";
+  // The typed text runs ahead of the URL. The box follows the URL only when
+  // the change comes from elsewhere (Reset, Back), not from its own search
   const [inputValue, setInputValue] = useState(urlValue);
   const [lastUrlValue, setLastUrlValue] = useState(urlValue);
+  const [searched, setSearched] = useState<string | null>(null);
   if (urlValue !== lastUrlValue) {
     setLastUrlValue(urlValue);
-    setInputValue(urlValue);
+    if (urlValue !== searched) {
+      setSearched(null);
+      setInputValue(urlValue);
+    }
   }
 
-  // Keep the focus on the box when the page renders a search
-  useEffect(() => {
-    if (urlValue) inputRef.current?.focus();
-  }, [urlValue]);
-
-  const search = useDebouncedCallback(
-    (term: string) => setParams({ [param]: term }),
-    SEARCH_DEBOUNCE_MS,
-  );
+  const search = useDebouncedCallback((term: string) => {
+    setSearched(term);
+    setParams({ [param]: term });
+  }, SEARCH_DEBOUNCE_MS);
 
   const Icon = isPending ? Loader2 : Search;
 
@@ -73,7 +72,6 @@ export function UrlSearchInput({
         />
       </InputGroupAddon>
       <InputGroupInput
-        ref={inputRef}
         type="search"
         name={param}
         placeholder={placeholder}
@@ -83,7 +81,6 @@ export function UrlSearchInput({
           setInputValue(nextValue);
           search(nextValue);
         }}
-        disabled={isPending}
       />
       <InputGroupAddon align="inline-end">
         <InputGroupClear aria-label={`Cancella ${placeholder.toLowerCase()}`} />
@@ -115,27 +112,19 @@ export function UrlSelectFilter({
 }) {
   const { get, setParams, isPending } = useUrlParams();
   const raw = get(param);
-  const urlValue =
+  const value =
     raw && (children || options.some((option) => option.value === raw))
       ? raw
       : defaultValue;
-  const [value, setValue] = useState(urlValue);
-  const [lastUrlValue, setLastUrlValue] = useState(urlValue);
-  if (urlValue !== lastUrlValue) {
-    setLastUrlValue(urlValue);
-    setValue(urlValue);
-  }
 
   return (
     <Select
       name={param}
       items={options}
       value={value}
-      onValueChange={(next: string | null) => {
-        setValue(next ?? defaultValue);
-        setParams({ [param]: next }, { defaults: { [param]: defaultValue } });
-      }}
-      disabled={isPending}
+      onValueChange={(next: string | null) =>
+        setParams({ [param]: next }, { defaults: { [param]: defaultValue } })
+      }
     >
       <SelectTrigger aria-label={ariaLabel}>
         {isPending ? (
@@ -159,7 +148,7 @@ export function UrlSelectFilter({
 
 /** "Reset": the list page without any param. Shown only when `active`. */
 export function UrlResetButton({ active }: { active: boolean }) {
-  const { resetHref, isPending } = useUrlParams();
+  const { resetHref } = useUrlParams();
   if (!active) return null;
 
   return (
@@ -167,7 +156,6 @@ export function UrlResetButton({ active }: { active: boolean }) {
       variant="ghostDestructive"
       size="lg"
       render={<Link href={resetHref} />}
-      disabled={isPending}
     >
       <X className="mr-1 size-4" />
       Reset

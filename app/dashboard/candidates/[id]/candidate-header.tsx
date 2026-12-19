@@ -48,6 +48,7 @@ export async function CandidateHeader({ params }: Props) {
   return (
     <PageHeader
       title={candidateName}
+      titleTransitionName={routes.candidate(candidate.id)}
       description="Profilo candidato"
       breadcrumbs={sectionTrail(SECTIONS.candidates, { label: candidateName })}
       info={
