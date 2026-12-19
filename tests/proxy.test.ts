@@ -55,6 +55,14 @@ describe("proxy with the POC flag off", () => {
     expect(isNext(response)).toBe(true);
   });
 
+  it("keeps the video presentation and its files public", async () => {
+    sessionOf(null);
+
+    for (const path of ["/presentazione", "/presentazione/audio/colonna-sonora.m4a"]) {
+      expect(isNext(await proxy(request(path)))).toBe(true);
+    }
+  });
+
   it("sends a signed-in person from the root to the dashboard", async () => {
     sessionOf({ user: { id: "u-1" } });
 
@@ -138,6 +146,14 @@ describe("proxy with the POC flag on", () => {
     const response = await proxy(request("/recruiting/positions/x"));
 
     expect(isNext(response)).toBe(true);
+  });
+
+  it("keeps the video presentation and its files public", async () => {
+    sessionOf(null);
+
+    for (const path of ["/presentazione", "/presentazione/audio/colonna-sonora.m4a"]) {
+      expect(isNext(await proxy(request(path)))).toBe(true);
+    }
   });
 
   it("sends a signed-in person from the root to the dashboard", async () => {

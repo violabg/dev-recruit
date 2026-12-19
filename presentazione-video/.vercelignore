@@ -1,6 +1,0 @@
-# Servono solo a produrre il video, non alla pagina pubblicata
-*.mjs
-README.md
-audio/voce1.mp3
-audio/voce2.mp3
-.vercel

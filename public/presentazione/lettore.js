@@ -5,7 +5,7 @@
   addEventListener("resize", misura); misura();
   if (location.hash === "#esporta") { avvio.remove(); barra.remove(); return; }
 
-  const MODI = { presenta: "audio/colonna-presentazione.m4a", video: "audio/colonna-sonora.m4a" }, F = T.ferme, ultima = F.length - 1;
+  const MODI = { presenta: "presentazione/audio/colonna-presentazione.m4a", video: "presentazione/audio/colonna-sonora.m4a" }, F = T.ferme, ultima = F.length - 1;
   let modo = null, t = 0, scena = 0, fermo = false, prima = 0, avanzato = false, blocco = null;
   const tieniAcceso = async () => { try { blocco = await navigator.wakeLock?.request("screen"); } catch { /* schermo non bloccabile: si va avanti */ } };
   const disegna = () => {

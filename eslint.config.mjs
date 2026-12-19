@@ -19,8 +19,9 @@ const eslintConfig = defineConfig([
     'agentic-system/**',
     'agentic-system-maintenance/**',
     'agentic-system-sessions/**',
-    // Video presentation: standalone, not part of the app
+    // Video presentation: static page served at /presentazione, and its tools
     'presentazione-video/**',
+    'public/presentazione/**',
   ]),
   // Oracle tests (@tanstack/oracles): the rules for oracle files, and the
   // probe form in production source, which lives outside src/ here

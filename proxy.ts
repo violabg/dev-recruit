@@ -3,13 +3,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "./lib/auth";
 
 /**
- * Sign-in, candidate pages and the guide are public. So is the component
+ * Sign-in, candidate pages, the guide and the video presentation are public. So is the component
  * storyboard, which exists in development only.
  */
 const PUBLIC_PREFIXES = [
   "/auth",
   "/recruiting",
   "/guida",
+  "/presentazione",
   ...(process.env.NODE_ENV === "development" ? ["/storyboard"] : []),
 ];
 

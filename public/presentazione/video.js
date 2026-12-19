@@ -12,7 +12,7 @@ const path = (pts, a, x = "") => `<path pathLength="1" d="${curva(pts)}" data-a=
 const tratti = (pts, a, id) => `<clipPath id="${id}"><rect x="0" y="0" width="0" height="1080" data-tratti="${a}:${Math.min(...pts.map(q => q[0])) - 8}:${Math.max(...pts.map(q => q[0])) + 8}"/></clipPath><path d="${curva(pts)}" clip-path="url(#${id})" stroke-dasharray="2 15"/>`;
 const tappe = ["Posizione", "Candidature", "Triage", "Fasi", "Decisione finale"];
 const strip = i => `<div class="strip">${tappe.map((t, k) => `<span class="${k < i ? "f" : k == i ? "o" : ""}">${t}</span>`).join("")}</div>`;
-const logo = `<img class="logo" src="risorse/spindox-logo.png" alt="Spindox">`;
+const logo = `<img class="logo" src="presentazione/risorse/spindox-logo.png" alt="Spindox">`;
 const box = (x, y, w, html, a = "", st = "") => `<div class="a" style="left:${x}px;top:${y}px;${w ? `width:${w}px;` : ""}${st}" ${a ? `data-a="${a}"` : ""}>${html}</div>`;
 const h1 = (html, a, x = 96, y = 84, fs = 88) => `<h1 style="left:${x}px;top:${y}px;font-size:${fs}px" data-a="${a}">${html}</h1>`;
 const segno = (x, y, w, h, t, a, st = "") => `<div class="segno" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${st}" data-a="${a}">${t}</div>`;
@@ -42,15 +42,15 @@ const L3 = (() => { const v = [[-140, B], [200, B]], idx = []; C3.forEach((c, i)
 const SCENE = [
 ["verde", () => svg(`<path data-id="nodo" pathLength="1"/>`) + fogli.map(foglio).join("") + h1("Una selezione.", "up:.3:.7;out:6.75:.3") + h1("Decine di passaggi sparsi.", "up:2.2:.7;out:6.75:.3", 96, 181) + logo],
 ["verde", () => svg(`<path data-id="tesa" pathLength="1"/>`) + X2.map((x, i) => segno(x - 34, B - 13, 68, 26, "", `pop:${1.5 + i * .3}:.4`, "background:#fff") + box(x - 110, B + 34, 220, tappe[i], `up:${1.6 + i * .3}:.5`, "text-align:center")).join("") + h1("DevRecruit<br>li mette in fila.", "up:.5:.7", 96, 84, 104) + logo],
-["crema", () => `<div data-id="rullo" class="a" style="left:0;top:0;width:1920px;height:1800px"><img class="app" style="left:${A3.x}px;top:${A3.y}px;width:1072px" src="risorse/app-nuova-posizione.png"><div class="scritto" data-id="scritto" style="left:${A3.x + 76 * A3.k}px;top:${A3.y + 376 * A3.k}px"></div>
- <img class="app" data-id="seconda" style="left:${B3.x}px;top:${B3.y}px;width:960px" src="risorse/app-fase.png">
+["crema", () => `<div data-id="rullo" class="a" style="left:0;top:0;width:1920px;height:1800px"><img class="app" style="left:${A3.x}px;top:${A3.y}px;width:1072px" src="presentazione/risorse/app-nuova-posizione.png"><div class="scritto" data-id="scritto" style="left:${A3.x + 76 * A3.k}px;top:${A3.y + 376 * A3.k}px"></div>
+ <img class="app" data-id="seconda" style="left:${B3.x}px;top:${B3.y}px;width:960px" src="presentazione/risorse/app-fase.png">
  <div class="menu" style="left:${B3.x + 57 * B3.k}px;top:${B3.y + 478 * B3.k}px;width:380px" data-a="in:5.75:.1;out:6.75:.2"><div>Marco Rossi</div><div>Luca Ferri</div></div>
  <svg class="l" style="height:1900px" viewBox="0 0 1920 1900"><path data-id="clic" pathLength="1" d="${curva(L3.v)}"/>${C3.map((c, i) => anello(c[0], c[1], T.clic[i])).join("")}</svg><div class="chip" style="left:${C3[0][0] - 130}px;top:${C3[0][1] - 33}px">Nuova posizione</div><div class="chip" style="left:${C3[3][0] - 125}px;top:${C3[3][1] - 33}px">Prepara la fase</div><div class="chip" style="left:${C3[12][0] - 80}px;top:${C3[12][1] - 33}px">Pubblica</div></div>`
  + h1("Puoi farlo<br>a mano…", "up:.1:.6") + `<div class="conta" style="left:96px;top:340px"><b data-id="nclic">0</b><span>clic</span></div><div class="conta" style="left:330px;top:340px"><b data-id="npag">1</b><span>pagine</span></div>` + box(96, 540, 480, "e tutto da scrivere", "up:6.4:.5", "font-size:34px") + logo + strip(0)],
 ["verde", () => `<div class="piano"></div>` + svg(`<path data-id="onda1"/>`) + h1("…oppure dirlo.", "up:.2:.6")
  + `<div class="detta" style="left:96px;top:250px;width:960px">${detta([["Crea una posizione Backend Engineer,", 0, 2.48], ["assunzione interna,", 2.7, 3.88], ["percorso standard.", 4.08, 5.38], ["Al colloquio tecnico metti Marco Rossi e Luca Ferri.", 5.67, 8.9], ["In checklist:", 9.3, 10.05], ["API,", 10.46, 11.12], ["database e test.", 11.25, 12.59], ["Poi pubblica.", 13.03, 13.93]], T.voce1)}</div>`
  + box(96, 632, 0, `${mic}Anna, la responsabile, parla all’assistente`, `in:.6:.4;out:15.3:.3`, "display:flex;gap:14px;align-items:center")
- + `<div class="scheda" style="left:1150px;top:210px" data-a="up:${T.piano}:.7"><img src="risorse/app-piano.png" style="width:674px;display:block">
+ + `<div class="scheda" style="left:1150px;top:210px" data-a="up:${T.piano}:.7"><img src="presentazione/risorse/app-piano.png" style="width:674px;display:block">
    ${[240, 312, 386].map((y, i) => `<div class="ok" style="left:${35}px;top:${y * .8446 - 15}px" data-a="pop:${T.spunte[i]}:.35">${spunta}</div>`).join("")}<div class="tre" data-id="tre">0/3</div>
    <div class="fatto" data-a="in:${T.spunte[2] + .1}:.3">Tutti i passaggi completati</div>
    <svg class="a" style="left:0;top:0;overflow:visible;--linea:#2C9CE2;stroke:#2C9CE2" width="674" height="440">${anello(110, 400, T.avvia)}</svg></div>`
@@ -101,7 +101,7 @@ const SCENE = [
  + [[200, 0], [560, 1], [900, 2], [1180, 3], [1660, 4]].map(([x, i]) => box(x, y + 22, 0, tappe[i], "", "font-size:27px;font-weight:600")).join("") + `</div>` + h1("Un’unica linea, dall’inizio alla fine.", "up:1.9:.6")
  + ["Tutto in un percorso", "Lo fai a voce", "Decidono le persone"].map((t, i) => box(96 + i * 590, 740, 560, i == 1 ? `<span class="e">${t}</span>` : t, `up:${T.frasi[i]}:.4`, "border-left:1.5px solid rgba(255,255,255,.6);padding:2px 0 22px 22px;font:400 50px/1.2 Caslon;letter-spacing:-.03em")).join("") + logo; }],
 ["verde", () => `<div class="piano"></div>` + svg(path([[-140, B], [300, B], [560, 770], [700, 600], [740, 400], [800, 300], [860, 314, 1]], "draw:-.3:1.9")) + segno(860, 250, 330, 64, "", `cresce:${T.segno}:.45`, "background:#2C9CE2")
- + h1("DevRecruit", `up:${T.titolo}:.7`, 856, 370, 132) + box(862, 540, 0, "Dalla posizione alla decisione.", `up:${T.titolo + .5}:.6`, "font-size:46px") + `<img class="a" style="left:862px;top:690px;width:330px;filter:brightness(0) invert(1)" src="risorse/spindox-logo.png" data-a="in:${T.titolo + 1.2}:.7">` + box(862, 990, 0, "Copyright© 2026 Spindox. &nbsp; All rights reserved", `in:${T.titolo + 1.6}:.6`, "font-size:22px;color:var(--tenue)")],
+ + h1("DevRecruit", `up:${T.titolo}:.7`, 856, 370, 132) + box(862, 540, 0, "Dalla posizione alla decisione.", `up:${T.titolo + .5}:.6`, "font-size:46px") + `<img class="a" style="left:862px;top:690px;width:330px;filter:brightness(0) invert(1)" src="presentazione/risorse/spindox-logo.png" data-a="in:${T.titolo + 1.2}:.7">` + box(862, 990, 0, "Copyright© 2026 Spindox. &nbsp; All rights reserved", `in:${T.titolo + 1.6}:.6`, "font-size:22px;color:var(--tenue)")],
 ];
 
 // --- montaggio ---

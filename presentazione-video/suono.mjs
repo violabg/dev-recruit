@@ -1,7 +1,7 @@
 // Colonna sonora generata da codice: nessun campione, nessun diritto da pagare.
-// Uso: node suono.mjs <ffmpeg> → audio/colonna-sonora.m4a
-import { execFileSync } from "node:child_process"; import fs from "node:fs"; import "./tempi.js";
-const T = globalThis.TEMPI, FF = process.argv[2], D = import.meta.dirname, SR = 48000, N = Math.ceil((T.durata + .6) * SR), Q = .6, BAR = 2.4, I = T.inizio;
+// Uso: node suono.mjs <ffmpeg> → public/presentazione/audio/
+import { execFileSync } from "node:child_process"; import fs from "node:fs"; import "../public/presentazione/tempi.js";
+const T = globalThis.TEMPI, FF = process.argv[2], D = import.meta.dirname, USCITA = `${D}/../public/presentazione/audio`, SR = 48000, N = Math.ceil((T.durata + .6) * SR), Q = .6, BAR = 2.4, I = T.inizio;
 const bus = () => [new Float32Array(N), new Float32Array(N)], mus = bus(), fx = bus(), rev = bus(), batt = bus();
 let sd = 11; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 1073741823.5) - 1;
 const hz = m => 440 * 2 ** ((m - 69) / 12), TAU = Math.PI * 2;
@@ -63,7 +63,7 @@ for (const [n, t] of [["voce1", s4 + T.voce1], ["voce2", I[6] + T.voce2]]) { con
 const esce = new Float32Array(N * 2); let k = 0, picco = 0;
 for (let i = 0; i < N; i++) { k += (forza[i] - k) * .00006; const s = i / SR, muto = s > 6.7 && s < I[1] - .25 ? 0 : 1, fine = Math.min(1, Math.max(0, (T.durata - s) / 1.4)), g = 1 - .45 * k; for (const c of [0, 1]) { const v = ((mus[c][i] * .95 + batt[c][i] * .8) * g + fx[c][i] * .8 + umido[c][i] * .75 * g * (muto || .25) + voce[c][i]) * fine; esce[i * 2 + c] = Math.tanh(v * .95); picco = Math.max(picco, Math.abs(v)); } }
 console.log("picco prima del limite", picco.toFixed(2));
-const codifica = (dati, nome, filtro) => { const f = `${D}/audio/grezzo.f32`; fs.writeFileSync(f, Buffer.from(dati.buffer)); execFileSync(FF, ["-y", "-v", "error", "-f", "f32le", "-ar", String(SR), "-ac", "2", "-i", f, "-af", filtro, "-ar", String(SR), "-c:a", "aac", "-b:a", "192k", "-t", String(T.durata), "-movflags", "+faststart", `${D}/audio/${nome}.m4a`]); fs.rmSync(f); };
+const codifica = (dati, nome, filtro) => { const f = `${D}/audio/grezzo.f32`; fs.writeFileSync(f, Buffer.from(dati.buffer)); execFileSync(FF, ["-y", "-v", "error", "-f", "f32le", "-ar", String(SR), "-ac", "2", "-i", f, "-af", filtro, "-ar", String(SR), "-c:a", "aac", "-b:a", "192k", "-t", String(T.durata), "-movflags", "+faststart", `${USCITA}/${nome}.m4a`]); fs.rmSync(f); };
 const volume = "highpass=f=28,loudnorm=I=-16:TP=-1.5:LRA=11";
 codifica(esce, "colonna-sonora", volume);
 // modalità presentazione: stessa traccia, ma la musica si spegne dove la scena si ferma e riparte subito dopo
