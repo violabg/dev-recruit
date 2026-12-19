@@ -15,6 +15,7 @@ const SWATCHES = [
       ["card", "bg-card"],
       ["popover", "bg-popover"],
       ["muted", "bg-muted"],
+      ["skeleton", "bg-skeleton"],
       ["accent", "bg-accent"],
       ["field", "bg-field"],
       ["field-hover", "bg-field-hover"],

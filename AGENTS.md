@@ -64,6 +64,16 @@ Oracles (`tests/**/*.oracle.test.{ts,tsx}`, `@tanstack/oracles`) own parts of th
 Validate every change with `pnpm lint && pnpm test:run && pnpm build` before handing work back.
 <!-- agentic-system:end -->
 
+## Skeletons
+
+Binds every session and every agent, inside or outside the agentic system.
+
+- A structural change to a page or component (header, breadcrumbs, actions, columns, filters, sections, cards, order, grid) updates its loading skeleton in the same change. The task is not done while the two differ.
+- Find the skeleton from the `<Suspense fallback={...}>` that wraps the component: `fallbacks.tsx` next to the page, `*-skeleton.tsx` next to the component, or the shared blocks in `components/skeletons.tsx`. A shared skeleton is checked on every page that uses it.
+- A skeleton keeps the wrappers, gaps, grid and control heights of the real markup. Fixed text (titles, labels, column headers) is real; only data is a placeholder. Use the shared blocks before new markup.
+- The colour comes from `<Skeleton>` (token `--skeleton`), never from a class on the single skeleton.
+- A new `<Suspense>` around visible content gets a skeleton that mirrors it. Say in the hand-back which skeletons changed, or that none needed to.
+
 ## Documentation
 
 - The in-app guide at `/guida` (page `app/guida`, sections in `components/guide/sections`) describes the app as it is now. A change to a page, menu item, label, stage, rule or known limit it describes updates the guide's section in the same change; a screenshot in `public/guida` that no longer matches is retaken or removed. Section ids in `components/guide/sections.ts` are public deep links (`/guida#decisione`): never rename one.

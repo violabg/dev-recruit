@@ -9,7 +9,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function DecisionPageSkeleton() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeaderSkeleton title="Decisione" description />
+      <PageHeaderSkeleton 
+        title="Decisione"
+        description
+        breadcrumbs={["Posizioni", null, null, "Decisione"]}
+      />
 
       <Card>
         <CardHeader>
@@ -18,7 +22,7 @@ export function DecisionPageSkeleton() {
         <CardContent>
           <ul className="flex flex-col gap-2">
             {Array.from({ length: 4 }, (_, i) => (
-              <li key={i} className="flex flex-wrap justify-between gap-2">
+              <li key={i} className="flex flex-wrap justify-between gap-2 border-b pb-3 last:border-0">
                 <TextSkeleton className="w-40" />
                 <TextSkeleton className="w-24" />
               </li>

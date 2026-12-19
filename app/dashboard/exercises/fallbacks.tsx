@@ -1,4 +1,7 @@
-import { PaginationSkeleton, TableSkeleton } from "@/components/skeletons";
+import {
+  FilterBarSkeleton,
+  PaginationSkeleton, TableSkeleton,
+} from "@/components/skeletons";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowUpDown } from "lucide-react";
@@ -6,16 +9,7 @@ import { ArrowUpDown } from "lucide-react";
 /** Mirrors SearchAndFilterExercises: search + [sort, level, position]. */
 export function FiltersSkeleton() {
   return (
-    <div className="flex @[800px]:flex-row flex-col gap-4">
-      <div className="relative flex-1">
-        <Skeleton className="rounded-lg w-full h-9" />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Skeleton className="rounded-lg w-[142px] h-9" />
-        <Skeleton className="rounded-lg w-[145px] h-9" />
-        <Skeleton className="rounded-lg w-[183px] h-9" />
-      </div>
-    </div>
+    <FilterBarSkeleton selects={["w-[142px]", "w-[145px]", "w-[183px]"]} />
   );
 }
 

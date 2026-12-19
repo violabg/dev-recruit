@@ -6,25 +6,21 @@ import {
   TextSkeleton,
 } from "@/components/skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChevronRight } from "lucide-react";
 
-/** Mirrors CandidateHeader (PageHeader with the stage badge + 4 actions). */
+/** Mirrors CandidateHeader (PageHeader with the stage badge and the edit action). */
 export function CandidateHeaderSkeleton() {
   return (
     <PageHeaderSkeleton
+      description="Profilo candidato"
+      breadcrumbs={["Candidati", null]}
       info={
         <>
           <BadgeSkeleton className="w-20" />
           <TextSkeleton className="w-44" />
         </>
       }
-      actions={
-        <>
-          <ButtonSkeleton size="sm" className="w-28" />
-          <ButtonSkeleton size="sm" className="w-28" />
-          <ButtonSkeleton size="sm" className="w-24" />
-          <ButtonSkeleton size="sm" />
-        </>
-      }
+      actions={<ButtonSkeleton size="sm" className="w-24" />}
     />
   );
 }
@@ -42,20 +38,20 @@ export function CandidateDetailsSkeleton() {
 export function CandidateApplicationsSkeleton() {
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>Candidature</CardTitle>
+        <ButtonSkeleton size="sm" className="w-44" />
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col">
           {Array.from({ length: 2 }, (_, i) => (
-            <div
-              key={i}
-              className="flex justify-between items-center pb-2 last:pb-0 border-b last:border-b-0"
-            >
-              <div>
-                <TextSkeleton lineClassName="h-6" className="w-24 h-4" />
-                <TextSkeleton className="w-36" />
+            <div key={i} className="flex items-center gap-3 py-2.5">
+              <div className="flex-1 min-w-0">
+                <TextSkeleton className="w-48 max-w-full h-4" />
+                <TextSkeleton className="w-96 max-w-full" />
               </div>
+              <BadgeSkeleton className="w-20" />
+              <ChevronRight className="size-4 text-muted-foreground" />
             </div>
           ))}
         </div>

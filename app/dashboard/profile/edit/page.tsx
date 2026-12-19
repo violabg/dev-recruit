@@ -17,11 +17,15 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-/** Mirrors EditProfileContent: back button + static heading + ProfileForm. */
+/** Mirrors EditProfileContent: static header + ProfileForm. */
 function EditProfileSkeleton() {
   return (
     <div className="flex flex-col gap-6 mx-auto w-full max-w-2xl">
-      <PageHeaderSkeleton description />
+      <PageHeaderSkeleton
+        title="Modifica profilo"
+        description="Aggiorna le informazioni del tuo profilo"
+        breadcrumbs={["Profilo", "Modifica"]}
+      />
 
       <Card>
         <CardHeader>
@@ -40,8 +44,8 @@ function EditProfileSkeleton() {
                   L&apos;email non può essere modificata
                 </p>
               </div>
-              <FieldSkeleton label="Nome Completo" />
-              <FieldSkeleton label="Nome Utente" />
+              <FieldSkeleton label="Nome Completo" required />
+              <FieldSkeleton label="Nome Utente" required />
             </div>
             <Skeleton className="rounded-lg w-full h-8" />
           </div>

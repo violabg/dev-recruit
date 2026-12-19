@@ -7,7 +7,9 @@ import Selection from "./components/selection";
 import {
   PositionDetailsSkeleton,
   PositionHeaderSkeleton,
+  PositionPathSkeleton,
   PositionSelectionSkeleton,
+  PositionTabsSkeleton,
 } from "./fallbacks";
 import { PositionDetailsContent } from "./position-details-content";
 import { PositionHeader } from "./position-header";
@@ -39,7 +41,7 @@ export default async function PositionDetailPage({
         <PositionHeader params={params} />
       </Suspense>
 
-      <Suspense fallback={<PositionDetailsSkeleton />}>
+      <Suspense fallback={<PositionTabsSkeleton />}>
         <PositionTabsSection params={params} searchParams={searchParams} />
       </Suspense>
     </div>
@@ -86,7 +88,7 @@ async function PositionTabsSection({
         </TabsContent>
       )}
       <TabsContent value="percorso" className="flex flex-col gap-4 pt-4">
-        <Suspense fallback={<PositionDetailsSkeleton />}>
+        <Suspense fallback={<PositionPathSkeleton />}>
           <PositionPathContent params={params} />
         </Suspense>
       </TabsContent>

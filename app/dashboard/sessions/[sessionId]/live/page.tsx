@@ -6,14 +6,14 @@ import { viewerOf } from "@/lib/services/visibility";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { SessionPageSkeleton } from "../fallbacks";
+import { SessionLiveSkeleton } from "../fallbacks";
 
 type Props = { params: Promise<{ sessionId: string }> };
 
 /** Live session during the call. */
 export default function SessionLivePage({ params }: Props) {
   return (
-    <Suspense fallback={<SessionPageSkeleton />}>
+    <Suspense fallback={<SessionLiveSkeleton />}>
       <SessionLiveContent params={params} />
     </Suspense>
   );

@@ -15,7 +15,13 @@ import {
   SectionMark,
   SectionMarkPlaceholder,
 } from "@/components/dashboard/section-mark";
+import { QueueList } from "@/components/flow";
 import { PAGE_BAND_CLASS, PAGE_TITLE_CLASS } from "@/components/page-header";
+import {
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -27,7 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "cn";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 
 /** A text-line placeholder with the real line-height of its font size. */
 export function TextSkeleton({
@@ -47,26 +53,26 @@ export function TextSkeleton({
 }
 
 /**
- * Mirrors the search + select filter bars
- * (`@container` → `flex @[800px]:flex-row flex-col gap-4`).
- * Pages with fewer selects pass a lower `rowClassName`/`selectClassName` threshold.
+ * Mirrors the search + select filter bars: the search box, then the selects
+ * at the width of their default option.
  */
 export function FilterBarSkeleton({
-  selects,
-  selectClassName = "@[800px]:w-40 w-full",
-  rowClassName = "flex @[800px]:flex-row flex-col gap-4",
+  selects = [],
 }: {
-  selects: number;
-  selectClassName?: string;
-  rowClassName?: string;
+  /** Width class of each select */
+  selects?: string[];
 }) {
   return (
     <div className="@container">
-      <div className={rowClassName}>
-        <Skeleton className="flex-1 rounded-lg h-9" />
-        {Array.from({ length: selects }, (_, i) => (
-          <Skeleton key={i} className={cn("rounded-lg h-9", selectClassName)} />
-        ))}
+      <div className="flex @[800px]:flex-row flex-col gap-4">
+        <Skeleton className="@[800px]:flex-1 rounded-lg h-9" />
+        {selects.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {selects.map((width, i) => (
+              <Skeleton key={i} className={cn("rounded-lg h-9", width)} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -174,7 +180,7 @@ function CellSkeleton({
 export function PaginationSkeleton() {
   return (
     <div className="flex @2xl/page:flex-row flex-col justify-between items-center gap-4">
-      <div className="flex justify-center items-center gap-2 mx-auto w-full">
+      <div className="flex flex-wrap justify-between items-center gap-4 w-full">
         <TextSkeleton className="w-40" />
         <div className="flex items-center gap-0.5">
           <Skeleton className="rounded-lg w-8 @2xl/page:w-24 h-8" />
@@ -186,8 +192,24 @@ export function PaginationSkeleton() {
   );
 }
 
+/** Mirrors the trail of PageHeader: known steps as text, names as bars. */
+function BreadcrumbsSkeleton({ crumbs }: { crumbs: (string | null)[] }) {
+  return (
+    <BreadcrumbList aria-hidden className="mb-2">
+      {crumbs.map((crumb, index) => (
+        <Fragment key={index}>
+          <BreadcrumbItem className="min-h-5">
+            {crumb ?? <Skeleton className="w-24 h-3.5" />}
+          </BreadcrumbItem>
+          {index < crumbs.length - 1 && <BreadcrumbSeparator />}
+        </Fragment>
+      ))}
+    </BreadcrumbList>
+  );
+}
+
 /**
- * Mirrors <PageHeader>: section rule, display title (38px line), optional
+ * Mirrors <PageHeader>: breadcrumbs (inner pages), section rule, display title (38px line), optional
  * description (text-base, h-6, mt-2), bottom divider or info row (mt-3), and the actions row.
  */
 export function PageHeaderSkeleton({
@@ -197,6 +219,7 @@ export function PageHeaderSkeleton({
   info,
   actions,
   children,
+  breadcrumbs,
 }: {
   /** Real title when it's static; otherwise a skeleton is shown */
   title?: string;
@@ -207,11 +230,14 @@ export function PageHeaderSkeleton({
   actions?: React.ReactNode;
   /** Placeholder of the flow content under the title row */
   children?: React.ReactNode;
+  /** The trail of the page: real labels, `null` for a name still loading */
+  breadcrumbs?: (string | null)[];
 }) {
   return (
     <div className={PAGE_BAND_CLASS}>
       <div className="flex flex-wrap justify-between items-start gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1 basis-96">
+          {breadcrumbs && <BreadcrumbsSkeleton crumbs={breadcrumbs} />}
           <Suspense fallback={<SectionMarkPlaceholder />}>
             <SectionMark />
           </Suspense>
@@ -268,6 +294,30 @@ export function StationTrackSkeleton({ count }: { count: number }) {
   );
 }
 
+/** Mirrors a QueueList of QueueRows: title and context, detail, verb. */
+export function QueueListSkeleton({ rows }: { rows: number }) {
+  return (
+    <QueueList>
+      {Array.from({ length: rows }, (_, i) => (
+        <li
+          key={i}
+          className="items-center gap-x-4 gap-y-1 grid grid-cols-[minmax(0,1fr)_auto] @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] px-4 py-4"
+        >
+          <div className="flex flex-col min-w-0">
+            <TextSkeleton lineClassName="h-6" className="w-40 max-w-full h-4" />
+            <TextSkeleton className="w-52 max-w-full" />
+          </div>
+          <TextSkeleton
+            lineClassName="h-5 @max-3xl/page:order-last @max-3xl/page:col-span-2"
+            className="w-32"
+          />
+          <Skeleton className="rounded-lg w-24 h-9" />
+        </li>
+      ))}
+    </QueueList>
+  );
+}
+
 /** Button-shaped placeholder: default h-8, sm h-7, lg h-9. */
 export function ButtonSkeleton({
   className,
@@ -302,15 +352,18 @@ export function BadgeSkeleton({ className }: { className?: string }) {
 export function FieldSkeleton({
   label,
   required,
+  description,
   controlClassName,
 }: {
   label: React.ReactNode;
   required?: boolean;
+  /** Help text under the control */
+  description?: string;
   controlClassName?: string;
 }) {
   return (
     <div className="flex flex-col gap-2 w-full">
-      <span className="font-medium text-sm leading-snug">
+      <span className="font-bold text-sm leading-snug">
         {label}
         {required && (
           <span aria-hidden className="ps-1 text-destructive">
@@ -318,7 +371,12 @@ export function FieldSkeleton({
           </span>
         )}
       </span>
-      <Skeleton className={cn("rounded-lg w-full h-9", controlClassName)} />
+      <div className="flex flex-col gap-1">
+        <Skeleton className={cn("rounded-lg w-full h-9", controlClassName)} />
+        {description && (
+          <p className="text-muted-foreground text-sm">{description}</p>
+        )}
+      </div>
     </div>
   );
 }

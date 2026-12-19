@@ -285,9 +285,9 @@ export function GuideDiagram({
             aria-hidden
             className="flex flex-col justify-center items-center gap-2 m-auto min-h-44 w-full text-muted-foreground/70 text-xs"
           >
-            <span className="bg-muted rounded-sm w-40 h-3 animate-pulse" />
-            <span className="bg-muted rounded-sm w-56 h-3 animate-pulse" />
-            <span className="bg-muted rounded-sm w-32 h-3 animate-pulse" />
+            <span className="bg-skeleton rounded-sm w-40 h-3 animate-pulse" />
+            <span className="bg-skeleton rounded-sm w-56 h-3 animate-pulse" />
+            <span className="bg-skeleton rounded-sm w-32 h-3 animate-pulse" />
           </div>
         )}
       </div>

@@ -49,6 +49,7 @@ export function AdminListFallback<T>({ list }: { list: AdminList<T> }) {
   return (
     <AdminListSkeleton
       title={list.title}
+      section={list.section.label}
       description={list.description}
       columns={list.columns.map((column) => column.header)}
       search={Boolean(list.search)}

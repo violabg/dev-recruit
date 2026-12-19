@@ -5,7 +5,10 @@ import { PageHeaderSkeleton } from "@/components/skeletons";
 export function EditExerciseSkeleton() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeaderSkeleton />
+      <PageHeaderSkeleton
+        title="Modifica esercizio"
+        breadcrumbs={["Esercizi", null, "Modifica"]}
+      />
       <EditExerciseFormSkeleton questions={3} />
     </div>
   );

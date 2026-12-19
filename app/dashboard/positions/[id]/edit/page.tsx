@@ -10,8 +10,6 @@ import {
   CardContent,
   } from "@/components/ui/card";
 import { PositionFormSkeleton } from "@/components/positions/position-form-skeleton";
-import { TextSkeleton } from "@/components/skeletons";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getPositionById } from "@/lib/data/positions";
 import { positionTrail } from "@/components/breadcrumbs";
 import Link from "next/link";
@@ -21,14 +19,18 @@ type EditPositionPageProps = {
   params: Promise<{ id: string }>;
 };
 
-/** Mirrors EditPositionContent: card header (back + title) and the form. */
+/** Mirrors EditPositionContent: header band and the form card. */
 function EditPositionSkeleton() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeaderSkeleton description />
+      <PageHeaderSkeleton
+        title="Modifica posizione"
+        description
+        breadcrumbs={["Posizioni", null, "Modifica"]}
+      />
       <Card>
         <CardContent>
-          <PositionFormSkeleton />
+          <PositionFormSkeleton mode="edit" />
         </CardContent>
       </Card>
     </div>

@@ -7,24 +7,72 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Mirrors PositionHeader: title, level/contract badges + date, edit/delete. */
+/** Stations of the path and columns of the board: Triage, phases, Chiuse. */
+const PATH_STATIONS = 5;
+
+/** Mirrors PositionHeader: trail, title, facts, actions and the path track. */
 export function PositionHeaderSkeleton() {
   return (
     <PageHeaderSkeleton
+      breadcrumbs={["Posizioni", null]}
       info={
         <>
           <BadgeSkeleton className="w-16" />
-          <BadgeSkeleton className="w-20" />
+          <TextSkeleton className="w-40" />
+          <TextSkeleton className="w-16" />
           <TextSkeleton className="w-36" />
         </>
       }
       actions={
         <>
+          <ButtonSkeleton size="sm" className="w-20" />
+          <ButtonSkeleton size="sm" className="w-28" />
           <ButtonSkeleton size="sm" className="w-24" />
-          <ButtonSkeleton size="sm" />
         </>
       }
-    />
+    >
+      <PositionPathTrackSkeleton />
+    </PageHeaderSkeleton>
+  );
+}
+
+/** Mirrors PositionPathTrack: nodes on the rail, name and count under each. */
+function PositionPathTrackSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="grid overflow-x-auto"
+      style={{
+        gridTemplateColumns: `repeat(${PATH_STATIONS}, minmax(7rem, 1fr))`,
+      }}
+    >
+      {Array.from({ length: PATH_STATIONS }, (_, i) => (
+        <div key={i} className="relative flex flex-col items-start gap-1.5">
+          {i < PATH_STATIONS - 1 && (
+            <span className="top-[9px] left-[11px] absolute bg-track-rail rounded-full w-full h-1" />
+          )}
+          <span className="z-10 bg-band border-4 border-track-rail rounded-full size-[22px]" />
+          <TextSkeleton className="w-24" />
+          <TextSkeleton lineClassName="h-4" className="w-16 h-3" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Mirrors PositionTabs on its first tab: the tab list, then the board. */
+export function PositionTabsSkeleton() {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-4 h-8">
+        {["w-20", "w-16", "w-16"].map((width, i) => (
+          <Skeleton key={i} className={`h-4 ${width}`} />
+        ))}
+      </div>
+      <div className="flex flex-col gap-4 pt-4">
+        <PositionSelectionSkeleton />
+      </div>
+    </div>
   );
 }
 
@@ -77,75 +125,68 @@ export function PositionDetailsSkeleton() {
   );
 }
 
-/**
- * Shared shape of the "Esercizi" and "Candidati" tabs: section heading + sm
- * button, then a md:2-col grid of cards (title, meta row, two sm buttons).
- * Rendered as a fragment because the TabsContent already applies flex + gap.
- */
-function PositionTabCardsSkeleton({
-  title,
-  actionClassName,
-  metaRight,
-}: {
-  title: string;
-  actionClassName: string;
-  metaRight: React.ReactNode;
-}) {
+/** Mirrors PositionPhasesEditor: the numbered phases with their actions. */
+export function PositionPathSkeleton() {
   return (
-    <>
-      <div className="flex justify-between">
-        <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">{title}</h2>
-        <ButtonSkeleton size="sm" className={actionClassName} />
-      </div>
-      <div className="gap-4 grid @3xl/page:grid-cols-2">
-        {Array.from({ length: 2 }, (_, i) => (
-          <Card key={i}>
-            <CardHeader className="pb-2">
-              <TextSkeleton lineClassName="h-7" className="w-48 h-5" />
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-col gap-2">
-                <div className="flex justify-between items-center">
-                  <TextSkeleton className="w-28" />
-                  {metaRight}
-                </div>
-                <div className="flex justify-between">
-                  <ButtonSkeleton size="sm" className="w-24" />
-                  <ButtonSkeleton size="sm" className="w-32" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </>
-  );
-}
-export function PositionExercisesSkeleton() {
-  return (
-    <PositionTabCardsSkeleton
-      title="Esercizi"
-      actionClassName="w-24"
-      metaRight={<TextSkeleton className="w-32" />}
-    />
+    <ol className="bg-card border rounded-xl divide-y">
+      {Array.from({ length: 3 }, (_, i) => (
+        <li
+          key={i}
+          className="items-start gap-x-4 gap-y-3 grid grid-cols-[auto_minmax(0,1fr)] @2xl/page:grid-cols-[auto_minmax(0,1fr)_auto] p-4"
+        >
+          <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 font-display font-bold text-primary-ink tabular-nums">
+            {i + 1}
+          </span>
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <TextSkeleton lineClassName="h-7" className="w-40 h-5" />
+              <BadgeSkeleton />
+            </div>
+            <TextSkeleton className="w-80 max-w-full" />
+          </div>
+          <div className="flex flex-wrap items-center gap-1 col-start-2 @2xl/page:col-start-3">
+            <ButtonSkeleton className="w-36" />
+            {Array.from({ length: 4 }, (_, b) => (
+              <ButtonSkeleton key={b} size="icon" />
+            ))}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
-/** Mirrors Selection: heading, add button and a row of board columns. */
+/** Mirrors Selection: heading, actions and the columns of the board. */
 export function PositionSelectionSkeleton() {
   return (
     <>
-      <div className="flex justify-between">
+      <div className="flex flex-wrap justify-between gap-2">
         <h2 className="font-display font-bold text-heading text-xl tracking-[-0.02em]">
           Candidati
         </h2>
-        <ButtonSkeleton size="sm" className="w-40" />
+        <div className="flex flex-wrap gap-2">
+          <ButtonSkeleton size="sm" className="w-36" />
+          <ButtonSkeleton size="sm" className="w-36" />
+          <ButtonSkeleton size="sm" className="w-36" />
+        </div>
       </div>
       <div className="flex gap-4 pb-2 overflow-x-auto">
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="flex flex-col gap-3 min-w-56 shrink-0">
-            <TextSkeleton className="w-24" />
-            <Skeleton className="rounded-lg w-full h-28" />
+        {Array.from({ length: PATH_STATIONS }, (_, i) => (
+          <div
+            key={i}
+            className="flex flex-col gap-3 bg-muted/40 p-3 rounded-xl min-w-64 w-72 shrink-0"
+          >
+            <TextSkeleton lineClassName="h-6" className="w-28 h-4" />
+            {Array.from({ length: i % 2 === 0 ? 2 : 1 }, (_, card) => (
+              <div
+                key={card}
+                className="flex flex-col gap-1 bg-card p-3 border rounded-lg"
+              >
+                <TextSkeleton className="w-36 h-4" />
+                <TextSkeleton lineClassName="h-4" className="w-24 h-3" />
+                <TextSkeleton lineClassName="h-4" className="w-40 h-3" />
+              </div>
+            ))}
           </div>
         ))}
       </div>

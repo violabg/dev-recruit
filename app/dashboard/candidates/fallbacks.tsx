@@ -1,14 +1,17 @@
 import {
+  BadgeSkeleton,
   FilterBarSkeleton,
   PaginationSkeleton,
   TableSkeleton,
+  TextSkeleton,
 } from "@/components/skeletons";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowUpDown } from "lucide-react";
 
 /** Mirrors SearchAndFilterCandidates: search + stage, position, sort. */
-export const FiltersSkeleton = () => <FilterBarSkeleton selects={3} />;
+export const FiltersSkeleton = () => (
+  <FilterBarSkeleton selects={["w-36", "w-44", "w-36"]} />
+);
 
 /** Mirrors CandidatesRuntimeSection (table view, the default). */
 export const CandidatesListSkeleton = () => (
@@ -25,17 +28,19 @@ export const CandidatesListSkeleton = () => (
               rows={5}
               columns={[
                 {
-                  header: (
-                    <div className="flex items-center">
-                      Nome
-                      <ArrowUpDown className="ml-2 size-4" />
-                    </div>
-                  ),
+                  header: "Nome",
                   headClassName: "w-[250px]",
                 },
                 { header: "Email", cell: "muted" },
-                { header: "Posizione", cell: "stacked" },
-                { header: "Fase", cell: "badge" },
+                {
+                  header: "Posizione",
+                  content: (
+                    <div className="flex items-center gap-2">
+                      <TextSkeleton className="w-36" />
+                      <BadgeSkeleton className="w-20" />
+                    </div>
+                  ),
+                },
                 { header: "Data", cell: "muted" },
                 {
                   header: "Azioni",

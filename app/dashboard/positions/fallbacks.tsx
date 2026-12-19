@@ -1,12 +1,14 @@
 import { PaginationSkeleton, TableSkeleton } from "@/components/skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Mirrors SearchPositions (`flex flex-1 gap-2` with an h-9 input). */
+/** Mirrors the filter row: search box, status and responsible selects. */
 export function SearchPositionsSkeleton() {
   return (
-    <div className="flex flex-1 gap-2">
+    <>
       <Skeleton className="flex-1 rounded-lg h-9" />
-    </div>
+      <Skeleton className="rounded-lg w-28 h-9" />
+      <Skeleton className="rounded-lg w-48 h-9" />
+    </>
   );
 }
 

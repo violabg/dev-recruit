@@ -8,6 +8,7 @@ import {
   TableSkeleton,
   TextSkeleton,
 } from "@/components/skeletons";
+import { isPocMode } from "@/lib/poc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 /** Mirrors the Users list: header, search, UsersTable and pagination. */
@@ -16,9 +17,19 @@ export const UsersListSkeleton = () => (
     <PageHeaderSkeleton
       title="Utenti"
       description="Gestisci chi accede all'applicazione"
-      actions={<ButtonSkeleton size="sm" className="w-32" />}
+      breadcrumbs={["Utenti"]}
+      actions={
+        isPocMode() ? undefined : <ButtonSkeleton size="sm" className="w-32" />
+      }
     />
-    <FilterBarSkeleton selects={0} />
+    <div className="flex flex-col gap-3">
+      <FilterBarSkeleton />
+      <div className="flex flex-wrap gap-2">
+        {["w-14", "w-28", "w-28", "w-28"].map((width, i) => (
+          <ButtonSkeleton key={i} size="sm" className={width} />
+        ))}
+      </div>
+    </div>
     <TableSkeleton
       className="rounded-lg"
       rows={5}
@@ -48,6 +59,7 @@ export const CreateUserSkeleton = () => (
     <PageHeaderSkeleton
       title="Nuovo utente"
       description="Crea un account e comunica a mano la password iniziale"
+      breadcrumbs={["Utenti", "Nuovo utente"]}
     />
     <Card>
       <CardContent className="flex flex-col gap-4">
@@ -72,7 +84,8 @@ export const UserDetailSkeleton = () => (
   <div className="flex flex-col gap-6 w-full">
     <PageHeaderSkeleton
       description
-      info={<TextSkeleton className="w-64" />}
+      breadcrumbs={["Utenti", null]}
+      info={isPocMode() ? undefined : <TextSkeleton className="w-64" />}
     />
     <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-2">
       <Card>

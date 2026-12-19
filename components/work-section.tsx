@@ -15,7 +15,7 @@ export function WorkSection({
   tone = "plain",
   description,
 }: {
-  title: string;
+  title: ReactNode;
   children: ReactNode;
   tone?: keyof typeof tones;
   description?: ReactNode;
