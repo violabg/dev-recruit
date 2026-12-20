@@ -108,6 +108,7 @@ function findByText(label: string): HTMLElement | null {
 /** Explicit selector keys that match directly without requiring label text inside. */
 const DIRECT_SELECTOR_KEYS = new Set<string>([
   "assistant",
+  "assistantRevert",
   "positions",
   "positionExtras",
   "addPhaseForm",
@@ -121,6 +122,8 @@ const DIRECT_SELECTOR_KEYS = new Set<string>([
   "phaseNextStep",
   "publishPosition",
   "exercisesCreateForPhase",
+  "openBackend",
+  "openIntegration",
 ]);
 
 function resolveElement(token: string): HTMLElement | null {
@@ -237,14 +240,24 @@ function mountOverlay(
       overlayEl.style.opacity = "0";
       return;
     }
+    if (
+      rect.bottom <= 0 ||
+      rect.top >= window.innerHeight ||
+      rect.right <= 0 ||
+      rect.left >= window.innerWidth
+    ) {
+      overlayEl.style.opacity = "0";
+      return;
+    }
     const pad = 4;
-    const top = Math.max(2, rect.top - pad);
+    const rawTop = rect.top - pad;
+    const top = Math.max(2, rawTop);
     overlayEl.style.opacity = "1";
     overlayEl.style.left = `${Math.max(2, rect.left - pad)}px`;
     overlayEl.style.top = `${top}px`;
     overlayEl.style.width = `${rect.width + pad * 2}px`;
     overlayEl.style.height = `${rect.height + pad * 2}px`;
-    if (top < 44) {
+    if (rawTop < 44) {
       overlayEl.setAttribute("data-callout-side", "bottom");
     } else {
       overlayEl.setAttribute("data-callout-side", "top");
@@ -269,6 +282,28 @@ function mountOverlay(
       ? new ResizeObserver(schedulePosition)
       : null;
   resizeObserver?.observe(target);
+  resizeObserver?.observe(document.body);
+  if (target.parentElement) {
+    resizeObserver?.observe(target.parentElement);
+  }
+
+  const layoutObserver =
+    typeof MutationObserver !== "undefined"
+      ? new MutationObserver((mutations) => {
+          const hasExternal = mutations.some(
+            (m) =>
+              !overlayEl ||
+              (m.target !== overlayEl && !overlayEl.contains(m.target)),
+          );
+          if (hasExternal) schedulePosition();
+        })
+      : null;
+  layoutObserver?.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class", "style", "hidden", "open", "data-state", "data-open"],
+  });
 
   cleanupTracking = () => {
     releaseLayer();
@@ -276,6 +311,7 @@ function mountOverlay(
     window.removeEventListener("scroll", schedulePosition, true);
     window.removeEventListener("resize", schedulePosition);
     resizeObserver?.disconnect();
+    layoutObserver?.disconnect();
   };
 }
 

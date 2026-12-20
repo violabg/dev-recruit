@@ -42,6 +42,7 @@ export const DEMO_TARGETS = {
   candidatesTab: '[data-demo-target="tab-candidati"], [role="tab"]',
   pathTab: '[data-demo-target="tab-percorso"], [role="tab"]',
   assistant: 'button[aria-label="Assistente AI"]',
+  assistantRevert: '[data-demo-target="assistant-revert"]',
 
   // Chapter 1: Draft position, phases, AI preparation, exercise, publish
   positionExtras: '[data-demo-target="position-extras-trigger"]',
@@ -58,6 +59,8 @@ export const DEMO_TARGETS = {
   exercisesCreateForPhase: '[data-demo-target="exercises-create-for-phase"]',
 
   // Chapter 2: Public apply & manual CV & Sofia triage
+  openBackend: `[data-demo-position-trigger="${HR_DEMO_MAIN_POSITION_ID}"]`,
+  openIntegration: `[data-demo-position-trigger="${HR_DEMO_SECONDARY_POSITION_ID}"]`,
   applyBackend: `[data-apply-position="${HR_DEMO_MAIN_POSITION_ID}"]`,
   applyIntegration: `[data-apply-position="${HR_DEMO_SECONDARY_POSITION_ID}"]`,
   positions: '[aria-labelledby="positionIds-label"][role="toolbar"]',

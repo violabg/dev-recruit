@@ -94,8 +94,10 @@ const demoShowNotesPref = createPreference({
 const noopSubscribe = () => () => {};
 
 type HighlightApi = {
-  /** Highlight in the app window the control a label names; null clears. */
-  show: (label: string | null, stepIndex?: number, persistent?: boolean) => void;
+  /** Temporarily preview a label on hover/focus without losing the active highlight. */
+  preview: (label: string) => void;
+  /** Restore the active pinned/progressive highlight after hover/focus ends. */
+  restore: () => void;
   /** Pin a specific label persistently until interacted or changed. */
   pin: (label: string, stepIndex?: number) => void;
   /** Labels the app window reported as currently absent from the open page. */
@@ -129,8 +131,10 @@ function UiLabel({ token }: { token: string }) {
         e.stopPropagation();
         api.pin(token);
       }}
-      onMouseEnter={() => api.show(token)}
-      onFocus={() => api.show(token)}
+      onMouseEnter={() => api.preview(token)}
+      onMouseLeave={() => api.restore()}
+      onFocus={() => api.preview(token)}
+      onBlur={() => api.restore()}
     >
       {label}
     </button>
@@ -273,6 +277,9 @@ export function DemoCompanionClient({
 
   const channelRef = useRef<BroadcastChannel | null>(null);
   const appConnectedRef = useRef(false);
+  const isResettingRef = useRef(false);
+  const disconnectTimerRef = useRef<number | null>(null);
+  const explicitPinRef = useRef<string | null>(null);
   const pendingNavigation = useRef<{
     step: DemoStep;
     href: string;
@@ -292,9 +299,15 @@ export function DemoCompanionClient({
     [activeChapter, activeStepId],
   );
 
+  const activeChapterRef = useRef(activeChapter);
   const activeStepRef = useRef(activeStep);
   const activeActionIndexRef = useRef(activeActionIndex);
   const autoHighlightRef = useRef(autoHighlight);
+  const activePersonaEmailRef = useRef(activePersonaEmail);
+  const completedActionsByStepRef = useRef(completedActionsByStep);
+  useEffect(() => {
+    activeChapterRef.current = activeChapter;
+  }, [activeChapter]);
   useEffect(() => {
     activeStepRef.current = activeStep;
   }, [activeStep]);
@@ -304,6 +317,15 @@ export function DemoCompanionClient({
   useEffect(() => {
     autoHighlightRef.current = autoHighlight;
   }, [autoHighlight]);
+  useEffect(() => {
+    activePersonaEmailRef.current = activePersonaEmail;
+  }, [activePersonaEmail]);
+  useEffect(() => {
+    completedActionsByStepRef.current = completedActionsByStep;
+  }, [completedActionsByStep]);
+  useEffect(() => {
+    isResettingRef.current = isResetting;
+  }, [isResetting]);
 
   useEffect(() => {
     try {
@@ -360,7 +382,10 @@ export function DemoCompanionClient({
   const triggerProgressiveHighlight = useCallback(
     (step: DemoStep, actionIdx: number, force = false) => {
       if (!autoHighlightRef.current || !appConnectedRef.current) return;
-      if (!force && !isStepOnScreenRef.current(step)) {
+      if (
+        !force &&
+        !isStepOnScreenRef.current(step, undefined, activePersonaEmailRef.current)
+      ) {
         setPinnedHighlight(null);
         sendHighlight(null);
         return;
@@ -387,10 +412,25 @@ export function DemoCompanionClient({
       if (!msg || typeof msg !== "object") return;
 
       if (msg.type === "pong" || msg.type === "location") {
+        if (disconnectTimerRef.current !== null) {
+          window.clearTimeout(disconnectTimerRef.current);
+          disconnectTimerRef.current = null;
+        }
         appConnectedRef.current = true;
         setAppConnected(true);
         const href = msg.pathname + (msg.search ?? "");
         setAppHref(href);
+        const nextPersona =
+          typeof msg.personaEmail === "string" && msg.personaEmail.length > 0
+            ? msg.personaEmail
+            : activePersonaEmailRef.current;
+        if (
+          typeof msg.personaEmail === "string" &&
+          msg.personaEmail.length > 0
+        ) {
+          activePersonaEmailRef.current = msg.personaEmail;
+          setActivePersonaEmail(msg.personaEmail);
+        }
         setMissingLabels(new Set());
 
         const pending = pendingNavigation.current;
@@ -406,26 +446,84 @@ export function DemoCompanionClient({
               true,
             );
           }, 220);
-        } else if (autoHighlightRef.current) {
-          window.setTimeout(() => {
-            triggerProgressiveHighlight(
-              activeStepRef.current,
-              activeActionIndexRef.current,
-              isStepOnScreenRef.current(activeStepRef.current, href),
+        } else {
+          // If the presenter finished every action of the current step and the
+          // app moved onto the next step's page, advance the guide automatically.
+          const currentStep = activeStepRef.current;
+          const chapter = activeChapterRef.current;
+          const doneForCurrent =
+            completedActionsByStepRef.current[currentStep.id] ?? [];
+          const allDoneForCurrent =
+            currentStep.actions.length > 0 &&
+            currentStep.actions.every((_, idx) => doneForCurrent.includes(idx));
+          const currentStepIdx = chapter.steps.findIndex(
+            (s) => s.id === currentStep.id,
+          );
+          const nextStep =
+            currentStepIdx >= 0 ? chapter.steps[currentStepIdx + 1] : undefined;
+
+          if (
+            msg.type === "location" &&
+            allDoneForCurrent &&
+            !isStepOnScreenRef.current(currentStep, href, nextPersona) &&
+            nextStep &&
+            isStepOnScreenRef.current(nextStep, href, nextPersona)
+          ) {
+            setStoredSteps((prev) =>
+              prev.includes(currentStep.id) ? prev : [...prev, currentStep.id],
             );
-          }, 220);
+            activeStepRef.current = nextStep;
+            activeActionIndexRef.current = 0;
+            explicitPinRef.current = null;
+            setActiveStepId(nextStep.id);
+            setActiveActionIndex(0);
+            setDidAutoDriveStepId(null);
+            setPinnedHighlight(null);
+            if (autoHighlightRef.current) {
+              window.setTimeout(() => {
+                triggerProgressiveHighlight(nextStep, 0, true);
+              }, 220);
+            }
+          } else if (autoHighlightRef.current) {
+            window.setTimeout(() => {
+              triggerProgressiveHighlight(
+                activeStepRef.current,
+                activeActionIndexRef.current,
+                isStepOnScreenRef.current(
+                  activeStepRef.current,
+                  href,
+                  nextPersona,
+                ),
+              );
+            }, 220);
+          }
         }
       }
 
       if (msg.type === "disconnect") {
-        appConnectedRef.current = false;
-        setAppConnected(false);
-        setAppHref(null);
-        setMissingLabels(new Set());
-        channel.postMessage({
-          type: "ping",
-          id: `recheck-${Date.now()}`,
-        } satisfies DemoBridgeMessage);
+        const markDisconnected = () => {
+          disconnectTimerRef.current = null;
+          appConnectedRef.current = false;
+          setAppConnected(false);
+          setAppHref(null);
+          setMissingLabels(new Set());
+          channel.postMessage({
+            type: "ping",
+            id: `recheck-${Date.now()}`,
+          } satisfies DemoBridgeMessage);
+        };
+
+        if (pendingNavigation.current !== null || isResettingRef.current) {
+          if (disconnectTimerRef.current !== null) {
+            window.clearTimeout(disconnectTimerRef.current);
+          }
+          disconnectTimerRef.current = window.setTimeout(
+            markDisconnected,
+            2500,
+          );
+        } else {
+          markDisconnected();
+        }
       }
 
       if (msg.type === "highlight-result") {
@@ -447,6 +545,14 @@ export function DemoCompanionClient({
           if (msg.ok) {
             setDidAutoDriveStepId(pending.stepId);
             toast.success("Passo eseguito nell’app");
+            window.setTimeout(() => {
+              if (!explicitPinRef.current) {
+                triggerProgressiveHighlight(
+                  activeStepRef.current,
+                  activeActionIndexRef.current,
+                );
+              }
+            }, 150);
           } else {
             toast.error(msg.error ?? "Impossibile eseguire il passo nell’app");
           }
@@ -458,10 +564,13 @@ export function DemoCompanionClient({
         const currentIdx = activeActionIndexRef.current;
         const currentAction = step.actions[currentIdx];
         if (currentAction?.highlight === msg.label) {
+          explicitPinRef.current = null;
           setCompletedActionsByStep((prev) => {
             const done = prev[step.id] ?? [];
             if (done.includes(currentIdx)) return prev;
-            return { ...prev, [step.id]: [...done, currentIdx] };
+            const next = { ...prev, [step.id]: [...done, currentIdx] };
+            completedActionsByStepRef.current = next;
+            return next;
           });
           // Advance automatically to the next action item in this step!
           const nextIdx = currentIdx + 1;
@@ -485,6 +594,10 @@ export function DemoCompanionClient({
       pendingNavigation.current = null;
       window.clearTimeout(pendingActRef.current?.timeout);
       pendingActRef.current = null;
+      if (disconnectTimerRef.current !== null) {
+        window.clearTimeout(disconnectTimerRef.current);
+        disconnectTimerRef.current = null;
+      }
       channel.removeEventListener("message", onMessage);
       channel.close();
       if (channelRef.current === channel) {
@@ -552,18 +665,35 @@ export function DemoCompanionClient({
     const nextStepId = firstOpenStepId(chapter, completedSteps);
     setActiveStepId(nextStepId);
     setActiveActionIndex(0);
+    setDidAutoDriveStepId(null);
+    explicitPinRef.current = null;
     setPinnedHighlight(null);
   };
 
   const selectStep = useCallback((step: DemoStep) => {
     setActiveStepId(step.id);
     setActiveActionIndex(0);
+    setDidAutoDriveStepId(null);
+    explicitPinRef.current = null;
     setPinnedHighlight(null);
   }, []);
 
   const navigateApp = async (step: DemoStep, href = step.href) => {
+    const targetActionIndex =
+      href === step.secondaryLink?.href && step.actions.length > 1 ? 1 : 0;
     setActiveStepId(step.id);
-    setActiveActionIndex(0);
+    activeActionIndexRef.current = targetActionIndex;
+    setActiveActionIndex(targetActionIndex);
+    if (targetActionIndex === 1) {
+      setCompletedActionsByStep((prev) => {
+        const done = prev[step.id] ?? [];
+        if (done.includes(0)) return prev;
+        const next = { ...prev, [step.id]: [...done, 0] };
+        completedActionsByStepRef.current = next;
+        return next;
+      });
+    }
+    explicitPinRef.current = null;
     setNavigatingStepId(step.id);
     try {
       if (step.persona) {
@@ -572,6 +702,7 @@ export function DemoCompanionClient({
           toast.error(switched.error);
           return;
         }
+        activePersonaEmailRef.current = step.persona.email;
         setActivePersonaEmail(step.persona.email);
       }
 
@@ -608,10 +739,55 @@ export function DemoCompanionClient({
     }
   };
 
+  const previewHighlight = useCallback(
+    (label: string) => {
+      const currentIdx = activeActionIndexRef.current;
+      const currentAction = activeStepRef.current.actions[currentIdx];
+      if (
+        currentAction?.highlight === label &&
+        autoHighlightRef.current &&
+        isStepOnScreenRef.current(
+          activeStepRef.current,
+          undefined,
+          activePersonaEmailRef.current,
+        )
+      ) {
+        sendHighlight(label, currentIdx + 1, true);
+      } else {
+        sendHighlight(label, undefined, false);
+      }
+    },
+    [sendHighlight],
+  );
+
+  const restoreHighlight = useCallback(() => {
+    if (explicitPinRef.current) {
+      sendHighlight(explicitPinRef.current, undefined, true);
+      return;
+    }
+    if (autoHighlightRef.current) {
+      triggerProgressiveHighlight(
+        activeStepRef.current,
+        activeActionIndexRef.current,
+      );
+      return;
+    }
+    sendHighlight(null);
+  }, [sendHighlight, triggerProgressiveHighlight]);
+
   const pinHighlight = useCallback(
     (label: string, stepIndex?: number) => {
-      setPinnedHighlight(label);
-      sendHighlight(label, stepIndex, true);
+      const currentIdx = activeActionIndexRef.current;
+      const currentAction = activeStepRef.current.actions[currentIdx];
+      if (currentAction?.highlight === label) {
+        explicitPinRef.current = null;
+        setPinnedHighlight(label);
+        sendHighlight(label, stepIndex ?? currentIdx + 1, true);
+      } else {
+        explicitPinRef.current = label;
+        setPinnedHighlight(label);
+        sendHighlight(label, stepIndex, true);
+      }
     },
     [sendHighlight],
   );
@@ -620,16 +796,17 @@ export function DemoCompanionClient({
     () =>
       appConnected
         ? {
-            show: (label, stepIndex, persistent) =>
-              sendHighlight(label, stepIndex, persistent ?? false),
+            preview: previewHighlight,
+            restore: restoreHighlight,
             pin: pinHighlight,
             missing: missingLabels,
           }
         : null,
-    [appConnected, sendHighlight, pinHighlight, missingLabels],
+    [appConnected, previewHighlight, restoreHighlight, pinHighlight, missingLabels],
   );
 
   const handleResetDemo = useCallback(async () => {
+    isResettingRef.current = true;
     setIsResetting(true);
     setConfirmResetOpen(false);
     try {
@@ -642,11 +819,18 @@ export function DemoCompanionClient({
       setHealth(result.health);
       setStartedClean(result.health.state === "clean");
       setDismissedWarning(false);
+      activePersonaEmailRef.current = DEMO_PERSONAS.anna.email;
       setActivePersonaEmail(DEMO_PERSONAS.anna.email);
       setStoredSteps([]);
       setCompletedActionsByStep({});
+      completedActionsByStepRef.current = {};
+      setActiveChapterId(HR_DEMO_CHAPTERS[0].id);
+      setActiveStepId(HR_DEMO_CHAPTERS[0].steps[0].id);
       setActiveActionIndex(0);
+      setDidAutoDriveStepId(null);
+      explicitPinRef.current = null;
       setPinnedHighlight(null);
+      window.scrollTo?.({ top: 0, behavior: "smooth" });
 
       const channel = channelRef.current;
       if (channel && appConnectedRef.current) {
@@ -660,6 +844,7 @@ export function DemoCompanionClient({
         "Scenario Demo HR ripristinato (incluse bozza e posizioni). Profilo riportato su Anna Conti.",
       );
     } finally {
+      isResettingRef.current = false;
       setIsResetting(false);
     }
   }, []);
@@ -1156,6 +1341,9 @@ export function DemoCompanionClient({
                 const role = personaBadgeStyles(step);
                 const RoleIcon = role.icon;
                 const doneActions = completedActionsByStep[step.id] ?? [];
+                const allActionsDone =
+                  step.actions.length > 0 &&
+                  step.actions.every((_, idx) => doneActions.includes(idx));
 
                 if (!isExpanded) {
                   return (
@@ -1290,6 +1478,7 @@ export function DemoCompanionClient({
                           <Button
                             type="button"
                             size="sm"
+                            variant={allActionsDone ? "outline" : "default"}
                             disabled={navigatingStepId !== null || isResetting}
                             onClick={() => void navigateApp(step)}
                           >
@@ -1371,6 +1560,7 @@ export function DemoCompanionClient({
                             pinnedHighlight === action.highlight;
 
                           const activateAction = () => {
+                            explicitPinRef.current = null;
                             setActiveActionIndex(idx);
                             if (action.highlight && appConnected) {
                               pinHighlight(action.highlight, idx + 1);
@@ -1492,7 +1682,7 @@ export function DemoCompanionClient({
                         <Button
                           type="button"
                           size="sm"
-                          variant="outline"
+                          variant={allActionsDone ? "default" : "outline"}
                           onClick={completeActiveAndAdvance}
                         >
                           {stepIdx + 1 < activeChapter.steps.length

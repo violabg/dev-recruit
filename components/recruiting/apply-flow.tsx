@@ -227,7 +227,10 @@ function PositionRow({
       )}
     >
       <AccordionHeader>
-        <AccordionTrigger className="group/trigger flex items-center gap-4 hover:bg-muted/40 px-5 py-4 w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+        <AccordionTrigger
+          data-demo-position-trigger={position.id}
+          className="group/trigger flex items-center gap-4 hover:bg-muted/40 px-5 py-4 w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
           <div className="min-w-0">
             <p className="font-title text-heading text-lg">
               {position.title}

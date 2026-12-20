@@ -215,4 +215,110 @@ describe("highlightDemoTarget", () => {
     expect(highlightDemoTarget("Assistente|assistant")).toBe(true);
     expect(highlightDemoTarget("Assistente|button")).toBe(false);
   });
+
+  it("allows targeting the assistant revert button inside data-agent-hidden only via explicit key", () => {
+    document.body.innerHTML = `
+      <div data-agent-hidden>
+        <button data-demo-target="assistant-revert">Ripristina</button>
+      </div>
+    `;
+    expect(highlightDemoTarget("Ripristina")).toBe(false);
+    expect(highlightDemoTarget("Ripristina|assistantRevert")).toBe(true);
+    expect(highlighted()).toEqual(["Ripristina"]);
+  });
+
+  it("matches recruiting accordion triggers via openBackend and openIntegration keys", () => {
+    document.body.innerHTML = `
+      <button data-demo-position-trigger="hr-demo-backend">Backend Engineer · Piattaforma ordini (Demo HR)</button>
+      <button data-demo-position-trigger="hr-demo-integration">Consulente integrazioni API (Demo HR)</button>
+    `;
+    expect(
+      highlightDemoTarget(
+        "Backend Engineer · Piattaforma ordini (Demo HR)|openBackend",
+      ),
+    ).toBe(true);
+    expect(getHighlightedElement()).toHaveAttribute(
+      "data-demo-position-trigger",
+      "hr-demo-backend",
+    );
+    expect(
+      highlightDemoTarget(
+        "Consulente integrazioni API (Demo HR)|openIntegration",
+      ),
+    ).toBe(true);
+    expect(getHighlightedElement()).toHaveAttribute(
+      "data-demo-position-trigger",
+      "hr-demo-integration",
+    );
+  });
+
+  it("repositions the overlay on layout mutations and hides it when scrolled offscreen", async () => {
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    Object.defineProperty(window, "innerHeight", {
+      value: 800,
+      configurable: true,
+    });
+    Object.defineProperty(window, "innerWidth", {
+      value: 1200,
+      configurable: true,
+    });
+
+    const btn = document.createElement("button");
+    btn.textContent = "Intervistatori";
+    document.body.appendChild(btn);
+
+    let currentRect = {
+      top: 200,
+      bottom: 240,
+      left: 100,
+      right: 300,
+      width: 200,
+      height: 40,
+      x: 100,
+      y: 200,
+      toJSON: () => ({}),
+    };
+    vi.spyOn(btn, "getBoundingClientRect").mockImplementation(() => currentRect);
+
+    expect(highlightDemoTarget("Intervistatori")).toBe(true);
+    const overlay = document.querySelector("[data-demo-overlay]") as HTMLElement;
+    expect(overlay.style.opacity).toBe("1");
+    expect(overlay.style.top).toBe("196px");
+
+    // Simulate layout expansion above target
+    currentRect = {
+      ...currentRect,
+      top: 600,
+      bottom: 640,
+      y: 600,
+    };
+    const spacer = document.createElement("div");
+    document.body.insertBefore(spacer, btn);
+    await Promise.resolve();
+    while (rafCallbacks.length > 0) {
+      rafCallbacks.shift()!(performance.now());
+    }
+    expect(overlay.style.opacity).toBe("1");
+    expect(overlay.style.top).toBe("596px");
+
+    // Simulate target pushed completely below viewport
+    currentRect = {
+      ...currentRect,
+      top: 900,
+      bottom: 940,
+      y: 900,
+    };
+    const spacer2 = document.createElement("div");
+    document.body.insertBefore(spacer2, btn);
+    await Promise.resolve();
+    while (rafCallbacks.length > 0) {
+      rafCallbacks.shift()!(performance.now());
+    }
+    expect(overlay.style.opacity).toBe("0");
+  });
 });

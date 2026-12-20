@@ -6,10 +6,11 @@ import { getUiSdkAgent } from "@/lib/ui-sdk-agent";
 
 const mockPush = vi.fn();
 const mockSetTheme = vi.fn();
+const mockPathname = vi.hoisted(() => ({ current: "/dashboard" }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
-  usePathname: () => "/dashboard",
+  usePathname: () => mockPathname.current,
 }));
 
 vi.mock("@/lib/preferences", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/lib/preferences", () => ({
 
 describe("CommandPalette", () => {
   afterEach(() => {
+    mockPathname.current = "/dashboard";
     vi.clearAllMocks();
     vi.unstubAllGlobals();
   });
@@ -86,5 +88,19 @@ describe("CommandPalette", () => {
     } finally {
       unsub();
     }
+  });
+
+  it("hides the assistant action on /admin routes", async () => {
+    mockPathname.current = "/admin/users";
+    render(<CommandPalette actor="admin" />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ricerca rapida e comandi" }),
+    );
+    await screen.findByRole("combobox", {
+      name: "Cerca posizioni, candidati, sessioni o comandi",
+    });
+
+    expect(screen.queryByText("Apri Assistente AI")).not.toBeInTheDocument();
   });
 });

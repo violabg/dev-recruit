@@ -21,6 +21,13 @@ import {
   highlightAgentRefs,
 } from "@/lib/ui-sdk-agent";
 
+function readPersonaEmail(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  const email = document.querySelector<HTMLElement>("[data-demo-persona-email]")
+    ?.dataset.demoPersonaEmail;
+  return email || undefined;
+}
+
 function isPopupPickerTrigger(el: HTMLElement): boolean {
   return Boolean(
     el.matches(
@@ -52,6 +59,8 @@ export function DemoBridgeListener() {
     found: boolean;
   } | null>(null);
   const observerRef = useRef<MutationObserver | null>(null);
+  const pendingCheckTimerRef = useRef<number | null>(null);
+  const submitCheckTimerRef = useRef<number | null>(null);
   const stopWatcherRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -64,6 +73,7 @@ export function DemoBridgeListener() {
       type: "location",
       pathname,
       search: window.location.search,
+      personaEmail: readPersonaEmail(),
     } satisfies DemoBridgeMessage);
   }, [pathname, params, isGuide]);
 
@@ -73,7 +83,19 @@ export function DemoBridgeListener() {
     if (!channel) return;
     channelRef.current = channel;
 
+    const clearSubmitCheck = () => {
+      if (submitCheckTimerRef.current !== null) {
+        window.clearTimeout(submitCheckTimerRef.current);
+        submitCheckTimerRef.current = null;
+      }
+    };
+
     const stopWatching = () => {
+      if (pendingCheckTimerRef.current !== null) {
+        window.clearTimeout(pendingCheckTimerRef.current);
+        pendingCheckTimerRef.current = null;
+      }
+      clearSubmitCheck();
       observerRef.current?.disconnect();
       observerRef.current = null;
     };
@@ -116,40 +138,39 @@ export function DemoBridgeListener() {
           publishResult(false);
 
           // If the element isn't mounted yet (e.g. a dialog or async AI result),
-          // watch the DOM for up to 15s and highlight it as soon as it appears.
+          // keep watching the DOM while persistent until matched, cleared, or superseded.
           if (persistent && typeof MutationObserver !== "undefined") {
-            let timer = 0;
             const observer = new MutationObserver(() => {
-              const currentActive = activeTargetRef.current;
-              if (
-                !currentActive ||
-                currentActive.label !== label ||
-                currentActive.found
-              ) {
-                stopWatching();
-                return;
-              }
-              const matched = highlightDemoTarget(label, {
-                stepIndex,
-                caption,
-              });
-              if (matched) {
-                currentActive.found = true;
-                window.clearTimeout(timer);
-                stopWatching();
-                publishResult(true);
-              }
+              if (pendingCheckTimerRef.current !== null) return;
+              pendingCheckTimerRef.current = window.setTimeout(() => {
+                pendingCheckTimerRef.current = null;
+                const currentActive = activeTargetRef.current;
+                if (
+                  !currentActive ||
+                  currentActive.label !== label ||
+                  currentActive.found
+                ) {
+                  stopWatching();
+                  return;
+                }
+                const matched = highlightDemoTarget(label, {
+                  stepIndex,
+                  caption,
+                });
+                if (matched) {
+                  currentActive.found = true;
+                  stopWatching();
+                  publishResult(true);
+                }
+              }, 120);
             });
             observer.observe(document.body, {
               childList: true,
               subtree: true,
               attributes: true,
-              attributeFilter: ["hidden", "data-state", "aria-hidden"],
+              attributeFilter: ["hidden", "data-state", "aria-hidden", "open"],
             });
             observerRef.current = observer;
-            timer = window.setTimeout(() => {
-              stopWatching();
-            }, 15000);
           }
         },
       );
@@ -189,6 +210,13 @@ export function DemoBridgeListener() {
 
       if (!interacted) return;
 
+      if (
+        event.type === "click" &&
+        highlighted.matches(":disabled, [aria-disabled='true']")
+      ) {
+        return;
+      }
+
       // For UI SDK Selects/Comboboxes, wait for an actual committed value
       // change via agent.subscribe() instead of advancing on trigger click.
       if (
@@ -197,6 +225,24 @@ export function DemoBridgeListener() {
         isPopupPickerTrigger(highlighted)
       ) {
         return;
+      }
+
+      if (
+        event.type === "click" &&
+        highlighted.matches('button[type="submit"], input[type="submit"]')
+      ) {
+        const form = highlighted.closest("form");
+        if (form) {
+          const expectedLabel = active.label;
+          clearSubmitCheck();
+          submitCheckTimerRef.current = window.setTimeout(() => {
+            submitCheckTimerRef.current = null;
+            if (activeTargetRef.current?.label !== expectedLabel) return;
+            if (form.querySelector('[aria-invalid="true"]')) return;
+            completeInteraction(expectedLabel);
+          }, 120);
+          return;
+        }
       }
 
       completeInteraction(active.label);
@@ -212,6 +258,7 @@ export function DemoBridgeListener() {
           id: msg.id,
           pathname: pathnameRef.current,
           search: window.location.search,
+          personaEmail: readPersonaEmail(),
         } satisfies DemoBridgeMessage);
         return;
       }
@@ -331,6 +378,19 @@ export function DemoBridgeListener() {
       }
     };
 
+    const onPersona = (event: Event) => {
+      const detail =
+        event instanceof CustomEvent && typeof event.detail === "string"
+          ? event.detail
+          : readPersonaEmail();
+      channel.postMessage({
+        type: "location",
+        pathname: pathnameRef.current,
+        search: window.location.search,
+        personaEmail: detail,
+      } satisfies DemoBridgeMessage);
+    };
+
     const onPageHide = () => {
       channel.postMessage({ type: "disconnect" } satisfies DemoBridgeMessage);
     };
@@ -338,11 +398,13 @@ export function DemoBridgeListener() {
     channel.addEventListener("message", onMessage);
     document.addEventListener("click", onDocumentInteract, true);
     document.addEventListener("change", onDocumentInteract, true);
+    window.addEventListener("dr-demo-persona", onPersona);
     window.addEventListener("pagehide", onPageHide);
     channel.postMessage({
       type: "location",
       pathname: pathnameRef.current,
       search: window.location.search,
+      personaEmail: readPersonaEmail(),
     } satisfies DemoBridgeMessage);
 
     return () => {
@@ -352,6 +414,7 @@ export function DemoBridgeListener() {
       clearDemoHighlight();
       document.removeEventListener("click", onDocumentInteract, true);
       document.removeEventListener("change", onDocumentInteract, true);
+      window.removeEventListener("dr-demo-persona", onPersona);
       window.removeEventListener("pagehide", onPageHide);
       channel.removeEventListener("message", onMessage);
       channel.postMessage({ type: "disconnect" } satisfies DemoBridgeMessage);

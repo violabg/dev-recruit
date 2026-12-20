@@ -10,8 +10,19 @@ export type DemoAutoDriveStep = {
 
 export type DemoBridgeMessage =
   | { type: "ping"; id: string }
-  | { type: "pong"; id: string; pathname: string; search?: string }
-  | { type: "location"; pathname: string; search?: string }
+  | {
+      type: "pong";
+      id: string;
+      pathname: string;
+      search?: string;
+      personaEmail?: string;
+    }
+  | {
+      type: "location";
+      pathname: string;
+      search?: string;
+      personaEmail?: string;
+    }
   | { type: "disconnect" }
   | { type: "navigate"; href: string; hardReload?: boolean }
   | { type: "refresh"; fallbackHref?: string }

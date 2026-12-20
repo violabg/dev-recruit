@@ -38,35 +38,32 @@ export function TextareaField<T extends FieldValues>({
       {({ field, fieldState }) => {
         const text = field.value == null ? "" : String(field.value);
         const input = (
-          <div className="relative">
-            <Textarea
-              id={field.name}
-              aria-required={required}
-              {...field}
-              value={text}
-              {...textareaProps}
-              aria-invalid={!!fieldState.error}
-              aria-describedby={
-                fieldState.error ? `${field.name}-error` : undefined
-              }
-              className={`${maxLength ? "pr-16" : ""} ${
-                textareaProps.className || ""
-              }`}
-            />
-            {maxLength && (
-              <div className="top-3 right-3 absolute bg-background/80 px-1 rounded text-muted-foreground text-xs pointer-events-none">
-                {text.length}/{maxLength}
-              </div>
-            )}
-          </div>
+          <Textarea
+            id={field.name}
+            aria-required={required}
+            {...field}
+            value={text}
+            {...textareaProps}
+            aria-invalid={!!fieldState.error}
+            aria-describedby={
+              fieldState.error ? `${field.name}-error` : undefined
+            }
+          />
         );
 
-        if (!footer) return input;
+        if (!footer && !maxLength) return input;
 
         return (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             {input}
-            {footer({ value: text, onChange: field.onChange })}
+            <div className="flex items-center gap-2">
+              {footer?.({ value: text, onChange: field.onChange })}
+              {maxLength && (
+                <span className="ml-auto shrink-0 text-muted-foreground text-xs tabular-nums">
+                  {text.length}/{maxLength}
+                </span>
+              )}
+            </div>
           </div>
         );
       }}

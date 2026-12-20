@@ -14,9 +14,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { getUiSdkAgent } from "@/lib/ui-sdk-agent";
 
+const mockPathname = vi.hoisted(() => ({
+  current: "/dashboard/positions/hr-demo-backend",
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/dashboard/positions/hr-demo-backend",
+  usePathname: () => mockPathname.current,
 }));
 
 vi.mock("@ai-sdk/react", () => ({
@@ -158,6 +162,7 @@ describe("UiCopilotSheet top-layer stacking", () => {
 
   afterEach(() => {
     tracker.restore();
+    mockPathname.current = "/dashboard/positions/hr-demo-backend";
     vi.clearAllMocks();
   });
 
@@ -290,5 +295,29 @@ describe("UiCopilotSheet top-layer stacking", () => {
     expect(screen.getByLabelText("Note interne")).toHaveValue(
       "Modifica manuale utente",
     );
+  });
+
+  it("is available for admin viewers on /dashboard and hidden on /admin", async () => {
+    mockPathname.current = "/dashboard";
+    const { rerender } = render(<UiCopilotSheet viewer="admin-1:admin" />);
+
+    expect(
+      screen.getByRole("button", { name: "Assistente AI" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Assistente AI" }));
+    expect(
+      await screen.findByRole("complementary", { name: "Assistente AI" }),
+    ).toBeInTheDocument();
+
+    mockPathname.current = "/admin/users";
+    rerender(<UiCopilotSheet viewer="admin-1:admin" />);
+
+    expect(
+      screen.queryByRole("button", { name: "Assistente AI" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("complementary", { name: "Assistente AI" }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -404,8 +404,11 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
   );
   const pathname = usePathname();
   const router = useRouter();
+  const inDashboard =
+    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
 
   const [open, setOpen] = useState(false);
+  const panelOpen = open && inDashboard;
   const [composerValue, setComposerValue] = useState<TokenInputValue>([]);
   const [composerController] = useState(() => createTokenInputController());
   const [isNavigating, setIsNavigating] = useState(false);
@@ -452,12 +455,16 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
   }, [pathname, accept, viewer]);
 
   useShortcut("mod+j", () => setOpen((prev) => !prev), {
+    when: () => inDashboard,
     description: "Apri o chiudi l'assistente AI",
   });
 
   useEffect(() => {
-    return subscribeCopilotToggle(() => setOpen((prev) => !prev));
-  }, []);
+    return subscribeCopilotToggle(() => {
+      if (!inDashboard) return;
+      setOpen((prev) => !prev);
+    });
+  }, [inDashboard]);
 
   // Track active (unreverted) agent history entries so Annulla selectively
   // reverts AI edits via history.undoSource("agent") while preserving manual edits.
@@ -722,12 +729,13 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
   // Observe UI SDK changes via agent.subscribe(): refresh quick prompts when
   // page controls change and queue manual user edits for the next turn.
   useEffect(() => {
+    if (!inDashboard) return;
     const agent = getUiSdkAgent();
     if (!agent) return;
 
     let rescanTimer: number | null = null;
     const scan = () => {
-      if (!open) return;
+      if (!panelOpen) return;
       const rawSnapshot = agent.snapshot();
       const next = readPageControls(rawSnapshot);
       setPageControls((prev) => (samePageControls(prev, next) ? prev : next));
@@ -756,9 +764,9 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
       );
     };
 
-    const t0 = open ? window.setTimeout(scan, 0) : null;
-    const t1 = open ? window.setTimeout(scan, 250) : null;
-    const t2 = open ? window.setTimeout(scan, 900) : null;
+    const t0 = panelOpen ? window.setTimeout(scan, 0) : null;
+    const t1 = panelOpen ? window.setTimeout(scan, 250) : null;
+    const t2 = panelOpen ? window.setTimeout(scan, 900) : null;
 
     const unsubscribe = agent.subscribe((change) => {
       if (
@@ -773,7 +781,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
           value: change.value,
         });
       }
-      if (open) {
+      if (panelOpen) {
         if (rescanTimer !== null) window.clearTimeout(rescanTimer);
         rescanTimer = window.setTimeout(scan, 200);
       }
@@ -786,7 +794,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
       if (t2 !== null) window.clearTimeout(t2);
       if (rescanTimer !== null) window.clearTimeout(rescanTimer);
     };
-  }, [open, pathname, isBusy, staged]);
+  }, [inDashboard, panelOpen, pathname, isBusy, staged]);
 
   const quickPrompts = useMemo(
     () => getVerifiedQuickPrompts(pathname, pageControls),
@@ -990,7 +998,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
   // confirmation and any page dialog or popup (which the assistant may be
   // filling) do not count as outside.
   useEffect(() => {
-    if (!open || confirmClearOpen) return;
+    if (!panelOpen || confirmClearOpen) return;
 
     const onPointerDown = (event: PointerEvent) => {
       if (!event.isTrusted) return;
@@ -1013,7 +1021,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
     };
-  }, [open, confirmClearOpen]);
+  }, [panelOpen, confirmClearOpen]);
 
   const handleUndoAgent = async (source: ChangeSource = "mouse") => {
     const history = getUiSdkHistory();
@@ -1044,7 +1052,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
   useShortcut("mod+z", () => void handleUndoAgent("keyboard"), {
     allowInInput: false,
     layer: () => panelRef.current,
-    when: () => open && !isUndoing && agentUndoSummary.count > 0,
+    when: () => panelOpen && !isUndoing && agentUndoSummary.count > 0,
     description: "Annulla le modifiche dell'assistente preservando quelle manuali",
   });
 
@@ -1067,6 +1075,10 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
       isSeekingRef.current = false;
     }
   };
+
+  if (!inDashboard) {
+    return null;
+  }
 
   return (
     <div data-agent-hidden="" ref={toggleRef}>
@@ -1239,6 +1251,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                   type="button"
                   size="xs"
                   variant="outline"
+                  data-demo-target="assistant-revert"
                   onClick={handleRevertLastStaged}
                 >
                   <RotateCcw className="size-3" />

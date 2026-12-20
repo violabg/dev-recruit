@@ -109,4 +109,43 @@ describe("ApplicationBoard", () => {
     );
     expect(screen.getByText(/La posizione è chiusa/)).toBeInTheDocument();
   });
+
+  it("shows the final stage label on closed cards instead of the last phase status", () => {
+    render(
+      <ApplicationBoard
+        positionId="pos-1"
+        applications={[
+          card({
+            applicationId: "app-hired",
+            candidateName: "Matteo Landi",
+            stage: "hired",
+            currentPhase: {
+              applicationPhaseId: "ap-hired",
+              positionPhaseId: "phase-1",
+              status: "advanced",
+            },
+            turn: null,
+          }),
+          card({
+            applicationId: "app-rejected",
+            candidateName: "Elena Neri",
+            stage: "rejected",
+            currentPhase: {
+              applicationPhaseId: "ap-rejected",
+              positionPhaseId: "phase-1",
+              status: "stopped",
+            },
+            turn: null,
+          }),
+        ]}
+        phases={phases}
+        waitingIds={new Set()}
+        viewerId="user-1"
+      />,
+    );
+
+    expect(screen.getByText("Assunto")).toBeInTheDocument();
+    expect(screen.queryByText("Avanti")).not.toBeInTheDocument();
+    expect(screen.getByText("Scartato")).toBeInTheDocument();
+  });
 });

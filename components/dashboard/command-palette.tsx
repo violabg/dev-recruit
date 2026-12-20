@@ -82,6 +82,8 @@ function SearchKindIcon({ kind }: { kind: CommandSearchItem["kind"] }) {
 export function CommandPalette({ actor }: { actor: ActorType }) {
   const router = useRouter();
   const pathname = usePathname();
+  const inDashboard =
+    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
   const { setTheme } = useAppTheme();
   const copilotHint = useShortcutHint("mod+j");
 
@@ -366,24 +368,26 @@ export function CommandPalette({ actor }: { actor: ActorType }) {
                     </CommandItem>
                   </>
                 )}
-                <CommandItem
-                  value="action:copilot"
-                  keywords={["ai", "chat", "copilot", "assistente"]}
-                  className={itemClassName}
-                >
-                  <CommandItemIcon>
-                    <Sparkles className="text-primary" />
-                  </CommandItemIcon>
-                  <CommandItemText className="flex-1 [&>mark]:rounded-xs [&>mark]:bg-primary/15 [&>mark]:text-foreground">
-                    Apri Assistente AI
-                  </CommandItemText>
-                  <kbd
-                    aria-hidden="true"
-                    className="ml-auto font-mono text-[11px] text-muted-foreground"
+                {inDashboard && (
+                  <CommandItem
+                    value="action:copilot"
+                    keywords={["ai", "chat", "copilot", "assistente"]}
+                    className={itemClassName}
                   >
-                    {copilotHint.text}
-                  </kbd>
-                </CommandItem>
+                    <CommandItemIcon>
+                      <Sparkles className="text-primary" />
+                    </CommandItemIcon>
+                    <CommandItemText className="flex-1 [&>mark]:rounded-xs [&>mark]:bg-primary/15 [&>mark]:text-foreground">
+                      Apri Assistente AI
+                    </CommandItemText>
+                    <kbd
+                      aria-hidden="true"
+                      className="ml-auto font-mono text-[11px] text-muted-foreground"
+                    >
+                      {copilotHint.text}
+                    </kbd>
+                  </CommandItem>
+                )}
                 <CommandItem
                   value="page:theme"
                   page="theme"

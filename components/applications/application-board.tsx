@@ -6,6 +6,7 @@ import {
 } from "@/lib/presentation/application-phase";
 import {
   BOARD_CLOSED_LABEL,
+  getApplicationStagePresentation,
   WAITING_FOR_YOU_LABEL,
 } from "@/lib/presentation/application-stage";
 import { UNPREPARED_PHASE_LABEL } from "@/lib/presentation/phase";
@@ -161,19 +162,28 @@ export function ApplicationBoard({
 
             <ul className="flex flex-col gap-2">
               {cards.map((card) => {
+                const isClosed = column.key === "closed";
+                const closedPresentation = isClosed
+                  ? getApplicationStagePresentation(card.stage)
+                  : null;
                 const status = card.currentPhase
                   ? APPLICATION_PHASE_STATUS_PRESENTATION[
                       card.currentPhase.status
                     ]
                   : null;
-                const statusLabel = card.finalPending
-                  ? "Decisione finale"
-                  : card.currentPhase
-                    ? phaseProgressLabel(
-                        card.currentPhase.status,
-                        card.turn?.action === "riscontro",
-                      )
-                    : null;
+                const dotClass = closedPresentation
+                  ? closedPresentation.dot
+                  : status?.dot;
+                const statusLabel = closedPresentation
+                  ? closedPresentation.label
+                  : card.finalPending
+                    ? "Decisione finale"
+                    : card.currentPhase
+                      ? phaseProgressLabel(
+                          card.currentPhase.status,
+                          card.turn?.action === "riscontro",
+                        )
+                      : null;
                 const waiting = waitingIds.has(card.applicationId);
 
                 return (
@@ -183,10 +193,10 @@ export function ApplicationBoard({
                       className="flex flex-col gap-1 bg-card hover:bg-muted/60 p-3 border rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        {status && (
+                        {dotClass && (
                           <span
                             aria-hidden
-                            className={`size-2 rounded-full ${status.dot}`}
+                            className={`size-2 rounded-full ${dotClass}`}
                           />
                         )}
                         <span className="font-medium truncate">

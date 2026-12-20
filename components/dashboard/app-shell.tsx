@@ -129,6 +129,7 @@ async function HeaderUserSelector() {
   return (
     <UserSelector
       current={{ id: user.id, name: user.name, actor: user.actor }}
+      currentEmail={user.email}
       users={users}
     />
   );
@@ -136,7 +137,6 @@ async function HeaderUserSelector() {
 
 async function ViewerAssistant() {
   const user = await requireViewer();
-  if (user.actor === "admin") return null;
   const viewer = `${user.id}:${user.actor}`;
   return <UiCopilotSheet key={viewer} viewer={viewer} />;
 }

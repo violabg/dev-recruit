@@ -142,7 +142,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           "La posizione nasce in Bozza con uno stepper chiaro: Conoscitivo è già pronto, Colloquio tecnico è ancora da preparare.",
         actions: [
           {
-            text: `Osserva lo stepper in alto (1 di 2 fasi pronte). In fondo, compila ${target("Aggiungi una fase al percorso", "addPhaseForm")} con “Incontro finale” (tipo Finale) e clicca ${target("Aggiungi fase", "addPhaseSubmit")}.`,
+            text: `Osserva lo stepper in alto (1 di 2 fasi pronte). In fondo, compila ${target("Aggiungi una fase al percorso", "addPhaseForm")} con “Incontro finale” (tipo Finale) oppure usa il pulsante “Compila Incontro finale” qui sopra, poi clicca ${target("Aggiungi fase", "addPhaseSubmit")}.`,
             highlight: targetToken("Aggiungi fase", "addPhaseSubmit"),
           },
           {
@@ -191,8 +191,12 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Salva la preparazione", "phaseSavePreparation"),
           },
           {
-            text: `Nel riquadro separato Esercizio pratico clicca ${target("Copia un esercizio esistente", "phaseCopyExercise")} (oppure ${target("Crea un esercizio", "phaseCreateExercise")}), scegli “API ordini · richieste duplicate” e clicca «Aggiungi».`,
+            text: `Nel riquadro separato Esercizio pratico clicca ${target("Copia un esercizio esistente", "phaseCopyExercise")} (oppure ${target("Crea un esercizio", "phaseCreateExercise")}).`,
             highlight: targetToken("Copia un esercizio esistente", "phaseCopyExercise"),
+          },
+          {
+            text: `Nel modale apri il menu «Esercizio», scegli “API ordini · richieste duplicate” e clicca «Aggiungi».`,
+            highlight: targetToken("Aggiungi"),
           },
         ],
         doneWhen:
@@ -208,13 +212,10 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
         actionLabel: "Torna al Percorso della bozza",
         roleCue: "Sei Anna Conti: la fase tecnica è pronta, ora apri la posizione alle candidature.",
         context:
-          "Quando le fasi sono pronte, lo stepper si aggiorna e il pulsante Pubblica diventa l’azione principale.",
+          "Colloquio tecnico ora è pronto (2 di 3 fasi pronte): puoi già pubblicare la posizione per raccogliere candidature e preparare Incontro finale più avanti.",
         actions: [
           {
-            text: "Controlla i chip aggiornati su Colloquio tecnico (checklist, Marco Rossi, Esercizio collegato).",
-          },
-          {
-            text: `Clicca ${target("Pubblica", "publishPosition")} in alto (o «Pubblica posizione» nello stepper).`,
+            text: `Controlla i chip aggiornati su Colloquio tecnico (checklist, Marco Rossi, Esercizio collegato) e clicca ${target("Pubblica", "publishPosition")} in alto (o «Pubblica posizione» nello stepper).`,
             highlight: targetToken("Pubblica", "publishPosition"),
           },
         ],
@@ -243,8 +244,8 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Assistente", "assistant"),
           },
           {
-            text: "Mostra i campi compilati in anteprima, poi usa «Ripristina» nell’assistente per scartare senza salvare.",
-            highlight: targetToken("Ripristina"),
+            text: `Mostra i campi compilati in anteprima, poi usa ${target("Ripristina", "assistantRevert")} nell’assistente per scartare senza salvare.`,
+            highlight: targetToken("Ripristina", "assistantRevert"),
           },
         ],
         doneWhen:
@@ -279,19 +280,35 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           "Un candidato può candidarsi a più posizioni aperte compilando un solo modulo.",
         actions: [
           {
-            text: `Apri «${HR_DEMO_MAIN_TITLE}» e clicca ${target("Candidati per questa posizione", "applyBackend")}.`,
+            text: `Apri ${target(HR_DEMO_MAIN_TITLE, "openBackend")}.`,
+            highlight: targetToken(HR_DEMO_MAIN_TITLE, "openBackend"),
+          },
+          {
+            text: `Clicca ${target("Candidati per questa posizione", "applyBackend")}.`,
             highlight: targetToken("Candidati per questa posizione", "applyBackend"),
           },
           {
-            text: "Clicca «Continua», compila Nome, Cognome, Email di fantasia (es. emma.prova@example.com) e allega il PDF di prova.",
+            text: "Clicca «Continua» nella barra in basso per passare al modulo dati.",
             highlight: targetToken("Continua"),
           },
           {
-            text: `Clicca «Aggiungi altre posizioni», apri «${HR_DEMO_SECONDARY_TITLE}» e clicca ${target("Candidati per questa posizione", "applyIntegration")}.`,
+            text: "Compila Nome, Cognome, Email di fantasia (es. emma.prova@example.com) e allega il PDF di prova; poi clicca «Aggiungi altre posizioni».",
             highlight: targetToken("Aggiungi altre posizioni"),
           },
           {
-            text: "Torna su «Continua» (2 posizioni scelte, dati conservati) e clicca «Invia candidatura».",
+            text: `Apri ${target(HR_DEMO_SECONDARY_TITLE, "openIntegration")}.`,
+            highlight: targetToken(HR_DEMO_SECONDARY_TITLE, "openIntegration"),
+          },
+          {
+            text: `Clicca ${target("Candidati per questa posizione", "applyIntegration")}.`,
+            highlight: targetToken("Candidati per questa posizione", "applyIntegration"),
+          },
+          {
+            text: "Clicca «Continua» (2 posizioni scelte, dati conservati).",
+            highlight: targetToken("Continua"),
+          },
+          {
+            text: "Verifica il riepilogo e clicca «Invia candidatura».",
             highlight: targetToken("Invia candidatura"),
           },
         ],
@@ -310,10 +327,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           "Anche i CV arrivati per email (inclusi file Word .docx) entrano nello stesso flusso di Triage.",
         actions: [
           {
-            text: "Inserisci Irene Moretti con un’email di fantasia (es. irene.prova@example.com) e allega il file Word di Irene.",
-          },
-          {
-            text: `Verifica che ${target("Posizioni", "positions")} abbia già Backend Engineer, poi clicca «Crea candidato».`,
+            text: `Inserisci Irene Moretti con un’email di fantasia (es. irene.prova@example.com), allega il file Word di Irene, verifica che ${target("Posizioni", "positions")} abbia già Backend Engineer e clicca «Crea candidato».`,
             highlight: targetToken("Crea candidato"),
           },
         ],
@@ -378,16 +392,40 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Marta Neri", "upcomingMarta"),
           },
           {
-            text: "In «Solo per Marta» clicca «Genera dal CV», lascia selezionata una domanda, clicca «Aggiungi le selezionate» e «Salva domande».",
+            text: "In «Solo per Marta» clicca «Genera dal CV» e attendi le domande proposte.",
             highlight: targetToken("Genera dal CV"),
           },
           {
-            text: "Clicca «Inizia la sessione», poi «Apri esercizio» per mostrare la prova pratica del candidato.",
+            text: "Lascia selezionata almeno una domanda e clicca «Aggiungi le selezionate».",
+            highlight: targetToken("Aggiungi le selezionate"),
+          },
+          {
+            text: "Clicca «Salva domande» per confermare le domande su Marta.",
+            highlight: targetToken("Salva domande"),
+          },
+          {
+            text: "Clicca «Inizia la sessione» in alto per avviare la call.",
             highlight: targetToken("Inizia la sessione"),
           },
           {
-            text: "Scrivi una nota breve, clicca «Termina la sessione» → «Conferma», scegli esito «Positivo» e clicca «Invia».",
+            text: "Clicca «Apri esercizio» per mostrare il link temporaneo della prova pratica.",
+            highlight: targetToken("Apri esercizio"),
+          },
+          {
+            text: "Scrivi una nota breve e clicca «Termina la sessione».",
             highlight: targetToken("Termina la sessione"),
+          },
+          {
+            text: "Nella finestra di conferma clicca «Conferma».",
+            highlight: targetToken("Conferma"),
+          },
+          {
+            text: "Nei Riscontri scegli «Positivo» in «Esito dell'esercizio».",
+            highlight: targetToken("Positivo"),
+          },
+          {
+            text: "Aggiungi eventuali note finali e clicca «Invia».",
+            highlight: targetToken("Invia"),
           },
         ],
         doneWhen:
@@ -416,6 +454,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           },
           {
             text: "Mostra lo stato «Tocca a Luca Ferri · riscontro» e il conteggio 1 di 2 riscontri inviati nella Prova tecnica.",
+            highlight: targetToken("Tocca a Luca Ferri · riscontro"),
           },
         ],
         doneWhen:
@@ -439,11 +478,11 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Diego Costa", "feedbackDiego"),
           },
           {
-            text: "Scegli «Positivo» in «Esito dell'esercizio», scrivi una breve nota e spunta la checklist.",
+            text: "Scegli «Positivo» in «Esito dell'esercizio».",
             highlight: targetToken("Positivo"),
           },
           {
-            text: "Clicca «Invia» e guarda comparire il blocco «Riscontri degli altri intervistatori» con il parere di Marco.",
+            text: "Scrivi una breve nota, spunta la checklist e clicca «Invia» per sbloccare «Riscontri degli altri intervistatori» con il parere di Marco.",
             highlight: targetToken("Invia"),
           },
         ],
@@ -463,10 +502,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           "Quando tutti i riscontri sono presenti, il responsabile decide se proseguire o fermare il candidato.",
         actions: [
           {
-            text: "Mostra i due riscontri inviati nella Prova tecnica di Alice Serra.",
-          },
-          {
-            text: `Clicca ${target("Avanti", "advance")} (accanto a Stop) per portare Alice nell’Incontro con il cliente.`,
+            text: `Mostra i due riscontri inviati nella Prova tecnica di Alice Serra, poi clicca ${target("Avanti", "advance")} (accanto a Stop) per portarla nell’Incontro con il cliente.`,
             highlight: targetToken("Avanti", "advance"),
           },
         ],
@@ -492,6 +528,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
         title: "Cruscotto operativo e board della posizione",
         persona: DEMO_PERSONAS.anna,
         href: routes.home(),
+        matchPaths: [routes.position(HR_DEMO_MAIN_POSITION_ID)],
         actionLabel: "Apri Le mie azioni di Anna",
         secondaryLink: {
           href: routes.position(HR_DEMO_MAIN_POSITION_ID),
@@ -506,7 +543,8 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken(queues.finalDecisions, "decisionCount"),
           },
           {
-            text: "Apri la board di Backend Engineer (pulsante qui sopra) per mostrare le colonne per fase e i badge «Tocca a te».",
+            text: "Clicca “Apri board Backend Engineer” qui sopra per mostrare le colonne per fase e i badge «Tocca a te».",
+            highlight: targetToken("Tocca a te"),
           },
         ],
         doneWhen:
@@ -534,12 +572,16 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Riscontri inviati"),
           },
           {
-            text: "Scegli «Assunto» in «Esito», inserisci 50000 in «RAL (€)» e «Tempo indeterminato» nel contratto.",
+            text: "In «Esito» scegli “Assunto”.",
             highlight: targetToken("Esito"),
           },
           {
-            text: "Clicca «Registra la decisione», verifica il riepilogo e clicca «Conferma decisione».",
+            text: "Inserisci 50000 in «RAL (€)», scegli “Tempo indeterminato” in «Tipo di contratto» e clicca «Registra la decisione».",
             highlight: targetToken("Registra la decisione"),
+          },
+          {
+            text: "Verifica il riepilogo nella finestra di conferma e clicca «Conferma decisione».",
+            highlight: targetToken("Conferma decisione"),
           },
         ],
         doneWhen:

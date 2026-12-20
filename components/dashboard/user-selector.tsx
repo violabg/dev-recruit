@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useAction } from "@/hooks/use-action";
 import { HelpTip } from "@/components/ui/help-tip";
 import {
@@ -19,12 +20,21 @@ import type { SelectableUser } from "@/lib/data/users";
  */
 export function UserSelector({
   current,
+  currentEmail,
   users,
 }: {
   current: SelectableUser;
+  currentEmail?: string;
   users: SelectableUser[];
 }) {
   const { run, isPending } = useAction();
+
+  useEffect(() => {
+    if (!currentEmail) return;
+    window.dispatchEvent(
+      new CustomEvent("dr-demo-persona", { detail: currentEmail }),
+    );
+  }, [currentEmail]);
 
   const items = users.map((user) => ({
     value: user.id,
@@ -38,7 +48,11 @@ export function UserSelector({
   };
 
   return (
-    <div data-agent-hidden="" className="flex items-center gap-1.5 min-w-0">
+    <div
+      data-agent-hidden=""
+      data-demo-persona-email={currentEmail}
+      className="flex items-center gap-1.5 min-w-0"
+    >
       <span className="hidden @md/page:inline-flex shrink-0">
         <HelpTip
           wide
