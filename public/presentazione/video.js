@@ -102,6 +102,14 @@ const SCENE = [
  + ["Tutto in un percorso", "Lo fai a voce", "Decidono le persone"].map((t, i) => box(96 + i * 590, 740, 560, i == 1 ? `<span class="e">${t}</span>` : t, `up:${T.frasi[i]}:.4`, "border-left:1.5px solid rgba(255,255,255,.6);padding:2px 0 22px 22px;font:400 50px/1.2 Caslon;letter-spacing:-.03em")).join("") + logo; }],
 ["verde", () => `<div class="piano"></div>` + svg(path([[-140, B], [300, B], [560, 770], [700, 600], [740, 400], [800, 300], [860, 314, 1]], "draw:-.3:1.9")) + segno(860, 250, 330, 64, "", `cresce:${T.segno}:.45`, "background:#2C9CE2")
  + h1("DevRecruit", `up:${T.titolo}:.7`, 856, 370, 132) + box(862, 540, 0, "Dalla posizione alla decisione.", `up:${T.titolo + .5}:.6`, "font-size:46px") + `<img class="a" style="left:862px;top:690px;width:330px;filter:brightness(0) invert(1)" src="presentazione/risorse/spindox-logo.png" data-a="in:${T.titolo + 1.2}:.7">` + box(862, 990, 0, "Copyright© 2026 Spindox. &nbsp; All rights reserved", `in:${T.titolo + 1.6}:.6`, "font-size:22px;color:var(--tenue)")],
+["verde", () => { const X = [96, 392, 688, 984, 1280, 1570], y = 430, z = 790, ai = t => `<span class="e">${t}</span>`;
+ const P = [["Posizione", "Anna", `La crea ${ai("a voce")}<br>o a mano.`], ["Fasi", "Marco e Luca", `Checklist, domande<br>ed esercizio,<br>${ai("anche con l’AI")}.`], ["Candidature", "Sofia", "Da ogni canale,<br>in un solo posto."], ["Triage", "Anna", `Legge la ${ai("sintesi AI")}<br>e sceglie chi passa.`], ["Colloqui", "Marco e Luca", "Esercizio dal vivo<br>e pareri indipendenti.<br>A ogni fase Anna decide<br>avanti o stop."], ["Decisione finale", "Anna", "Legge tutti i riscontri<br>e decide."]];
+ const giro = Array.from({ length: 13 }, (_, i) => { const a = Math.PI / 2 - i * Math.PI / 6; return [1508 + Math.cos(a) * 46 + i * .8, y - 46 + Math.sin(a) * 46]; });
+ return `<div class="piano"></div>` + svg(path([[-140, y], [400, y], [900, y], [1400, y], ...giro, [1640, y], [1920, y], [2060, y]], "draw:-.2:8.2:lin"), tratti([[1240, y], [1252, 520], [1250, 700], [1220, 775], [1130, z]], `${T.ritorno}:.5`, "ta"), tratti([[1545, y], [1556, 520], [1552, 700], [1500, 780], [1400, z], [1130, z]], `${T.ritorno}:.5`, "tb"), tratti([[780, z], [720, 775], [664, 700], [660, 520], [670, y]], `${T.ritorno + 1}:.5`, "tc"))
+ + h1("Dalla posizione alla decisione.", "up:.1:.6")
+ + P.map(([t, c, d], i) => h1(t, `up:${T.tappa[i]}:.5`, X[i], y - 94, 44) + segno(X[i], y - 13, 68, 26, "", `pop:${T.tappa[i]}:.4`, "background:#fff") + box(X[i], y + 34, 290, `<b>${c}</b><br>${d}`, `up:${T.tappa[i] + .2}:.5`, "font-size:25px;line-height:1.5")).join("")
+ + segno(780, z - 34, 350, 68, "Scarta o Stop", `stamp:${T.ritorno + .5}:.3`, "background:#fff;color:#00331E;font-size:30px") + box(780, z + 50, 700, "Sempre con un motivo. La persona resta disponibile per altre posizioni.", `up:${T.ritorno + 1.3}:.5`, "font-size:25px;color:var(--tenue);white-space:nowrap") + segno(1690, y + 180, 170, 64, "Assunta", `stamp:${T.tappa[5] + .7}:.3`, "background:#fff;color:#00331E;font-size:32px")
+ + logo; }],
 ];
 
 // --- montaggio ---
@@ -156,7 +164,6 @@ function mostra(t) {
     s.anelli.forEach(q => { const k = p(l, q.t, .55); q.e.setAttribute("r", 8 + 46 * out(k)); q.e.style.opacity = k > 0 && k < 1 ? 1 - k : 0; }); s.parole.forEach(q => q.e.classList.toggle("e", l >= q.t));
     speciali[i]?.(s, l);
   });
-  palco.style.opacity = 1 - p(t, T.durata - .9, .8);
 }
 window.mostra = mostra;
 })();

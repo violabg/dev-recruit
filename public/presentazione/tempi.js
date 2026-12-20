@@ -1,9 +1,9 @@
 // Orologio unico del video, in secondi: lo leggono sia l'animazione sia la colonna sonora.
 // Musica a 100 battute al minuto: una misura dura 2,4 secondi e ogni scena parte su una misura.
 (function (g) {
-  const misure = [3, 3, 5, 11, 4, 7, 5, 4, 6, 3, 6, 4]; // durata delle prime 12 scene, in misure
+  const misure = [3, 3, 5, 11, 4, 7, 5, 4, 6, 3, 6, 4, 3]; // durata delle prime 13 scene, in misure
   const inizio = misure.reduce((l, m) => [...l, +(l[l.length - 1] + m * 2.4).toFixed(1)], [0]);
-  const durata = +(inizio[12] + 7.8).toFixed(1);
+  const durata = +(inizio[13] + 14.4).toFixed(1);
   const T = {
     inizio, durata,
     // modalità presentazione: istante in cui ogni scena è completa e aspetta un tocco
@@ -20,6 +20,7 @@
     avanti: 7.2, finale: 8.7, assunto: 9.9, // scena 11
     frasi: [3.6, 4.8, 6.0], // scena 12
     segno: 1.6, titolo: 2.2, // scena 13
+    tappa: [0.6, 1.8, 3.0, 4.2, 5.4, 7.2], ritorno: 8.4, // scena 14, schema finale
   };
   g.TEMPI = T;
 })(globalThis);

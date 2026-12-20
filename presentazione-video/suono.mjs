@@ -24,7 +24,7 @@ const ACC = [[50, [62, 66, 69, 74]], [49, [61, 64, 69, 73]], [47, [59, 62, 66, 7
 const blocchi = [ // da, a, tappeto, arpeggio, basso, batteria
   [I[1], I[2], .05, .12, .0, 0], [I[2], I[3], .045, .14, .26, 1], [I[3], I[3] + 14.4, .032, 0, 0, 0], [I[3] + 14.4, I[4], .05, .13, .24, 1],
   [I[4], I[5], .05, .16, .3, 2], [I[5], I[5] + 9.6, .048, .12, .24, 1], [I[5] + 9.6, I[6], .05, .16, .3, 2], [I[6], I[6] + 7.2, .036, .04, 0, 0], [I[6] + 7.2, I[7], .05, .14, .26, 1], [I[7], I[8], .052, .15, .28, 1], [I[8], I[9], .052, .16, .3, 2], [I[9], I[10], .048, .12, .24, 1],
-  [I[10], I[10] + 7.2, .028, 0, 0, 0], [I[10] + 7.2, I[11], .05, .13, .28, 1], [I[11], I[12], .058, .18, .33, 2]];
+  [I[10], I[10] + 7.2, .028, 0, 0, 0], [I[10] + 7.2, I[11], .05, .13, .28, 1], [I[11], I[12], .058, .18, .33, 2], [I[13], I[13] + 9.6, .052, .15, .28, 1]];
 for (const [da, a, pv, av, bv, dr] of blocchi) for (let t = da; t < a - .01; t += BAR) {
   const n = Math.round((t - I[1]) / BAR), [rt, ch] = ACC[((n % 4) + 4) % 4], dur = Math.min(BAR, a - t);
   tappeto(t, dur, ch.slice(0, 3), pv);
@@ -54,6 +54,8 @@ for (let t = 1.2; t < 6.7; t += 1.2) { cassa(I[10] + t, .42); cassa(I[10] + t + 
 clic(I[10] + T.avanti - .08, .7); timbro(I[10] + T.avanti, 1.15); timbro(I[10] + T.finale, .5); timbro(I[10] + T.assunto, .95);[74, 78, 81, 86, 90].forEach((m, i) => pizz(fx, I[10] + T.assunto + i * .07, m, .16, 0, 2.2));
 T.frasi.forEach((t, i) => { timbro(I[11] + t, .75); [[62, 69, 78], [64, 73, 81], [66, 74, 86]][i].forEach(m => pizz(fx, I[11] + t, m, .16, 0, 2.5)); });
 timbro(I[12] + T.segno, .9); tappeto(I[12], 5.6, [50, 57, 62, 66], .06); basso(I[12] + T.segno, 3.5, 38, .34);[62, 66, 69, 74, 78, 81, 86].forEach((m, i) => pizz(mus, I[12] + T.titolo + i * .12, m, .17, i % 2 ? .4 : -.4, 1.5));
+T.tappa.forEach((t, i) => { pizz(fx, I[13] + t, [74, 76, 78, 81, 83, 86][i], .15, -.6 + i * .24, 5); clic(I[13] + t, .22, -.6 + i * .24); }); timbro(I[13] + T.tappa[5] + .7, .7);
+soffio(I[13] + T.ritorno, 1.2, .4); timbro(I[13] + T.ritorno + .5, .6); tappeto(I[13] + 9.6, 3.6, [50, 57, 62, 66], .06); basso(I[13] + 9.6, 3.2, 38, .3); [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => pizz(mus, I[13] + 9.6 + i * .12, m, .15, i % 2 ? .4 : -.4, 1.5));
 
 // riverbero: quattro linee di ritardo con smorzamento
 const umido = bus(); [0, 1].forEach(c => [1557, 1873, 2269, 2711].forEach((d, k) => { d += c * 37; const L = new Float32Array(d); let j = 0, lp = 0; const g = .8 - k * .012; for (let i = 0; i < N; i++) { const y = L[j]; lp += .38 * (y - lp); L[j] = rev[c][i] + rev[1 - c][i] * .15 + lp * g; umido[c][i] += y * .2; j = (j + 1) % d; } }));

@@ -41,7 +41,7 @@
     if (scena == ultima) return;
     avanzato = true; scena++; fermo = false; t = audio.currentTime; suona(); disegna();
   };
-  const precedente = () => { if (scena == 0) return; if (modo == "video") { audio.currentTime = t = scena > 1 ? F[scena - 2] + .01 : 0; scena--; disegna(); } else vai(scena - 1); };
+  const precedente = () => { if (scena == 0) return; if (modo == "video") { audio.currentTime = t = scena > 1 ? F[scena - 2] + .01 : 0; scena--; if (fermo) { fermo = false; suona(); } disegna(); } else vai(scena - 1); };
   const tocco = () => { if (fermo) prossima(); else { audio.paused ? suona() : audio.pause(); disegna(); } };
   const schermo = () => { const d = document, e = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e); };
 
@@ -51,7 +51,7 @@
   $("indietro").onclick = precedente; $("avanti").onclick = prossima; $("pieno").onclick = schermo; $("chiudi").onclick = chiudi;
   if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) $("pieno").hidden = true;
   audio.addEventListener("pause", () => modo && disegna());
-  audio.addEventListener("ended", () => modo && chiudi());
+  audio.addEventListener("ended", () => { if (modo) { scena = ultima; t = T.durata; fermo = true; disegna(); } }); // lo schema finale resta a schermo
   addEventListener("keydown", e => {
     if (!modo || e.metaKey || e.ctrlKey) return;
     const f = { Space: tocco, Enter: tocco, ArrowRight: prossima, PageDown: prossima, ArrowLeft: precedente, PageUp: precedente, KeyF: schermo }[e.code];
