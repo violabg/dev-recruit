@@ -1,141 +1,56 @@
 /**
  * Tests for the user-management schemas (lib/schemas/user.ts).
- * All messages are Italian and shown to the user as they are.
  */
 
 import {
   actorTypeSchema,
+  authSessionIdSchema,
   banUserSchema,
   buildDisplayName,
-  createUserSchema,
-  setUserPasswordSchema,
-  userDataSchema,
+  deleteUserSchema,
+  provisionDirectoryUserSchema,
+  userIdSchema,
 } from "@/lib/schemas/user";
 import { describe, expect, it } from "vitest";
 
-const validCreate = {
-  firstName: "Anna",
-  lastName: "Rossi",
-  email: "anna@example.com",
-  password: "password123",
-  actor: "admin",
-  emailVerified: true,
-};
+const VALID_OID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
 
 function firstMessage(result: { success: boolean; error?: any }): string {
   return result.error.issues[0].message;
 }
 
-describe("createUserSchema", () => {
-  it("accepts a valid user", () => {
-    expect(createUserSchema.safeParse(validCreate).success).toBe(true);
-  });
-
-  it("requires a first name", () => {
-    const result = createUserSchema.safeParse({ ...validCreate, firstName: "  " });
-
-    expect(result.success).toBe(false);
-    expect(firstMessage(result as any)).toBe("Il nome è obbligatorio");
-  });
-
-  it("requires a last name", () => {
-    const result = createUserSchema.safeParse({ ...validCreate, lastName: "" });
-
-    expect(result.success).toBe(false);
-    expect(firstMessage(result as any)).toBe("Il cognome è obbligatorio");
-  });
-
-  it("refuses a malformed email", () => {
-    const result = createUserSchema.safeParse({
-      ...validCreate,
-      email: "not-an-email",
-    });
-
-    expect(result.success).toBe(false);
-    expect(firstMessage(result as any)).toBe("Email non valida");
-  });
-
-  it("trims and lower-cases the email", () => {
-    const result = createUserSchema.safeParse({
-      ...validCreate,
-      email: " Anna@X.it ",
+describe("provisionDirectoryUserSchema", () => {
+  it("accepts a valid Entra GUID and actor", () => {
+    const result = provisionDirectoryUserSchema.safeParse({
+      oid: `  ${VALID_OID.toUpperCase()}  `,
+      actor: "owner",
     });
 
     expect(result.success).toBe(true);
-    expect((result as any).data?.email).toBe("anna@x.it");
+    expect((result as any).data).toEqual({
+      oid: VALID_OID.toUpperCase(),
+      actor: "owner",
+    });
   });
 
-  it("refuses a password shorter than 8 characters", () => {
-    const result = createUserSchema.safeParse({
-      ...validCreate,
-      password: "1234567",
+  it("refuses a malformed GUID", () => {
+    const result = provisionDirectoryUserSchema.safeParse({
+      oid: "not-a-guid",
+      actor: "interviewer",
     });
 
     expect(result.success).toBe(false);
-    expect(firstMessage(result as any)).toBe(
-      "La password deve avere almeno 8 caratteri"
-    );
-  });
-
-  it("refuses a password longer than 128 characters", () => {
-    const result = createUserSchema.safeParse({
-      ...validCreate,
-      password: "a".repeat(129),
-    });
-
-    expect(result.success).toBe(false);
-    expect(firstMessage(result as any)).toBe(
-      "La password può avere al massimo 128 caratteri"
-    );
+    expect(firstMessage(result as any)).toBe("Dipendente Spindox non valido");
   });
 
   it("refuses an unknown actor", () => {
-    const result = createUserSchema.safeParse({ ...validCreate, actor: "boss" });
-
-    expect(result.success).toBe(false);
-    expect(firstMessage(result as any)).toBe("Attore non valido");
-  });
-
-  it("requires an actor", () => {
-    const { actor: _actor, ...withoutActor } = validCreate;
-
-    expect(createUserSchema.safeParse(withoutActor).success).toBe(false);
-  });
-});
-
-describe("userDataSchema", () => {
-  it("accepts the editable data of a user", () => {
-    expect(
-      userDataSchema.safeParse({
-        firstName: "Anna",
-        lastName: "Rossi",
-        email: "anna@example.com",
-      }).success
-    ).toBe(true);
-  });
-});
-
-describe("setUserPasswordSchema", () => {
-  it("accepts two matching passwords", () => {
-    expect(
-      setUserPasswordSchema.safeParse({
-        password: "password123",
-        confirmPassword: "password123",
-      }).success
-    ).toBe(true);
-  });
-
-  it("reports the mismatch on confirmPassword", () => {
-    const result = setUserPasswordSchema.safeParse({
-      password: "password123",
-      confirmPassword: "password124",
+    const result = provisionDirectoryUserSchema.safeParse({
+      oid: VALID_OID,
+      actor: "boss",
     });
 
     expect(result.success).toBe(false);
-    expect((result as any).error?.issues[0].path).toEqual(["confirmPassword"]);
-    expect((result as any).error?.issues[0].message).toBe(
-      "Le password non corrispondono"
-    );
+    expect(firstMessage(result as any)).toBe("Attore non valido");
   });
 });
 
@@ -145,7 +60,7 @@ describe("banUserSchema", () => {
 
     expect(result.success).toBe(false);
     expect(firstMessage(result as any)).toBe(
-      "Indica il motivo del blocco (almeno 3 caratteri)"
+      "Indica il motivo del blocco (almeno 3 caratteri)",
     );
   });
 
@@ -161,7 +76,7 @@ describe("banUserSchema", () => {
 
     expect(result.success).toBe(false);
     expect(firstMessage(result as any)).toBe(
-      "Il motivo può avere al massimo 500 caratteri"
+      "Il motivo può avere al massimo 500 caratteri",
     );
   });
 });
@@ -172,6 +87,25 @@ describe("actorTypeSchema", () => {
     expect(actorTypeSchema.safeParse("interviewer").success).toBe(true);
     expect(actorTypeSchema.safeParse("admin").success).toBe(true);
     expect(actorTypeSchema.safeParse("user").success).toBe(false);
+  });
+});
+
+describe("id schemas", () => {
+  it("rejects empty user and session ids", () => {
+    expect(userIdSchema.safeParse("  ").success).toBe(false);
+    expect(authSessionIdSchema.safeParse("").success).toBe(false);
+  });
+});
+
+describe("deleteUserSchema", () => {
+  it("accepts missing or non-empty recipient ids and rejects blanks", () => {
+    expect(deleteUserSchema.safeParse({}).success).toBe(true);
+    expect(
+      deleteUserSchema.safeParse({ reassignToUserId: "admin-1" }).success,
+    ).toBe(true);
+    expect(
+      deleteUserSchema.safeParse({ reassignToUserId: "   " }).success,
+    ).toBe(false);
   });
 });
 

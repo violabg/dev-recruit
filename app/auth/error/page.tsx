@@ -1,13 +1,12 @@
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { oauthErrorMessage } from "@/lib/utils/auth-errors";
+import Link from "next/link";
 import { Suspense } from "react";
 
 type ErrorSearchParams = Promise<{ error?: string }>;
 
-/**
- * Static shell: only the error code reads `searchParams`, so it streams in
- * behind a same-height placeholder and the rest of the card renders instantly.
- */
 export default function Page({
   searchParams,
 }: {
@@ -19,20 +18,26 @@ export default function Page({
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-2xl">
-                Sorry, something went wrong.
+              <CardTitle className="font-title font-normal text-2xl">
+                Accesso non riuscito
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col gap-4">
               <Suspense
                 fallback={
                   <div className="flex items-center h-5">
-                    <Skeleton className="w-40 h-3.5" />
+                    <Skeleton className="w-56 h-3.5" />
                   </div>
                 }
               >
                 <ErrorCode searchParams={searchParams} />
               </Suspense>
+              <Link
+                href="/auth/login"
+                className={buttonVariants({ variant: "outline", className: "w-full" })}
+              >
+                Torna all&apos;accesso
+              </Link>
             </CardContent>
           </Card>
         </div>
@@ -45,9 +50,7 @@ async function ErrorCode({ searchParams }: { searchParams: ErrorSearchParams }) 
   const params = await searchParams;
   return (
     <p className="text-muted-foreground text-sm">
-      {params?.error
-        ? `Code error: ${params.error}`
-        : "An unspecified error occurred."}
+      {oauthErrorMessage(params?.error)}
     </p>
   );
 }

@@ -1,8 +1,8 @@
 import type { ActorType } from "@/lib/prisma/client";
 
 /**
- * The single presentation module for user actor, status and email
- * verification: labels and tint classes used by every users component.
+ * Presentation helpers for user actor and status: labels and tint classes
+ * used across users components.
  */
 
 export const ACTOR_TYPE_LABEL: Record<ActorType, string> = {
@@ -38,19 +38,4 @@ export function getUserStatusPresentation(banned: boolean): {
   className: string;
 } {
   return USER_STATUS_PRESENTATION[banned ? "banned" : "active"];
-}
-
-export const EMAIL_VERIFIED_PRESENTATION: Record<
-  "verified" | "unverified",
-  { label: string; className: string }
-> = {
-  verified: { label: "Verificata", className: "bg-success/10 text-success" },
-  unverified: { label: "Da verificare", className: "bg-warning/10 text-warning" },
-};
-
-export function getEmailVerifiedPresentation(emailVerified: boolean): {
-  label: string;
-  className: string;
-} {
-  return EMAIL_VERIFIED_PRESENTATION[emailVerified ? "verified" : "unverified"];
 }

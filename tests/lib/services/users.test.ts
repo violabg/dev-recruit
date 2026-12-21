@@ -12,7 +12,6 @@ import {
   recordLastLogin,
   setUserActor,
   unbanUser,
-  updateUserData,
 } from "@/lib/services/users";
 import { UserError } from "@/lib/services/user-error";
 import { describe, expect, it, vi } from "vitest";
@@ -121,22 +120,6 @@ describe("callAdminApi", () => {
     );
     await expect(callAdminApi(() => Promise.reject(error))).rejects.toThrow(
       "Utente non trovato"
-    );
-  });
-
-  it("maps a duplicate email", async () => {
-    const error = { body: { code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" } };
-
-    await expect(callAdminApi(() => Promise.reject(error))).rejects.toThrow(
-      "Esiste già un utente con questa email"
-    );
-  });
-
-  it("maps a short password", async () => {
-    const error = { code: "PASSWORD_TOO_SHORT" };
-
-    await expect(callAdminApi(() => Promise.reject(error))).rejects.toThrow(
-      "La password deve avere almeno 8 caratteri"
     );
   });
 
@@ -319,52 +302,6 @@ describe("setUserActor", () => {
       where: { id: "u-1" },
       data: { actor: "interviewer", role: "user" },
     });
-  });
-});
-
-describe("updateUserData", () => {
-  function dataClient(findFirst = vi.fn(), update = vi.fn()) {
-    return {
-      user: { findFirst, update, delete: vi.fn(), create: vi.fn() },
-    };
-  }
-
-  const data = {
-    firstName: " Anna ",
-    lastName: "Rossi",
-    email: "anna@x.it",
-  };
-
-  it("writes the names, the display name and the email", async () => {
-    const client = dataClient(vi.fn().mockResolvedValue(null));
-
-    await updateUserData(client as any, "u-1", data);
-
-    expect(client.user.findFirst).toHaveBeenCalledWith({
-      where: { email: "anna@x.it", id: { not: "u-1" } },
-      select: { id: true },
-    });
-    expect(client.user.update).toHaveBeenCalledWith({
-      where: { id: "u-1" },
-      data: {
-        firstName: " Anna ",
-        lastName: "Rossi",
-        email: "anna@x.it",
-        name: "Anna Rossi",
-      },
-    });
-    expect(client.user.delete).not.toHaveBeenCalled();
-    expect(client.user.create).not.toHaveBeenCalled();
-  });
-
-  it("refuses the email of another user", async () => {
-    const client = dataClient(vi.fn().mockResolvedValue({ id: "u-2" }));
-
-    await expect(updateUserData(client as any, "u-1", data)).rejects.toThrow(
-      "Email già in uso da un altro utente",
-    );
-
-    expect(client.user.update).not.toHaveBeenCalled();
   });
 });
 

@@ -7,6 +7,7 @@ import {
 } from "./phase-exercise-section";
 import { PhasePreparationForm } from "./phase-preparation-form";
 import type { PhasePreparationRow } from "@/lib/data/phase-preparations";
+import type { UserOption } from "@/lib/data/users";
 import type { Route } from "next";
 
 type PhasePreparationWorkspaceProps = {
@@ -14,7 +15,8 @@ type PhasePreparationWorkspaceProps = {
   version: number;
   items: PhasePreparationRow["items"];
   interviewerIds: string[];
-  users: { id: string; name: string }[];
+  users: UserOption[];
+  canEditInterviewers?: boolean;
   nextStep?: { href: Route; label: string };
   exerciseSectionProps: Omit<PhaseExerciseSectionProps, "hasUnsavedPreparation">;
 };
@@ -29,6 +31,7 @@ export function PhasePreparationWorkspace({
   items,
   interviewerIds,
   users,
+  canEditInterviewers = true,
   nextStep,
   exerciseSectionProps,
 }: PhasePreparationWorkspaceProps) {
@@ -42,6 +45,7 @@ export function PhasePreparationWorkspace({
         items={items}
         interviewerIds={interviewerIds}
         users={users}
+        canEditInterviewers={canEditInterviewers}
         nextStep={nextStep}
         onDirtyChange={setHasUnsavedPreparation}
       />

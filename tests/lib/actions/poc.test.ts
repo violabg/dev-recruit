@@ -24,8 +24,9 @@ vi.mock("@/lib/services/logger", () => ({
 }));
 
 import { selectPocUserAction } from "@/lib/actions/poc";
-import { requireUser } from "@/lib/auth-server";
+import { requireSignedInAdmin } from "@/lib/auth-server";
 import prisma from "@/lib/prisma";
+import { UserError } from "@/lib/services/user-error";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -37,7 +38,10 @@ const cookieStore = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireUser).mockResolvedValue({ id: "user-1" } as any);
+  vi.mocked(requireSignedInAdmin).mockResolvedValue({
+    id: "admin-1",
+    actor: "admin",
+  } as any);
   vi.mocked(cookies).mockReturnValue(cookieStore as any);
   vi.stubEnv("POC_MODE", "true");
 });
@@ -48,6 +52,22 @@ afterEach(() => {
 });
 
 describe("selectPocUserAction", () => {
+  it("refuses a non-admin caller before reading the database", async () => {
+    vi.mocked(requireSignedInAdmin).mockRejectedValueOnce(
+      new UserError("Operazione riservata agli amministratori"),
+    );
+
+    const result = await selectPocUserAction("u-2");
+
+    expect(result).toEqual({
+      success: false,
+      error: "Operazione riservata agli amministratori",
+    });
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(cookieStore.set).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
   it("refuses when the flag is off", async () => {
     vi.stubEnv("POC_MODE", "false");
 

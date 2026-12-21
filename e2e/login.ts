@@ -3,17 +3,27 @@
  * sign-in page of the running app and waits for a person to sign in. The
  * tests only read, so one session serves them all until it expires.
  *
- * The app must run on the address it signs in for (`pnpm dev`). Its cookies
- * belong to the host, not to the port, so they are valid for the test server.
+ * Only cookies and origins belonging to APP_URL are persisted, so Microsoft
+ * Entra ID SSO session cookies are never written to disk.
  */
-import { chmodSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { SESSION_FILE } from "./session";
 
 const APP_URL = process.env.E2E_LOGIN_URL ?? "http://localhost:3000";
 const TIME_TO_SIGN_IN = 15 * 60 * 1000;
 
+function matchesHost(domain: string, hostname: string): boolean {
+  const normalizedDomain = domain.replace(/^\./, "").toLowerCase();
+  const normalizedHost = hostname.toLowerCase();
+  return (
+    normalizedHost === normalizedDomain ||
+    normalizedHost.endsWith(`.${normalizedDomain}`)
+  );
+}
+
 async function main() {
+  const appOrigin = new URL(APP_URL);
   const browser = await chromium.launch({ channel: "chrome", headless: false });
   try {
     const context = await browser.newContext();
@@ -22,7 +32,16 @@ async function main() {
     await page.waitForURL((url) => url.pathname.startsWith("/dashboard"), {
       timeout: TIME_TO_SIGN_IN,
     });
-    await context.storageState({ path: SESSION_FILE });
+    const rawState = await context.storageState();
+    const filteredState = {
+      cookies: rawState.cookies.filter((cookie) =>
+        matchesHost(cookie.domain, appOrigin.hostname),
+      ),
+      origins: rawState.origins.filter(
+        (origin) => origin.origin === appOrigin.origin,
+      ),
+    };
+    writeFileSync(SESSION_FILE, JSON.stringify(filteredState, null, 2));
     chmodSync(SESSION_FILE, 0o600);
     console.log(`Session saved in ${SESSION_FILE}`);
   } finally {

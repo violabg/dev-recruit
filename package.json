@@ -19,6 +19,7 @@
     "db:reset": "prisma migrate reset",
     "db:seed": "tsx prisma/seed.ts",
     "user:make-admin": "tsx prisma/make-admin.ts",
+    "user:link-entra": "tsx prisma/link-entra-user.ts",
     "prebuild": "npm run db:generate",
     "devAi": "pnpx @ai-sdk/devtools"
   },

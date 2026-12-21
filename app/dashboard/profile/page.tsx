@@ -1,6 +1,6 @@
 import PageHeader from "@/components/page-header";
 import { AccountInfo } from "@/components/profile/account-info";
-import { ButtonSkeleton, TextSkeleton } from "@/components/skeletons";
+import { TextSkeleton } from "@/components/skeletons";
 import {
   Card,
   CardContent,
@@ -15,20 +15,28 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-/** Mirrors ProfileContent: static heading + AccountInfo card. */
 function ProfileSkeleton() {
-  const infoRows = ["Email", "Account creato", "Ultimo aggiornamento"];
+  const infoRows = [
+    "Email",
+    "Ruolo in DevRecruit",
+    "Ruolo aziendale",
+    "Dipartimento",
+    "Account creato",
+    "Ultimo accesso",
+  ];
   return (
     <div className="flex flex-col gap-6 mx-auto w-full max-w-2xl">
       <PageHeader
         title="Profilo"
-        description="Gestisci le impostazioni del tuo profilo e account"
+        description="Dettagli del tuo account aziendale"
       />
 
       <Card>
         <CardHeader>
           <CardTitle>Informazioni Account</CardTitle>
-          <CardDescription>Dettagli del tuo account e impostazioni</CardDescription>
+          <CardDescription>
+            Dati sincronizzati dal tuo account aziendale Microsoft Entra ID
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           <div className="flex items-center gap-4">
@@ -49,14 +57,6 @@ function ProfileSkeleton() {
           </div>
           <Separator />
           <div className="flex flex-col gap-3">
-            <h4 className="font-medium text-sm">Gestione Profilo</h4>
-            <div className="flex flex-col gap-2">
-              <ButtonSkeleton size="sm" className="w-36" />
-              <ButtonSkeleton size="sm" className="w-36" />
-            </div>
-          </div>
-          <Separator />
-          <div className="flex flex-col gap-3">
             <h4 className="font-medium text-sm">Azioni Account</h4>
             <div className="flex flex-col gap-2">
               <Skeleton className="rounded-lg w-full h-8" />
@@ -69,10 +69,8 @@ function ProfileSkeleton() {
 }
 
 async function ProfileContent() {
-  // The session is read per request, after connection(), never while the
-  // route is prerendered
   await connection();
-  const { profile, user, error } = await getProfile();
+  const { user, error } = await getProfile();
 
   if (error || !user) {
     redirect("/auth/login");
@@ -82,10 +80,10 @@ async function ProfileContent() {
     <div className="flex flex-col gap-6 mx-auto w-full max-w-2xl">
       <PageHeader
         title="Profilo"
-        description="Gestisci le impostazioni del tuo profilo e account"
+        description="Dettagli del tuo account aziendale"
       />
 
-      <AccountInfo profile={profile} user={user} />
+      <AccountInfo user={user} />
     </div>
   );
 }

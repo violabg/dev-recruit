@@ -17,7 +17,7 @@
  * `deleted: true` so collections removed by DB cascades are expired too.
  */
 
-import { updateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 
 // ============================================================================
 // Cache Tag Constants
@@ -447,11 +447,42 @@ export const invalidateReferenceDataCache = (category?: string) =>
   );
 
 /**
- * Every change to a user: creation, name, email, actor, email verification,
- * password, ban, unban, sessions. Users have no entity tag: the collection
- * tag covers the list, the detail and the participant options.
+ * Every change to a user: creation, name, email, actor, ban, unban, sessions.
+ * Users have no entity tag: the collection tag covers the list, the detail
+ * and the participant options.
  */
 export const invalidateUserCache = () => apply(plan(CacheTags.USERS));
+
+/**
+ * After deleting a user, plus the collections whose ownership/authorship moved
+ * when records were reassigned to another user.
+ */
+export const invalidateUserDeletionCache = (options?: {
+  reassigned?: boolean;
+  positionIds?: string[];
+}) =>
+  apply(
+    plan(
+      CacheTags.USERS,
+      ...(options?.reassigned
+        ? [
+            CacheTags.POSITIONS,
+            ...(options.positionIds ?? []).map(entityTag.position),
+            CacheTags.CANDIDATES,
+            CacheTags.EXERCISES,
+            CacheTags.QUESTIONS,
+            CacheTags.EVALUATIONS,
+          ]
+        : []),
+    ),
+  );
+
+/**
+ * Expires the users cache from Route Handlers (such as Better Auth OAuth
+ * callbacks), where `updateTag` is not allowed.
+ */
+export const revalidateUserCache = () =>
+  revalidateTag(CacheTags.USERS, { expire: 0 });
 
 /** After the responsible dismisses the notice of a correction */
 export const invalidateCorrectionCache = () =>

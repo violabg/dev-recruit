@@ -33,7 +33,13 @@ const many = (model: string, foreign: string): Relation => ({ model, kind: "many
 const reverseOne = (model: string, foreign: string): Relation => ({ model, kind: "one", local: "id", foreign });
 
 const RELATIONS: Record<string, Record<string, Relation>> = {
-  user: {},
+  user: {
+    accounts: many("account", "userId"),
+  },
+  account: {
+    user: one("user", "userId"),
+  },
+  session: {},
   candidate: {
     applications: many("application", "candidateId"),
   },
@@ -126,6 +132,15 @@ const CASCADES: Record<string, Array<[model: string, foreign: string]>> = {
   phaseSession: [["sessionInterviewer", "sessionId"], ["sessionPreparationItem", "sessionId"], ["sessionFeedback", "sessionId"], ["exerciseAttempt", "phaseSessionId"]],
   sessionFeedback: [["sessionFeedbackItem", "feedbackId"]],
   exerciseAttempt: [["evaluation", "exerciseAttemptId"]],
+  user: [
+    ["account", "userId"],
+    ["session", "userId"],
+    ["position", "createdBy"],
+    ["candidate", "createdBy"],
+    ["exercise", "createdBy"],
+    ["question", "createdBy"],
+    ["evaluation", "createdBy"],
+  ],
 };
 
 /**
@@ -135,10 +150,13 @@ const CASCADES: Record<string, Array<[model: string, foreign: string]>> = {
 const UNIQUE: Record<string, string[][]> = {
   positionPhase: [["positionId", "order"]],
   applicationPhase: [["applicationId", "positionPhaseId"]],
+  account: [["providerId", "accountId"]],
+  user: [["email"]],
 };
 
 /** Column defaults a create fills in, as the schema declares them */
 const DEFAULTS: Record<string, () => Row> = {
+  user: () => ({ banned: false, emailVerified: false }),
   applicationPhase: () => ({ status: "pending", outcome: null, reasonId: null, note: null, decidedBy: null, decidedAt: null, enteredAt: new Date() }),
   phaseSession: () => ({ status: "scheduled", sequence: 0, startedAt: null, endedAt: null, meetingUrl: null, createdAt: new Date() }),
   sessionFeedback: () => ({ status: "draft", notes: null, exerciseOutcome: null, exerciseScores: null, exerciseScore: null, practicalInfo: null, submittedAt: null, createdAt: new Date() }),
@@ -149,7 +167,7 @@ const DEFAULTS: Record<string, () => Row> = {
 };
 
 /** Models with an `@updatedAt` column: every write stamps it, as Prisma does */
-const UPDATED_AT = new Set(["user", "phaseSession", "sessionFeedback", "question", "evaluation", "preset", "referenceData", "reason", "phasePreparation"]);
+const UPDATED_AT = new Set(["user", "account", "phaseSession", "sessionFeedback", "question", "evaluation", "preset", "referenceData", "reason", "phasePreparation"]);
 
 /** Json columns of the models above: Prisma refuses a plain null there and takes `Prisma.DbNull` */
 const JSON_COLUMNS: Record<string, string[]> = {
@@ -382,6 +400,7 @@ export function createMemoryPrisma(): MemoryPrisma {
   /** Throws as Prisma does (P2002) when the row repeats a unique key of another row */
   function assertUnique(model: string, row: Row) {
     for (const keys of UNIQUE[model] ?? []) {
+      if (keys.some((key) => row[key] == null)) continue;
       if (rows(model).some((other) => other !== row && keys.every((key) => same(other[key], row[key])))) {
         throw Object.assign(new Error(`memory-prisma: unique constraint failed on ${model} (${keys.join(", ")})`), { code: "P2002" });
       }

@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { PasswordField, TextareaField } from "@/components/ui/rhf-inputs";
+import { TextareaField } from "@/components/ui/rhf-inputs";
 import {
   Select,
   SelectContent,
@@ -19,54 +19,55 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import {
   banUserAction,
+  deleteUserAction,
   setUserActorAction,
-  setUserEmailVerifiedAction,
-  setUserPasswordAction,
   unbanUserAction,
 } from "@/lib/actions/users";
-import type { UserDetail } from "@/lib/data/users";
+import type { SelectableUser, UserDetail } from "@/lib/data/users";
+import {
+  ACTOR_TYPE_LABEL,
+  ACTOR_TYPE_OPTIONS,
+  getUserStatusPresentation,
+} from "@/lib/presentation/user";
+import { routes } from "@/lib/routes";
 import {
   actorTypeSchema,
   banUserSchema,
-  setUserPasswordSchema,
   type BanUserFormData,
-  type SetUserPasswordFormData,
 } from "@/lib/schemas";
+import type { UserDeletionSummary } from "@/lib/services/user-deletion";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { cn } from "cn";
 import { Loader2 } from "lucide-react";
-import { useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import {
-  ACTOR_TYPE_OPTIONS,
-  getUserStatusPresentation,
-} from "@/lib/presentation/user";
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
 type UserAccessCardProps = {
   user: UserDetail;
-  /** The viewed user is the signed-in administrator */
   isSelf: boolean;
-  /** POC flag on: the login-only controls stay hidden */
-  poc: boolean;
+  deletionSummary: UserDeletionSummary;
+  reassignCandidates: SelectableUser[];
+  defaultRecipientId: string;
 };
 
-/**
- * Actor, block/unblock and, only with the POC flag off, email verification and
- * password reset of one user. On one's own record the actor and the block are
- * disabled (the server refuses them too).
- */
-export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
+export function UserAccessCard({
+  user,
+  isSelf,
+  deletionSummary,
+  reassignCandidates,
+  defaultRecipientId,
+}: UserAccessCardProps) {
+  const router = useRouter();
   const { run: runAction, isPending } = useAction();
-  const [passwordOpen, setPasswordOpen] = useState(false);
   const [banOpen, setBanOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const actorId = useId();
-  const verifiedId = useId();
   const status = getUserStatusPresentation(user.banned);
 
   const run = (
@@ -84,13 +85,6 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
     const parsed = actorTypeSchema.safeParse(value);
     if (!parsed.success || parsed.data === user.actor) return;
     run(() => setUserActorAction(user.id, parsed.data), "Attore aggiornato");
-  };
-
-  const handleVerifiedChange = (checked: boolean) => {
-    run(
-      () => setUserEmailVerifiedAction(user.id, checked),
-      "Verifica aggiornata",
-    );
   };
 
   const handleUnban = () => {
@@ -127,7 +121,11 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
             onValueChange={handleActorChange}
             disabled={isSelf || isPending}
           >
-            <SelectTrigger id={actorId} className="w-full @2xl/page:w-60">
+            <SelectTrigger
+              id={actorId}
+              className="w-full @2xl/page:w-60"
+              data-agent-confirm={`Cambiare l'attore di ${user.name}?`}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -140,37 +138,7 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
           </Select>
         </div>
 
-        {!poc && (
-          <div className="flex flex-col gap-2 p-3 border rounded-lg">
-            <div className="flex justify-between items-center gap-4">
-              <Label htmlFor={verifiedId} className="text-base">
-                Email verificata
-              </Label>
-              <Switch
-                id={verifiedId}
-                checked={user.emailVerified}
-                onCheckedChange={handleVerifiedChange}
-                disabled={isSelf || isPending}
-              />
-            </div>
-            <p className="text-muted-foreground text-sm">
-              Senza email verificata l&apos;utente non può accedere; le sessioni
-              aperte restano finché non le chiudi
-            </p>
-          </div>
-        )}
-
         <div className="flex flex-wrap gap-2">
-          {!poc && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isPending}
-              onClick={() => setPasswordOpen(true)}
-            >
-              Reimposta password
-            </Button>
-          )}
           {user.banned ? (
             <Button
               type="button"
@@ -192,32 +160,25 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
               Blocca utente
             </Button>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            disabled={isSelf || isPending}
+            onClick={() => setDeleteOpen(true)}
+          >
+            Elimina utente
+          </Button>
         </div>
 
         {isSelf && (
           <p className="text-muted-foreground text-sm">
-            Non puoi cambiare il tuo attore né bloccare il tuo account
+            Non puoi cambiare il tuo attore né bloccare o eliminare il tuo
+            account
           </p>
         )}
       </CardContent>
 
-      {!poc && (
-        <ResetPasswordDialog
-          open={passwordOpen}
-          onOpenChange={setPasswordOpen}
-          isPending={isPending}
-          onSubmit={(values, reset) =>
-            run(
-              () => setUserPasswordAction(user.id, values),
-              "Password reimpostata: comunicala all'utente",
-              () => {
-                reset();
-                setPasswordOpen(false);
-              },
-            )
-          }
-        />
-      )}
       <BanUserDialog
         open={banOpen}
         onOpenChange={setBanOpen}
@@ -229,82 +190,31 @@ export function UserAccessCard({ user, isSelf, poc }: UserAccessCardProps) {
           })
         }
       />
+
+      <DeleteUserDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        userName={user.name}
+        summary={deletionSummary}
+        candidates={reassignCandidates}
+        defaultRecipientId={defaultRecipientId}
+        isPending={isPending}
+        onConfirm={(reassignToUserId) =>
+          run(
+            () =>
+              deleteUserAction(
+                user.id,
+                reassignToUserId ? { reassignToUserId } : undefined,
+              ),
+            "Utente eliminato",
+            () => {
+              setDeleteOpen(false);
+              router.push(routes.admin.users());
+            },
+          )
+        }
+      />
     </Card>
-  );
-}
-
-function ResetPasswordDialog({
-  open,
-  onOpenChange,
-  isPending,
-  onSubmit,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  isPending: boolean;
-  onSubmit: (values: SetUserPasswordFormData, reset: () => void) => void;
-}) {
-  const form = useForm<SetUserPasswordFormData>({
-    resolver: zodResolver(setUserPasswordSchema),
-    defaultValues: { password: "", confirmPassword: "" },
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Reimposta password</DialogTitle>
-          <DialogDescription>
-            Scegli una nuova password e comunicala a mano all&apos;utente:
-            l&apos;app non invia email.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          onSubmit={form.handleSubmit((values) =>
-            onSubmit(values, () => form.reset()),
-          )}
-          className="flex flex-col gap-4"
-          noValidate
-        >
-          <PasswordField
-            control={form.control}
-            name="password"
-            label="Nuova password"
-            autoComplete="new-password"
-            disabled={isPending}
-            required
-          />
-          <PasswordField
-            control={form.control}
-            name="confirmPassword"
-            label="Conferma password"
-            autoComplete="new-password"
-            disabled={isPending}
-            required
-          />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isPending}
-              onClick={() => onOpenChange(false)}
-            >
-              Annulla
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              data-agent-confirm="Salvare la nuova password per questo utente?"
-              disabled={isPending}
-            >
-              {isPending && <Loader2 className="size-4 animate-spin" />}
-              Salva nuova password
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -369,6 +279,264 @@ function BanUserDialog({
             </Button>
           </div>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function formatCount(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function DeleteUserDialog({
+  open,
+  onOpenChange,
+  userName,
+  summary,
+  candidates,
+  defaultRecipientId,
+  isPending,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  userName: string;
+  summary: UserDeletionSummary;
+  candidates: SelectableUser[];
+  defaultRecipientId: string;
+  isPending: boolean;
+  onConfirm: (reassignToUserId?: string) => void;
+}) {
+  const recipientSelectId = useId();
+  const hasInterviewRefs = summary.totalInterviewRefs > 0;
+  const hasTransferableRefs = summary.totalTransferableRefs > 0;
+  const requiresOwner = summary.transferableRefs.ownedPositions > 0;
+
+  const eligibleRecipients = useMemo(
+    () =>
+      requiresOwner
+        ? candidates.filter(
+            (candidate) =>
+              candidate.actor === "owner" || candidate.actor === "admin",
+          )
+        : candidates,
+    [candidates, requiresOwner],
+  );
+
+  const initialRecipientId = useMemo(() => {
+    if (
+      eligibleRecipients.some((entry) => entry.id === defaultRecipientId)
+    ) {
+      return defaultRecipientId;
+    }
+    return eligibleRecipients[0]?.id ?? "";
+  }, [defaultRecipientId, eligibleRecipients]);
+
+  const [selectedRecipientId, setSelectedRecipientId] =
+    useState(initialRecipientId);
+
+  const effectiveRecipientId = eligibleRecipients.some(
+    (entry) => entry.id === selectedRecipientId,
+  )
+    ? selectedRecipientId
+    : initialRecipientId;
+
+  const interviewLines = [
+    summary.interviewRefs.phaseInterviewers > 0
+      ? formatCount(
+          summary.interviewRefs.phaseInterviewers,
+          "fase predefinita",
+          "fasi predefinite",
+        )
+      : null,
+    summary.interviewRefs.sessionInterviewers > 0
+      ? formatCount(
+          summary.interviewRefs.sessionInterviewers,
+          "sessione di colloquio",
+          "sessioni di colloquio",
+        )
+      : null,
+    summary.interviewRefs.sessionFeedbacks > 0
+      ? formatCount(
+          summary.interviewRefs.sessionFeedbacks,
+          "riscontro inviato",
+          "riscontri inviati",
+        )
+      : null,
+  ].filter(Boolean) as string[];
+
+  const transferableLines = [
+    summary.transferableRefs.ownedPositions > 0
+      ? formatCount(
+          summary.transferableRefs.ownedPositions,
+          "posizione come responsabile",
+          "posizioni come responsabile",
+        )
+      : null,
+    summary.transferableRefs.positions > 0
+      ? formatCount(
+          summary.transferableRefs.positions,
+          "posizione creata",
+          "posizioni create",
+        )
+      : null,
+    summary.transferableRefs.candidates > 0
+      ? formatCount(
+          summary.transferableRefs.candidates,
+          "candidato creato",
+          "candidati creati",
+        )
+      : null,
+    summary.transferableRefs.exercises > 0
+      ? formatCount(
+          summary.transferableRefs.exercises,
+          "esercizio creato",
+          "esercizi creati",
+        )
+      : null,
+    summary.transferableRefs.questions > 0
+      ? formatCount(
+          summary.transferableRefs.questions,
+          "domanda creata",
+          "domande create",
+        )
+      : null,
+    summary.transferableRefs.evaluations > 0
+      ? formatCount(
+          summary.transferableRefs.evaluations,
+          "valutazione creata",
+          "valutazioni create",
+        )
+      : null,
+  ].filter(Boolean) as string[];
+
+  const recipientItems = eligibleRecipients.map((candidate) => ({
+    value: candidate.id,
+    label: `${candidate.name} · ${ACTOR_TYPE_LABEL[candidate.actor]}`,
+  }));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Elimina utente</DialogTitle>
+          <DialogDescription>
+            {hasInterviewRefs
+              ? `${userName} non può essere eliminato perché partecipa a colloqui.`
+              : hasTransferableRefs
+                ? `Prima di eliminare ${userName}, scegli a chi trasferire i dati collegati.`
+                : `L'eliminazione di ${userName} è definitiva e chiude tutte le sue sessioni.`}
+          </DialogDescription>
+        </DialogHeader>
+
+        {hasInterviewRefs ? (
+          <div className="flex flex-col gap-3 text-sm">
+            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+              {interviewLines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground">
+              Per impedire l&apos;accesso preservando lo storico dei colloqui,
+              usa <strong>Blocca utente</strong>.
+            </p>
+            <div className="flex justify-end pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+              >
+                Chiudi
+              </Button>
+            </div>
+          </div>
+        ) : hasTransferableRefs ? (
+          <div className="flex flex-col gap-4 text-sm">
+            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+              {transferableLines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            {eligibleRecipients.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={recipientSelectId} className="font-medium">
+                  Trasferisci dati a
+                </Label>
+                <Select
+                  items={recipientItems}
+                  value={effectiveRecipientId}
+                  onValueChange={(value) => {
+                    if (value) setSelectedRecipientId(value);
+                  }}
+                  disabled={isPending}
+                >
+                  <SelectTrigger id={recipientSelectId} className="w-full">
+                    <SelectValue placeholder="Seleziona un utente attivo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {recipientItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <p className="text-destructive">
+                {requiresOwner
+                  ? "Nessun altro Responsabile o Amministratore attivo disponibile per ricevere le posizioni."
+                  : "Nessun altro utente attivo disponibile per ricevere i dati."}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPending}
+                onClick={() => onOpenChange(false)}
+              >
+                Annulla
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                data-agent-confirm={`Trasferire i dati ed eliminare definitivamente l'utente ${userName}?`}
+                disabled={isPending || !effectiveRecipientId}
+                onClick={() => onConfirm(effectiveRecipientId)}
+              >
+                {isPending && <Loader2 className="size-4 animate-spin" />}
+                Trasferisci ed elimina
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isPending}
+              onClick={() => onOpenChange(false)}
+            >
+              Annulla
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              data-agent-confirm={`Eliminare definitivamente l'utente ${userName}?`}
+              disabled={isPending}
+              onClick={() => onConfirm()}
+            >
+              {isPending && <Loader2 className="size-4 animate-spin" />}
+              Conferma eliminazione
+            </Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

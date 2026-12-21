@@ -7,8 +7,13 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
+vi.mock("@/lib/services/user-deletion", () => ({
+  readUserDeletionSummary: vi.fn(),
+}));
+
 import {
   getSelectableUsers,
+  getUserDeletionSummary,
   getUserDetail,
   getUserOptions,
   getUserSessions,
@@ -16,6 +21,7 @@ import {
   getUsersPage,
 } from "@/lib/data/users";
 import prisma from "@/lib/prisma";
+import { readUserDeletionSummary } from "@/lib/services/user-deletion";
 import { cacheLife, cacheTag } from "next/cache";
 
 const db = prisma as any;
@@ -72,7 +78,6 @@ describe("getUsersPage", () => {
         name: "Anna",
         email: "anna@example.com",
         actor: "admin",
-        emailVerified: true,
         banned: null,
         createdAt: now,
       },
@@ -98,7 +103,6 @@ describe("getUsersPage", () => {
         name: true,
         email: true,
         actor: true,
-        emailVerified: true,
         banned: true,
         createdAt: true,
       },
@@ -167,7 +171,8 @@ describe("getUserDetail", () => {
       name: "Anna",
       email: "anna@example.com",
       actor: "admin",
-      emailVerified: true,
+      jobTitle: "Tech Lead",
+      department: "Engineering",
       banned: null,
       createdAt: now,
       firstName: "Anna",
@@ -177,7 +182,12 @@ describe("getUserDetail", () => {
 
     const detail = await getUserDetail("u1");
 
-    expect(detail).toMatchObject({ actor: "admin", banned: false });
+    expect(detail).toMatchObject({
+      actor: "admin",
+      banned: false,
+      jobTitle: "Tech Lead",
+      department: "Engineering",
+    });
     expect(db.user.findUnique).toHaveBeenCalledWith({
       where: { id: "u1" },
       select: {
@@ -185,7 +195,8 @@ describe("getUserDetail", () => {
         name: true,
         email: true,
         actor: true,
-        emailVerified: true,
+        jobTitle: true,
+        department: true,
         banned: true,
         createdAt: true,
         firstName: true,
@@ -247,5 +258,32 @@ describe("getUserSessions", () => {
     expect(args.orderBy).toEqual({ createdAt: "desc" });
     expect(args.select).not.toHaveProperty("token");
     expect(args.select.id).toBe(true);
+  });
+});
+
+describe("getUserDeletionSummary", () => {
+  it("delegates live counts to readUserDeletionSummary without caching", async () => {
+    const summary = {
+      interviewRefs: {
+        phaseInterviewers: 0,
+        sessionInterviewers: 0,
+        sessionFeedbacks: 0,
+      },
+      transferableRefs: {
+        ownedPositions: 1,
+        positions: 1,
+        candidates: 2,
+        exercises: 3,
+        questions: 4,
+        evaluations: 5,
+      },
+      totalInterviewRefs: 0,
+      totalTransferableRefs: 16,
+    };
+    vi.mocked(readUserDeletionSummary).mockResolvedValueOnce(summary);
+
+    await expect(getUserDeletionSummary("u-1")).resolves.toEqual(summary);
+    expect(readUserDeletionSummary).toHaveBeenCalledWith(prisma, "u-1");
+    expect(cacheLife).not.toHaveBeenCalled();
   });
 });

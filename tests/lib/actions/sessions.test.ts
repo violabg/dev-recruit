@@ -16,12 +16,21 @@ vi.mock("next/navigation", () => ({
 }));
 
 const prismaMock = vi.hoisted(() => ({
+  applicationPhase: { findUnique: vi.fn() },
   phaseSession: { findUnique: vi.fn() },
   candidate: { findUnique: vi.fn() },
   positionPhase: { findUnique: vi.fn() },
   phasePreparation: { findUnique: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+
+const directory = vi.hoisted(() => ({
+  resolveMicrosoftInterviewerRefs: vi.fn(),
+}));
+vi.mock("@/lib/services/microsoft-directory", () => ({
+  isEntraRef: (value: string) => value.startsWith("entra:"),
+  resolveMicrosoftInterviewerRefs: directory.resolveMicrosoftInterviewerRefs,
+}));
 
 const services = vi.hoisted(() => ({
   loadSession: vi.fn(),
@@ -68,10 +77,12 @@ vi.mock("@/lib/services/r2-storage", () => ({
 
 const cache = vi.hoisted(() => ({
   invalidateSessionChange: vi.fn(),
+  invalidateUserCache: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
 import { redirect } from "next/navigation";
+import { assertOrganizer } from "@/lib/services/access";
 import {
   addLiveSessionQuestionAction,
   cancelSessionAction,
@@ -150,6 +161,40 @@ describe("scheduleSessionAction", () => {
     expect(result).toEqual({ success: false, error: "Durata minima 10 minuti" });
     expect(services.scheduleSession).not.toHaveBeenCalled();
   });
+
+  it("checks organizer and resolves entra refs before scheduling", async () => {
+    const entraRef = "entra:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+    prismaMock.applicationPhase.findUnique.mockResolvedValueOnce({
+      application: { positionId: "pos-1" },
+    });
+    directory.resolveMicrosoftInterviewerRefs.mockResolvedValueOnce({
+      ids: ["u-provisioned"],
+      provisionedAny: true,
+    });
+    services.scheduleSession.mockResolvedValue(ref);
+
+    const result = await scheduleSessionAction({
+      applicationPhaseId: "ap-1",
+      ...when,
+      interviewerIds: [entraRef],
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(assertOrganizer).toHaveBeenCalledWith(
+      prismaMock,
+      { userId: "user-1", role: "user" },
+      "pos-1",
+    );
+    expect(directory.resolveMicrosoftInterviewerRefs).toHaveBeenCalledWith(
+      prismaMock,
+      [entraRef],
+    );
+    expect(cache.invalidateUserCache).toHaveBeenCalled();
+    expect(services.scheduleSession).toHaveBeenCalledWith(
+      { userId: "user-1", role: "user" },
+      expect.objectContaining({ interviewerIds: ["u-provisioned"] }),
+    );
+  });
 });
 
 describe("session lifecycle actions", () => {
@@ -158,6 +203,33 @@ describe("session lifecycle actions", () => {
     const result = await rescheduleSessionAction({ sessionId: "sess-1", ...when });
     expect(result).toEqual({ success: true });
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("checks organizer and resolves entra refs before rescheduling", async () => {
+    const entraRef = "entra:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+    directory.resolveMicrosoftInterviewerRefs.mockResolvedValueOnce({
+      ids: ["u-provisioned"],
+      provisionedAny: true,
+    });
+    services.rescheduleSession.mockResolvedValue(ref);
+
+    const result = await rescheduleSessionAction({
+      sessionId: "sess-1",
+      ...when,
+      interviewerIds: [entraRef],
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(assertOrganizer).toHaveBeenCalledWith(
+      prismaMock,
+      { userId: "user-1", role: "user" },
+      "pos-1",
+    );
+    expect(cache.invalidateUserCache).toHaveBeenCalled();
+    expect(services.rescheduleSession).toHaveBeenCalledWith(
+      { userId: "user-1", role: "user" },
+      expect.objectContaining({ interviewerIds: ["u-provisioned"] }),
+    );
   });
 
   it("cancels and expires the session exercise attempt", async () => {

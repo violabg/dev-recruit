@@ -1,5 +1,4 @@
 import type { ActorType, Prisma, PrismaClient } from "@/lib/prisma/client";
-import { buildDisplayName, type UserDataFormData } from "@/lib/schemas/user";
 import { authLogger } from "@/lib/services/logger";
 import { UserError } from "@/lib/services/user-error";
 
@@ -121,32 +120,6 @@ export async function setUserActor(
   });
 }
 
-/** Editable data of a user; the display name follows first and last name. */
-export async function updateUserData(
-  client: Prisma.TransactionClient | PrismaClient,
-  userId: string,
-  data: UserDataFormData
-): Promise<void> {
-  const other = await client.user.findFirst({
-    where: { email: data.email, id: { not: userId } },
-    select: { id: true },
-  });
-
-  if (other) {
-    throw new UserError("Email già in uso da un altro utente");
-  }
-
-  await client.user.update({
-    where: { id: userId },
-    data: {
-      firstName: data.firstName,
-      lastName: data.lastName,
-      email: data.email,
-      name: buildDisplayName(data.firstName, data.lastName),
-    },
-  });
-}
-
 /** Permanent ban with a reason; it also ends every session of the user. */
 export async function banUser(
   client: Prisma.TransactionClient | PrismaClient,
@@ -179,11 +152,6 @@ export async function unbanUser(
 const ADMIN_API_CODE_MESSAGES: Record<string, string> = {
   YOU_CANNOT_BAN_YOURSELF: "Non puoi bloccare il tuo account",
   USER_NOT_FOUND: "Utente non trovato",
-  USER_ALREADY_EXISTS: "Esiste già un utente con questa email",
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Esiste già un utente con questa email",
-  PASSWORD_TOO_SHORT: "La password deve avere almeno 8 caratteri",
-  PASSWORD_TOO_LONG: "La password può avere al massimo 128 caratteri",
-  INVALID_EMAIL: "Email non valida",
 };
 
 const ADMIN_ONLY_STATUSES = new Set<unknown>([

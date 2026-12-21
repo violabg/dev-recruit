@@ -48,7 +48,9 @@ export function ColloquioSection() {
                 <strong>Data e ora</strong>, <strong>Durata (minuti)</strong>,{" "}
                 <strong>Link della riunione</strong> e{" "}
                 <strong>Intervistatori</strong> (quelli predefiniti della fase,
-                modificabili). Pianificano, riprogrammano e annullano la
+                modificabili cercando anche tra i dipendenti Spindox nella
+                directory aziendale, aggiunti automaticamente al salvataggio).
+                Pianificano, riprogrammano e annullano la
                 sessione solo il responsabile della posizione o un
                 Amministratore. Una fase ha al massimo una sessione attiva. La
                 data non può essere già passata e i colloqui di una candidatura

@@ -62,8 +62,8 @@ NEVER fetch lists in a client component (`useEffect`, or an action on mount). Fe
 
 ## Route handlers
 
-- They exist only for authentication, email confirmation, command search (`/api/command-search`) and the three AI streams (assistant, CV triage summary, position description). Every dashboard write is a server action.
-- The email confirmation route redirects only to a same-origin URL.
+- They exist only for authentication (Microsoft sign-in included), command search (`/api/command-search`), directory search (`/api/directory/users`, never cached) and the three AI streams (assistant, CV triage summary, position description). Every dashboard write is a server action.
+- The auth database hooks run inside the auth route handler: they expire users with `revalidateUserCache` (`revalidateTag`), the only helper allowed there.
 
 ## Prohibitions
 

@@ -3,7 +3,7 @@
 import { routes } from "../routes";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth-server";
+import { requireSignedInAdmin } from "@/lib/auth-server";
 import { isPocMode, POC_USER_COOKIE } from "@/lib/poc";
 import prisma from "@/lib/prisma";
 import { userIdSchema } from "@/lib/schemas/user";
@@ -19,7 +19,7 @@ export async function selectPocUserAction(
   userId: string,
 ): Promise<ActionResult | void> {
   return runAction("selectPocUserAction", async () => {
-    await requireUser();
+    await requireSignedInAdmin();
     const id = userIdSchema.parse(userId);
 
     if (!isPocMode()) {

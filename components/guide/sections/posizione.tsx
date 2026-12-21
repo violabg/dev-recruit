@@ -110,7 +110,9 @@ export function PosizioneSection() {
                 <strong>2. Traccia domande del colloquio</strong> (facoltativa,
                 aiuta a condurre la sessione) e{" "}
                 <strong>3. Intervistatori predefiniti</strong> (chiunque, anche
-                il responsabile). Sotto, gestito a parte, c&apos;è il riquadro{" "}
+                il responsabile: puoi cercare anche tra i dipendenti Spindox
+                nella directory aziendale, che vengono aggiunti automaticamente
+                al salvataggio). Sotto, gestito a parte, c&apos;è il riquadro{" "}
                 <strong>Esercizio pratico (facoltativo)</strong>. Il pulsante{" "}
                 <strong>Proponi checklist e domande con AI</strong> aggiunge
                 checklist e domande a partire dal testo della posizione: la

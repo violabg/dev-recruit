@@ -8,7 +8,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { DemoGuideButton } from "@/components/dashboard/demo-guide-button";
 import { NavMain, NavMainFallback } from "@/components/dashboard/nav-main";
 import {
   isAdminAreaPathname,
@@ -162,12 +161,12 @@ export function AppSidebar({
   brand,
   nav,
   user,
-  poc = false,
+  demoGuide,
 }: {
   brand: React.ReactNode;
   nav: React.ReactNode;
   user: React.ReactNode;
-  poc?: boolean;
+  demoGuide?: React.ReactNode;
 }) {
   return (
     <Sidebar collapsible="icon">
@@ -176,11 +175,7 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent className="ink pt-1">{nav}</SidebarContent>
       <SidebarFooter className="ink gap-1.5 p-0 pb-3">
-        {poc && (
-          <div className="px-2">
-            <DemoGuideButton />
-          </div>
-        )}
+        {demoGuide}
         <div className="mx-4 border-sidebar-border border-t" />
         <div className="px-2">{user}</div>
       </SidebarFooter>

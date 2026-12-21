@@ -61,16 +61,6 @@ describe("baseSchemas", () => {
     });
   });
 
-  describe("password", () => {
-    it("accepts valid password", () => {
-      expect(baseSchemas.password.parse("password123")).toBe("password123");
-    });
-
-    it("rejects password < 6 chars", () => {
-      expect(() => baseSchemas.password.parse("12345")).toThrow();
-    });
-  });
-
   describe("name", () => {
     it("accepts valid name", () => {
       expect(baseSchemas.name.parse("Mario Rossi")).toBe("Mario Rossi");

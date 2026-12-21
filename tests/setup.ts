@@ -121,7 +121,16 @@ const mockPrisma = {
   user: {
     findUnique: vi.fn(),
     findFirst: vi.fn(),
+    create: vi.fn(),
     update: vi.fn(),
+    count: vi.fn(),
+  },
+  account: {
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    upsert: vi.fn(),
   },
   $transaction: vi.fn((fn) => fn(mockPrisma)),
 };
@@ -133,10 +142,12 @@ vi.mock("@/lib/prisma", () => ({
 // Mock auth-server
 vi.mock("@/lib/auth-server", () => ({
   getCurrentUser: vi.fn(),
+  getSignedInUser: vi.fn(),
   getIdentity: vi.fn(),
   requireViewer: vi.fn(),
   requireUser: vi.fn(() => ({ id: "user1" })),
   requireAdmin: vi.fn(),
+  requireSignedInAdmin: vi.fn(),
   requireAdminPage: vi.fn(),
   isAdmin: vi.fn(),
 }));

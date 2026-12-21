@@ -39,11 +39,6 @@ export const baseSchemas = {
   // Email validation with Italian error message
   email: z.email(),
 
-  // Password validation with Italian error message
-  password: z.string().min(6, {
-    error: "Minimo 6 caratteri",
-  }),
-
   // Name validation with Italian error message
   name: z.string().min(2, "Nome deve contenere almeno 2 caratteri"),
 

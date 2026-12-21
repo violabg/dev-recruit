@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const selected = {
   id: "u-1",
   name: "Anna Conti",
-  email: "anna.conti@example.com",
+  email: "anna.conti@spindox.it",
   actor: "owner",
   role: "user",
   banned: false,
@@ -15,15 +15,29 @@ const selected = {
   image: null,
 };
 
-const fallback = {
-  id: "u-signed",
-  name: "Marco Rossi",
-  email: "marco.rossi@example.com",
-  actor: "interviewer",
-  role: "user",
+const adminFallback = {
+  id: "u-admin",
+  name: "Paolo Admin",
+  email: "paolo@spindox.it",
+  actor: "admin",
+  role: "admin",
   banned: false,
   emailVerified: true,
   image: null,
+};
+
+const ownerFallback = {
+  ...adminFallback,
+  id: "u-owner",
+  actor: "owner",
+  role: "user",
+};
+
+const interviewerFallback = {
+  ...adminFallback,
+  id: "u-interviewer",
+  actor: "interviewer",
+  role: "user",
 };
 
 function client(findUnique = vi.fn(), findFirst = vi.fn()) {
@@ -35,12 +49,12 @@ beforeEach(() => {
 });
 
 describe("resolvePocUser", () => {
-  it("returns the selected user when it is active", async () => {
+  it("returns the selected user when a real admin switches to an active target", async () => {
     const findUnique = vi.fn().mockResolvedValue(selected);
     const findFirst = vi.fn();
     const db = client(findUnique, findFirst);
 
-    const result = await resolvePocUser(db as any, "u-1", fallback as any);
+    const result = await resolvePocUser(db as any, "u-1", adminFallback as any);
 
     expect(result).toEqual(selected);
     expect(findUnique).toHaveBeenCalledWith({
@@ -50,35 +64,67 @@ describe("resolvePocUser", () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
-  it("falls back to the signed-in user when the selected one is banned", async () => {
+  it("ignores the cookie for an owner without querying the database", async () => {
+    const findUnique = vi.fn();
+    const db = client(findUnique);
+
+    const result = await resolvePocUser(db as any, "u-1", ownerFallback as any);
+
+    expect(result).toEqual(ownerFallback);
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  it("ignores the cookie for an interviewer without querying the database", async () => {
+    const findUnique = vi.fn();
+    const db = client(findUnique);
+
+    const result = await resolvePocUser(
+      db as any,
+      "u-1",
+      interviewerFallback as any,
+    );
+
+    expect(result).toEqual(interviewerFallback);
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the signed-in admin when the selected user is banned", async () => {
     const findUnique = vi
       .fn()
       .mockResolvedValue({ ...selected, banned: true });
     const findFirst = vi.fn();
     const db = client(findUnique, findFirst);
 
-    const result = await resolvePocUser(db as any, "u-1", fallback as any);
+    const result = await resolvePocUser(db as any, "u-1", adminFallback as any);
 
-    expect(result).toEqual(fallback);
+    expect(result).toEqual(adminFallback);
     expect(findFirst).not.toHaveBeenCalled();
   });
 
-  it("falls back to the signed-in user when the selected one does not exist", async () => {
+  it("falls back to the signed-in admin when the selected user does not exist", async () => {
     const findUnique = vi.fn().mockResolvedValue(null);
     const db = client(findUnique);
 
-    const result = await resolvePocUser(db as any, "missing", fallback as any);
+    const result = await resolvePocUser(
+      db as any,
+      "missing",
+      adminFallback as any,
+    );
 
-    expect(result).toEqual(fallback);
+    expect(result).toEqual(adminFallback);
   });
 
-  it("returns the signed-in user when there is no cookie", async () => {
+  it("returns the signed-in admin when there is no cookie", async () => {
     const findUnique = vi.fn();
     const db = client(findUnique);
 
-    const result = await resolvePocUser(db as any, undefined, fallback as any);
+    const result = await resolvePocUser(
+      db as any,
+      undefined,
+      adminFallback as any,
+    );
 
-    expect(result).toEqual(fallback);
+    expect(result).toEqual(adminFallback);
     expect(findUnique).not.toHaveBeenCalled();
   });
 

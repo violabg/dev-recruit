@@ -1,25 +1,23 @@
 "use server";
 
 import { auth } from "@/lib/auth";
-import { requireAdmin } from "@/lib/auth-server";
+import { requireAdmin, requireSignedInAdmin } from "@/lib/auth-server";
 import { isPocMode } from "@/lib/poc";
 import prisma from "@/lib/prisma";
 import {
   actorTypeSchema,
   authSessionIdSchema,
   banUserSchema,
-  buildDisplayName,
-  createUserSchema,
-  emailVerifiedSchema,
-  setUserPasswordSchema,
-  userDataSchema,
+  deleteUserSchema,
+  provisionDirectoryUserSchema,
   userIdSchema,
   type ActorTypeValue,
   type BanUserFormData,
-  type CreateUserFormData,
-  type SetUserPasswordFormData,
-  type UserDataFormData,
+  type DeleteUserFormData,
+  type ProvisionDirectoryUserFormData,
 } from "@/lib/schemas/user";
+import { ensureMicrosoftDirectoryUser } from "@/lib/services/microsoft-directory";
+import { deleteUser } from "@/lib/services/user-deletion";
 import {
   assertKeepsActiveAdmin,
   assertNotSelf,
@@ -27,20 +25,15 @@ import {
   callAdminApi,
   setUserActor,
   unbanUser,
-  updateUserData,
 } from "@/lib/services/users";
 import type { ActionResult } from "@/lib/utils/action-result";
-import { invalidateUserCache } from "@/lib/utils/cache-utils";
+import {
+  invalidateUserCache,
+  invalidateUserDeletionCache,
+} from "@/lib/utils/cache-utils";
 import { headers } from "next/headers";
 import { runAction, UserError } from "./run-action";
 
-// User-management actions: administrators only (requireAdmin right after the
-// session check, before parsing input). The actor, the name and the ban are
-// written through Prisma, so they work without a signed-in admin session;
-// the login-only controls (create, password, email verification, sessions)
-// run through the better-auth admin API and are refused under the POC flag.
-
-const DUPLICATE_EMAIL_MESSAGE = "Esiste già un utente con questa email";
 const POC_MODE_MESSAGE = "Non disponibile nella modalità POC";
 
 async function loadTarget(userId: string) {
@@ -56,74 +49,32 @@ async function loadTarget(userId: string) {
   return target;
 }
 
-/** Login-only actions: refused while the app runs under the POC flag. */
 function assertPocOff(): void {
   if (isPocMode()) {
     throw new UserError(POC_MODE_MESSAGE);
   }
 }
 
-export async function createUserAction(
-  values: CreateUserFormData,
+export async function provisionDirectoryUserAction(
+  values: ProvisionDirectoryUserFormData,
 ): Promise<ActionResult<{ userId: string }>> {
-  return runAction("createUserAction", async () => {
-    await requireAdmin();
-    assertPocOff();
-    const payload = createUserSchema.parse(values);
+  return runAction("provisionDirectoryUserAction", async () => {
+    const admin = await requireSignedInAdmin();
+    const payload = provisionDirectoryUserSchema.parse(values);
 
-    const existing = await prisma.user.findUnique({
-      where: { email: payload.email },
-      select: { id: true },
-    });
-    if (existing) {
-      throw new UserError(DUPLICATE_EMAIL_MESSAGE);
-    }
+    const { userId } = await ensureMicrosoftDirectoryUser(prisma, payload.oid);
+    const target = await loadTarget(userId);
 
-    const requestHeaders = await headers();
-    const result = await callAdminApi(() =>
-      auth.api.createUser({
-        headers: requestHeaders,
-        body: {
-          email: payload.email,
-          password: payload.password,
-          name: buildDisplayName(payload.firstName, payload.lastName),
-          role: payload.actor === "admin" ? "admin" : "user",
-          data: { firstName: payload.firstName, lastName: payload.lastName },
-        },
-      }),
-    );
-    const userId = result.user.id;
-
-    // The actor is the source of truth; the role above keeps the login in step
-    await setUserActor(prisma, userId, payload.actor);
-
-    if (payload.emailVerified) {
-      // Separate call: emailVerified is not an input field of createUser.
-      await callAdminApi(() =>
-        auth.api.adminUpdateUser({
-          headers: requestHeaders,
-          body: { userId, data: { emailVerified: true } },
-        }),
-      );
+    if (target.actor !== payload.actor) {
+      assertNotSelf(admin.id, userId, "Non puoi cambiare il tuo attore");
+      if (payload.actor !== "admin") {
+        await assertKeepsActiveAdmin(prisma, target);
+      }
+      await setUserActor(prisma, userId, payload.actor);
     }
 
     invalidateUserCache();
     return { userId };
-  });
-}
-
-export async function updateUserAction(
-  userId: string,
-  values: UserDataFormData,
-): Promise<ActionResult> {
-  return runAction("updateUserAction", async () => {
-    await requireAdmin();
-    const id = userIdSchema.parse(userId);
-    const payload = userDataSchema.parse(values);
-
-    await updateUserData(prisma, id, payload);
-
-    invalidateUserCache();
   });
 }
 
@@ -148,60 +99,6 @@ export async function setUserActorAction(
   });
 }
 
-export async function setUserEmailVerifiedAction(
-  userId: string,
-  emailVerified: boolean,
-): Promise<ActionResult> {
-  return runAction("setUserEmailVerifiedAction", async () => {
-    const admin = await requireAdmin();
-    assertPocOff();
-    const id = userIdSchema.parse(userId);
-    const value = emailVerifiedSchema.parse(emailVerified);
-    await loadTarget(id);
-
-    assertNotSelf(
-      admin.id,
-      id,
-      "Non puoi cambiare la verifica della tua email",
-    );
-
-    // Sessions stay open: closing them is a separate, explicit command.
-    const requestHeaders = await headers();
-    await callAdminApi(() =>
-      auth.api.adminUpdateUser({
-        headers: requestHeaders,
-        body: { userId: id, data: { emailVerified: value } },
-      }),
-    );
-
-    invalidateUserCache();
-  });
-}
-
-export async function setUserPasswordAction(
-  userId: string,
-  values: SetUserPasswordFormData,
-): Promise<ActionResult> {
-  return runAction("setUserPasswordAction", async () => {
-    await requireAdmin();
-    assertPocOff();
-    const id = userIdSchema.parse(userId);
-    const payload = setUserPasswordSchema.parse(values);
-    await loadTarget(id);
-
-    // Sessions stay open: closing them is a separate, explicit command.
-    const requestHeaders = await headers();
-    await callAdminApi(() =>
-      auth.api.setUserPassword({
-        headers: requestHeaders,
-        body: { userId: id, newPassword: payload.password },
-      }),
-    );
-
-    invalidateUserCache();
-  });
-}
-
 export async function banUserAction(
   userId: string,
   values: BanUserFormData,
@@ -215,7 +112,6 @@ export async function banUserAction(
     assertNotSelf(admin.id, id, "Non puoi bloccare il tuo account");
     await assertKeepsActiveAdmin(prisma, target);
 
-    // Permanent ban (no expiry); it also ends every session of the user.
     await banUser(prisma, id, payload.reason);
 
     invalidateUserCache();
@@ -233,6 +129,35 @@ export async function unbanUserAction(userId: string): Promise<ActionResult> {
   });
 }
 
+export async function deleteUserAction(
+  userId: string,
+  values?: DeleteUserFormData,
+): Promise<
+  ActionResult<{ deletedUserId: string; reassignedToUserId: string | null }>
+> {
+  return runAction("deleteUserAction", async () => {
+    const admin = await requireSignedInAdmin();
+    const id = userIdSchema.parse(userId);
+    const payload = deleteUserSchema.parse(values ?? {});
+
+    const result = await deleteUser(prisma, {
+      actorId: admin.id,
+      targetId: id,
+      reassignToUserId: payload.reassignToUserId,
+    });
+
+    invalidateUserDeletionCache({
+      reassigned: result.reassignedToUserId !== null,
+      positionIds: result.reassignedPositionIds,
+    });
+
+    return {
+      deletedUserId: result.deletedUserId,
+      reassignedToUserId: result.reassignedToUserId,
+    };
+  });
+}
+
 export async function revokeUserSessionAction(
   userId: string,
   sessionId: string,
@@ -243,7 +168,6 @@ export async function revokeUserSessionAction(
     const id = userIdSchema.parse(userId);
     const sid = authSessionIdSchema.parse(sessionId);
 
-    // The client only knows the session id; the token stays on the server.
     const session = await prisma.session.findFirst({
       where: { id: sid, userId: id },
       select: { token: true },

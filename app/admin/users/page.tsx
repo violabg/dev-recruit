@@ -10,7 +10,6 @@ import { UrlSearchBar } from "@/components/url-filters";
 import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getUsersActivity, getUsersPage } from "@/lib/data/users";
-import { isPocMode } from "@/lib/poc";
 import type { ActorType } from "@/lib/prisma/client";
 import { sectionTrail } from "@/components/breadcrumbs";
 import { Plus } from "lucide-react";
@@ -65,7 +64,6 @@ async function UsersContent({
   const search = params.search?.trim();
   const actor: ActorType | "all" = isActor(params.actor) ? params.actor : "all";
   const page = parsePageParam(params.page);
-  const poc = isPocMode();
 
   const data = await getUsersPage({
     search,
@@ -82,15 +80,13 @@ async function UsersContent({
         description="Gestisci chi accede all'applicazione"
         breadcrumbs={sectionTrail(SECTIONS.users)}
         actionBtns={
-          !poc ? (
-            <Link
-              href={routes.admin.newUser()}
-              className={buttonVariants({ variant: "default", size: "sm" })}
-            >
-              <Plus className="mr-1 size-4" />
-              Nuovo utente
-            </Link>
-          ) : undefined
+          <Link
+            href={routes.admin.newUser()}
+            className={buttonVariants({ variant: "default", size: "sm" })}
+          >
+            <Plus className="mr-1 size-4" />
+            Aggiungi da Spindox
+          </Link>
         }
       />
       <div className="flex flex-col gap-3">

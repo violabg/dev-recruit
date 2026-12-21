@@ -10,6 +10,7 @@ import { ContextualGuideLink } from "@/components/dashboard/contextual-guide-lin
 import { NavUser, NavUserSkeleton } from "@/components/dashboard/nav-user";
 import { SessionRefreshProvider } from "@/components/dashboard/session-refresh-provider";
 import { UiCopilotSheet } from "@/components/dashboard/ui-copilot-sheet";
+import { DemoGuideButton } from "@/components/dashboard/demo-guide-button";
 import { UserSelector } from "@/components/dashboard/user-selector";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -43,7 +44,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <SidebarProvider>
       <SessionRefreshProvider />
       <AppSidebar
-        poc={poc}
         brand={
           <Suspense fallback={<SidebarBrand />}>
             <ViewerBrand />
@@ -53,6 +53,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Suspense fallback={<SidebarNavSkeleton />}>
             <ViewerNav />
           </Suspense>
+        }
+        demoGuide={
+          poc ? (
+            <Suspense fallback={null}>
+              <ViewerDemoGuide />
+            </Suspense>
+          ) : undefined
         }
         user={
           <Suspense fallback={<NavUserSkeleton />}>
@@ -120,12 +127,23 @@ async function HeaderCommandPalette() {
   return <CommandPalette actor={actor} />;
 }
 
-async function HeaderUserSelector() {
-  const [user, users] = await Promise.all([
-    requireViewer(),
-    getSelectableUsers(),
-  ]);
+async function ViewerDemoGuide() {
+  const identity = await getIdentity();
+  if (!identity || identity.signedIn.actor !== "admin") return null;
 
+  return (
+    <div className="px-2">
+      <DemoGuideButton />
+    </div>
+  );
+}
+
+async function HeaderUserSelector() {
+  const identity = await getIdentity();
+  if (!identity || identity.signedIn.actor !== "admin") return null;
+
+  const users = await getSelectableUsers();
+  const user = identity.actingAs;
   return (
     <UserSelector
       current={{ id: user.id, name: user.name, actor: user.actor }}

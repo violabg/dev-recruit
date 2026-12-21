@@ -15,8 +15,15 @@ import {
   type ScheduleSessionInput,
   type SessionIdInput,
 } from "../schemas";
-import { assertSessionMember } from "../services/access";
+import {
+  assertOrganizer,
+  assertSessionMember,
+} from "../services/access";
 import { toActor } from "../services/actor";
+import {
+  isEntraRef,
+  resolveMicrosoftInterviewerRefs,
+} from "../services/microsoft-directory";
 import {
   addLiveSessionQuestion,
   assertSessionStatus,
@@ -38,6 +45,7 @@ import type { ActionResult } from "../utils/action-result";
 import {
   invalidateExerciseAttemptCache,
   invalidateSessionChange,
+  invalidateUserCache,
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
@@ -48,8 +56,29 @@ export async function scheduleSessionAction(
   return runAction("scheduleSessionAction", async () => {
     const user = await requireUser();
     const payload = scheduleSessionSchema.parse(input);
+    const actor = toActor(user);
 
-    const result = await scheduleSession(toActor(user), payload);
+    if (payload.interviewerIds.some(isEntraRef)) {
+      const appPhase = await prisma.applicationPhase.findUnique({
+        where: { id: payload.applicationPhaseId },
+        select: { application: { select: { positionId: true } } },
+      });
+      if (!appPhase) {
+        throw new UserError("Fase della candidatura non trovata");
+      }
+
+      await assertOrganizer(prisma, actor, appPhase.application.positionId);
+      const resolved = await resolveMicrosoftInterviewerRefs(
+        prisma,
+        payload.interviewerIds,
+      );
+      if (resolved.provisionedAny) {
+        invalidateUserCache();
+      }
+      payload.interviewerIds = resolved.ids;
+    }
+
+    const result = await scheduleSession(actor, payload);
 
     invalidateSessionChange(result);
 
@@ -64,8 +93,22 @@ export async function rescheduleSessionAction(
   return runAction("rescheduleSessionAction", async () => {
     const user = await requireUser();
     const payload = rescheduleSessionSchema.parse(input);
+    const actor = toActor(user);
 
-    const result = await rescheduleSession(toActor(user), payload);
+    if (payload.interviewerIds.some(isEntraRef)) {
+      const session = await loadSession(prisma, payload.sessionId);
+      await assertOrganizer(prisma, actor, session.positionId);
+      const resolved = await resolveMicrosoftInterviewerRefs(
+        prisma,
+        payload.interviewerIds,
+      );
+      if (resolved.provisionedAny) {
+        invalidateUserCache();
+      }
+      payload.interviewerIds = resolved.ids;
+    }
+
+    const result = await rescheduleSession(actor, payload);
 
     invalidateSessionChange(result);
   });

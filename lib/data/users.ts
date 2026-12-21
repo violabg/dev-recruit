@@ -2,6 +2,10 @@ import prisma from "@/lib/prisma";
 import type { ActorType } from "@/lib/prisma/client";
 import { Prisma } from "@/lib/prisma/client";
 import { POSITION_OWNER_ACTORS } from "@/lib/services/position-owner";
+import {
+  readUserDeletionSummary,
+  type UserDeletionSummary,
+} from "@/lib/services/user-deletion";
 import { CacheTags } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import { toPaging, pageMeta, type PageMeta } from "./pagination";
@@ -69,7 +73,6 @@ export type UserListItem = {
   name: string;
   email: string;
   actor: ActorType;
-  emailVerified: boolean;
   banned: boolean;
   createdAt: Date;
 };
@@ -77,6 +80,8 @@ export type UserListItem = {
 export type UserDetail = UserListItem & {
   firstName: string | null;
   lastName: string | null;
+  jobTitle: string | null;
+  department: string | null;
   banReason: string | null;
 };
 
@@ -140,7 +145,6 @@ export async function getUsersPage(
         name: true,
         email: true,
         actor: true,
-        emailVerified: true,
         banned: true,
         createdAt: true,
       },
@@ -173,7 +177,8 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
       name: true,
       email: true,
       actor: true,
-      emailVerified: true,
+      jobTitle: true,
+      department: true,
       banned: true,
       createdAt: true,
       firstName: true,
@@ -244,4 +249,14 @@ export async function getUserSessions(
       userAgent: true,
     },
   });
+}
+
+/**
+ * Counts interview participations and transferable records before deleting a
+ * user. Live read, not cached: callers await connection() first.
+ */
+export async function getUserDeletionSummary(
+  userId: string,
+): Promise<UserDeletionSummary> {
+  return readUserDeletionSummary(prisma, userId);
 }

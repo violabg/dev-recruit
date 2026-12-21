@@ -10,7 +10,6 @@ import {
   InputWithTagField,
   MultiSelectField,
   NumberField,
-  PasswordField,
   SelectField,
   SliderField,
   SwitchField,
@@ -34,7 +33,6 @@ type DemoForm = {
   seats: number | null;
   start: string;
   interview: string;
-  password: string;
   score: number;
   remote: boolean;
   confirmed: boolean;
@@ -49,7 +47,6 @@ const EMPTY: DemoForm = {
   seats: null,
   start: "",
   interview: "",
-  password: "",
   score: 5,
   remote: false,
   confirmed: false,
@@ -64,7 +61,6 @@ const FILLED: DemoForm = {
   seats: 2,
   start: "2027-01-11",
   interview: "2027-01-11T14:30",
-  password: "segreta",
   score: 7,
   remote: true,
   confirmed: true,
@@ -104,7 +100,6 @@ function FormDemo({ values, errors }: { values: DemoForm; errors?: boolean }) {
         <NumberField control={control} name="seats" label="Posti" />
         <DateField control={control} name="start" label="Inizio" />
         <DateTimeField control={control} name="interview" />
-        <PasswordField control={control} name="password" label="Password" />
         <MultiSelectField
           control={control}
           name="skills"

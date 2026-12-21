@@ -41,7 +41,7 @@ export async function resolvePocUser(
   cookieUserId: string | undefined,
   fallback: PocUser,
 ): Promise<PocUser> {
-  if (!cookieUserId) {
+  if (fallback.actor !== "admin" || !cookieUserId) {
     return fallback;
   }
 

@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { AppToaster } from "@/components/ui/toast";
 import { UiSdkAgent } from "@/components/ui-sdk-agent";
+import { getIdentity } from "@/lib/auth-server";
 import { isPocMode } from "@/lib/poc";
 import { OverlayHost } from "@ui-sdk/react/overlays";
 import type { Metadata, Viewport } from "next";
@@ -78,7 +79,7 @@ export default function RootLayout({
           <UiSdkAgent />
           {poc && (
             <Suspense fallback={null}>
-              <DemoBridgeListener />
+              <AdminDemoBridge />
             </Suspense>
           )}
           <OverlayHost />
@@ -89,4 +90,10 @@ export default function RootLayout({
       </body>
     </html>
   );
+}
+
+async function AdminDemoBridge() {
+  const identity = await getIdentity();
+  if (!identity || identity.signedIn.actor !== "admin") return null;
+  return <DemoBridgeListener />;
 }

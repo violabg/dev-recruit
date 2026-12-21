@@ -9,7 +9,6 @@ import { isPocMode, POC_USER_COOKIE } from "./poc";
 import {
   POC_USER_SELECT,
   resolvePocUser,
-  type PocUser,
 } from "./services/poc-identity";
 import { authLogger } from "./services/logger";
 import { CacheTags } from "./utils/cache-utils";
@@ -60,25 +59,60 @@ async function readIdentity(options: {
     return null;
   }
 
-  const signedIn: PocUser | null = await prisma.user.findUnique({
+  const row = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: POC_USER_SELECT,
+    select: {
+      ...POC_USER_SELECT,
+      accounts: {
+        where: { providerId: "microsoft" },
+        select: { id: true },
+        take: 1,
+      },
+    },
   });
 
-  if (!signedIn || signedIn.banned) {
-    authLogger.debug("Session user missing or banned", {
+  if (!row) {
+    authLogger.debug("Session user missing", {
       userId: session.user.id,
     });
     return null;
   }
 
-  if (!isPocMode()) return { signedIn, actingAs: signedIn };
+  const { accounts, ...signedIn } = row;
+  if (signedIn.banned || accounts.length === 0) {
+    authLogger.debug("Session user banned or missing Microsoft binding", {
+      userId: session.user.id,
+    });
+    return null;
+  }
+
+  if (!isPocMode() || signedIn.actor !== "admin") {
+    return { signedIn, actingAs: signedIn };
+  }
 
   const selectedId = (await cookies()).get(POC_USER_COOKIE)?.value;
   return {
     signedIn,
     actingAs: await resolvePocUser(prisma, selectedId, signedIn),
   };
+}
+
+/**
+ * The real signed-in user, ignoring any POC selector override. Checked on the
+ * database so a revoked session or actor change takes effect immediately.
+ */
+export async function getSignedInUser(): Promise<CurrentUser | null> {
+  try {
+    const identity = await readIdentity({ disableCookieCache: true });
+    return identity?.signedIn ?? null;
+  } catch (error) {
+    if (error instanceof Error && !error.message.includes("prerendering")) {
+      authLogger.error("Failed to get signed-in user", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    return null;
+  }
 }
 
 /**
@@ -159,6 +193,26 @@ export function isAdmin(
   user: { actor?: ActorType | null } | null | undefined
 ): boolean {
   return user?.actor === "admin";
+}
+
+/**
+ * Require the real signed-in user (ignoring POC selector) to be an
+ * administrator. Protects POC controls and directory provisioning.
+ */
+export async function requireSignedInAdmin(): Promise<CurrentUser> {
+  const user = await getSignedInUser();
+
+  if (!user) {
+    const error = new Error("UNAUTHENTICATED");
+    (error as any).code = "UNAUTHENTICATED";
+    throw error;
+  }
+
+  if (!isAdmin(user)) {
+    throw new UserError("Operazione riservata agli amministratori");
+  }
+
+  return user;
 }
 
 /**

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { requireUser } from "@/lib/auth-server";
+import { requireSignedInAdmin } from "@/lib/auth-server";
 import {
   inspectHrDemoState,
   resetHrDemoScenario,
@@ -41,7 +41,7 @@ export async function checkHrDemoHealthAction(): Promise<
   ActionResult<HrDemoHealth>
 > {
   return runAction("checkHrDemoHealthAction", async () => {
-    await requireUser();
+    await requireSignedInAdmin();
     assertPocMode();
     return inspectHrDemoState(prisma);
   });
@@ -51,7 +51,7 @@ export async function resetHrDemoAction(): Promise<
   ActionResult<HrDemoResetSummary & { health: HrDemoHealth }>
 > {
   return runAction("resetHrDemoAction", async () => {
-    await requireUser();
+    await requireSignedInAdmin();
     assertPocMode();
 
     const summary = await resetHrDemoScenario(prisma);
@@ -72,7 +72,7 @@ export async function switchDemoPersonaAction(
   email: string,
 ): Promise<ActionResult<{ id: string; name: string; actor: string }>> {
   return runAction("switchDemoPersonaAction", async () => {
-    await requireUser();
+    await requireSignedInAdmin();
     assertPocMode();
 
     const normalized = email.trim().toLowerCase();

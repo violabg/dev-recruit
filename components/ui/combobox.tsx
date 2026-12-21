@@ -231,6 +231,18 @@ function ComboboxLabel({
   )
 }
 
+function ComboboxFieldLabel({
+  className,
+  ...props
+}: React.ComponentProps<typeof ComboboxPrimitive.ComboboxLabel>) {
+  return (
+    <ComboboxPrimitive.ComboboxLabel
+      className={cn("text-sm font-medium leading-none", className)}
+      {...props}
+    />
+  )
+}
+
 function ComboboxEmpty({
   className,
   ...props
@@ -322,6 +334,21 @@ function ComboboxChipsInput({
   )
 }
 
+function ComboboxStatus({
+  className,
+  ...props
+}: React.ComponentProps<typeof ComboboxPrimitive.ComboboxStatus>) {
+  return (
+    <ComboboxPrimitive.ComboboxStatus
+      className={cn(
+        "text-xs text-muted-foreground [&:not(:empty)]:border-b [&:not(:empty)]:border-border/50 [&:not(:empty)]:px-2.5 [&:not(:empty)]:py-1.5",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function useComboboxAnchor() {
   return React.useRef<HTMLDivElement | null>(null)
 }
@@ -335,8 +362,10 @@ export {
   ComboboxItem,
   ComboboxGroup,
   ComboboxLabel,
+  ComboboxFieldLabel,
   ComboboxEmpty,
   ComboboxSeparator,
+  ComboboxStatus,
   ComboboxChips,
   ComboboxChip,
   ComboboxChipsInput,

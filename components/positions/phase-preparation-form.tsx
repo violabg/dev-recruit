@@ -4,8 +4,9 @@ import { WorkSection, ActionBar } from "@/components/work-section";
 import { isPhasePrepared } from "@/lib/utils/phase-readiness";
 import { useAction } from "@/hooks/use-action";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { MultiSelectField } from "@/components/ui/rhf-inputs/multi-select-field";
+import { DirectoryUsersField } from "@/components/users/directory-user-picker";
 import { TextareaField } from "@/components/ui/rhf-inputs/textarea-field";
+import type { UserOption } from "@/lib/data/users";
 import {
   generatePhasePreparationAction,
   savePhasePreparationAction,
@@ -32,7 +33,8 @@ type PhasePreparationFormProps = {
   version: number;
   items: PhasePreparationRow["items"];
   interviewerIds: string[];
-  users: { id: string; name: string }[];
+  users: UserOption[];
+  canEditInterviewers?: boolean;
   /** Contextual link shown in the save bar for the next step */
   nextStep?: { href: Route; label: string };
   /** Notifies the parent workspace when sections 1–3 have unsaved edits */
@@ -50,6 +52,7 @@ export function PhasePreparationForm({
   items,
   interviewerIds,
   users,
+  canEditInterviewers = true,
   nextStep,
   onDirtyChange,
 }: PhasePreparationFormProps) {
@@ -96,9 +99,10 @@ export function PhasePreparationForm({
     save(() => savePhasePreparationAction(values), {
       errorTitle: "Impossibile salvare la preparazione",
       success: "Preparazione salvata",
-      onSuccess: ({ version }) => {
+      onSuccess: ({ version, interviewerIds }) => {
         setValue("version", version);
-        reset({ ...getValues(), version });
+        setValue("interviewerIds", interviewerIds);
+        reset({ ...getValues(), version, interviewerIds });
       },
     });
   };
@@ -249,15 +253,19 @@ export function PhasePreparationForm({
         description="Scegline almeno uno. Puoi cambiare il gruppo quando pianifichi la sessione."
       >
         <div data-demo-target="phase-interviewers">
-          <MultiSelectField<PhasePreparationFormData>
+          <DirectoryUsersField<PhasePreparationFormData>
             control={control}
             name="interviewerIds"
             ariaLabel="Intervistatori predefiniti"
-            options={users.map((user) => ({
-              value: user.id,
-              label: user.name,
-            }))}
-            placeholder="Scegli gli intervistatori..."
+            initialUsers={users}
+            canSearchDirectory={canEditInterviewers}
+            disabled={!canEditInterviewers}
+            description={
+              canEditInterviewers
+                ? undefined
+                : "Solo il responsabile della posizione o un amministratore può modificare gli intervistatori."
+            }
+            placeholder="Scegli o cerca dipendenti Spindox..."
             showClear
           />
         </div>

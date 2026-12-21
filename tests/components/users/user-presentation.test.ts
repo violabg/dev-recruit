@@ -2,8 +2,6 @@ import {
   ACTOR_BADGE_CLASS,
   ACTOR_TYPE_LABEL,
   ACTOR_TYPE_OPTIONS,
-  EMAIL_VERIFIED_PRESENTATION,
-  getEmailVerifiedPresentation,
   getUserStatusPresentation,
   USER_STATUS_PRESENTATION,
 } from "@/lib/presentation/user";
@@ -17,10 +15,10 @@ describe("actor presentation", () => {
       admin: "Amministratore",
     });
     expect(ACTOR_BADGE_CLASS.owner).toBe(
-      "bg-secondary/10 text-secondary-foreground"
+      "bg-secondary/10 text-secondary-foreground",
     );
     expect(ACTOR_BADGE_CLASS.interviewer).toBe(
-      "bg-muted text-muted-foreground"
+      "bg-muted text-muted-foreground",
     );
     expect(ACTOR_BADGE_CLASS.admin).toBe("bg-primary/10 text-primary");
   });
@@ -53,29 +51,10 @@ describe("user status presentation", () => {
       className: "bg-destructive/10 text-destructive",
     });
     expect(getUserStatusPresentation(false)).toBe(
-      USER_STATUS_PRESENTATION.active
+      USER_STATUS_PRESENTATION.active,
     );
     expect(getUserStatusPresentation(true)).toBe(
-      USER_STATUS_PRESENTATION.banned
-    );
-  });
-});
-
-describe("email verification presentation", () => {
-  it("maps verified and unverified to label and tint", () => {
-    expect(EMAIL_VERIFIED_PRESENTATION.verified).toEqual({
-      label: "Verificata",
-      className: "bg-success/10 text-success",
-    });
-    expect(EMAIL_VERIFIED_PRESENTATION.unverified).toEqual({
-      label: "Da verificare",
-      className: "bg-warning/10 text-warning",
-    });
-    expect(getEmailVerifiedPresentation(true)).toBe(
-      EMAIL_VERIFIED_PRESENTATION.verified
-    );
-    expect(getEmailVerifiedPresentation(false)).toBe(
-      EMAIL_VERIFIED_PRESENTATION.unverified
+      USER_STATUS_PRESENTATION.banned,
     );
   });
 });

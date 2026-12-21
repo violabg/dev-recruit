@@ -40,8 +40,9 @@ export async function doThingAction(input: ThingInput) {
 ## Authentication
 
 - Every action calls `requireUser()` first; admin-area actions call `requireAdmin()` before parsing. The only exceptions are the candidate-facing public actions, authenticated by the exercise attempt token or by nothing (the public application). A new public action is a deliberate exception.
+- POC controls (selector, demo), directory provisioning and user deletion call `requireSignedInAdmin()`: the real signed-in administrator, never the selected user.
 - Route handlers are outside the login proxy: each authenticates itself with `requireUser()` for session-protected requests.
-- `requireViewer()` is for server components: it closes the page without a user and arranges the view, never authorizes a write. Its session may come from the signed cookie for up to 60 seconds; `requireUser()` always checks the database.
+- `requireViewer()` is for server components: it closes the page without a user and arranges the view, never authorizes a write.
 
 ## Inputs
 

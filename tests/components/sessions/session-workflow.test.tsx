@@ -43,6 +43,7 @@ vi.mock("@/lib/actions/phase-preparations", () => ({
   savePhasePreparationAction: vi.fn(async () => ({
     success: true,
     version: 3,
+    interviewerIds: ["a"],
   })),
 }));
 
@@ -53,7 +54,7 @@ it("keeps a generated phase proposal and its version separate from personal ques
       version={2}
       items={[]}
       interviewerIds={["a"]}
-      users={[{ id: "a", name: "Anna" }]}
+      users={[{ id: "a", name: "Anna", email: "anna@spindox.it" }]}
     />,
   );
   fireEvent.click(

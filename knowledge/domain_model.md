@@ -22,7 +22,7 @@ editable: true
 
 ## Access and actors
 
-- Login is always required. `POC_MODE` only adds the header selector, which chooses who the web app acts as (falling back to the signed-in user), never whether there is a session.
+- Login is always required, only through Microsoft Entra ID: Spindox tenant, active employees found in the directory, no guests. A session counts only for a non-banned user bound to a Microsoft account. `POC_MODE` only adds the header selector, offered to signed-in administrators only, which chooses who the web app acts as (falling back to the signed-in user), never whether there is a session.
 - `User.actor` (Responsabile, Intervistatore, Amministratore) is fixed per person and read from the database on every request. The better-auth `role` mirrors it (`admin` ↔ `"admin"`, else `"user"`) and code reads both: change them together through the user service, never one alone.
 - Write access is enforced in services by the access guards (each also verifies the user is enabled, verified and not banned):
   - `assertAdmin`: admin area, permanent deletions, shared presets and reference data.
@@ -42,14 +42,15 @@ editable: true
 
 ## Users
 
-- Email and password accounts. No email is ever sent: an administrator verifies emails and resets passwords.
-- Users are never deleted: they are banned (permanent; ends their sessions).
-- At least one active administrator always exists. An administrator never bans themself and never changes their own actor or email verification.
-- Seeded demo users have no password: they are chosen only through the selector.
+- Identity is the Entra object id (`Account` with `providerId: "microsoft"`, unique `accountId`), never the email: no password, no linking by email. Name, email, job title and department come from the directory at each sign-in; the app never edits them.
+- A user exists before their first sign-in only when provisioned from the directory: an administrator adds an employee with an actor, or an organizer picks one as interviewer (`entra:<oid>` in an interviewer list, resolved after `assertOrganizer`, created as `interviewer`). A local email not bound to that oid is refused, never linked.
+- A user who took part in interviews (default interviewer of a phase, session panel, feedback) is only banned (permanent; ends their sessions). Any other user can be deleted (`deleteUser`): their owned and authored records move first to an active recipient, an `owner` or `admin` when positions are owned.
+- At least one active administrator always exists. An administrator never bans or deletes themself and never changes their own actor.
+- Seeded demo users have no Microsoft account: they are chosen only through the selector.
 
 ## Admin corrections and history
 
-- The flow's state rules (transitions, locks, "final", "cannot delete") bind the working area only. The admin area may edit any field, undo flow state (reopen a feedback or an application, undo an outcome, change or clear a decision) and delete any entity except users.
+- The flow's state rules (transitions, locks, "final", "cannot delete") bind the working area only. The admin area may edit any field, undo flow state (reopen a feedback or an application, undo an outcome, change or clear a decision) and delete any entity (users only under the rule in Users).
 - Admin writes go through a service (admin corrections or the entity's own service, never raw Prisma from a page or action), require a reason, and record before/after row snapshots in `AdminCorrection`.
 - Application-level corrections snapshot the whole application tree and can be undone (`undoCorrection`) while every touched row still holds its `after` values. Non-application entity corrections (position, phase, candidate, exercise, question) snapshot that row only, so deleting one cannot be undone from history.
 - The position's responsible sees corrections on their applications until marking them seen (`markCorrectionSeen`).

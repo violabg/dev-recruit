@@ -6,15 +6,32 @@ Materiale di lavoro per chi presenta, verifica e sviluppa il POC. **Non è colle
 
 ## 1. Primo amministratore e deploy
 
-`pnpm user:make-admin <email>` promuove ad amministratore un account già esistente: imposta ruolo `admin`, email verificata e account attivo (sbloccato se era bloccato); non crea mai account. Serve solo al primo amministratore: le altre registrazioni le verifica un amministratore dall'app, perché l'applicazione non invia email.
+L'accesso usa solo Microsoft Entra ID (single tenant Spindox) con ricerca dipendenti via Microsoft Graph. Nella registrazione app su Microsoft Entra ID servono:
+
+- Redirect URI Web: `http://localhost:3000/api/auth/callback/microsoft` (dev) e `https://dev-recruit-rho.vercel.app/api/auth/callback/microsoft` (produzione);
+- permesso **Application** di Microsoft Graph `User.Read.All` con **Grant admin consent** attivo.
+
+Variabili d'ambiente richieste:
+
+- `MICROSOFT_CLIENT_ID`
+- `MICROSOFT_CLIENT_SECRET`
+- `MICROSOFT_TENANT_ID` (GUID concreto del tenant Spindox, mai `common` o `organizations`)
+- `BETTER_AUTH_URL` e `NEXT_PUBLIC_APP_URL` impostati sull'URL dell'ambiente (es. `https://dev-recruit-rho.vercel.app`)
+- `POC_MODE=false` in produzione
+
+La migrazione revoca automaticamente tutte le sessioni legacy prive di collegamento Microsoft. Gli account locali preesistenti non collegati a un `oid` Entra ID non vengono collegati per email in automatico: eventuali collisioni vengono rifiutate.
+
+`pnpm user:make-admin <email-spindox>` risolve prima il dipendente attivo su Microsoft Entra ID, assicura il collegamento immutabile tramite `oid` (rifiutando collisioni con email locali non collegate) e poi imposta ruolo `admin` e stato attivo.
+
+Per collegare esplicitamente un account locale preesistente al corrispondente dipendente Microsoft Entra ID (preservando ruolo, posizioni e contenuti, e rimuovendo eventuali vecchie credenziali/sessioni), usa `pnpm user:link-entra <email-spindox>`.
 
 In produzione la procedura, nell'ordine, è:
 
 1. `pnpm db:migrate:deploy` sul database di produzione;
-2. `pnpm user:make-admin <email>` con il `DATABASE_URL` di produzione;
+2. `pnpm user:make-admin <email-spindox>` con il `DATABASE_URL` di produzione e le credenziali Microsoft Entra ID;
 3. il deploy dell'applicazione.
 
-Gli altri amministratori si nominano dall'app, in Impostazioni → Utenti.
+Gli altri amministratori e responsabili si nominano dall'app, in Impostazioni → Utenti (**Aggiungi da Spindox** oppure cambiando l'attore nella scheda utente).
 
 ---
 

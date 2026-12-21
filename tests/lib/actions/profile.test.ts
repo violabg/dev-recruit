@@ -1,25 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({
-  default: { profile: { findUnique: vi.fn(), upsert: vi.fn() } },
+  default: { user: { findUnique: vi.fn() } },
 }));
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { updateUser: vi.fn(), changePassword: vi.fn() } },
-}));
-
-vi.mock("@/lib/utils/cache-utils", () => ({
-  invalidateUserCache: vi.fn(),
-}));
-
-import { updatePasswordAction, updateProfileAction } from "@/lib/actions/profile";
-import { auth } from "@/lib/auth";
 import { requireUser } from "@/lib/auth-server";
 import { getProfile } from "@/lib/data/profile";
 import prisma from "@/lib/prisma";
-import {
-  invalidateUserCache,
-} from "@/lib/utils/cache-utils";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -27,145 +14,71 @@ beforeEach(() => {
 });
 
 describe("getProfile", () => {
-  it("returns the signed-in user's profile", async () => {
-    vi.mocked(prisma.profile.findUnique).mockResolvedValueOnce({
-      id: "p1",
-      fullName: "Mario Rossi",
-      userName: "mario",
-      avatarUrl: null,
-      createdAt: new Date("2026-01-01T00:00:00Z"),
-      updatedAt: null,
+  it("returns the authoritative user row formatted with ISO timestamps", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+      id: "user-123",
+      name: "Mario Rossi",
+      firstName: "Mario",
+      lastName: "Rossi",
+      email: "mario.rossi@spindox.it",
+      actor: "owner",
+      jobTitle: "Engineer",
+      department: "Tech",
+      image: null,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      lastLoginAt: new Date("2026-02-01T10:30:00.000Z"),
     } as any);
 
     const result = await getProfile();
 
-    expect(prisma.profile.findUnique).toHaveBeenCalledWith({
-      where: { userId: "user-123" },
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: "user-123" },
+      select: {
+        id: true,
+        name: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        actor: true,
+        jobTitle: true,
+        department: true,
+        image: true,
+        createdAt: true,
+        lastLoginAt: true,
+      },
     });
-    expect(result.user).toEqual({ id: "user-123" });
-    expect(result.profile).toEqual({
-      id: "p1",
-      fullName: "Mario Rossi",
-      userName: "mario",
-      avatarUrl: null,
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: null,
+    expect(result).toEqual({
+      user: {
+        id: "user-123",
+        name: "Mario Rossi",
+        firstName: "Mario",
+        lastName: "Rossi",
+        email: "mario.rossi@spindox.it",
+        actor: "owner",
+        jobTitle: "Engineer",
+        department: "Tech",
+        image: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        lastLoginAt: "2026-02-01T10:30:00.000Z",
+      },
     });
   });
 
-  it("returns a null profile when none exists yet", async () => {
-    vi.mocked(prisma.profile.findUnique).mockResolvedValueOnce(null);
+  it("handles null lastLoginAt and missing row", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null);
 
-    const result = await getProfile();
-
-    expect(result.profile).toBeNull();
-    expect(result.error).toBeUndefined();
+    await expect(getProfile()).resolves.toEqual({
+      user: null,
+      error: "Utente non trovato",
+    });
   });
 
   it("returns an error instead of throwing when not signed in", async () => {
     vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
 
-    const result = await getProfile();
-
-    expect(result).toEqual({
-      profile: null,
+    await expect(getProfile()).resolves.toEqual({
       user: null,
       error: "UNAUTHENTICATED",
-    });
-  });
-});
-
-describe("updateProfileAction", () => {
-  it("saves the profile and the account name", async () => {
-    const result = await updateProfileAction({
-      full_name: " Mario Rossi ",
-      user_name: "mario_rossi",
-    });
-
-    expect(result).toEqual({ success: true });
-    expect(prisma.profile.upsert).toHaveBeenCalledWith({
-      where: { userId: "user-123" },
-      create: {
-        userId: "user-123",
-        fullName: "Mario Rossi",
-        userName: "mario_rossi",
-      },
-      update: { fullName: "Mario Rossi", userName: "mario_rossi" },
-    });
-    expect(auth.api.updateUser).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { name: "Mario Rossi" } }),
-    );
-    expect(invalidateUserCache).toHaveBeenCalled();
-  });
-
-  it("returns the validation message for an invalid user name", async () => {
-    const result = await updateProfileAction({
-      full_name: "Mario Rossi",
-      user_name: "mario rossi!",
-    });
-
-    expect(result).toEqual({
-      success: false,
-      error:
-        "Nome utente può contenere solo lettere, numeri, trattini e underscore",
-    });
-    expect(prisma.profile.upsert).not.toHaveBeenCalled();
-  });
-
-  it("requires a signed-in user", async () => {
-    vi.mocked(requireUser).mockRejectedValueOnce(new Error("UNAUTHENTICATED"));
-
-    const result = await updateProfileAction({
-      full_name: "Mario Rossi",
-      user_name: "mario",
-    });
-
-    expect(result).toMatchObject({ success: false });
-    expect(prisma.profile.upsert).not.toHaveBeenCalled();
-  });
-});
-
-describe("updatePasswordAction", () => {
-  const values = {
-    current_password: "vecchia-password",
-    new_password: "nuova-password",
-    confirm_password: "nuova-password",
-  };
-
-  it("changes the password", async () => {
-    const result = await updatePasswordAction(values);
-
-    expect(result).toEqual({ success: true });
-    expect(auth.api.changePassword).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: {
-          currentPassword: "vecchia-password",
-          newPassword: "nuova-password",
-        },
-      }),
-    );
-  });
-
-  it("rejects a mismatched confirmation", async () => {
-    const result = await updatePasswordAction({
-      ...values,
-      confirm_password: "altra-password",
-    });
-
-    expect(result).toMatchObject({ success: false });
-    expect(auth.api.changePassword).not.toHaveBeenCalled();
-  });
-
-  it("explains a refused password change", async () => {
-    vi.mocked(auth.api.changePassword).mockRejectedValueOnce(
-      new Error("Invalid password"),
-    );
-
-    const result = await updatePasswordAction(values);
-
-    expect(result).toMatchObject({
-      success: false,
-      error: expect.stringContaining("Verifica la password attuale"),
     });
   });
 });

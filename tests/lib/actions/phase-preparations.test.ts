@@ -34,8 +34,14 @@ vi.mock("@/lib/services/ai/phase-preparation", () => ({
   generatePhasePreparation: vi.fn(),
 }));
 
+vi.mock("@/lib/services/microsoft-directory", () => ({
+  isEntraRef: (value: string) => value.startsWith("entra:"),
+  resolveMicrosoftInterviewerRefs: vi.fn(),
+}));
+
 vi.mock("@/lib/utils/cache-utils", () => ({
   invalidatePhasePreparationCache: vi.fn(),
+  invalidateUserCache: vi.fn(),
 }));
 
 import {
@@ -45,9 +51,14 @@ import {
 import { requireUser } from "@/lib/auth-server";
 import prisma from "@/lib/prisma";
 import { generatePhasePreparation } from "@/lib/services/ai/phase-preparation";
+import { assertOrganizer } from "@/lib/services/access";
+import { resolveMicrosoftInterviewerRefs } from "@/lib/services/microsoft-directory";
 import { savePhasePreparation } from "@/lib/services/phase-preparations";
 import { UserError } from "@/lib/services/user-error";
-import { invalidatePhasePreparationCache } from "@/lib/utils/cache-utils";
+import {
+  invalidatePhasePreparationCache,
+  invalidateUserCache,
+} from "@/lib/utils/cache-utils";
 
 const values = {
   positionPhaseId: "phase-1",
@@ -89,7 +100,7 @@ describe("savePhasePreparationAction", () => {
   it("saves the preparation and invalidates the helper with the position and phase", async () => {
     const result = await savePhasePreparationAction(values);
 
-    expect(result).toEqual({ success: true, version: 1 });
+    expect(result).toEqual({ success: true, version: 1, interviewerIds: [] });
     expect(requireUser).toHaveBeenCalledTimes(1);
     expect(savePhasePreparation).toHaveBeenCalledWith(
       { userId: "user-123", role: "user" },
@@ -98,6 +109,39 @@ describe("savePhasePreparationAction", () => {
     expect(invalidatePhasePreparationCache).toHaveBeenCalledWith(
       "pos-1",
       "phase-1",
+    );
+    expect(resolveMicrosoftInterviewerRefs).not.toHaveBeenCalled();
+  });
+
+  it("checks organizer, resolves entra refs, and invalidates user cache when provisioning", async () => {
+    const entraRef = "entra:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+    vi.mocked(resolveMicrosoftInterviewerRefs).mockResolvedValueOnce({
+      ids: ["u-provisioned"],
+      provisionedAny: true,
+    });
+
+    const result = await savePhasePreparationAction({
+      ...values,
+      interviewerIds: [entraRef],
+    });
+
+    expect(result).toEqual({
+      success: true,
+      version: 1,
+      interviewerIds: ["u-provisioned"],
+    });
+    expect(assertOrganizer).toHaveBeenCalledWith(
+      prisma,
+      { userId: "user-123", role: "user" },
+      "pos-1",
+    );
+    expect(resolveMicrosoftInterviewerRefs).toHaveBeenCalledWith(prisma, [
+      entraRef,
+    ]);
+    expect(invalidateUserCache).toHaveBeenCalled();
+    expect(savePhasePreparation).toHaveBeenCalledWith(
+      { userId: "user-123", role: "user" },
+      { ...values, interviewerIds: ["u-provisioned"] },
     );
   });
 

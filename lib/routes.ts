@@ -60,7 +60,6 @@ export const routes = {
   sessionFeedback: (id: string) => route(`/dashboard/sessions/${id}/feedback`),
 
   profile: () => route("/dashboard/profile"),
-  profileEdit: () => route("/dashboard/profile/edit"),
 
   recruiting: () => route("/recruiting"),
   publicPosition: (id: string) => route(`/recruiting/positions/${id}`),

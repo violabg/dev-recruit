@@ -2,10 +2,12 @@ import { formatDate, formatDateTime, formatOptional } from "@/lib/utils/dates";
 import PageHeader from "@/components/page-header";
 import { SECTIONS } from "@/components/dashboard/sections";
 import { UserAccessCard } from "@/components/users/user-access-card";
-import { UserDataForm } from "@/components/users/user-data-form";
+import { UserIdentityCard } from "@/components/users/user-identity-card";
 import { UserSessionsCard } from "@/components/users/user-sessions-card";
 import { requireAdminPage } from "@/lib/auth-server";
 import {
+  getSelectableUsers,
+  getUserDeletionSummary,
   getUserDetail,
   getUserSessions,
   getUsersActivity,
@@ -38,11 +40,18 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
     notFound();
   }
 
-  const [sessions, activity] = poc
-    ? [[], { [id]: { lastLoginAt: null, activeSessions: 0 } }]
-    : await Promise.all([getUserSessions(id), getUsersActivity([id])]);
+  const [sessions, activity, deletionSummary, selectableUsers] =
+    await Promise.all([
+      poc ? Promise.resolve([]) : getUserSessions(id),
+      poc
+        ? Promise.resolve({ [id]: { lastLoginAt: null, activeSessions: 0 } })
+        : getUsersActivity([id]),
+      getUserDeletionSummary(id),
+      getSelectableUsers(),
+    ]);
   const lastLoginAt = activity[id]?.lastLoginAt ?? null;
   const isSelf = actor.id === id;
+  const reassignCandidates = selectableUsers.filter((entry) => entry.id !== id);
 
   const createdAt = formatDate(user.createdAt);
   const lastLogin = formatOptional(lastLoginAt, formatDateTime);
@@ -62,8 +71,14 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
         }
       />
       <div className="gap-6 grid grid-cols-1 @5xl/page:grid-cols-2">
-        <UserDataForm user={user} />
-        <UserAccessCard user={user} isSelf={isSelf} poc={poc} />
+        <UserIdentityCard user={user} />
+        <UserAccessCard
+          user={user}
+          isSelf={isSelf}
+          deletionSummary={deletionSummary}
+          reassignCandidates={reassignCandidates}
+          defaultRecipientId={actor.id}
+        />
       </div>
       {!poc && <UserSessionsCard userId={id} sessions={sessions} />}
     </div>

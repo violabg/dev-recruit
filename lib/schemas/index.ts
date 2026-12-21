@@ -22,12 +22,6 @@ export * from "./exercise-attempt";
 // DOMAIN-SPECIFIC SCHEMAS
 // ======================
 
-// Re-export authentication schemas and types
-export * from "./auth";
-
-// Re-export profile schemas and types
-export * from "./profile";
-
 // Re-export user management schemas and types
 export * from "./user";
 

@@ -1,8 +1,5 @@
+import { GUID_REGEX } from "@/lib/utils/entra";
 import { z } from "zod";
-
-// ====================
-// USER MANAGEMENT SCHEMAS
-// ====================
 
 export const ACTOR_TYPE_VALUES = ["owner", "interviewer", "admin"] as const;
 
@@ -20,50 +17,13 @@ export const authSessionIdSchema = z.string().trim().min(1, {
   error: "Sessione non valida",
 });
 
-const firstNameField = z
-  .string()
-  .trim()
-  .min(1, { error: "Il nome è obbligatorio" })
-  .max(50, { error: "Il nome può avere al massimo 50 caratteri" });
-
-const lastNameField = z
-  .string()
-  .trim()
-  .min(1, { error: "Il cognome è obbligatorio" })
-  .max(50, { error: "Il cognome può avere al massimo 50 caratteri" });
-
-const emailField = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email({ error: "Email non valida" }));
-
-export const userPasswordSchema = z
-  .string()
-  .min(8, { error: "La password deve avere almeno 8 caratteri" })
-  .max(128, { error: "La password può avere al massimo 128 caratteri" });
-
-export const userDataSchema = z.object({
-  firstName: firstNameField,
-  lastName: lastNameField,
-  email: emailField,
-});
-
-export const createUserSchema = userDataSchema.extend({
-  password: userPasswordSchema,
+export const provisionDirectoryUserSchema = z.object({
+  oid: z
+    .string()
+    .trim()
+    .regex(GUID_REGEX, { error: "Dipendente Spindox non valido" }),
   actor: actorTypeSchema,
-  emailVerified: z.boolean(),
 });
-
-export const setUserPasswordSchema = z
-  .object({
-    password: userPasswordSchema,
-    confirmPassword: z.string(),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    path: ["confirmPassword"],
-    error: "Le password non corrispondono",
-  });
 
 export const banUserSchema = z.object({
   reason: z
@@ -73,20 +33,15 @@ export const banUserSchema = z.object({
     .max(500, { error: "Il motivo può avere al massimo 500 caratteri" }),
 });
 
-export const emailVerifiedSchema = z.boolean({ error: "Valore non valido" });
+export const deleteUserSchema = z.object({
+  reassignToUserId: userIdSchema.optional(),
+});
 
-// ====================
-// TYPE EXPORTS
-// ====================
-
-export type UserDataFormData = z.infer<typeof userDataSchema>;
-export type CreateUserFormData = z.infer<typeof createUserSchema>;
-export type SetUserPasswordFormData = z.infer<typeof setUserPasswordSchema>;
+export type ProvisionDirectoryUserFormData = z.infer<
+  typeof provisionDirectoryUserSchema
+>;
 export type BanUserFormData = z.infer<typeof banUserSchema>;
-
-// ====================
-// HELPERS
-// ====================
+export type DeleteUserFormData = z.infer<typeof deleteUserSchema>;
 
 /** Full name shown for a user, built from first and last name. */
 export function buildDisplayName(firstName: string, lastName: string): string {

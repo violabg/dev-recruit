@@ -1,60 +1,61 @@
 import { requireUser } from "@/lib/auth-server";
 import prisma from "@/lib/prisma";
+import type { ActorType } from "@/lib/prisma/client";
 
 /**
- * Profile of the signed-in user.
- *
- * Not cached: it depends on the session, so it must run at request time
- * inside a Suspense boundary.
+ * Authoritative account record of the current user loaded from `users`.
+ * Not cached: it depends on the session and runs per request inside Suspense.
  */
-
-type PrismaProfile = Awaited<ReturnType<typeof prisma.profile.findUnique>>;
-
-export type Profile = {
+export type ProfileUser = {
   id: string;
-  fullName: string | null;
-  userName: string | null;
-  avatarUrl: string | null;
-  createdAt: string | null;
-  updatedAt: string | null;
-} | null;
-
-const toProfilePayload = (profile: PrismaProfile): Profile => {
-  if (!profile) {
-    return null;
-  }
-
-  return {
-    id: profile.id,
-    fullName: profile.fullName ?? null,
-    userName: profile.userName ?? null,
-    avatarUrl: profile.avatarUrl ?? null,
-    createdAt: profile.createdAt?.toISOString() ?? null,
-    updatedAt: profile.updatedAt?.toISOString() ?? null,
-  };
+  name: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+  actor: ActorType;
+  jobTitle: string | null;
+  department: string | null;
+  image: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
 };
 
 export async function getProfile(): Promise<{
-  profile: Profile;
-  user: Awaited<ReturnType<typeof requireUser>> | null;
+  user: ProfileUser | null;
   error?: string;
 }> {
   try {
-    const user = await requireUser();
-
-    const profile = await prisma.profile.findUnique({
-      where: {
-        userId: user.id,
+    const current = await requireUser();
+    const row = await prisma.user.findUnique({
+      where: { id: current.id },
+      select: {
+        id: true,
+        name: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        actor: true,
+        jobTitle: true,
+        department: true,
+        image: true,
+        createdAt: true,
+        lastLoginAt: true,
       },
     });
 
+    if (!row) {
+      return { user: null, error: "Utente non trovato" };
+    }
+
     return {
-      profile: toProfilePayload(profile),
-      user,
+      user: {
+        ...row,
+        createdAt: row.createdAt.toISOString(),
+        lastLoginAt: row.lastLoginAt?.toISOString() ?? null,
+      },
     };
   } catch (error) {
     return {
-      profile: null,
       user: null,
       error: error instanceof Error ? error.message : "Unknown error",
     };

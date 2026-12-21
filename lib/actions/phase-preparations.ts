@@ -5,11 +5,18 @@ import {
   phasePreparationFormSchema,
   type PhasePreparationFormData,
 } from "../schemas";
-import { assertPhasePreparer } from "../services/access";
+import { assertOrganizer, assertPhasePreparer } from "../services/access";
 import { toActor } from "../services/actor";
 import { generatePhasePreparation } from "../services/ai/phase-preparation";
+import {
+  isEntraRef,
+  resolveMicrosoftInterviewerRefs,
+} from "../services/microsoft-directory";
 import { savePhasePreparation } from "../services/phase-preparations";
-import { invalidatePhasePreparationCache } from "../utils/cache-utils";
+import {
+  invalidatePhasePreparationCache,
+  invalidateUserCache,
+} from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
 export async function savePhasePreparationAction(
@@ -18,11 +25,32 @@ export async function savePhasePreparationAction(
   return runAction("savePhasePreparationAction", async () => {
     const user = await requireUser();
     const payload = phasePreparationFormSchema.parse(values);
+
+    if (payload.interviewerIds.some(isEntraRef)) {
+      const phase = await prisma.positionPhase.findUnique({
+        where: { id: payload.positionPhaseId },
+        select: { positionId: true },
+      });
+      if (!phase) {
+        throw new UserError("Fase non trovata");
+      }
+
+      await assertOrganizer(prisma, toActor(user), phase.positionId);
+      const resolved = await resolveMicrosoftInterviewerRefs(
+        prisma,
+        payload.interviewerIds,
+      );
+      if (resolved.provisionedAny) {
+        invalidateUserCache();
+      }
+      payload.interviewerIds = resolved.ids;
+    }
+
     const result = await savePhasePreparation(toActor(user), payload);
 
     invalidatePhasePreparationCache(result.positionId, payload.positionPhaseId);
 
-    return { version: result.version };
+    return { version: result.version, interviewerIds: payload.interviewerIds };
   });
 }
 

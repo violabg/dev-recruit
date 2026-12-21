@@ -12,7 +12,7 @@ import { getPositionById } from "@/lib/data/positions";
 import { getFavoriteQuestions } from "@/lib/data/questions";
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
 import { getExerciseById, getExercisePickerOptions } from "@/lib/data/exercises";
-import { getSelectableUsers } from "@/lib/data/users";
+import { getUserOptions } from "@/lib/data/users";
 import type { ExerciseCopyOption } from "@/components/positions/add-existing-exercises-dialog";
 import { phaseProgressLabel } from "@/lib/presentation/application-phase";
 import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
@@ -67,7 +67,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
     await Promise.all([
       getPhasePreparation(phaseId),
       getPositionById(id),
-      getSelectableUsers(),
+      getUserOptions(),
       getPositionPhases(id),
       requireViewer(),
       getPositionFieldOptions().catch(() => ({ allSkills: [] })),
@@ -78,13 +78,15 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
   }
 
   const isInterviewer = user.actor === "interviewer";
+  const canEditInterviewers =
+    user.actor === "admin" || position.ownerId === user.id;
   if (isInterviewer) await io(); // their sessions are a live read
   const [applications, mySessions] = isInterviewer
     ? [[], await getInterviewerSessionsInPhase(phaseId, user.id)]
     : [await getApplicationsByPosition(id), []];
 
   // Anyone active can interview, the responsible included
-  const interviewers = users.map((user) => ({ id: user.id, name: user.name }));
+  const interviewers = users;
 
   const exerciseSectionProps: PhaseExerciseSectionProps = {
     positionId: position.id,
@@ -185,6 +187,7 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
             (entry) => entry.userId,
           )}
           users={interviewers}
+          canEditInterviewers={canEditInterviewers}
           nextStep={nextStep}
           exerciseSectionProps={exerciseSectionProps}
         />

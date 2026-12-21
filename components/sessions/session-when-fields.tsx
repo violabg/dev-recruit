@@ -3,9 +3,9 @@
 import {
   DateTimeField,
   InputField,
-  MultiSelectField,
   NumberField,
 } from "@/components/ui/rhf-inputs";
+import { DirectoryUsersField } from "@/components/users/directory-user-picker";
 import type { UserOption } from "@/lib/data/users";
 import type {
   Control,
@@ -62,11 +62,6 @@ export function SessionWhenFields<T extends WhenValues>({
   users: UserOption[];
   disabled?: boolean;
 }) {
-  const userOptions = users.map((user) => ({
-    value: user.id,
-    label: user.name || user.email,
-  }));
-
   const interviewersError = errors.interviewerIds as
     | { message?: string; root?: { message?: string } }
     | undefined;
@@ -107,12 +102,12 @@ export function SessionWhenFields<T extends WhenValues>({
         disabled={disabled}
       />
 
-      <MultiSelectField
+      <DirectoryUsersField
         control={control}
         name={"interviewerIds" as Path<T>}
         label="Intervistatori"
-        placeholder="Scegli gli intervistatori"
-        options={userOptions}
+        placeholder="Scegli o cerca dipendenti Spindox"
+        initialUsers={users}
         showClear
         disabled={disabled}
       />

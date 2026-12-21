@@ -1,6 +1,6 @@
 import { DemoCompanionClient } from "@/components/demo/demo-companion-client";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireUser } from "@/lib/auth-server";
+import { getIdentity, isAdmin } from "@/lib/auth-server";
 import { inspectHrDemoState } from "@/lib/demo/hr-demo-scenario";
 import { isPocMode } from "@/lib/poc";
 import prisma from "@/lib/prisma";
@@ -28,14 +28,17 @@ async function DemoCompanionContent() {
   if (!isPocMode()) {
     notFound();
   }
-  const user = await requireUser();
+  const identity = await getIdentity();
+  if (!identity || !isAdmin(identity.signedIn)) {
+    notFound();
+  }
 
   const initialHealth = await inspectHrDemoState(prisma);
 
   return (
     <DemoCompanionClient
       initialHealth={initialHealth}
-      initialPersonaEmail={user.email}
+      initialPersonaEmail={identity.actingAs.email}
     />
   );
 }
