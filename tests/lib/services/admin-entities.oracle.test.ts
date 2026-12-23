@@ -154,6 +154,8 @@ const SEED: Record<Table, Record<string, Row>> = {
   question: { q1: {}, q2: {}, q3: {} },
 };
 const RESUME: Record<string, string | null> = { c1: "https://cv.example.com/c1.pdf", c2: null, c3: null };
+/** A CV sent again with a new application, waiting for a choice: another stored file of the candidate */
+const PROPOSED: Record<string, string | null> = { c1: "https://cv.example.com/c1-new.pdf", c2: "https://cv.example.com/c2-new.pdf", c3: null };
 const ARCHIVE: Record<string, string | null> = { q1: "https://files.example.com/q1.zip", q2: null, q3: null };
 const ids = (table: Table) => Object.keys(SEED[table]);
 
@@ -463,7 +465,7 @@ function model(plan: Plan): Expected {
         if (c.kind === "deleteCandidate") {
           if (positionIds.length) states.add("candidate deleted with its applications");
           remove(c.id);
-          refs = { candidateId: c.id, positionIds, resumeUrl: RESUME[c.id] };
+          refs = { candidateId: c.id, positionIds, resumeUrls: [RESUME[c.id], PROPOSED[c.id]].filter((url) => url != null).sort() };
           break;
         }
         const holder = liveIds("candidate").find((id) => id !== c.id && rows.candidate[id]!.email === input.email);
@@ -554,7 +556,7 @@ function seed() {
     ],
     position: withId("position", () => ({ createdAt: new Date(0) })),
     positionPhase: withId("positionPhase", (id) => ({ positionId: PARENTS[id]![0], order: Number(id.slice(-1)) })),
-    candidate: withId("candidate", (id) => ({ resumeUrl: RESUME[id] })),
+    candidate: withId("candidate", (id) => ({ resumeUrl: RESUME[id], proposedResumeUrl: PROPOSED[id] })),
     application: withId("application", (id) => ({ positionId: PARENTS[id]![0], candidateId: PARENTS[id]![1], createdAt: new Date(0), practicalInfo: SEED.application[id]!.practicalInfo })),
     applicationPhase: withId("applicationPhase", (id) => ({ applicationId: PARENTS[id]![0], positionPhaseId: PARENTS[id]![1] })),
     exercise: withId("exercise", (id) => ({ positionId: PARENTS[id]![0], positionPhaseId: PARENTS[id]![1] ?? null, createdBy: "olga" })),
@@ -754,7 +756,7 @@ describe("admin corrections of positions, candidates, applications, exercises an
     id: "admin-entities/refs",
     law: {
       statement:
-        "For every accepted admin correction of a phase of the path, a candidate, an application, an application phase, a final decision, an exercise or a question, the result names what it touched: the phase's position; the candidate and the positions of its applications (and the CV of a deleted one); the application, its candidate and position (and the application phase's id); the exercise and its position; the question, the exercises that held it and its archive.",
+        "For every accepted admin correction of a phase of the path, a candidate, an application, an application phase, a final decision, an exercise or a question, the result names what it touched: the phase's position; the candidate and the positions of its applications (and every stored CV of a deleted one, the current and the proposed); the application, its candidate and position (and the application phase's id); the exercise and its position; the question, the exercises that held it and its archive.",
       authority: AUTHORITY,
       limits: "The cache refresh the actions make from these ids is not driven here; a position's correction returns nothing, its action knows the id.",
     },

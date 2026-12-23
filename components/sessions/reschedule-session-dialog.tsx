@@ -92,6 +92,7 @@ export function RescheduleSessionDialog({
             control={form.control}
             errors={form.formState.errors}
             users={users}
+            sessionId={session.id}
             disabled={isPending}
           />
 

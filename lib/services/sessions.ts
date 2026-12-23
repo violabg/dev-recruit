@@ -30,7 +30,7 @@ import { createFeedbackDrafts } from "./session-feedback";
 import { cancelSessionExercise } from "./session-exercises";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
-import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
+import { assertNoActiveSession } from "./active-session";
 import {
   assertConductor,
   assertOrganizer,
@@ -220,18 +220,7 @@ export async function scheduleSession(
     }
     await assertOrganizer(tx, actor, phase.application.positionId);
 
-    const active = await tx.phaseSession.findFirst({
-      where: {
-        applicationPhaseId: phase.id,
-        status: { in: [...ACTIVE_SESSION_STATUSES] },
-      },
-      select: { id: true },
-    });
-
-    if (active) {
-      throw new UserError("La fase ha già una sessione attiva");
-    }
-
+    await assertNoActiveSession(tx, phase.id);
     await assertInterviewersExist(tx, payload.interviewerIds);
     await assertSessionSlot(
       tx,

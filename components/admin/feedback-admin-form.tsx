@@ -2,7 +2,11 @@
 
 import { useAction } from "@/hooks/use-action";
 import { CorrectionReasonField } from "@/components/admin/correction-confirm";
-import { EXERCISE_OUTCOME_LABEL } from "@/lib/presentation/session";
+import {
+  ADVANCE_OPINION_LABEL,
+  EXERCISE_OUTCOME_LABEL,
+} from "@/lib/presentation/session";
+import { ADVANCE_OPINION_VALUES } from "@/lib/schemas/session";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SelectField, SwitchField, TextareaField } from "@/components/ui/rhf-inputs";
@@ -23,6 +27,7 @@ export function FeedbackAdminForm({
 }: {
   feedback: {
     id: string;
+    opinion: AdminFeedbackFormData["opinion"];
     notes: string | null;
     exerciseOutcome: AdminFeedbackFormData["exerciseOutcome"];
     status: string;
@@ -37,6 +42,7 @@ export function FeedbackAdminForm({
   >({
     resolver: zodResolver(adminFeedbackFormSchema),
     values: {
+      opinion: feedback.opinion,
       notes: feedback.notes,
       exerciseOutcome: feedback.exerciseOutcome,
       reopen: false,
@@ -56,6 +62,23 @@ export function FeedbackAdminForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+          <SelectField
+            control={form.control}
+            name="opinion"
+            label="Andresti avanti con questa persona?"
+            options={[
+              { value: "", label: "Nessuna risposta" },
+              ...ADVANCE_OPINION_VALUES.map((value) => ({
+                value,
+                label: ADVANCE_OPINION_LABEL[value],
+              })),
+            ]}
+            onValueChange={(value) =>
+              form.setValue("opinion", (value || null) as never, {
+                shouldDirty: true,
+              })
+            }
+          />
           <TextareaField
             control={form.control}
             name="notes"

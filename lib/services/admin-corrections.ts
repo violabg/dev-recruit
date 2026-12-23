@@ -24,6 +24,7 @@ import type {
 import type { PositionPhaseFormData } from "@/lib/schemas/position-phase";
 import { refreshPhaseStatus } from "./application-phases";
 import { createFeedbackDrafts } from "./session-feedback";
+import { assertNoActiveSession, isActiveSessionStatus } from "./active-session";
 import { assertPositionOwnerEligible } from "./position-owner";
 import {
   recordTransfer,
@@ -289,7 +290,8 @@ export async function adminDeleteCandidate(
 ): Promise<{
   candidateId: string;
   positionIds: string[];
-  resumeUrl: string | null;
+  /** The stored files that go with the candidate */
+  resumeUrls: string[];
 }> {
   const record = await startCorrection(client, by);
   const candidate = found(
@@ -297,6 +299,7 @@ export async function adminDeleteCandidate(
       where: { id },
       select: {
         resumeUrl: true,
+        proposedResumeUrl: true,
         applications: { select: { positionId: true } },
       },
     }),
@@ -309,7 +312,9 @@ export async function adminDeleteCandidate(
   return {
     candidateId: id,
     positionIds: candidate.applications.map((row) => row.positionId),
-    resumeUrl: candidate.resumeUrl,
+    resumeUrls: [candidate.resumeUrl, candidate.proposedResumeUrl].filter(
+      (url) => url !== null,
+    ),
   };
 }
 
@@ -630,6 +635,7 @@ async function settlePhase(
   await refreshPhaseStatus(tx, applicationPhaseId);
 }
 
+/** Date, length, link and status of a session; it never becomes the second active one of its phase. */
 export async function adminUpdateSession(
   client: AdminClient,
   by: Correction,
@@ -638,6 +644,9 @@ export async function adminUpdateSession(
 ): Promise<SessionRefs> {
   const record = await startCorrection(client, by);
   const refs = await sessionRef(client, id);
+  if (isActiveSessionStatus(data.status)) {
+    await assertNoActiveSession(client, refs.applicationPhaseId, id);
+  }
 
   return record(inApplication("update", "phaseSession", id, refs), async () => {
     await client.phaseSession.update({
@@ -697,7 +706,7 @@ async function feedbackRef(client: AdminClient, id: string) {
   };
 }
 
-/** Edits notes and exercise outcome; reopening returns the feedback to draft. */
+/** Edits opinion, notes and exercise outcome; reopening returns the feedback to draft. */
 export async function adminUpdateFeedback(
   client: AdminClient,
   by: Correction,
@@ -711,6 +720,7 @@ export async function adminUpdateFeedback(
     await client.sessionFeedback.update({
       where: { id },
       data: {
+        opinion: data.opinion,
         notes: data.notes,
         exerciseOutcome: data.exerciseOutcome,
         ...(data.reopen ? { status: "draft", submittedAt: null } : {}),

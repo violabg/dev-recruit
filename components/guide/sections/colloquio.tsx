@@ -57,7 +57,9 @@ export function ColloquioSection() {
                 vengono uno dopo l&apos;altro: una sessione inizia dopo la fine
                 (inizio più durata) delle altre sessioni della candidatura,
                 anche di una fase precedente; le sessioni annullate non
-                contano. Vale anche quando si riprogramma. Se la
+                contano. Vale anche quando si riprogramma. Se un intervistatore
+                ha già un&apos;altra sessione a quell&apos;ora, il form lo dice
+                ma lascia pianificare. Se la
                 fase non è preparata compare l&apos;avviso con il link{" "}
                 <strong>Prepara la fase</strong>, senza bloccare. La sessione si
                 può riprogrammare con <strong>Riprogramma la sessione</strong>.
@@ -163,7 +165,9 @@ export function ColloquioSection() {
                 responsabile o Amministratore) e{" "}
                 <strong>Annulla sessione</strong> (responsabile o
                 Amministratore) riportano la fase a Da pianificare: la sessione resta nello
-                storico e si può pianificarne un&apos;altra.
+                storico e si può pianificarne un&apos;altra. Dopo un{" "}
+                <strong>Non presentato</strong> la fermata della fase lo ricorda
+                in alto.
               </>
             ),
           },

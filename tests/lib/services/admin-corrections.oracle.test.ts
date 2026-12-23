@@ -10,11 +10,12 @@
  * ```ts
  * adminUpdateSession(prisma, "s3", { scheduledAt: "2026-12-10T10:00:00+01:00", durationMinutes: 90, meetingUrl: null, status: "cancelled" })
  * // → session s3 stored at 09:00Z, 90 minutes, no link, cancelled; { applicationId: "app2", candidateId: "c2", positionId: "pos2", sessionId: "s3", applicationPhaseId: "ap2" }
- * adminUpdateFeedback(prisma, "f1", { notes: "x", exerciseOutcome: null, reopen: true })
- * // → f1 holds notes "x", no outcome, draft, no submission time
- * adminUpdateFeedback(prisma, "f1", { notes: null, exerciseOutcome: "partial", reopen: false })
+ * adminUpdateFeedback(prisma, "f1", { opinion: "no", notes: "x", exerciseOutcome: null, reopen: true })
+ * // → f1 holds the opinion "no", notes "x", no outcome, draft, no submission time
+ * adminUpdateFeedback(prisma, "f1", { opinion: null, notes: null, exerciseOutcome: "partial", reopen: false })
  * // → f1 keeps its status and submission time
  * adminDeleteSession(prisma, "nope") // → refused: "Elemento non trovato"; nothing changes
+ * adminUpdateSession(prisma, "s1", { …, status: "scheduled" }) // → refused while s2, of the same phase, is scheduled
  * ```
  *
  * Which row does a correction touch? Every correction first reads its target
@@ -27,7 +28,7 @@
  * The laws. Values stored: after every correction, every session and
  * feedback row holds the values the corrections so far entered for it (the
  * instant of `scheduledAt` whatever its offset, the duration, the link as
- * entered, `""` included, the status; the notes and the exercise outcome,
+ * entered, `""` included, the status; the opinion, the notes and the outcome,
  * and with `reopen` a draft with no submission time, without it the status
  * and submission time it had), a deleted row is gone, deleting a session
  * removes its feedback, and rows no correction named keep their values. A
@@ -36,7 +37,11 @@
  * an accepted correction returns the ids of its target's application,
  * candidate, position, session and phase (and the feedback's own id).
  * Decision by Paolo Bernardini (GitHub violabg), 2026-12-09, on the header of
- * admin-corrections.ts ("any field of any entity, in any state").
+ * admin-corrections.ts ("any field of any entity, in any state"). One active
+ * session: a correction that would leave a session scheduled or in progress
+ * while another of its phase is too is refused with "La fase ha già una
+ * sessione attiva" and writes nothing; an ended or cancelled other session
+ * does not count. Decision by Paolo Bernardini (GitHub violabg), 2026-12-23.
  *
  * How the oracle knows. The model replays the corrections on a plain copy of
  * the seeded rows and knows, from the seed, which application each row
@@ -71,19 +76,22 @@ import {
 import { UserError } from "@/lib/services/user-error";
 
 const AUTHORITY =
-  'Decision by Paolo Bernardini (GitHub violabg), 2026-12-09, on the header of lib/services/admin-corrections.ts ("Writes of the admin area: any field of any entity, in any state"): a correction stores exactly the values entered, refuses an unknown id, and returns the ids of what it touched';
+  'Decision by Paolo Bernardini (GitHub violabg), 2026-12-09, on the header of lib/services/admin-corrections.ts ("Writes of the admin area: any field of any entity, in any state"): a correction stores exactly the values entered, refuses an unknown id, and returns the ids of what it touched. Decision by Paolo Bernardini (GitHub violabg), 2026-12-23: a correction never leaves two active sessions in a phase';
 
 // ---------------------------------------------------------------- the seed
 
 const STATUSES = ["scheduled", "in_progress", "completed", "cancelled", "no_show"] as const;
+const OPINIONS = ["yes", "unsure", "no"] as const;
 const OUTCOMES = ["positive", "partial", "negative", "not_taken"] as const;
 const LINKS = [null, "", "https://meet.example.com/abc"] as const;
 const OFFSETS = [-300, 0, 60, 330] as const;
 const NOT_FOUND = "Elemento non trovato";
+const ALREADY_ACTIVE = "La fase ha già una sessione attiva";
+const ACTIVE: readonly string[] = ["scheduled", "in_progress"];
 const ADMIN = "adm";
 
 type SessionRow = { scheduledAt: number; durationMinutes: number; meetingUrl: string | null; status: string };
-type FeedbackRow = { notes: string | null; exerciseOutcome: string | null; status: string; submitted: boolean };
+type FeedbackRow = { opinion: string | null; notes: string | null; exerciseOutcome: string | null; status: string; submitted: boolean };
 
 /** Which application, candidate, position and phase each seeded session belongs to */
 const OWNERS = {
@@ -103,10 +111,10 @@ const SEED_SESSIONS: Record<SessionId, SessionRow & { panel: string[] }> = {
   s4: { scheduledAt: T0 + 7_200_000, durationMinutes: 90, meetingUrl: "https://meet.example.com/s4", status: "completed", panel: ["u2"] },
 };
 const SEED_FEEDBACK: Record<string, FeedbackRow & { sessionId: SessionId; interviewerId: string }> = {
-  f1: { sessionId: "s1", interviewerId: "u1", notes: "Bene", exerciseOutcome: "positive", status: "submitted", submitted: true },
-  f2: { sessionId: "s1", interviewerId: "u2", notes: null, exerciseOutcome: null, status: "draft", submitted: false },
-  f3: { sessionId: "s3", interviewerId: "u1", notes: "In corso", exerciseOutcome: null, status: "draft", submitted: false },
-  f4: { sessionId: "s4", interviewerId: "u2", notes: null, exerciseOutcome: "negative", status: "submitted", submitted: true },
+  f1: { sessionId: "s1", interviewerId: "u1", opinion: "yes", notes: "Bene", exerciseOutcome: "positive", status: "submitted", submitted: true },
+  f2: { sessionId: "s1", interviewerId: "u2", opinion: null, notes: null, exerciseOutcome: null, status: "draft", submitted: false },
+  f3: { sessionId: "s3", interviewerId: "u1", opinion: null, notes: "In corso", exerciseOutcome: null, status: "draft", submitted: false },
+  f4: { sessionId: "s4", interviewerId: "u2", opinion: "no", notes: null, exerciseOutcome: "negative", status: "submitted", submitted: true },
 };
 const FEEDBACK_IDS = Object.keys(SEED_FEEDBACK);
 
@@ -132,6 +140,7 @@ type Step = {
   duration: number;
   link: number;
   status: number;
+  opinion: number;
   notes: string | null;
   outcome: number;
   reopen: boolean;
@@ -146,6 +155,7 @@ const stepArbitrary = fc.record({
   duration: fc.integer({ min: 10, max: 480 }),
   link: fc.integer({ min: 0, max: LINKS.length - 1 }),
   status: fc.integer({ min: 0, max: STATUSES.length - 1 }),
+  opinion: fc.integer({ min: 0, max: OPINIONS.length }),
   notes: fc.option(fc.string({ maxLength: 12 }), { nil: null }),
   outcome: fc.integer({ min: 0, max: OUTCOMES.length }),
   reopen: fc.boolean(),
@@ -155,7 +165,7 @@ const historyArbitrary = fc.record({ steps: fc.array(stepArbitrary, { minLength:
 type Correction =
   | { kind: "updateSession"; id: string; at: number; input: { scheduledAt: string; durationMinutes: number; meetingUrl: string | null; status: (typeof STATUSES)[number] } }
   | { kind: "deleteSession"; id: string }
-  | { kind: "updateFeedback"; id: string; input: { notes: string | null; exerciseOutcome: (typeof OUTCOMES)[number] | null; reopen: boolean } }
+  | { kind: "updateFeedback"; id: string; input: { opinion: (typeof OPINIONS)[number] | null; notes: string | null; exerciseOutcome: (typeof OUTCOMES)[number] | null; reopen: boolean } }
   | { kind: "deleteFeedback"; id: string };
 type Plan = { history: History; corrections: Correction[] };
 
@@ -187,7 +197,7 @@ function resolve(history: History): Plan {
         case "deleteSession":
           return { kind, id: sessionId };
         case "updateFeedback":
-          return { kind, id: feedbackId, input: { notes: step.notes, exerciseOutcome: OUTCOMES[step.outcome] ?? null, reopen: step.reopen } };
+          return { kind, id: feedbackId, input: { opinion: OPINIONS[step.opinion] ?? null, notes: step.notes, exerciseOutcome: OUTCOMES[step.outcome] ?? null, reopen: step.reopen } };
         case "deleteFeedback":
           return { kind, id: feedbackId };
       }
@@ -203,6 +213,7 @@ const s = (kind: (typeof KINDS)[number], target: number, rest: Partial<Step> = {
   duration: 75,
   link: 1,
   status: 3,
+  opinion: 1,
   notes: "corretto",
   outcome: 1,
   reopen: false,
@@ -230,9 +241,17 @@ const constructed = [
     enters: ["unknown id refused"],
     build: (): History => ({ steps: [s("updateSession", 4), s("deleteSession", 4), s("updateFeedback", 4), s("deleteFeedback", 4)] }),
   },
+  {
+    // s1 is held and s2 planned, in the same phase: s1 goes back only once s2 no longer stands
+    name: "a held session put back while another is planned",
+    enters: ["second active session refused", "session put back once the other ended"],
+    build: (): History => ({ steps: [s("updateSession", 0, { status: 0 }), s("updateSession", 0, { status: 1 }), s("updateSession", 1, { status: 0 }), s("updateSession", 1, { status: 4 }), s("updateSession", 0, { status: 0 })] }),
+  },
 ];
 
 const STATES = [
+  "second active session refused",
+  "session put back once the other ended",
   "session of the second application updated",
   "offset other than UTC",
   "empty link stored",
@@ -274,6 +293,16 @@ function model(plan: Plan): Expected {
       steps.push({ accepted: false, error: NOT_FOUND, rows: clone(rows) });
       continue;
     }
+    if (c.kind === "updateSession" && ACTIVE.includes(c.input.status)) {
+      const phase = ownerOf(c.id).applicationPhaseId;
+      const others = SESSION_IDS.filter((id) => id !== c.id && ownerOf(id).applicationPhaseId === phase);
+      if (others.some((id) => ACTIVE.includes(rows.sessions[id]?.status ?? ""))) {
+        states.add("second active session refused");
+        steps.push({ accepted: false, error: ALREADY_ACTIVE, rows: clone(rows) });
+        continue;
+      }
+      if (!ACTIVE.includes(rows.sessions[c.id]!.status)) states.add("session put back once the other ended");
+    }
     const sessionId = isSession ? c.id : SEED_FEEDBACK[c.id]!.sessionId;
     const refs: Refs = { ...ownerOf(sessionId), sessionId, ...(isSession ? {} : { feedbackId: c.id }) };
     switch (c.kind) {
@@ -299,6 +328,7 @@ function model(plan: Plan): Expected {
         if (!c.input.reopen) states.add("feedback updated without reopen");
         if (ownerOf(sessionId).applicationId === "app2") states.add("feedback of the second application updated");
         rows.feedback[c.id] = {
+          opinion: c.input.opinion,
           notes: c.input.notes,
           exerciseOutcome: c.input.exerciseOutcome,
           status: c.input.reopen ? "draft" : before.status,
@@ -352,7 +382,7 @@ function readRows(): Rows {
   const feedback = (id: string): FeedbackRow | null => {
     const row = db.sessionFeedback?.find((x) => x.id === id);
     return row
-      ? { notes: (row.notes as string | null) ?? null, exerciseOutcome: (row.exerciseOutcome as string | null) ?? null, status: row.status as string, submitted: row.submittedAt != null }
+      ? { opinion: (row.opinion as string | null) ?? null, notes: (row.notes as string | null) ?? null, exerciseOutcome: (row.exerciseOutcome as string | null) ?? null, status: row.status as string, submitted: row.submittedAt != null }
       : null;
   };
   return {
@@ -441,6 +471,7 @@ describe("admin corrections of sessions and feedback", () => {
   oracleProperty({
     ...common,
     owns: [
+      "lib/services/active-session.ts",
       "lib/services/admin-corrections.ts#adminUpdateSession",
       "lib/services/admin-corrections.ts#adminDeleteSession",
       "lib/services/admin-corrections.ts#adminUpdateFeedback",
@@ -449,7 +480,7 @@ describe("admin corrections of sessions and feedback", () => {
     id: "admin-corrections/values",
     law: {
       statement:
-        "After every correction of a session or a feedback, every seeded row holds the values the corrections so far entered for it (scheduledAt's instant, duration, link as entered, status; notes, exercise outcome, and with reopen a draft with no submission time, without it the status and submission time it had), a deleted row and the feedback of a deleted session are gone, other rows are unchanged, and a correction of an id that does not exist is refused with 'Elemento non trovato' and writes nothing.",
+        "After every correction of a session or a feedback, every seeded row holds the values the corrections so far entered for it (scheduledAt's instant, duration, link as entered, status; opinion, notes, exercise outcome, and with reopen a draft with no submission time, without it the status and submission time it had), a deleted row and the feedback of a deleted session are gone, other rows are unchanged, and a correction of an id that does not exist is refused with 'Elemento non trovato' and writes nothing, as is one that would leave two sessions of a phase scheduled or in progress ('La fase ha già una sessione attiva').",
       authority: AUTHORITY,
       limits: "Values the admin form's schema accepts; feedback drafts created for a started session and the phase status are judged by the whole-turn oracle.",
     },
@@ -466,6 +497,12 @@ describe("admin corrections of sessions and feedback", () => {
         law: LAW_VALUES,
         history: { constructed: "feedback reopened, then kept" },
         corrupt: (trace) => editStep(trace, 0, (seen) => ({ ...seen, rows: { ...seen.rows, feedback: { ...seen.rows.feedback, f4: { ...seen.rows.feedback.f4!, submitted: true } } } })),
+      },
+      {
+        name: "second active session stored",
+        law: LAW_VALUES,
+        history: { constructed: "a held session put back while another is planned" },
+        corrupt: (trace) => editStep(trace, 0, (seen) => ({ ...seen, accepted: true, error: undefined, rows: { ...seen.rows, sessions: { ...seen.rows.sessions, s1: { ...seen.rows.sessions.s1!, status: "scheduled" } } } })),
       },
       {
         name: "unknown id accepted",

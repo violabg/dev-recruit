@@ -58,6 +58,13 @@ function queueRows(key: QueueKey, data: ActionCenterForUser["data"]) {
         meta: row.positionTitle,
         path: routes.applicationDecision(row.applicationId),
       }));
+    case "candidatesToNotify":
+    case "resumesToReview":
+      return (data[key] ?? []).slice(0, MAX_ROWS_PER_QUEUE).map((row) => ({
+        title: row.candidateName,
+        meta: row.positionTitle,
+        path: routes.application(row.applicationId),
+      }));
     case "waitingForFeedback":
       return (data.waitingForFeedback ?? [])
         .slice(0, MAX_ROWS_PER_QUEUE)

@@ -2,6 +2,7 @@ import { requireViewer } from "@/lib/auth-server";
 import { routes } from "@/lib/routes";
 import PageHeader from "@/components/page-header";
 import { ScheduleSessionForm } from "@/components/sessions/schedule-session-form";
+import { StatusLine } from "@/components/status-line";
 import { buttonVariants } from "@/components/ui/button";
 import { getSchedulingData } from "@/lib/data/sessions";
 import { applicationTrail } from "@/components/breadcrumbs";
@@ -16,7 +17,8 @@ type Props = {
 };
 
 /**
- * Scheduling page of one application phase. No email is sent. The promises are
+ * Scheduling page of one application phase, for the responsible or an admin. No
+ * email is sent. The promises are
  * read inside Suspense: the band and the form only depend on the phase.
  */
 export default function NewSessionPage({ params, searchParams }: Props) {
@@ -28,13 +30,16 @@ export default function NewSessionPage({ params, searchParams }: Props) {
 }
 
 async function NewSessionContent({ params, searchParams }: Props) {
-  await requireViewer();
+  const user = await requireViewer();
   const [{ id }, { phase }] = await Promise.all([params, searchParams]);
 
   if (!phase) notFound();
 
   const data = await getSchedulingData(phase);
   if (!data || data.applicationId !== id) notFound();
+
+  // The service refuses anyone else: the form is not shown to them
+  const organizes = user.actor === "admin" || data.owner.id === user.id;
 
   return (
     <div className="flex flex-col gap-6">
@@ -62,8 +67,22 @@ async function NewSessionContent({ params, searchParams }: Props) {
             Apri la sessione
           </Link>
         </p>
-      ) : (
+      ) : organizes ? (
         <ScheduleSessionForm data={data} />
+      ) : (
+        <StatusLine
+          actions={
+            <Link
+              href={routes.application(data.applicationId)}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Torna alla candidatura
+            </Link>
+          }
+        >
+          Le sessioni di questa posizione le pianifica {data.owner.name}, che ne
+          è responsabile.
+        </StatusLine>
       )}
     </div>
   );

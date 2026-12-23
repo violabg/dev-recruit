@@ -58,7 +58,7 @@ pnpm exec tsx prisma/seed-hr-demo.ts <id-ramo-neon> <percorso-pdf-sintetico>
 
 - Gli intervistatori interni registrano le osservazioni del cliente. Prima di aprire accessi esterni, verificare permessi per incarico, file e operazioni amministrative e disattivare il selettore POC.
 - Le modifiche operative alla posizione sono condivise. Concordare con HR chi può sostituire il responsabile e come gestire un intervistatore indisponibile.
-- Il form pubblico conserva il CV già presente a parità di email. Il team verifica l’identità prima di sostituirlo dal profilo. Se il caricamento fallisce controllare il CV in triage e recuperarlo con il candidato.
+- Il form pubblico conserva il CV già presente a parità di email. Il nuovo file resta una proposta: il responsabile verifica che sia della stessa persona e sceglie se usarlo o scartarlo. Se il caricamento fallisce controllare il CV in triage e recuperarlo con il candidato.
 - L’AI in pagina e l’assistente possono inviare contenuti a servizi esterni. I modelli e le alternative sono configurati in lib/services/ai/models.ts. Prima dei dati reali verificare accesso privato agli allegati, informativa, conservazione, trattamento dei fornitori e tracciabilità delle correzioni.
 
 ## 5. Possibili evoluzioni da valutare con HR

@@ -33,13 +33,15 @@ export const SESSION_FEEDBACK_STATUS_VALUES = ["draft", "submitted"] as const;
 export type SessionFeedbackStatus =
   (typeof SESSION_FEEDBACK_STATUS_VALUES)[number];
 
+export const MAX_SESSION_MINUTES = 480;
+
 const sessionWhenSchema = {
   scheduledAt: z.iso.datetime({ offset: true, error: "Data e ora non valide" }),
   durationMinutes: z
     .number()
     .int()
     .min(10, "Durata minima 10 minuti")
-    .max(480, "Durata massima 480 minuti"),
+    .max(MAX_SESSION_MINUTES, `Durata massima ${MAX_SESSION_MINUTES} minuti`),
   meetingUrl: z.union([meetingLinkSchema, z.literal("")]).optional(),
   interviewerIds: z
     .array(baseSchemas.id)
@@ -63,6 +65,17 @@ export const rescheduleSessionSchema = z.object({
 });
 
 export type RescheduleSessionInput = z.infer<typeof rescheduleSessionSchema>;
+
+/** A planned time and its panel, to look for other sessions at that time */
+export const interviewerOverlapsSchema = z.object({
+  scheduledAt: sessionWhenSchema.scheduledAt,
+  durationMinutes: sessionWhenSchema.durationMinutes,
+  interviewerIds: sessionWhenSchema.interviewerIds,
+  /** The session being rescheduled, which never overlaps itself */
+  sessionId: baseSchemas.id.optional(),
+});
+
+export type InterviewerOverlapsInput = z.infer<typeof interviewerOverlapsSchema>;
 
 export const sessionIdSchema = z.object({ sessionId: baseSchemas.id });
 

@@ -46,7 +46,10 @@ export function ArrivoSection() {
           si leggono manualmente. Si
           crea una candidatura per ogni posizione. Se l&apos;email esiste già,
           l&apos;applicazione <strong>aggancia le candidature al candidato
-          esistente</strong> e conserva il CV già presente. Per aggiornarlo serve una modifica dal profilo. Se cambia il CV, in triage si può generare una nuova sintesi. Se è già candidato a una
+          esistente</strong> e conserva il CV già presente. Il file appena inviato
+          resta una proposta: compare in <strong>Le mie azioni</strong> (Nuovi CV
+          ricevuti), sulla candidatura e sul profilo, e il responsabile sceglie{" "}
+          <strong>Usa questo</strong> o <strong>Scarta</strong>. Se cambia il CV, in triage si può generare una nuova sintesi. Se è già candidato a una
           posizione, non crea duplicati. La risposta mostrata è identica in
           tutti i casi.
         </li>

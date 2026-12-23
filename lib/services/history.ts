@@ -20,6 +20,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Prisma } from "@/lib/prisma/client";
 import type { PrismaClient } from "@/lib/prisma/client";
 import { assertAdmin } from "./access";
+import { assertNoActiveSession, isActiveSessionStatus } from "./active-session";
 import { assertActorEnabled, type Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
@@ -266,7 +267,8 @@ export async function startCorrection(db: Db, by: Correction): Promise<Recorder>
  * Undoes a correction: every row it touched gets back the values it had
  * before, as a new correction with its own reason. Refused when the entry was
  * already undone, when it deleted a row whose dependents it did not record,
- * or when any of those rows changed since.
+ * when any of those rows changed since, or when a session would come back
+ * active beside another active one of its phase.
  */
 export async function undoCorrection(
   db: Db,
@@ -323,6 +325,12 @@ export async function undoCorrection(
         : !row;
       if (!unchanged) throw new UserError(CHANGED_SINCE_MESSAGE);
     }
+  }
+  for (const [id, row] of Object.entries(before.phaseSession ?? {})) {
+    if (!isActiveSessionStatus(row?.status)) continue;
+    // A deleted session comes back whole; an updated one is still in its phase
+    const session = { ...current.phaseSession![id], ...row };
+    await assertNoActiveSession(db, String(session.applicationPhaseId), id);
   }
 
   return recorder(db, author, by, correctionId)(target, async () => {

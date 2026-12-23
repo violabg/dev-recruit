@@ -98,6 +98,16 @@ export const candidateUpdateSchema = z
     message: "Nessun campo da aggiornare",
   });
 
+/** The choice on a CV that came with a new application of a known email */
+export const proposedResumeSchema = z.object({
+  candidateId: baseSchemas.id,
+  /** The CV the person looked at */
+  url: z.string().min(1),
+  accept: z.boolean(),
+});
+
+export type ProposedResumeInput = z.infer<typeof proposedResumeSchema>;
+
 // ====================
 // TYPE EXPORTS
 // ====================

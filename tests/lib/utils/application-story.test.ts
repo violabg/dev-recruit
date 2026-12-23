@@ -110,7 +110,7 @@ describe("buildApplicationStory", () => {
       now,
     );
 
-    expect(triage).toMatchObject({ state: "current", summary: "Scegli in selezione o scartato." });
+    expect(triage).toMatchObject({ state: "current", summary: "Scegli se portarla in selezione o scartarla." });
     expect(phase).toMatchObject({
       state: "future",
       summary: "Da raggiungere",

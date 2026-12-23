@@ -51,6 +51,7 @@ export type SchedulingData = {
   positionTitle: string;
   phaseName: string;
   positionId: string;
+  owner: { id: string; name: string };
   positionPhaseId: string;
   isPrepared: boolean;
   defaultInterviewerIds: string[];
@@ -77,7 +78,13 @@ export async function getSchedulingData(
         select: {
           candidateId: true,
           candidate: { select: { firstName: true, lastName: true } },
-          position: { select: { id: true, title: true } },
+          position: {
+            select: {
+              id: true,
+              title: true,
+              owner: { select: { id: true, name: true } },
+            },
+          },
         },
       },
       positionPhase: {
@@ -123,6 +130,7 @@ export async function getSchedulingData(
     positionTitle: phase.application.position.title,
     phaseName: phase.positionPhase.name,
     positionId: phase.application.position.id,
+    owner: phase.application.position.owner,
     positionPhaseId: phase.positionPhaseId,
     isPrepared:
       (phase.positionPhase.preparation?.items.length ?? 0) > 0 &&
@@ -1004,6 +1012,7 @@ export async function getAdminFeedbackDetail(
   id: string,
 ): Promise<
   (AdminFeedbackListItem & {
+    opinion: AdvanceOpinion | null;
     notes: string | null;
     exerciseOutcome: ExerciseOutcome | null;
   }) | null
@@ -1012,6 +1021,7 @@ export async function getAdminFeedbackDetail(
     where: { id },
     select: {
       ...adminFeedbackSelect,
+      opinion: true,
       notes: true,
       exerciseOutcome: true,
     },
@@ -1021,6 +1031,7 @@ export async function getAdminFeedbackDetail(
 
   return {
     ...toAdminFeedbackItem(row),
+    opinion: row.opinion,
     notes: row.notes,
     exerciseOutcome: row.exerciseOutcome,
   };

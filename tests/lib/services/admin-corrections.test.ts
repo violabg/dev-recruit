@@ -22,7 +22,7 @@ const prismaMock = vi.hoisted(() => ({
   },
   exercise: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
   question: { findUnique: vi.fn(), delete: vi.fn() },
-  phaseSession: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  phaseSession: { count: vi.fn(async () => 0), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
   sessionFeedback: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
 }));
 
@@ -253,6 +253,7 @@ describe("candidates", () => {
     prismaMock.candidate.findUnique.mockResolvedValue({
       id: "cand-1",
       resumeUrl: "https://example.com/cv.pdf",
+      proposedResumeUrl: null,
       applications: [{ positionId: "pos-1" }],
     });
 
@@ -264,7 +265,7 @@ describe("candidates", () => {
     expect(result).toEqual({
       candidateId: "cand-1",
       positionIds: ["pos-1"],
-      resumeUrl: "https://example.com/cv.pdf",
+      resumeUrls: ["https://example.com/cv.pdf"],
     });
   });
 
@@ -610,6 +611,7 @@ describe("sessions and feedbacks", () => {
     );
     await expect(
       adminUpdateFeedback(client, by, "fb-1", {
+        opinion: null,
         notes: null,
         exerciseOutcome: null,
         reopen: false,
@@ -642,6 +644,20 @@ describe("sessions and feedbacks", () => {
     expect(result.sessionId).toBe("sess-1");
   });
 
+  it("refuses a second active session in the phase", async () => {
+    prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRef);
+    prismaMock.phaseSession.count.mockResolvedValueOnce(1);
+    await expect(
+      adminUpdateSession(client, by, "sess-1", {
+        scheduledAt: "2026-11-18T10:00:00+01:00",
+        durationMinutes: 60,
+        meetingUrl: null,
+        status: "scheduled",
+      }),
+    ).rejects.toThrow("La fase ha già una sessione attiva");
+    expect(prismaMock.phaseSession.update).not.toHaveBeenCalled();
+  });
+
   it("creates no feedback draft for a session that has not started", async () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRef);
     await adminUpdateSession(client, by, "sess-1", {
@@ -667,6 +683,7 @@ describe("sessions and feedbacks", () => {
   it("updates a feedback; reopening returns it to draft", async () => {
     prismaMock.sessionFeedback.findUnique.mockResolvedValue(feedbackRef);
     const result = await adminUpdateFeedback(client, by, "fb-1", {
+      opinion: "unsure",
       notes: "Nota",
       exerciseOutcome: "partial",
       reopen: true,
@@ -674,6 +691,7 @@ describe("sessions and feedbacks", () => {
     expect(prismaMock.sessionFeedback.update).toHaveBeenCalledWith({
       where: { id: "fb-1" },
       data: {
+        opinion: "unsure",
         notes: "Nota",
         exerciseOutcome: "partial",
         status: "draft",
@@ -687,13 +705,14 @@ describe("sessions and feedbacks", () => {
   it("updates a feedback without reopening", async () => {
     prismaMock.sessionFeedback.findUnique.mockResolvedValue(feedbackRef);
     await adminUpdateFeedback(client, by, "fb-1", {
+      opinion: "unsure",
       notes: "Nota",
       exerciseOutcome: "positive",
       reopen: false,
     });
     expect(prismaMock.sessionFeedback.update).toHaveBeenCalledWith({
       where: { id: "fb-1" },
-      data: { notes: "Nota", exerciseOutcome: "positive" },
+      data: { opinion: "unsure", notes: "Nota", exerciseOutcome: "positive" },
     });
   });
 

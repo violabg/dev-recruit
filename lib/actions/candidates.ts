@@ -1,6 +1,10 @@
 "use server";
 
-import { candidateEmailSchema } from "../schemas/candidate";
+import {
+  candidateEmailSchema,
+  proposedResumeSchema,
+  type ProposedResumeInput,
+} from "../schemas/candidate";
 import { findExistingCandidate } from "../services/candidates";
 import { requireUser } from "../auth-server";
 import {
@@ -13,6 +17,7 @@ import {
   applyAsCandidate,
   createCandidate,
   deleteCandidate,
+  settleProposedResume,
   updateCandidate,
 } from "../services/candidates";
 import { invalidateCandidateCache } from "../utils/cache-utils";
@@ -123,6 +128,15 @@ export async function updateCandidateAction(id: string, formData: FormData) {
     invalidateCandidateCache(
       await updateCandidate(id, payload, readResumeFile(formData)),
     );
+  });
+}
+
+/** Accepts or throws away the CV a known candidate sent through the public form. */
+export async function settleProposedResumeAction(input: ProposedResumeInput) {
+  return runAction("settleProposedResumeAction", async () => {
+    await requireCandidateManager();
+    const { candidateId, ...choice } = proposedResumeSchema.parse(input);
+    invalidateCandidateCache(await settleProposedResume(candidateId, choice));
   });
 }
 

@@ -32,7 +32,7 @@ const DECISION_UNLOCK = "Si sblocca con Avanti sull'ultima fase";
 function triageStop(detail: ApplicationDetail): StoryStop {
   const done = detail.stage !== "triage";
   const summary = !done
-    ? "Scegli in selezione o scartato."
+    ? "Scegli se portarla in selezione o scartarla."
     : detail.triage.reason
       ? `Non prosegue · ${detail.triage.reason}`
       : "In selezione";

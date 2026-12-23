@@ -174,12 +174,12 @@ export async function adminDeleteCandidateAction(
     const by = correctionBy(await requireAdmin(), reason);
     const candidateId = baseSchemas.id.parse(id);
 
-    const { resumeUrl } = await prisma.$transaction((tx) =>
+    const { resumeUrls } = await prisma.$transaction((tx) =>
       adminDeleteCandidate(tx, by, candidateId),
     );
 
-    // The stored resume goes too; a storage failure never blocks the delete
-    if (resumeUrl) {
+    // The stored resumes go too; a storage failure never blocks the delete
+    for (const resumeUrl of resumeUrls) {
       try {
         await deleteResumeFromR2(resumeUrl);
       } catch (error) {

@@ -42,6 +42,17 @@ describe("queuesForActor", () => {
     ]);
   });
 
+  it("adds the follow-ups of an owner only when there are some", () => {
+    expect(
+      queuesForActor("owner", {
+        candidatesToNotify: [{ applicationId: "a-1" }],
+        resumesToReview: [{ applicationId: "a-2" }],
+        upcomingSessions: [],
+        feedbackToWrite: [],
+      }).slice(5),
+    ).toEqual(["candidatesToNotify", "resumesToReview"]);
+  });
+
   it("never includes waitingForFeedback for interviewers", () => {
     expect(
       queuesForActor("interviewer", {

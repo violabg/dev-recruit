@@ -4,7 +4,11 @@ import { ActionCenterSkeleton } from "@/components/dashboard/action-center-skele
 import PageHeader from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { requireViewer } from "@/lib/auth-server";
-import { getMyActionCenter, getMyCorrectionNotices } from "@/lib/data/my-actions";
+import {
+  getMyActionCenter,
+  getMyCorrectionNotices,
+  getMyFollowUps,
+} from "@/lib/data/my-actions";
 import { CalendarDays, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -25,10 +29,12 @@ export default function DashboardPage() {
 
 async function DashboardQueues() {
   const user = await requireViewer();
-  const [{ data, actor }, notices] = await Promise.all([
+  const [{ data: queues, actor }, followUps, notices] = await Promise.all([
     getMyActionCenter(user),
+    getMyFollowUps(user),
     getMyCorrectionNotices(user.id),
   ]);
+  const data = { ...queues, ...followUps };
 
   return (
     <div className="flex flex-col">

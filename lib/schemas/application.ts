@@ -61,6 +61,13 @@ export type AddApplicationToPositionInput = z.infer<
   typeof addApplicationToPositionSchema
 >;
 
+export const candidateNotifiedSchema = z.object({
+  applicationId: baseSchemas.id,
+  notified: z.boolean(),
+});
+
+export type CandidateNotifiedInput = z.infer<typeof candidateNotifiedSchema>;
+
 export const addCandidatesToPositionSchema = z.object({
   positionId: baseSchemas.id,
   candidateIds: z

@@ -6,7 +6,10 @@ import {
   NumberField,
 } from "@/components/ui/rhf-inputs";
 import { DirectoryUsersField } from "@/components/users/directory-user-picker";
+import { useInterviewerOverlaps } from "@/hooks/use-interviewer-overlaps";
 import type { UserOption } from "@/lib/data/users";
+import { formatDayMonth, formatTime } from "@/lib/utils/dates";
+import { useWatch } from "react-hook-form";
 import type {
   Control,
   FieldErrors,
@@ -55,11 +58,14 @@ export function SessionWhenFields<T extends WhenValues>({
   control,
   errors,
   users,
+  sessionId,
   disabled,
 }: {
   control: Control<T>;
   errors: FieldErrors<T>;
   users: UserOption[];
+  /** The session being rescheduled: it does not count as an overlap */
+  sessionId?: string;
   disabled?: boolean;
 }) {
   const interviewersError = errors.interviewerIds as
@@ -67,6 +73,16 @@ export function SessionWhenFields<T extends WhenValues>({
     | undefined;
   const interviewersMessage =
     interviewersError?.root?.message ?? interviewersError?.message;
+  const [scheduledAt, durationMinutes, interviewerIds] = useWatch({
+    control,
+    name: ["scheduledAt", "durationMinutes", "interviewerIds"] as Path<T>[],
+  }) as unknown as [string, number, string[]];
+  const overlaps = useInterviewerOverlaps({
+    scheduledAt: localDateTimeToIso(scheduledAt),
+    durationMinutes,
+    interviewerIds,
+    sessionId,
+  });
 
   return (
     <>
@@ -114,6 +130,24 @@ export function SessionWhenFields<T extends WhenValues>({
       {interviewersMessage && (
         <p className="text-sm text-destructive">{interviewersMessage}</p>
       )}
+
+      <div role="status">
+        {overlaps.length > 0 && (
+          <div className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+            <ul>
+              {overlaps.map((overlap) => (
+                <li key={overlap.key}>
+                  {overlap.name} ha già una sessione il{" "}
+                  {formatDayMonth(overlap.scheduledAt)} dalle{" "}
+                  {formatTime(overlap.scheduledAt)} alle{" "}
+                  {formatTime(overlap.endsAt)}.
+                </li>
+              ))}
+            </ul>
+            <p>Puoi pianificare lo stesso.</p>
+          </div>
+        )}
+      </div>
     </>
   );
 }

@@ -14,8 +14,8 @@ import { Suspense } from "react";
 type FeedbackPageProps = { params: Promise<{ id: string }> };
 
 /**
- * Administrators only: notes and reopen of one feedback. The recommendation
- * and the scores are never shown here. The read is uncached: the feedback may
+ * Administrators only: opinion, notes, exercise outcome and reopen of one
+ * feedback. The scores are never shown here. The read is uncached: the feedback may
  * be a draft.
  */
 async function FeedbackContent({ params }: FeedbackPageProps) {
@@ -62,6 +62,7 @@ async function FeedbackContent({ params }: FeedbackPageProps) {
       <FeedbackAdminForm
         feedback={{
           id: feedback.id,
+          opinion: feedback.opinion,
           notes: feedback.notes,
           exerciseOutcome: feedback.exerciseOutcome,
           status: feedback.status,

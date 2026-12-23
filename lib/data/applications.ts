@@ -26,6 +26,7 @@ import {
   type AdvanceOpinion,
   type ExerciseOutcome,
 } from "@/lib/schemas";
+import type { FollowUps } from "@/lib/data/follow-ups";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { canRecordFinalDecision } from "@/lib/utils/application-story";
 import {
@@ -805,7 +806,7 @@ export type ActionCenterData = {
     submittedCount: number;
     missingInterviewers: { id: string; name: string }[];
   }[];
-};
+} & Partial<FollowUps>;
 
 type ApplicationRow = {
   id: string;

@@ -31,7 +31,8 @@
  * Organizer: for every edit, status change or deletion of the position, change
  * of its responsible, change to its path (add, rename, remove, reorder
  * phases), change of a phase's default interviewers, edit of the official
- * practical info, and scheduling, rescheduling or cancelling of a session,
+ * practical info, marking the candidate as told the outcome (decision of
+ * 2026-12-23), and scheduling, rescheduling or cancelling of a session,
  * the service accepts if and only if the user is the responsible or an
  * admin. Preparer: for every save of a phase preparation that keeps its
  * default interviewers, and every create, edit or detach of the exercise of a
@@ -80,6 +81,7 @@ vi.mock("@/lib/prisma", async () => ({
 
 import { savePhasePreparation } from "@/lib/services/phase-preparations";
 import { updateApplicationPracticalInfo } from "@/lib/services/applications";
+import { setCandidateNotified } from "@/lib/services/candidate-notice";
 import { deleteExercise, detachExerciseFromPhase, saveExercise } from "@/lib/services/exercises";
 import { addPositionPhase, removePositionPhase, reorderPositionPhases, updatePositionPhase } from "@/lib/services/position-phases";
 import { deletePosition, updatePosition, updatePositionStatus } from "@/lib/services/positions";
@@ -100,7 +102,7 @@ import { UserError } from "@/lib/services/user-error";
 import { createPresetSchema } from "@/lib/schemas";
 
 const AUTHORITY =
-  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: 1-3 (personal questions: responsible, panel, admin; same check on every path), 7 (position edits and transfers: responsible and admin), 9 (official practical info: responsible and admin), 10 (path and default interviewers: responsible and admin; phase preparation also its default interviewers), 11 (sessions: responsible and admin organize, panel and admin conduct, no-show also the responsible), 15 (permanent deletions and edits of presets and reference data: admin only; creating them: everyone); answers of the same day: a save that changes the default interviewers is refused whole to a default interviewer, deleting a draft position is the responsible's or the admin's. The comment of assertActorEnabled (lib/services/actor.ts): a missing, unverified or banned user is refused";
+  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: 1-3 (personal questions: responsible, panel, admin; same check on every path), 7 (position edits and transfers: responsible and admin), 9 (official practical info: responsible and admin), 10 (path and default interviewers: responsible and admin; phase preparation also its default interviewers), 11 (sessions: responsible and admin organize, panel and admin conduct, no-show also the responsible), 15 (permanent deletions and edits of presets and reference data: admin only; creating them: everyone); answers of the same day: a save that changes the default interviewers is refused whole to a default interviewer, deleting a draft position is the responsible's or the admin's; 2026-12-23: the outcome told to the candidate is marked by the responsible or an admin. The comment of assertActorEnabled (lib/services/actor.ts): a missing, unverified or banned user is refused";
 
 // ---------------------------------------------------------------- the people
 
@@ -140,6 +142,7 @@ const OPS = {
   reorderPhases: { law: "organizer" },
   setDefaults: { law: "organizer", keeps: true },
   practicalInfo: { law: "organizer" },
+  notifyOutcome: { law: "organizer" },
   schedule: { law: "organizer" },
   reschedule: { law: "organizer", keeps: true },
   cancel: { law: "organizer" },
@@ -218,7 +221,7 @@ const constructed = [
   {
     name: "transfer, then the old responsible organizes",
     enters: ["old responsible refused after a transfer", "new responsible organizes after a transfer"],
-    build: (): History => base([at("transfer", "anna", { to: 1 }), at("closePosition", "anna"), at("addPhase", "paolo")]),
+    build: (): History => base([at("transfer", "anna", { to: 1 }), at("closePosition", "anna"), at("addPhase", "paolo"), at("notifyOutcome", "anna"), at("notifyOutcome", "paolo")]),
   },
   {
     name: "responsible on and off the panel",
@@ -416,6 +419,7 @@ const setRow = (model: string, id: string, data: Record<string, unknown>) =>
 function arrange(op: Op) {
   if (op === "complete" || op === "openExercise") setRow("phaseSession", "s1", { status: "in_progress", startedAt: new Date(WHEN) });
   if (op === "schedule") setRow("phaseSession", "s1", { status: "cancelled" });
+  if (op === "notifyOutcome") setRow("application", "app", { stage: "rejected" });
   if (op === "deletePosition") memoryPrisma.tables.application = [];
 }
 
@@ -450,6 +454,8 @@ function run({ op, who, users, to }: Action): Promise<unknown> {
       return prep(users);
     case "practicalInfo":
       return updateApplicationPracticalInfo(actor, { applicationId: "app", practicalInfo: { noticePeriod: "1 mese" } });
+    case "notifyOutcome":
+      return setCandidateNotified(actor, { applicationId: "app", notified: true });
     case "schedule":
       return scheduleSession(actor, { applicationPhaseId: "ap", scheduledAt: WHEN, durationMinutes: 60, interviewerIds: ["marco"] });
     case "reschedule":
@@ -595,13 +601,14 @@ describe("who may write selection data", () => {
       "lib/services/position-phases.ts#reorderPositionPhases",
       "lib/services/phase-preparations.ts#savePhasePreparation",
       "lib/services/applications.ts#updateApplicationPracticalInfo",
+      "lib/services/candidate-notice.ts#setCandidateNotified",
       "lib/services/sessions.ts#scheduleSession",
       "lib/services/sessions.ts#rescheduleSession",
       "lib/services/sessions.ts#cancelSession",
     ],
     law: {
       statement:
-        "For every edit, status change, deletion or transfer of the position, change to its path, change of a phase's default interviewers, edit of the official practical info, and scheduling, rescheduling or cancelling of a session, the service accepts if and only if the user is the position's current responsible or an admin. A banned user, or one whose email is not verified, is refused.",
+        "For every edit, status change, deletion or transfer of the position, change to its path, change of a phase's default interviewers, edit of the official practical info, marking the candidate of a closed application as told the outcome, and scheduling, rescheduling or cancelling of a session, the service accepts if and only if the user is the position's current responsible or an admin. A banned user, or one whose email is not verified, is refused.",
       authority: AUTHORITY,
       limits: "One position; the verdict is judged on a state where the flow allows the operation, so flow refusals are not mixed in.",
     },
@@ -730,6 +737,7 @@ describe("reads of access", () => {
     owns: [
       "lib/services/access.ts",
       "lib/services/applications.ts#updateApplicationPracticalInfo",
+      "lib/services/candidate-notice.ts#setCandidateNotified",
       "lib/services/exercises.ts#deleteExercise",
       "lib/services/exercises.ts#detachExerciseFromPhase",
       "lib/services/exercises.ts#saveExercise",

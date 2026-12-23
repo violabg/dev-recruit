@@ -63,7 +63,8 @@ export function ApplyForm({ positionIds, header }: ApplyFormProps) {
           Candidatura inviata
         </h2>
         <p className="mt-2 max-w-sm text-muted-foreground">
-          Grazie. Valutiamo il tuo profilo e ti rispondiamo via email.
+          Grazie. Il team valuta il tuo profilo e ti scrive all&apos;indirizzo che
+          hai indicato se c&apos;è un seguito.
         </p>
       </div>
     );
@@ -111,7 +112,8 @@ export function ApplyForm({ positionIds, header }: ApplyFormProps) {
         <p className="mb-3 text-sm text-muted-foreground">
           Demo HR · Usa solo dati di fantasia. Il team può usare servizi AI esterni
           per sintetizzare il CV e preparare domande. La decisione spetta alle persone.
-          Se hai già un profilo, il CV resta invariato. Per aggiornarlo contatta il team.
+          Se ti sei già candidato, il team valuta il nuovo CV prima di sostituire
+          quello che ha.
         </p>
         <FileUpload
           onFileSelect={setResumeFile}

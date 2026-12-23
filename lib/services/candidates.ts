@@ -45,6 +45,7 @@ async function findCandidateOrThrow(id: string) {
     select: {
       email: true,
       resumeUrl: true,
+      proposedResumeUrl: true,
       applications: { select: { positionId: true } },
     },
   });
@@ -112,6 +113,37 @@ async function attachInitialResume(file: File, candidateId: string) {
   }
 }
 
+/** Stores the CV as a proposal, in place of an older one. A failure is logged. */
+async function proposeResume(
+  file: File,
+  candidateId: string,
+  previousUrl: string | null,
+) {
+  try {
+    const proposedResumeUrl = await uploadResumeToR2(file, candidateId);
+    await prisma.candidate.update({
+      where: { id: candidateId },
+      data: { proposedResumeUrl, proposedResumeAt: new Date() },
+    });
+  } catch (error) {
+    storageLogger.error("Failed to store a proposed resume", {
+      error,
+      candidateId,
+    });
+    return false;
+  }
+  if (previousUrl) await discardResume(previousUrl, candidateId, "after a newer proposal");
+  return true;
+}
+
+/** Assessments and notes written on the current CV stay, marked as past ones. */
+const keepPastEvaluations = {
+  updateMany: {
+    where: { exerciseAttemptId: null, promptVersion: null },
+    data: { promptVersion: "legacy-cv" },
+  },
+} satisfies Prisma.CandidateUpdateInput["evaluations"];
+
 const newCandidateData = (
   payload: CandidateFormData,
   positionIds: string[],
@@ -165,7 +197,9 @@ export async function createCandidate(
  * Public application. The candidate is matched on the email; the outcome is
  * the same whether it exists or not, so it never reveals it. An existing
  * candidate only gains the positions without an application: name and date
- * of birth never change, nothing is reopened. `null` when nothing was written.
+ * of birth never change, nothing is reopened. An email match does not prove
+ * who sent the form, so a CV never replaces the current one: it waits as a
+ * proposal. `null` when nothing was written.
  */
 export async function applyAsCandidate(
   payload: CandidateFormData,
@@ -180,6 +214,7 @@ export async function applyAsCandidate(
     where: { email: payload.email },
     select: {
       id: true,
+      proposedResumeUrl: true,
       applications: { select: { positionId: true } },
     },
   });
@@ -197,18 +232,22 @@ export async function applyAsCandidate(
 
   const applied = new Set(existing.applications.map((a) => a.positionId));
   const newPositionIds = positionIds.filter((id) => !applied.has(id));
-  if (newPositionIds.length === 0) return null;
-
-  await prisma.candidate.update({
-    where: { id: existing.id },
-    data: {
-      applications: {
-        create: newPositionIds.map((positionId) => ({ positionId })),
+  if (newPositionIds.length > 0) {
+    await prisma.candidate.update({
+      where: { id: existing.id },
+      data: {
+        applications: {
+          create: newPositionIds.map((positionId) => ({ positionId })),
+        },
       },
-    },
-  });
+    });
+  }
 
-  // An email match does not establish ownership of a shared CV.
+  const proposed =
+    resumeFile !== null &&
+    (await proposeResume(resumeFile, existing.id, existing.proposedResumeUrl));
+  if (newPositionIds.length === 0 && !proposed) return null;
+
   return { candidateId: existing.id, positionIds: newPositionIds };
 }
 
@@ -264,13 +303,7 @@ export async function updateCandidate(
   }
 
   if (data.resumeUrl !== undefined) {
-    // Preserve historical assessments and notes, including unversioned imports.
-    data.evaluations = {
-      updateMany: {
-        where: { exerciseAttemptId: null, promptVersion: null },
-        data: { promptVersion: "legacy-cv" },
-      },
-    };
+    data.evaluations = keepPastEvaluations;
   }
   await prisma.candidate.update({ where: { id }, data });
 
@@ -284,11 +317,47 @@ export async function updateCandidate(
   };
 }
 
-/** Deletes a candidate, its resume and, by cascade, its applications. */
+/**
+ * Settles the CV a known candidate sent with a new application: accepted, it
+ * becomes the current one; otherwise it is thrown away. `url` is the CV the
+ * person looked at: a newer one that came in the meantime is never settled
+ * unseen.
+ */
+export async function settleProposedResume(
+  id: string,
+  { url, accept }: { url: string; accept: boolean },
+): Promise<CandidateChange> {
+  const candidate = await findCandidateOrThrow(id);
+  if (!candidate.proposedResumeUrl) {
+    throw new UserError("Non c'è un nuovo CV da valutare");
+  }
+  if (candidate.proposedResumeUrl !== url) {
+    throw new UserError("Nel frattempo è arrivato un altro CV: ricarica la pagina");
+  }
+
+  await prisma.candidate.update({
+    where: { id, proposedResumeUrl: url },
+    data: {
+      proposedResumeUrl: null,
+      proposedResumeAt: null,
+      ...(accept ? { resumeUrl: url, evaluations: keepPastEvaluations } : {}),
+    },
+  });
+
+  const discarded = accept ? candidate.resumeUrl : url;
+  if (discarded) await discardResume(discarded, id, "after a proposal");
+
+  return {
+    candidateId: id,
+    positionIds: candidate.applications.map((a) => a.positionId),
+  };
+}
+
+/** Deletes a candidate, its resumes and, by cascade, its applications. */
 export async function deleteCandidate(id: string): Promise<CandidateChange> {
   const candidate = await findCandidateOrThrow(id);
-  if (candidate.resumeUrl) {
-    await discardResume(candidate.resumeUrl, id, "during candidate deletion");
+  for (const url of [candidate.resumeUrl, candidate.proposedResumeUrl]) {
+    if (url) await discardResume(url, id, "during candidate deletion");
   }
   await prisma.candidate.delete({ where: { id } });
   return {

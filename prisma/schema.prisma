@@ -156,18 +156,22 @@ model Position {
 }
 
 model Candidate {
-  id               String    @id @default(cuid())
-  firstName        String
-  lastName         String
+  id                String    @id @default(cuid())
+  firstName         String
+  lastName          String
   // Stored normalised: lower case, no surrounding spaces
-  email            String    @unique
-  dateOfBirth      DateTime?
-  resumeUrl        String?
-  doNotContact     Boolean   @default(false)
-  doNotContactNote String?
+  email             String    @unique
+  dateOfBirth       DateTime?
+  resumeUrl         String?
+  // A CV sent through the public form by a known email: the email alone does
+  // not prove who sent it, so it waits here until someone accepts it
+  proposedResumeUrl String?
+  proposedResumeAt  DateTime?
+  doNotContact      Boolean   @default(false)
+  doNotContactNote  String?
   // Null when the candidate applied through the public form
-  createdBy        String?
-  createdAt        DateTime  @default(now())
+  createdBy         String?
+  createdAt         DateTime  @default(now())
 
   applications     Application[]
   creator          User?             @relation("UserCandidates", fields: [createdBy], references: [id], onDelete: Cascade)
@@ -225,6 +229,8 @@ model Application {
   decisionDurationMonths Int?
   decidedBy              String?
   decidedAt              DateTime?
+  // When the candidate was told the outcome; valid only if after stageChangedAt
+  candidateNotifiedAt    DateTime?
   createdAt              DateTime         @default(now())
 
   candidate      Candidate          @relation(fields: [candidateId], references: [id], onDelete: Cascade)

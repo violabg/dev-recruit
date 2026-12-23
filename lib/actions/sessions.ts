@@ -6,6 +6,14 @@ import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
 import prisma from "../prisma";
 import {
+  findInterviewerOverlaps,
+  type InterviewerOverlap,
+} from "../data/interviewer-overlaps";
+import {
+  interviewerOverlapsSchema,
+  type InterviewerOverlapsInput,
+} from "../schemas/session";
+import {
   rescheduleSessionSchema,
   saveSessionQuestionsSchema,
   scheduleSessionSchema,
@@ -48,6 +56,20 @@ import {
   invalidateUserCache,
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
+
+/** Other sessions of the chosen interviewers at the planned time: a warning, never a refusal. */
+export async function findInterviewerOverlapsAction(
+  input: InterviewerOverlapsInput,
+): Promise<ActionResult<{ overlaps: InterviewerOverlap[] }>> {
+  return runAction("findInterviewerOverlapsAction", async () => {
+    const user = await requireUser();
+    // Only who can hold a position plans its sessions
+    if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
+    return {
+      overlaps: await findInterviewerOverlaps(interviewerOverlapsSchema.parse(input)),
+    };
+  });
+}
 
 /** Creates the session and opens its page: the responsible or an admin. */
 export async function scheduleSessionAction(

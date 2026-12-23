@@ -16,6 +16,7 @@ import {
 import { PHASE_PREPARATION_LINK } from "@/lib/presentation/phase";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { advanceApplicationPhaseAction } from "@/lib/actions/application-phases";
 import type { StoryPhase } from "@/lib/data/applications";
 import type { EngagementType } from "@/lib/prisma/client";
@@ -35,6 +36,8 @@ export function PhaseStopBody({
   reasons,
   viewerId,
   ownerName,
+  organizes,
+  nextPhaseName,
   engagementType,
 }: {
   applicationId: string;
@@ -47,11 +50,25 @@ export function PhaseStopBody({
   viewerId: string;
   /** The responsible, or null when the viewer is the responsible */
   ownerName: string | null;
+  /** Whether the viewer plans the sessions: the responsible or an admin */
+  organizes: boolean;
+  /** Where Avanti leads; null after the last phase, when the decision comes */
+  nextPhaseName: string | null;
   engagementType: EngagementType;
 }) {
   const { run, isPending } = useAction();
 
-  const advance = () => {
+  const advance = async () => {
+    const confirmed = await confirmDialog({
+      title: `Superata la fase ${phase.name}?`,
+      description: `${applicationLabel} passa ${
+        nextPhaseName ? `alla fase ${nextPhaseName}` : "alla decisione finale"
+      }. Solo un amministratore può tornare indietro.`,
+      confirmLabel: "Conferma Avanti",
+      destructive: false,
+      agentConfirm: `Confermi il superamento della fase ${phase.name} per ${applicationLabel}?`,
+    });
+    if (!confirmed) return;
     run(
       () =>
         advanceApplicationPhaseAction({
@@ -84,6 +101,9 @@ export function PhaseStopBody({
     session.status === "completed"
       ? missingFeedback(storyTurnSession(session))
       : [],
+  );
+  const noShow = phase.sessions.findLast(
+    (session) => session.status === "no_show",
   );
   const stopButton = current && open && !ownerName && (
     <StopApplicationButton applicationId={applicationId} reasons={reasons} />
@@ -118,7 +138,6 @@ export function PhaseStopBody({
               {stopButton}
               <Button
                 type="button"
-                data-agent-confirm={`Confermi il superamento della fase ${phase.name} per ${applicationLabel}?`}
                 onClick={advance}
                 disabled={isPending}
               >
@@ -137,20 +156,26 @@ export function PhaseStopBody({
           tone={ownerName ? "neutral" : "turn"}
           lead={ownerName ? undefined : "Tocca a te"}
           actions={
-            <>
-              {stopButton}
-              <Link
-                href={routes.newSession(applicationId, phase.applicationPhaseId)}
-                className={buttonVariants()}
-              >
-                Pianifica sessione
-              </Link>
-            </>
+            organizes && (
+              <>
+                {stopButton}
+                <Link
+                  href={routes.newSession(applicationId, phase.applicationPhaseId)}
+                  className={buttonVariants()}
+                >
+                  Pianifica sessione
+                </Link>
+              </>
+            )
           }
         >
+          {noShow &&
+            `${ownerName ? "Il" : "il"} candidato non si è presentato il ${formatShortDate(noShow.scheduledAt)}: `}
           {ownerName
-            ? "Nessuna sessione pianificata"
-            : "pianifica la sessione di questa fase"}
+            ? `${noShow ? "la" : "La"} ${noShow ? "nuova " : ""}sessione la pianifica ${ownerName}, responsabile della posizione.`
+            : noShow
+              ? "pianifica un'altra sessione o ferma la candidatura"
+              : "pianifica la sessione di questa fase"}
         </StatusLine>
       );
     }

@@ -32,6 +32,8 @@ function queueCounts(data: ActionCenterData): Record<QueueKey, number> {
     withoutSession: data.withoutSession.length,
     phasesToPrepare: data.phasesToPrepare.length,
     finalDecisions: data.finalDecisions.length,
+    candidatesToNotify: data.candidatesToNotify?.length ?? 0,
+    resumesToReview: data.resumesToReview?.length ?? 0,
     waitingForFeedback: data.waitingForFeedback?.length ?? 0,
     upcomingSessions: data.upcomingSessions.length,
     feedbackToWrite: data.feedbackToWrite.length,
@@ -237,6 +239,40 @@ export function ActionCenter({
               context={item.positionTitle}
               verb="Decidi"
               primary={first("finalDecisions", index)}
+            />
+          )),
+        )}
+
+      {keys.includes("candidatesToNotify") &&
+        stop(
+          "candidatesToNotify",
+          "Tutti i candidati sono avvisati",
+          (data.candidatesToNotify ?? []).map((item, index) => (
+            <QueueRow
+              key={item.applicationId}
+              href={routes.application(item.applicationId)}
+              title={item.candidateName}
+              context={item.positionTitle}
+              detail={`chiusa il ${formatDate(item.closedAt)}`}
+              verb="Avvisa"
+              primary={first("candidatesToNotify", index)}
+            />
+          )),
+        )}
+
+      {keys.includes("resumesToReview") &&
+        stop(
+          "resumesToReview",
+          "Nessun nuovo CV",
+          (data.resumesToReview ?? []).map((item, index) => (
+            <QueueRow
+              key={item.applicationId}
+              href={routes.application(item.applicationId)}
+              title={item.candidateName}
+              context={item.positionTitle}
+              detail={`ricevuto il ${formatDate(item.receivedAt)}`}
+              verb="Guarda il CV"
+              primary={first("resumesToReview", index)}
             />
           )),
         )}

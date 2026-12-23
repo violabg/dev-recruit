@@ -62,7 +62,10 @@
  * sessions its own commands scheduled; every stage change stamps its time.
  * Decisions by Paolo Bernardini (GitHub violabg), 2026-12-13 (later): an
  * admin correction of a session or a feedback of a phase already advanced or
- * stopped never changes its status. Feedback result: an accepted feedback
+ * stopped never changes its status. Decision by Paolo Bernardini (GitHub
+ * violabg), 2026-12-23: a phase has one active session at most, so an admin
+ * correction that would put a session back to scheduled or in progress while
+ * another of its phase is active is refused. Feedback result: an accepted feedback
  * returns the phase's status after it.
  *
  * How the oracle knows. The model is a small state machine of the rules
@@ -334,6 +337,12 @@ const constructed = [
     build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [s("schedule"), s("adminStatus", { panel: 3 }), s("schedule"), s("adminStatus", { panel: 2 }), s("submit"), s("advance")] }),
   },
   {
+    // panel 1 → in_progress, panel 5 → scheduled: the held interview stays held, the new one keeps the turn
+    name: "admin puts an old interview back while another is planned",
+    enters: ["reactivation refused while another session is active"],
+    build: (): History => ({ phases: 1, triage: IN_PHASES, steps: [...interview(U1), s("schedule", { panel: U2 }), s("adminStatus", { panel: 1, pick: 1 }), s("adminStatus", { panel: 5, pick: 1 }), s("start"), s("complete"), s("submit", { who: 1 }), s("advance")] }),
+  },
+  {
     name: "both applications in the same phase",
     enters: ["two applications in phases"],
     build: (): History => ({ phases: 2, triage: IN_PHASES, steps: [s("schedule", { panel: U1 }), s("schedule", { app: 1, panel: U2 }), s("start", { app: 1 }), s("complete", { app: 1 }), s("start"), s("stop", { app: 1 }), s("complete"), s("submit")] }),
@@ -386,6 +395,7 @@ const STATES = [
   "feedback reopened by admin",
   "feedback deleted by admin",
   "session status set by admin",
+  "reactivation refused while another session is active",
   "advanced phase refused",
   "session command refused in its state",
   "application closed by admin",
@@ -634,6 +644,11 @@ function model(plan: Plan): Expected {
           states.add("session deleted by admin");
           if (phase.sessions.length === 0) states.add("phase emptied by admin");
         } else {
+          // One active session per phase: the correction is refused, nothing changes
+          if (ACTIVE.includes(command.status) && phase.sessions.some((x, i) => i !== index && ACTIVE.includes(x.status))) {
+            states.add("reactivation refused while another session is active");
+            break;
+          }
           phase.sessions[index]!.status = command.status;
           states.add("session status set by admin");
         }
@@ -803,7 +818,7 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
       if (!feedback) return SKIPPED;
       const id = feedback.id as string;
       return command.op === "adminReopen"
-        ? attempt(() => adminUpdateFeedback(admin, CORRECTION, id, { notes: null, exerciseOutcome: null, reopen: true }))
+        ? attempt(() => adminUpdateFeedback(admin, CORRECTION, id, { opinion: "yes", notes: null, exerciseOutcome: null, reopen: true }))
         : attempt(() => adminDeleteFeedback(admin, CORRECTION, id));
     }
   }
@@ -1081,6 +1096,7 @@ describe("whose turn on an application", () => {
       "lib/services/sessions.ts#markSessionNoShow",
       "lib/data/applications.ts#getApplicationsByPosition",
       "lib/data/applications.ts#getActionCenterData",
+      "lib/services/active-session.ts",
       "lib/services/admin-corrections.ts#adminUpdateSession",
       "lib/services/admin-corrections.ts#adminDeleteSession",
       "lib/services/admin-corrections.ts#adminUpdateFeedback",
@@ -1089,7 +1105,7 @@ describe("whose turn on an application", () => {
     id: "application-turn/agreement",
     law: {
       statement:
-        "After every step of a history, admin corrections of a session, a feedback or the application's stage included, for each application, the stage, the phase status, the board's next turn and the queues of 'Le mie azioni' are the ones the rules give, the sessions of the current phase have the statuses the commands gave them (stop cancels the open one), every phase holds only the sessions scheduled into it while the application was open, and the stage's change time is the step that last changed it (a closed application takes no final decision): triage (or aggiungere le fasi on an empty path) in triage (triage queue), avanti o stop once every completed session of the phase has all its feedback (readyForDecision), riscontro for whoever owes feedback on any completed session of the phase, sessione for the panel of the active session (upcomingSessions), pianificare la sessione otherwise (withoutSession), decisione finale after the last phase (finalDecisions), nothing once closed; feedbackToWrite holds the feedback owed in the undecided current phase and the panel of a session in progress.",
+        "After every step of a history, admin corrections of a session, a feedback or the application's stage included, for each application, the stage, the phase status, the board's next turn and the queues of 'Le mie azioni' are the ones the rules give, the sessions of the current phase have the statuses the commands gave them (stop cancels the open one, and an admin correction that would leave the phase with two active sessions is refused), every phase holds only the sessions scheduled into it while the application was open, and the stage's change time is the step that last changed it (a closed application takes no final decision): triage (or aggiungere le fasi on an empty path) in triage (triage queue), avanti o stop once every completed session of the phase has all its feedback (readyForDecision), riscontro for whoever owes feedback on any completed session of the phase, sessione for the panel of the active session (upcomingSessions), pianificare la sessione otherwise (withoutSession), decisione finale after the last phase (finalDecisions), nothing once closed; feedbackToWrite holds the feedback owed in the undecided current phase and the panel of a session in progress.",
       authority: AUTHORITY,
       limits: "One position, two applications, three interviewers; no reschedule or exercise; admin corrections of sessions and feedback of the current phase and the closing of the application's stage, not its reopening nor the direct edit of a phase's status; the data functions run without their cache.",
     },

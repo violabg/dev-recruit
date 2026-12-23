@@ -120,10 +120,14 @@ export function SelectField<T extends FieldValues>({
             ? null
             : String(field.value);
 
+        // An empty value shows what the empty option says, never a blank control
+        const emptyLabel =
+          placeholder ?? options?.find((option) => option.value === "")?.label;
+
         return (
           <Select
             items={items}
-            placeholder={placeholder}
+            placeholder={emptyLabel}
             value={currentValue}
             onValueChange={(value) => {
               const next = value === EMPTY_SELECT_VALUE ? null : value;
@@ -139,7 +143,7 @@ export function SelectField<T extends FieldValues>({
               data-invalid={!!fieldState.error}
               {...triggerProps}
             >
-              <SelectValue placeholder={placeholder} />
+              <SelectValue placeholder={emptyLabel} />
             </SelectTrigger>
             <SelectContent>
               {placeholder && (

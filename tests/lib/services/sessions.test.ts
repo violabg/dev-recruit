@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const prismaMock = vi.hoisted(() => ({
   phaseSession: {
     findUnique: vi.fn(),
-    findFirst: vi.fn(),
+    count: vi.fn(),
     findMany: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -247,7 +247,7 @@ describe("scheduleSession", () => {
         stage: "in_phases",
       },
     });
-    prismaMock.phaseSession.findFirst.mockResolvedValue({ id: "sess-old" });
+    prismaMock.phaseSession.count.mockResolvedValue(1);
     await expect(
       scheduleSession(actor, { applicationPhaseId: "ap-1", ...when }),
     ).rejects.toThrow("La fase ha già una sessione attiva");
@@ -264,7 +264,7 @@ describe("scheduleSession", () => {
         stage: "in_phases",
       },
     });
-    prismaMock.phaseSession.findFirst.mockResolvedValue(null);
+    prismaMock.phaseSession.count.mockResolvedValue(0);
     prismaMock.user.count.mockResolvedValue(2);
     prismaMock.phaseSession.create.mockResolvedValue({ id: "sess-new" });
 
@@ -308,7 +308,7 @@ describe("scheduleSession", () => {
           stage: "in_phases",
         },
       });
-      prismaMock.phaseSession.findFirst.mockResolvedValue(null);
+      prismaMock.phaseSession.count.mockResolvedValue(0);
       prismaMock.user.count.mockResolvedValue(1);
       prismaMock.phaseSession.create.mockResolvedValue({ id: "sess-new" });
     });

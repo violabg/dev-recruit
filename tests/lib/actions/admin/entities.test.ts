@@ -211,7 +211,7 @@ describe("candidates", () => {
   it("deletes the resume then redirects", async () => {
     services.adminDeleteCandidate.mockResolvedValue({
       positionIds: ["pos-1"],
-      resumeUrl: "cand-1/cv.pdf",
+      resumeUrls: ["cand-1/cv.pdf"],
     });
     await adminDeleteCandidateAction("cand-1", reason);
     expect(storage.deleteResumeFromR2).toHaveBeenCalledWith("cand-1/cv.pdf");
@@ -225,7 +225,7 @@ describe("candidates", () => {
   it("keeps deleting when the storage delete fails", async () => {
     services.adminDeleteCandidate.mockResolvedValue({
       positionIds: [],
-      resumeUrl: "cand-1/cv.pdf",
+      resumeUrls: ["cand-1/cv.pdf"],
     });
     storage.deleteResumeFromR2.mockRejectedValue(new Error("r2"));
     await adminDeleteCandidateAction("cand-1", reason);
@@ -412,7 +412,7 @@ describe("application phases, sessions and feedbacks", () => {
     const result = await adminUpdateFeedbackAction(
       "fb-1",
       {
-        notes: null,
+        opinion: null, notes: null,
         exerciseOutcome: null,
         reopen: true,
       },

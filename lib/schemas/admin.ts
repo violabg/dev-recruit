@@ -9,6 +9,7 @@ import {
   PHASE_OUTCOME_VALUES,
 } from "./application-phase";
 import {
+  ADVANCE_OPINION_VALUES,
   SESSION_STATUS_VALUES,
   EXERCISE_OUTCOME_VALUES,
   meetingLinkSchema,
@@ -89,15 +90,30 @@ export type AdminApplicationPhaseFormData = z.infer<
   typeof adminApplicationPhaseFormSchema
 >;
 
-export const adminDecisionFormSchema = z.object({
-  decision: decisionOutcomeSchema.nullable(),
-  decisionReasonId: z.string().nullable(),
-  decisionNote: z.string().max(2000).nullable(),
-  decisionSalary: z.number().int().min(0).nullable(),
-  decisionContractType: z.string().max(120).nullable(),
-  decisionDailyRate: z.number().int().min(0).nullable(),
-  decisionDurationMonths: z.number().int().min(1).max(120).nullable(),
-});
+/** Each outcome has its own terms: those of another one are dropped */
+export const adminDecisionFormSchema = z
+  .object({
+    decision: decisionOutcomeSchema.nullable(),
+    decisionReasonId: z.string().nullable(),
+    decisionNote: z.string().max(2000).nullable(),
+    decisionSalary: z.number().int().min(0).nullable(),
+    decisionContractType: z.string().max(120).nullable(),
+    decisionDailyRate: z.number().int().min(0).nullable(),
+    decisionDurationMonths: z.number().int().min(1).max(120).nullable(),
+  })
+  .transform((values) => {
+    const only = <T>(outcome: typeof values.decision, value: T) =>
+      values.decision === outcome ? value : null;
+    return {
+      decision: values.decision,
+      decisionNote: values.decision ? values.decisionNote : null,
+      decisionReasonId: only("rejected", values.decisionReasonId),
+      decisionSalary: only("hired", values.decisionSalary),
+      decisionContractType: only("hired", values.decisionContractType),
+      decisionDailyRate: only("engaged", values.decisionDailyRate),
+      decisionDurationMonths: only("engaged", values.decisionDurationMonths),
+    };
+  });
 
 export type AdminDecisionFormData = z.infer<typeof adminDecisionFormSchema>;
 
@@ -125,6 +141,7 @@ export const adminSessionFormSchema = z.object({
 export type AdminSessionFormData = z.infer<typeof adminSessionFormSchema>;
 
 export const adminFeedbackFormSchema = z.object({
+  opinion: z.enum(ADVANCE_OPINION_VALUES).nullable(),
   notes: z.string().max(8000).nullable(),
   exerciseOutcome: z.enum(EXERCISE_OUTCOME_VALUES).nullable(),
   reopen: z.boolean(),

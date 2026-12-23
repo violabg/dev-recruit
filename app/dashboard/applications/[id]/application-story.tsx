@@ -18,6 +18,7 @@ import {
 import { formatLongDateTime } from "@/lib/utils/dates";
 import Link from "next/link";
 import { io } from "next/cache";
+import { ApplicationFollowUps } from "./application-follow-ups";
 import { DecisionStopBody } from "./decision-tab";
 import { StoryStop } from "./story-stop";
 
@@ -113,12 +114,13 @@ export async function ApplicationStory({ params, searchParams }: Props) {
   // Only the responsible decides: anyone else sees who does
   const ownerName =
     detail.position.ownerId === viewerId ? null : detail.position.ownerName;
+  const organizes = ownerName === null || user.actor === "admin";
 
   await io();
   const stops = buildApplicationStory(detail, new Date());
   const open = new Set(resolveOpenStops(tab, stops));
 
-  return (
+  const story = (
     <Timeline
       aria-label="Storia della candidatura"
       className="before:absolute before:left-[11px] before:top-4 before:bottom-4 before:w-0.5 before:bg-border"
@@ -172,6 +174,8 @@ export async function ApplicationStory({ params, searchParams }: Props) {
                 reasons={reasons}
                 viewerId={viewerId}
                 ownerName={ownerName}
+                organizes={organizes}
+                nextPhaseName={detail.futurePhases[0]?.name ?? null}
                 engagementType={detail.position.engagementType}
               />
             )}
@@ -183,5 +187,13 @@ export async function ApplicationStory({ params, searchParams }: Props) {
         );
       })}
     </Timeline>
+  );
+  if (!organizes) return story;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ApplicationFollowUps detail={detail} />
+      {story}
+    </div>
   );
 }

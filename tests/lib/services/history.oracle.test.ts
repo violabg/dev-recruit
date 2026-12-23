@@ -35,7 +35,9 @@
  * the true values, and list every value the correction changed. Undo: an
  * undo puts back the values before of every row its entry lists and is
  * itself an entry; it is refused when the entry was undone already, when it
- * deleted a row outside an application, or when the rows changed since.
+ * deleted a row outside an application, when the rows changed since, or when
+ * it would leave two active sessions in a phase (as any correction of a
+ * session: decision by Paolo Bernardini (GitHub violabg), 2026-12-23).
  * Decider: when an admin sets or changes a phase outcome or a final
  * decision, the admin is its author and the moment of the correction its
  * date; when the admin clears it, both go.
@@ -95,7 +97,7 @@ import { updatePosition } from "@/lib/services/positions";
 import { UserError } from "@/lib/services/user-error";
 
 const AUTHORITY =
-  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: 7 (a transfer of a position is recorded in a history) and 17 (admin corrections need a reason, are recorded with author, date, before and after, can be undone from the history; an admin-set decision records author and date); laws S1, S2, S3 and S6 approved the same day";
+  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: 7 (a transfer of a position is recorded in a history) and 17 (admin corrections need a reason, are recorded with author, date, before and after, can be undone from the history; an admin-set decision records author and date); laws S1, S2, S3 and S6 approved the same day. Decision by Paolo Bernardini (GitHub violabg), 2026-12-23: a correction never leaves two active sessions in a phase";
 
 // ---------------------------------------------------------------- the people and the seed
 
@@ -123,6 +125,8 @@ const DUPLICATE_EMAIL = "Email già usata da un altro candidato";
 const CORRECTION_NOT_FOUND = "Correzione non trovata";
 const ALREADY_UNDONE = "Correzione già annullata";
 const CHANGED_SINCE = "I dati sono cambiati dopo la correzione: non si può annullare";
+const ALREADY_ACTIVE = "La fase ha già una sessione attiva";
+const ACTIVE: readonly unknown[] = ["scheduled", "in_progress"];
 const NOT_UNDOABLE = "Questa eliminazione non si può annullare dallo storico";
 
 const T0 = Date.UTC(2026, 11, 1, 9);
@@ -170,6 +174,7 @@ function seed() {
       { id: "s12", applicationPhaseId: "ap12", status: "completed" },
       { id: "s21", applicationPhaseId: "ap21", status: "cancelled" },
       { id: "s31", applicationPhaseId: "ap31", status: "completed" },
+      { id: "s12c", applicationPhaseId: "ap12", status: "cancelled" },
     ].map((row, i) => ({ ...row, scheduledAt: at(100 + i), durationMinutes: 60, meetingUrl: null, startedAt: null, endedAt: null, sequence: 0, createdBy: "olga", createdAt: at(3), updatedAt: at(3) })),
     sessionInterviewer: [
       ["s11", "ivo"],
@@ -205,7 +210,7 @@ const TARGETS = {
   question: ["q1", "q2"],
   application: ["app1", "app2", "app3"],
   applicationPhase: ["ap11", "ap12", "ap21", "ap31"],
-  phaseSession: ["s11", "s12", "s21", "s31"],
+  phaseSession: ["s11", "s12", "s21", "s31", "s12c"],
   sessionFeedback: ["f11", "f12a", "f12b", "f31"],
   evaluation: ["ev12"],
 } as const;
@@ -321,6 +326,30 @@ const constructed = [
     name: "an undo after a later edit",
     enters: ["application correction recorded", "undo refused: changed since", "undo refused: missing entry"],
     build: (): History => ({ steps: [s("updateSession", 1, { variant: 1 }), s("updateSession", 1, { variant: 2 }), s("undo", 0), s("undo", 5)] }),
+  },
+  {
+    // A decided phase keeps its status whatever its sessions do, so nothing the entry lists has changed:
+    // s12c is put back once s12 is gone, and bringing s12 back too would leave two active sessions
+    name: "an undo that would leave two active sessions",
+    enters: ["second active session refused", "undo refused: another session is active", "correction undone"],
+    build: (): History => ({ steps: [s("updatePhase", 1, { variant: 1 }), s("updateSession", 1, { variant: 0 }), s("updateSession", 4, { variant: 3 }), s("deleteSession", 1), s("updateSession", 4, { variant: 3 }), s("undo", 2), s("updateSession", 4, { variant: 2 }), s("undo", 2)] }),
+  },
+  {
+    name: "an undo of a cancellation while another session is planned",
+    enters: ["undo refused: another session is active"],
+    build: (): History => ({ steps: [s("updatePhase", 1, { variant: 1 }), s("updateSession", 1, { variant: 0 }), s("updateSession", 1, { variant: 2 }), s("updateSession", 4, { variant: 0 }), s("undo", 2)] }),
+  },
+  {
+    // What comes back is a completed session: it does not compete with the planned one
+    name: "an undo that puts back a completed session beside a planned one",
+    enters: ["correction undone"],
+    build: (): History => ({ steps: [s("updatePhase", 1, { variant: 1 }), s("updateSession", 1, { variant: 2 }), s("updateSession", 4, { variant: 0 }), s("undo", 1)] }),
+  },
+  {
+    // One active session per phase: the one planned in another phase does not count
+    name: "an undo that puts back a planned session while another phase has one",
+    enters: ["correction undone"],
+    build: (): History => ({ steps: [s("updatePhase", 1, { variant: 1 }), s("updateSession", 1, { variant: 0 }), s("updateSession", 1, { variant: 2 }), s("updateSession", 0, { variant: 0 }), s("undo", 2)] }),
   },
   {
     name: "an exercise evaluation reopened and undone",
@@ -494,7 +523,7 @@ function run(c: Command): Promise<unknown> {
     case "deleteSession":
       return adminDeleteSession(db, by, c.target);
     case "updateFeedback":
-      return adminUpdateFeedback(db, by, c.target, { notes: `Nota ${v}`, exerciseOutcome: null, reopen: v % 2 === 0 });
+      return adminUpdateFeedback(db, by, c.target, { opinion: v % 2 === 0 ? "unsure" : null, notes: `Nota ${v}`, exerciseOutcome: null, reopen: v % 2 === 0 });
     case "deleteFeedback":
       return adminDeleteFeedback(db, by, c.target);
     case "undoStop":
@@ -612,8 +641,15 @@ function undoRefusal(entry: Entry | undefined, before: Db): string | undefined {
       if (!holds) return CHANGED_SINCE;
     }
   }
+  for (const [id, back] of Object.entries(entry.before.phaseSession ?? {})) {
+    if (back && ACTIVE.includes(back.status) && otherActive(before, id, back.applicationPhaseId ?? before.phaseSession?.[id]?.applicationPhaseId)) return ALREADY_ACTIVE;
+  }
   return undefined;
 }
+
+/** Whether a phase holds an active session other than `id` */
+const otherActive = (state: Db, id: string, phaseId: Cell): boolean =>
+  Object.values(state.phaseSession ?? {}).some((row) => row.id !== id && row.applicationPhaseId === phaseId && ACTIVE.includes(row.status));
 
 /** The refusal a correction must meet, from the plan and the tables before it; null: no rule of these laws refuses it */
 function correctionRefusal(f: StepFacts, before: Db): string | undefined | null {
@@ -623,6 +659,7 @@ function correctionRefusal(f: StepFacts, before: Db): string | undefined | null 
   const table = KINDS[f.kind].table!;
   if (!before[table]?.[f.target]) return NOT_FOUND;
   if (f.kind === "updatePosition" && !canOwn(f.newOwner!)) return INVALID_OWNER;
+  if (f.kind === "updateSession" && ACTIVE.includes(SESSION_STATUSES[f.variant]) && otherActive(before, f.target, before.phaseSession![f.target]!.applicationPhaseId)) return ALREADY_ACTIVE;
   if (f.kind === "updateCandidate") {
     const email = candidateEmailFor(f.target, f.variant);
     const taken = Object.values(before.candidate ?? {}).some((c) => c.id !== f.target && c.email === email);
@@ -834,6 +871,7 @@ function reached(plan: Plan, trace: ReadonlyArray<Observation>, expected: Expect
       if (seen.error === NOT_FOUND) states.add("correction of a missing row refused");
       if (seen.error === DUPLICATE_EMAIL) states.add("candidate duplicate email refused");
       if (seen.error === CHANGED_SINCE) states.add("undo refused: changed since");
+      if (seen.error === ALREADY_ACTIVE) states.add(f.kind === "undo" ? "undo refused: another session is active" : "second active session refused");
       if (seen.error === ALREADY_UNDONE) states.add("undo refused: already undone");
       if (seen.error === NOT_UNDOABLE) states.add("undo refused: deletion not undoable");
       if (seen.error === CORRECTION_NOT_FOUND) states.add("undo refused: missing entry");
@@ -948,11 +986,11 @@ describe("history of transfers and corrections", () => {
 
   oracleProperty({
     ...common,
-    owns: ["lib/services/history.ts", "lib/services/admin-corrections.ts", "lib/services/positions.ts#updatePosition"],
+    owns: ["lib/services/active-session.ts", "lib/services/history.ts", "lib/services/admin-corrections.ts", "lib/services/positions.ts#updatePosition"],
     id: "history/undo",
     law: {
       statement:
-        "For every undo of an entry: it is refused when the entry does not exist, was undone already, deleted a row outside an application, or lists a value the tables no longer hold; accepted, every row the entry lists gets back its values before (a row created by the correction is gone, a row it deleted is back), a later save that changed no value (only its update time) does not block it, and it returns the entry's target: entity, id, position and application.",
+        "For every undo of an entry: it is refused when the entry does not exist, was undone already, deleted a row outside an application, lists a value the tables no longer hold, or would put a session back to scheduled or in progress while another of its phase is; accepted, every row the entry lists gets back its values before (a row created by the correction is gone, a row it deleted is back), a later save that changed no value (only its update time) does not block it, and it returns the entry's target: entity, id, position and application.",
       authority: AUTHORITY,
       limits: "An undo by a non-admin or without a reason is judged by the entries law.",
     },
@@ -975,6 +1013,12 @@ describe("history of transfers and corrections", () => {
         law: LAW_UNDO,
         history: { constructed: "a deletion undone" },
         corrupt: (trace) => editStep(trace, 1, (seen) => ({ ...seen, returned: undefined })),
+      },
+      {
+        name: "undo accepted beside another active session",
+        law: LAW_UNDO,
+        history: { constructed: "an undo that would leave two active sessions" },
+        corrupt: (trace) => editStep(trace, 5, (seen) => ({ ...seen, accepted: true, error: undefined })),
       },
       {
         name: "undo accepted after a later edit",

@@ -164,6 +164,26 @@ describe("adminDecisionFormSchema", () => {
     expect(parsed.decisionSalary).toBe(42000);
   });
 
+  it("drops the terms of another outcome", () => {
+    const filled = {
+      decisionReasonId: "r1",
+      decisionNote: "Nota",
+      decisionSalary: 42000,
+      decisionContractType: "Tempo indeterminato",
+      decisionDailyRate: 300,
+      decisionDurationMonths: 6,
+    };
+    const kept = (decision: string | null) =>
+      Object.entries(adminDecisionFormSchema.parse({ ...filled, decision }))
+        .filter(([key, value]) => key !== "decision" && value !== null)
+        .map(([key]) => key)
+        .sort();
+    expect(kept("hired")).toEqual(["decisionContractType", "decisionNote", "decisionSalary"]);
+    expect(kept("engaged")).toEqual(["decisionDailyRate", "decisionDurationMonths", "decisionNote"]);
+    expect(kept("rejected")).toEqual(["decisionNote", "decisionReasonId"]);
+    expect(kept(null)).toEqual([]);
+  });
+
   it("refuses an unknown outcome or a negative salary", () => {
     expect(
       adminDecisionFormSchema.safeParse({ ...cleared, decision: "offer" })
@@ -261,6 +281,7 @@ describe("adminFeedbackFormSchema", () => {
   it("accepts empty notes and the reopen flag", () => {
     expect(
       adminFeedbackFormSchema.parse({
+        opinion: null,
         notes: null,
         exerciseOutcome: null,
         reopen: true,
@@ -271,6 +292,7 @@ describe("adminFeedbackFormSchema", () => {
   it("refuses notes longer than 8000 characters", () => {
     expect(
       adminFeedbackFormSchema.safeParse({
+        opinion: null,
         notes: "x".repeat(8001),
         exerciseOutcome: null,
         reopen: false,
@@ -282,6 +304,7 @@ describe("adminFeedbackFormSchema", () => {
     for (const exerciseOutcome of ["positive", "partial", "negative", "not_taken"]) {
       expect(
         adminFeedbackFormSchema.safeParse({
+          opinion: "unsure",
           notes: null,
           exerciseOutcome,
           reopen: false,

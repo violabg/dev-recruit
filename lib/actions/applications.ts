@@ -7,11 +7,13 @@ import prisma from "../prisma";
 import {
   addApplicationToPositionSchema,
   addCandidatesToPositionSchema,
+  candidateNotifiedSchema,
   importPracticalInfoValueSchema,
   triageApplicationSchema,
   updatePracticalInfoSchema,
   type AddApplicationToPositionInput,
   type AddCandidatesToPositionInput,
+  type CandidateNotifiedInput,
   type ImportPracticalInfoValueInput,
   type ApplicationStage,
   type TriageApplicationInput,
@@ -26,6 +28,7 @@ import {
   triageApplication,
   updateApplicationPracticalInfo,
 } from "../services/applications";
+import { setCandidateNotified } from "../services/candidate-notice";
 import type { ActionResult } from "../utils/action-result";
 import {
   invalidateApplicationProgress,
@@ -106,6 +109,20 @@ export async function addCandidatesToPositionAction(
           ? await otherResponsibleNames(prisma, [positionId], user.id)
           : [],
     };
+  });
+}
+
+/** Marks the candidate of a closed application as told, or not told, the outcome. */
+export async function setCandidateNotifiedAction(
+  input: CandidateNotifiedInput,
+): Promise<ActionResult> {
+  return runAction("setCandidateNotifiedAction", async () => {
+    const user = await requireUser();
+    const { candidateId } = await setCandidateNotified(
+      toActor(user),
+      candidateNotifiedSchema.parse(input),
+    );
+    invalidateCandidateCache({ candidateId });
   });
 }
 

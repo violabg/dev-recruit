@@ -59,4 +59,24 @@ describe("SelectField", () => {
 
     expect(screen.getByRole("combobox")).toHaveTextContent("Tecnico");
   });
+
+  it("shows the label of the empty option when nothing is chosen", () => {
+    function EmptySelect() {
+      const form = useForm<{ type: string | null }>({ defaultValues: { type: null } });
+      return (
+        <SelectField
+          control={form.control}
+          name="type"
+          label="Motivo"
+          options={[
+            { value: "", label: "Nessuno" },
+            { value: "salary", label: "Stipendio" },
+          ]}
+        />
+      );
+    }
+    render(<EmptySelect />);
+
+    expect(screen.getByRole("combobox")).toHaveTextContent("Nessuno");
+  });
 });

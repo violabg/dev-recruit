@@ -37,6 +37,7 @@ import {
   applyAsCandidateAction,
   createCandidateAction,
   deleteCandidateAction,
+  settleProposedResumeAction,
   updateCandidateAction,
 } from "@/lib/actions/candidates";
 import { requireUser } from "@/lib/auth-server";
@@ -189,13 +190,38 @@ describe("applyAsCandidateAction", () => {
     });
   });
 
-  it("never replaces a shared CV on an email match", async () => {
-    prismaMock.position.findMany.mockResolvedValue([{ id: "pos-1" }]);
-    prismaMock.candidate.findUnique.mockResolvedValue({ id: "cand-1", resumeUrl: "old.pdf", applications: [] });
+  const formWithResume = () => {
     const form = validForm();
     form.set("resumeFile", new File(["demo"], "other.pdf", { type: "application/pdf" }));
-    expect(await applyAsCandidateAction(form)).toEqual({ success: true });
-    expect(storage.uploadResumeToR2).not.toHaveBeenCalled();
+    return form;
+  };
+
+  it("keeps the CV of a known email and stores the new one as a proposal", async () => {
+    prismaMock.position.findMany.mockResolvedValue([{ id: "pos-1" }]);
+    prismaMock.candidate.findUnique.mockResolvedValue({ id: "cand-1", proposedResumeUrl: null, applications: [] });
+    storage.uploadResumeToR2.mockResolvedValue("cand-1/new.pdf");
+    expect(await applyAsCandidateAction(formWithResume())).toEqual({ success: true });
+    expect(prismaMock.candidate.update).toHaveBeenLastCalledWith({
+      where: { id: "cand-1" },
+      data: { proposedResumeUrl: "cand-1/new.pdf", proposedResumeAt: expect.any(Date) },
+    });
+    expect(storage.deleteResumeFromR2).not.toHaveBeenCalled();
+  });
+
+  it("stores the proposal also without a new position, in place of the older one", async () => {
+    prismaMock.position.findMany.mockResolvedValue([{ id: "pos-1" }]);
+    prismaMock.candidate.findUnique.mockResolvedValue({ id: "cand-1", proposedResumeUrl: "cand-1/older.pdf", applications: [{ positionId: "pos-1" }] });
+    expect(await applyAsCandidateAction(formWithResume())).toEqual({ success: true });
+    expect(prismaMock.candidate.update).toHaveBeenCalledTimes(1);
+    expect(storage.deleteResumeFromR2).toHaveBeenCalledWith("cand-1/older.pdf");
+    expect(cache.invalidateCandidateCache).toHaveBeenCalledWith({ candidateId: "cand-1", positionIds: [] });
+  });
+
+  it("answers the same when the proposal cannot be stored", async () => {
+    prismaMock.position.findMany.mockResolvedValue([{ id: "pos-1" }]);
+    prismaMock.candidate.findUnique.mockResolvedValue({ id: "cand-1", proposedResumeUrl: "cand-1/older.pdf", applications: [] });
+    storage.uploadResumeToR2.mockRejectedValueOnce(new Error("offline"));
+    expect(await applyAsCandidateAction(formWithResume())).toEqual({ success: true });
     expect(storage.deleteResumeFromR2).not.toHaveBeenCalled();
   });
 
@@ -209,6 +235,53 @@ describe("applyAsCandidateAction", () => {
 
     expect(await applyAsCandidateAction(validForm())).toEqual({ success: true });
     expect(prismaMock.candidate.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("settleProposedResumeAction", () => {
+  const candidate = {
+    email: "elena@example.com",
+    resumeUrl: "cand-1/old.pdf",
+    proposedResumeUrl: "cand-1/new.pdf",
+    applications: [{ positionId: "pos-1" }],
+  };
+  const choice = { candidateId: "cand-1", url: "cand-1/new.pdf" };
+
+  it("accepted, the new CV replaces the old one and past notes stay", async () => {
+    prismaMock.candidate.findUnique.mockResolvedValue(candidate);
+    expect(await settleProposedResumeAction({ ...choice, accept: true })).toMatchObject({ success: true });
+    expect(prismaMock.candidate.update).toHaveBeenCalledWith({
+      where: { id: "cand-1", proposedResumeUrl: "cand-1/new.pdf" },
+      data: expect.objectContaining({
+        resumeUrl: "cand-1/new.pdf",
+        proposedResumeUrl: null,
+        proposedResumeAt: null,
+        evaluations: expect.anything(),
+      }),
+    });
+    expect(storage.deleteResumeFromR2.mock.calls).toEqual([["cand-1/old.pdf"]]);
+  });
+
+  it("thrown away, only the new file goes", async () => {
+    prismaMock.candidate.findUnique.mockResolvedValue(candidate);
+    expect(await settleProposedResumeAction({ ...choice, accept: false })).toMatchObject({ success: true });
+    expect(prismaMock.candidate.update.mock.calls[0]![0].data).toEqual({ proposedResumeUrl: null, proposedResumeAt: null });
+    expect(storage.deleteResumeFromR2.mock.calls).toEqual([["cand-1/new.pdf"]]);
+  });
+
+  it("never settles a CV the person did not look at", async () => {
+    prismaMock.candidate.findUnique.mockResolvedValue({ ...candidate, proposedResumeUrl: "cand-1/newer.pdf" });
+    expect(await settleProposedResumeAction({ ...choice, accept: true })).toEqual({
+      success: false,
+      error: "Nel frattempo è arrivato un altro CV: ricarica la pagina",
+    });
+    expect(prismaMock.candidate.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses an interviewer", async () => {
+    vi.mocked(requireUser).mockResolvedValue({ id: "user-1", actor: "interviewer" } as never);
+    expect(await settleProposedResumeAction({ ...choice, accept: true })).toMatchObject({ success: false });
+    expect(prismaMock.candidate.findUnique).not.toHaveBeenCalled();
   });
 });
 

@@ -11,6 +11,8 @@ export const QUEUE_TITLES = {
   withoutSession: "Senza sessione",
   phasesToPrepare: "Fasi da preparare",
   finalDecisions: "Decisioni finali",
+  candidatesToNotify: "Candidati da avvisare",
+  resumesToReview: "Nuovi CV ricevuti",
   waitingForFeedback: "In attesa di riscontri",
   upcomingSessions: "Sessioni in arrivo",
   feedbackToWrite: "Riscontri da scrivere",
@@ -24,6 +26,8 @@ export const QUEUE_ANCHOR: Record<QueueKey, string> = {
   withoutSession: "coda-senza-sessione",
   phasesToPrepare: "coda-fasi",
   finalDecisions: "coda-decisioni",
+  candidatesToNotify: "coda-da-avvisare",
+  resumesToReview: "coda-nuovi-cv",
   waitingForFeedback: "coda-in-attesa-riscontri",
   upcomingSessions: "coda-sessioni",
   feedbackToWrite: "coda-riscontri",
@@ -41,6 +45,10 @@ export const QUEUE_HELP: Record<QueueKey, string> = {
     "Fasi a cui manca la checklist o almeno un intervistatore predefinito.",
   finalDecisions:
     "Candidati che hanno superato l'ultima fase: registra l'esito finale (assunto/ingaggiato o scartato).",
+  candidatesToNotify:
+    "Candidature chiuse il cui candidato non sa ancora com'è andata. L'app non invia email: scrivigli e segnalo come avvisato.",
+  resumesToReview:
+    "Persone già in archivio che si sono candidate di nuovo con un altro CV: guardalo e scegli se usarlo al posto di quello attuale.",
   waitingForFeedback:
     "Sessioni già concluse sulle tue posizioni in cui manca ancora almeno un riscontro: finché non arriva, la fase non può avanzare.",
   upcomingSessions:
@@ -67,6 +75,8 @@ const INTERVIEWER_QUEUES: readonly QueueKey[] = [
 export function queuesForActor(
   actor: ActorType,
   data?: {
+    candidatesToNotify?: readonly unknown[];
+    resumesToReview?: readonly unknown[];
     waitingForFeedback?: readonly unknown[];
     upcomingSessions: readonly unknown[];
     feedbackToWrite: readonly unknown[];
@@ -75,6 +85,8 @@ export function queuesForActor(
   if (actor === "interviewer") return INTERVIEWER_QUEUES;
 
   const queues: QueueKey[] = [...OWNER_QUEUES];
+  if (data?.candidatesToNotify?.length) queues.push("candidatesToNotify");
+  if (data?.resumesToReview?.length) queues.push("resumesToReview");
   if (data?.waitingForFeedback && data.waitingForFeedback.length > 0) {
     queues.push("waitingForFeedback");
   }

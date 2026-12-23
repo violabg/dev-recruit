@@ -3,6 +3,7 @@ import {
   type ActionCenterForUser,
 } from "@/lib/data/applications";
 import { getCorrectionNotices, type CorrectionNotice } from "@/lib/data/history";
+import { getFollowUps, type FollowUps } from "@/lib/data/follow-ups";
 import { getAgendaSessions, type AgendaSession } from "@/lib/data/sessions";
 import type { ActorType } from "@/lib/prisma/client";
 import { CacheTags } from "@/lib/utils/cache-utils";
@@ -24,6 +25,15 @@ export async function getMyActionCenter({
 }: Viewer): Promise<ActionCenterForUser> {
   "use cache: private";
   return getActionCenterForUser({ id, actor });
+}
+
+/** What is left around the viewer's applications; an interviewer has none. */
+export async function getMyFollowUps({
+  id,
+  actor,
+}: Viewer): Promise<Partial<FollowUps>> {
+  "use cache: private";
+  return actor === "interviewer" ? {} : getFollowUps(id);
 }
 
 /** The corrections of an administrator the viewer has not seen yet. */

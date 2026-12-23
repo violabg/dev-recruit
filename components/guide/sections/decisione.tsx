@@ -39,7 +39,8 @@ export function DecisioneSection() {
         <li>
           <strong>Avanti</strong> compare quando sono inviati tutti i riscontri
           delle sessioni concluse della fase, anche di una sessione rifatta;
-          senza sessione o con riscontri mancanti non si può avanzare.
+          senza sessione o con riscontri mancanti non si può avanzare. Prima di
+          avanzare si conferma: solo un amministratore può tornare indietro.
         </li>
         <li>
           <strong>Stop</strong> si dà in qualsiasi momento della fase, con un{" "}
@@ -84,6 +85,15 @@ export function DecisioneSection() {
           le chiuse.
         </li>
       </GuideList>
+
+      <GuideText>
+        L&apos;app non invia email. Quando una candidatura si chiude, il
+        responsabile la trova in <strong>Le mie azioni</strong> (Candidati da
+        avvisare): <strong>Scrivi l&apos;email</strong> apre una bozza nel suo
+        programma di posta, <strong>Segna come avvisato</strong> chiude il
+        promemoria. Chi è segnato come <strong>Non ricontattare</strong> non
+        compare.
+      </GuideText>
 
       <GuideText>
         Una candidatura scartata non si riapre: per riconsiderare la
