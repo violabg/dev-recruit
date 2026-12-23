@@ -58,7 +58,7 @@ describe("proxy with the POC flag off", () => {
   it("keeps the video presentation and its files public", async () => {
     sessionOf(null);
 
-    for (const path of ["/presentazione", "/presentazione/audio/colonna-sonora.m4a"]) {
+    for (const path of ["/presentazione", "/presentazione/audio/percorso.m4a"]) {
       expect(isNext(await proxy(request(path)))).toBe(true);
     }
   });
@@ -151,7 +151,7 @@ describe("proxy with the POC flag on", () => {
   it("keeps the video presentation and its files public", async () => {
     sessionOf(null);
 
-    for (const path of ["/presentazione", "/presentazione/audio/colonna-sonora.m4a"]) {
+    for (const path of ["/presentazione", "/presentazione/audio/percorso.m4a"]) {
       expect(isNext(await proxy(request(path)))).toBe(true);
     }
   });

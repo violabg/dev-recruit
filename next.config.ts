@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   ...(process.env.NODE_ENV === "development" && {
     pageExtensions: ["dev.tsx", "tsx", "ts", "jsx", "js"],
   }),
-  // The video presentation is a static page outside the app flow.
+  // The video presentations are a static page outside the app flow.
   rewrites: async () => [
     { source: "/presentazione", destination: "/presentazione.html" },
   ],
