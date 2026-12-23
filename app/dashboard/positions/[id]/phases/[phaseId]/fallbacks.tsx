@@ -1,33 +1,27 @@
 import {
   ButtonSkeleton,
   PageHeaderSkeleton,
+  StatusLineSkeleton,
   TextSkeleton,
 } from "@/components/skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ActionBar, WorkSection } from "@/components/work-section";
+import { SESSION_ITEM_GROUPS } from "@/lib/presentation/session";
+import { WorkSection } from "@/components/work-section";
 
-/** Mirrors the numbered items of the checklist and of the questions. */
-function ItemsSkeleton({ rows }: { rows: number }) {
+/** Mirrors the list of what to verify, or of the questions, while reading. */
+function LinesSkeleton({ rows }: { rows: number }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 pl-5">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-start gap-2">
-          <span className="pt-2 w-6 text-muted-foreground text-sm tabular-nums">
-            {i + 1}.
-          </span>
-          <Skeleton className="flex-1 rounded-lg h-16" />
-          <ButtonSkeleton size="icon" />
-        </div>
+        <TextSkeleton key={i} className={i % 2 ? "w-3/4" : "w-full"} />
       ))}
-      <ButtonSkeleton size="sm" className="w-32" />
     </div>
   );
 }
 
 /**
- * Mirrors the preparation page: header, then the requirements bar with the
- * numbered sections, and the side column with who is in the phase.
+ * Mirrors the preparation page: header, then the status line, what to
+ * verify and to ask, the interviewers, the exercise, and the side column with who is in the phase.
  */
 export function PhasePreparationSkeleton() {
   return (
@@ -45,40 +39,31 @@ export function PhasePreparationSkeleton() {
 
       <div className="flex flex-wrap items-start gap-8">
         <div className="flex flex-col flex-[999_1_36rem] gap-4 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-band p-4">
-            <div>
-              <TextSkeleton lineClassName="h-6" className="w-44 h-4" />
-              <TextSkeleton className="w-64" />
-            </div>
-            <ButtonSkeleton size="sm" className="w-60" />
-          </div>
-          <div className="grid gap-4 @6xl/page:grid-cols-2">
+          <StatusLineSkeleton
+            actions={
+              <>
+                <ButtonSkeleton className="w-52" />
+                <ButtonSkeleton className="w-20" />
+              </>
+            }
+          />
+          <div className="grid items-start gap-4 @4xl/page:grid-cols-2">
             <WorkSection
-              tone="active"
-              title="1. Checklist di valutazione"
-              description={<TextSkeleton className="w-64 max-w-full" />}
+              title={SESSION_ITEM_GROUPS.checklist}
+              description="Finisce nel resoconto di ogni intervistatore."
             >
-              <ItemsSkeleton rows={3} />
+              <LinesSkeleton rows={4} />
             </WorkSection>
             <WorkSection
-              tone="active"
-              title="2. Traccia domande del colloquio"
-              description={<TextSkeleton className="w-64 max-w-full" />}
+              title={SESSION_ITEM_GROUPS.questions}
+              description="Facoltativo: aiuta a condurre il colloquio."
             >
-              <ItemsSkeleton rows={3} />
+              <LinesSkeleton rows={4} />
             </WorkSection>
           </div>
-          <WorkSection
-            tone="active"
-            title="3. Intervistatori predefiniti"
-            description={<TextSkeleton className="w-96 max-w-full" />}
-          >
-            <Skeleton className="rounded-lg w-full h-9" />
+          <WorkSection title="Intervistatori predefiniti">
+            <TextSkeleton className="w-48" />
           </WorkSection>
-          <ActionBar hint={<TextSkeleton className="w-80 max-w-full" />}>
-            <ButtonSkeleton className="w-36" />
-            <ButtonSkeleton className="w-40" />
-          </ActionBar>
           <Card className="border-s-4 border-s-section-exercises">
             <CardHeader>
               <CardTitle>Esercizio pratico (facoltativo)</CardTitle>

@@ -104,26 +104,28 @@ export function PosizioneSection() {
             body: (
               <>
                 Un&apos;unica preparazione del colloquio, uguale per tutti i
-                candidati della fase, in tre blocchi salvati insieme:{" "}
-                <strong>1. Checklist di valutazione</strong> (cosa
-                l&apos;intervistatore deve verificare),{" "}
-                <strong>2. Traccia domande del colloquio</strong> (facoltativa,
-                aiuta a condurre la sessione) e{" "}
-                <strong>3. Intervistatori predefiniti</strong> (chiunque, anche
-                il responsabile: puoi cercare anche tra i dipendenti Spindox
-                nella directory aziendale, che vengono aggiunti automaticamente
-                al salvataggio). Sotto, gestito a parte, c&apos;è il riquadro{" "}
-                <strong>Esercizio pratico (facoltativo)</strong>. Il pulsante{" "}
-                <strong>Proponi checklist e domande con AI</strong> aggiunge
-                checklist e domande a partire dal testo della posizione: la
-                proposta si controlla e si salva con{" "}
-                <strong>Salva la preparazione</strong>. Il riepilogo sopra la
-                checklist indica cosa manca. La barra di salvataggio resta
-                visibile per checklist, traccia domande e intervistatori;
-                l&apos;esercizio pratico si salva separatamente. La preparano il
+                candidati della fase. La pagina si apre in lettura:{" "}
+                <strong>Da verificare</strong> (cosa l&apos;intervistatore deve
+                controllare: finisce nel suo resoconto),{" "}
+                <strong>Da chiedere</strong> (facoltativo, aiuta a condurre il
+                colloquio) e <strong>Intervistatori predefiniti</strong>. La riga
+                in alto dice se la fase è <strong>Pronta</strong> o cosa manca.{" "}
+                <strong>Modifica</strong> apre tutti i campi insieme;{" "}
+                <strong>Salva la preparazione</strong> li salva insieme e{" "}
+                <strong>Annulla</strong> scarta le modifiche. Se la fase è vuota
+                si parte da <strong>Scrivi a mano</strong> o da{" "}
+                <strong>Proponi checklist e domande con AI</strong>, che aggiunge
+                voci e domande a partire dal testo della posizione, da
+                controllare prima di salvare. Tra gli intervistatori può esserci
+                chiunque, anche il responsabile: puoi cercare anche tra i
+                dipendenti Spindox nella directory aziendale, che vengono
+                aggiunti automaticamente al salvataggio. L&apos;
+                <strong>Esercizio pratico (facoltativo)</strong> si salva
+                separatamente; quando c&apos;è, si cambia o si rimuove dopo{" "}
+                <strong>Modifica</strong>. La preparano il
                 responsabile, gli intervistatori predefiniti della fase o un
                 Amministratore; gli intervistatori predefiniti li sceglie solo il
-                responsabile o un Amministratore. Le domande che riguardano un
+                responsabile o un Amministratore. Gli altri la leggono soltanto. Le domande che riguardano un
                 solo candidato non vanno qui: stanno nella sua sessione.
               </>
             ),

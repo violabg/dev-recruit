@@ -1,6 +1,6 @@
 import { io } from "next/cache";
 import { routes } from "@/lib/routes";
-import { PhasePreparationWorkspace } from "@/components/positions/phase-preparation-workspace";
+import { PhasePreparationForm } from "@/components/positions/phase-preparation-form";
 import type { PhaseExerciseSectionProps } from "@/components/positions/phase-exercise-section";
 import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import PageHeader from "@/components/page-header";
@@ -80,13 +80,14 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
   const isInterviewer = user.actor === "interviewer";
   const canEditInterviewers =
     user.actor === "admin" || position.ownerId === user.id;
+  // The rule of assertPhasePreparer: whoever is outside only reads
+  const canPrepare =
+    canEditInterviewers ||
+    preparation.interviewers.some((person) => person.userId === user.id);
   if (isInterviewer) await io(); // their sessions are a live read
   const [applications, mySessions] = isInterviewer
     ? [[], await getInterviewerSessionsInPhase(phaseId, user.id)]
     : [await getApplicationsByPosition(id), []];
-
-  // Anyone active can interview, the responsible included
-  const interviewers = users;
 
   const exerciseSectionProps: PhaseExerciseSectionProps = {
     positionId: position.id,
@@ -179,15 +180,16 @@ async function PhasePreparationContent({ params }: { params: PhasePageParams }) 
       />
 
       <div className="flex flex-wrap items-start gap-8">
-        <PhasePreparationWorkspace
+        <PhasePreparationForm
+          key={preparation.positionPhaseId}
           positionPhaseId={preparation.positionPhaseId}
           version={preparation.version}
           items={preparation.items}
-          interviewerIds={preparation.interviewers.map(
-            (entry) => entry.userId,
-          )}
-          users={interviewers}
+          interviewers={preparation.interviewers}
+          users={users}
+          canPrepare={canPrepare}
           canEditInterviewers={canEditInterviewers}
+          ownerName={position.owner.name}
           nextStep={nextStep}
           exerciseSectionProps={exerciseSectionProps}
         />

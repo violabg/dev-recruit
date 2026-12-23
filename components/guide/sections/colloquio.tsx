@@ -119,7 +119,7 @@ export function ColloquioSection() {
                 della sessione (il responsabile solo se è tra loro) o di un
                 Amministratore. <strong>Inizia la sessione</strong> apre la
                 modalità live:{" "}
-                <strong>Checklist e note</strong> e <strong>Domande</strong>{" "}
+                <strong>Da verificare</strong> e <strong>Da chiedere</strong>{" "}
                 (<strong>Per tutti i candidati di &lt;fase&gt;</strong> e{" "}
                 <strong>Solo per &lt;candidato&gt;</strong>), ogni voce con spunta
                 e nota, fissate all&apos;inizio della sessione, e{" "}
@@ -183,20 +183,25 @@ export function ColloquioSection() {
                 solo i riscontri. Se hai punti non salvati, l’app chiede
                 conferma prima di inviare senza salvarli (<strong>Invia senza
                 punti</strong>) o ti riporta alla valutazione.
-                Puoi rivedere <strong>Checklist e note</strong>,
-                <strong> Domande</strong>{" "}
+                Puoi rivedere <strong>Da verificare</strong>,
+                <strong> Da chiedere</strong>{" "}
                 (raggruppate per fase e per candidato), <strong>Note</strong>,{" "}
                 <strong>Esito dell&apos;esercizio</strong> (Positivo · Parziale
                 · Negativo · Non svolto) e, se sono emerse, le{" "}
                 <strong>Informazioni pratiche</strong>. I riscontri non
                 contengono nessuna decisione e diventano inviabili dopo{" "}
                 <strong>Termina la sessione</strong>. Dopo <strong>Invia</strong>{" "}
-                si vede <strong>Il tuo riscontro</strong>, chi manca ancora tra
-                gli intervistatori e i{" "}
-                <strong>Riscontri degli altri intervistatori</strong>, con i punti
+                la pagina dice in alto chi manca ancora e mostra{" "}
+                <strong>Il tuo riscontro</strong> da leggere, senza campi. Quando
+                arrivano gli altri diventa{" "}
+                <strong>Riscontri degli intervistatori</strong>: una colonna per
+                persona (una sotto l&apos;altra se lo spazio è poco), con i punti
                 dell&apos;esercizio di ciascuno e, se sono più di uno, la loro
                 media (solo informativa: la valutazione finale resta quella
-                completata); prima
+                completata). Le voci senza spunta restano visibili come{" "}
+                <strong>Non verificato</strong> o <strong>Non fatta</strong>;
+                quando tutti hanno inviato, <strong>Da chiarire</strong> conta
+                quelle che nessuno ha coperto e le evidenzia; prima
                 dell&apos;invio quelli degli altri non sono visibili, qualunque
                 sia il tuo ruolo (anche il responsabile, se è nel panel). Chi
                 non è nel panel, responsabili e amministratori, li legge man

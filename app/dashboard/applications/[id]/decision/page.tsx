@@ -108,6 +108,8 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
                       </summary>
                       <SubmittedFeedbacks
                         feedbacks={session.feedbacks}
+                        panelSize={session.interviewers.length}
+                        viewerId={user.id}
                         engagementType={detail.position.engagementType}
                       />
                     </details>

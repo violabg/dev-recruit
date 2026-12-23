@@ -48,7 +48,7 @@ describe("SessionFeedbackForm", () => {
       />,
     );
 
-    expect(screen.getByText("Checklist e note")).toBeInTheDocument();
+    expect(screen.getByText("Da verificare")).toBeInTheDocument();
     expect(screen.getByText("Per tutti i candidati di Tecnico")).toBeInTheDocument();
     expect(screen.getByText("Solo per Elena")).toBeInTheDocument();
     expect(

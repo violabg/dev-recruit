@@ -1,4 +1,8 @@
-import { PracticalInfoSummary } from "@/components/sessions/submitted-feedbacks";
+import {
+  PracticalInfoSummary,
+  SubmittedFeedbacks,
+  type SubmittedFeedback,
+} from "@/components/sessions/submitted-feedbacks";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -22,5 +26,45 @@ describe("PracticalInfoSummary", () => {
     expect(screen.getByText("Retribuzione attesa: 45000 €")).toBeInTheDocument();
     expect(screen.getByText("Modalità: Ibrido")).toBeInTheDocument();
     expect(screen.queryByText(/Preavviso/)).not.toBeInTheDocument();
+  });
+});
+
+describe("SubmittedFeedbacks", () => {
+  const feedback = (id: string, checked: boolean): SubmittedFeedback => ({
+    id,
+    interviewerId: id,
+    interviewerName: `Persona ${id}`,
+    submittedAt: new Date("2026-12-10T10:00:00.000Z"),
+    notes: null,
+    exerciseOutcome: null,
+    practicalInfo: null,
+    exerciseScore: null,
+    items: [
+      { text: "Accessibilità", kind: "checklist", checked, note: null },
+      { text: "Test", kind: "checklist", checked: false, note: null },
+    ],
+  });
+
+  it("shows the items left out and what nobody covered", () => {
+    render(
+      <SubmittedFeedbacks
+        feedbacks={[feedback("a", true), feedback("b", false)]}
+        panelSize={2}
+        viewerId="b"
+      />,
+    );
+
+    expect(screen.getAllByText("Non verificato")).toHaveLength(3);
+    expect(screen.getByText("Da chiarire:")).toBeInTheDocument();
+    expect(screen.getByText("(tu)")).toBeInTheDocument();
+  });
+
+  it("does not call anything a gap while a feedback is missing", () => {
+    render(
+      <SubmittedFeedbacks feedbacks={[feedback("a", true)]} panelSize={2} />,
+    );
+
+    expect(screen.getAllByText("Non verificato")).toHaveLength(1);
+    expect(screen.queryByText("Da chiarire:")).not.toBeInTheDocument();
   });
 });

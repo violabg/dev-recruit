@@ -3,6 +3,7 @@ import {
   ButtonSkeleton,
   FieldSkeleton,
   PageHeaderSkeleton,
+  StatusLineSkeleton,
   TextSkeleton,
 } from "@/components/skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,12 +58,9 @@ export function StorySkeleton() {
       <StopSkeleton>
         <div className="flex flex-col gap-4 bg-card p-4 sm:p-6 border rounded-xl">
           <TextSkeleton lineClassName="h-7" className="w-48 h-5" />
-          <div>
-            <TextSkeleton className="w-full" />
-            <TextSkeleton className="w-3/4" />
-          </div>
+          <StatusLineSkeleton actions={<ButtonSkeleton className="w-36" />} />
+          <TextSkeleton className="w-3/4" />
           <Skeleton className="rounded-lg w-full h-24" />
-          <ButtonSkeleton className="w-40" />
         </div>
       </StopSkeleton>
       {Array.from({ length: 2 }, (_, i) => (

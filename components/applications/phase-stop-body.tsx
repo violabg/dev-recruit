@@ -2,6 +2,7 @@
 
 import { routes } from "@/lib/routes";
 import { formatLongDateTime, formatShortDate } from "@/lib/utils/dates";
+import { StatusLine } from "@/components/status-line";
 import { useAction } from "@/hooks/use-action";
 import { StopApplicationButton } from "@/components/applications/reason-dialog";
 import { peopleNames } from "@/components/people/person-label";
@@ -17,12 +18,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { advanceApplicationPhaseAction } from "@/lib/actions/application-phases";
 import type { StoryPhase } from "@/lib/data/applications";
+import type { EngagementType } from "@/lib/prisma/client";
 import Link from "next/link";
 
 /**
  * Body of a phase stop: the preparation link, sessions (each opens its page,
- * where it is edited), exercise outcomes, submitted feedbacks, and on the current
- * phase the next step next to Stop.
+ * where it is edited) and submitted feedbacks. The status line on top says who
+ * acts and, on the current phase, holds the next step next to Stop.
  */
 export function PhaseStopBody({
   applicationId,
@@ -33,6 +35,7 @@ export function PhaseStopBody({
   reasons,
   viewerId,
   ownerName,
+  engagementType,
 }: {
   applicationId: string;
   positionId: string;
@@ -44,6 +47,7 @@ export function PhaseStopBody({
   viewerId: string;
   /** The responsible, or null when the viewer is the responsible */
   ownerName: string | null;
+  engagementType: EngagementType;
 }) {
   const { run, isPending } = useAction();
 
@@ -72,8 +76,123 @@ export function PhaseStopBody({
   const preparationHref = routes.positionPhase(positionId, phase.positionPhaseId);
   const open = phase.status !== "stopped" && phase.status !== "advanced";
 
+  const activeSession = phase.sessions.find(
+    (session) =>
+      session.status === "scheduled" || session.status === "in_progress",
+  );
+  const missing = phase.sessions.flatMap((session) =>
+    session.status === "completed"
+      ? missingFeedback(storyTurnSession(session))
+      : [],
+  );
+  const stopButton = current && open && !ownerName && (
+    <StopApplicationButton applicationId={applicationId} reasons={reasons} />
+  );
+
+  /** Where the phase stands and who acts, with the page's primary button */
+  const renderStatus = () => {
+    if (phase.outcome === "stop" || phase.status === "stopped") {
+      return (
+        <StatusLine>
+          Stop{phase.reason ? ` · ${phase.reason}` : ""}
+          {phase.note ? ` · ${phase.note}` : ""}
+          {decidedBy}
+        </StatusLine>
+      );
+    }
+    if (phase.status === "advanced") {
+      return <StatusLine>Avanti{decidedBy}</StatusLine>;
+    }
+    if (!current) return null;
+    if (phase.status === "awaiting_decision") {
+      return ownerName ? (
+        <StatusLine>
+          Avanti o stop li decide {ownerName}, responsabile della posizione.
+        </StatusLine>
+      ) : (
+        <StatusLine
+          tone="turn"
+          lead="Tocca a te"
+          actions={
+            <>
+              {stopButton}
+              <Button
+                type="button"
+                data-agent-confirm={`Confermi il superamento della fase ${phase.name} per ${applicationLabel}?`}
+                onClick={advance}
+                disabled={isPending}
+              >
+                Avanti
+              </Button>
+            </>
+          }
+        >
+          i riscontri sono tutti inviati, decidi se andare avanti
+        </StatusLine>
+      );
+    }
+    if (phase.status === "pending") {
+      return (
+        <StatusLine
+          tone={ownerName ? "neutral" : "turn"}
+          lead={ownerName ? undefined : "Tocca a te"}
+          actions={
+            <>
+              {stopButton}
+              <Link
+                href={routes.newSession(applicationId, phase.applicationPhaseId)}
+                className={buttonVariants()}
+              >
+                Pianifica sessione
+              </Link>
+            </>
+          }
+        >
+          {ownerName
+            ? "Nessuna sessione pianificata"
+            : "pianifica la sessione di questa fase"}
+        </StatusLine>
+      );
+    }
+    return (
+      <StatusLine
+        tone={!activeSession && missing.length > 0 ? "waiting" : "neutral"}
+        lead={
+          activeSession
+            ? SESSION_STATUS_PRESENTATION[activeSession.status].label
+            : missing.length > 0
+              ? "In attesa dei riscontri"
+              : undefined
+        }
+        actions={
+          (stopButton || activeSession) && (
+            <>
+              {stopButton}
+              {activeSession && (
+                <Link
+                  href={routes.session(activeSession.id)}
+                  className={buttonVariants()}
+                >
+                  Apri la sessione
+                </Link>
+              )}
+            </>
+          )
+        }
+      >
+        {activeSession
+          ? formatLongDateTime(activeSession.scheduledAt)
+          : missing.length > 0
+            ? `mancano: ${peopleNames(missing, viewerId)}`
+            : "Nessuna sessione attiva"}
+      </StatusLine>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-4">
+      {renderStatus()}
+
       {phase.isPrepared ? (
         <p className="text-muted-foreground text-sm">
           Preparazione della fase pronta.{" "}
@@ -144,26 +263,11 @@ export function PhaseStopBody({
                 </p>
               )}
               {session.status === "completed" &&
-                session.interviewers.length > 0 &&
-                (() => {
-                  const missing = missingFeedback(storyTurnSession(session));
-                  const sent = session.interviewers.length - missing.length;
-                  return (
-                    <p
-                      className={
-                        missing.length > 0
-                          ? "text-warning text-sm"
-                          : "text-muted-foreground text-sm"
-                      }
-                    >
-                      Riscontri: {sent} di {session.interviewers.length}{" "}
-                      inviati
-                      {missing.length > 0 &&
-                        ` · mancano: ${peopleNames(missing, viewerId)}`}
-                    </p>
-                  );
-                })()}
-              {session.exerciseOutcomeSummary.length > 0 && (
+                session.interviewers.length > 0 && (
+                  <FeedbackCount session={session} viewerId={viewerId} />
+                )}
+              {session.feedbacks.length === 0 &&
+                session.exerciseOutcomeSummary.length > 0 && (
                 <p className="text-sm">
                   Esito dell&apos;esercizio:{" "}
                   {session.exerciseOutcomeSummary
@@ -171,62 +275,42 @@ export function PhaseStopBody({
                     .join(", ")}
                 </p>
               )}
-              <SubmittedFeedbacks feedbacks={session.feedbacks} />
+              {(session.feedbacks.length > 0 || session.status === "completed") && (
+                <SubmittedFeedbacks
+                  feedbacks={session.feedbacks}
+                  panelSize={session.interviewers.length}
+                  viewerId={viewerId}
+                  engagementType={engagementType}
+                />
+              )}
             </li>
           ))}
         </ul>
       )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        {phase.outcome === "stop" || phase.status === "stopped" ? (
-          <p className="text-sm">
-            Stop{phase.reason ? ` · ${phase.reason}` : ""}
-            {phase.note ? ` · ${phase.note}` : ""}
-            {decidedBy}
-          </p>
-        ) : phase.status === "advanced" ? (
-          <p className="text-sm">Avanti{decidedBy}</p>
-        ) : current && phase.status === "awaiting_decision" && ownerName ? (
-          <p className="text-muted-foreground text-sm">
-            Avanti o stop li decide {ownerName}, responsabile della posizione.
-          </p>
-        ) : current && phase.status === "awaiting_decision" ? (
-          <Button type="button" data-agent-confirm={`Confermi il superamento della fase ${phase.name} per ${applicationLabel}?`} onClick={advance} disabled={isPending}>
-            Avanti
-          </Button>
-        ) : current && phase.status === "pending" ? (
-          <Link
-            href={
-              routes.newSession(applicationId, phase.applicationPhaseId)
-            }
-            className={buttonVariants()}
-          >
-            Pianifica sessione
-          </Link>
-        ) : current && phase.status === "session_planned" ? (
-          (() => {
-            const active = phase.sessions.find(
-              (session) =>
-                session.status === "scheduled" ||
-                session.status === "in_progress",
-            );
-            return active ? (
-              <Link
-                href={routes.session(active.id)}
-                className={buttonVariants()}
-              >
-                Apri la sessione
-              </Link>
-            ) : null;
-          })()
-        ) : null}
-        {current && open && !ownerName && (
-          <StopApplicationButton
-            applicationId={applicationId}
-            reasons={reasons}
-          />
-        )}
-      </div>
     </div>
+  );
+}
+
+/** How many of the panel sent their feedback, and who is missing. */
+function FeedbackCount({
+  session,
+  viewerId,
+}: {
+  session: StoryPhase["sessions"][number];
+  viewerId: string;
+}) {
+  const missing = missingFeedback(storyTurnSession(session));
+  const sent = session.interviewers.length - missing.length;
+  return (
+    <p
+      className={
+        missing.length > 0
+          ? "text-warning text-sm"
+          : "text-muted-foreground text-sm"
+      }
+    >
+      Riscontri: {sent} di {session.interviewers.length} inviati
+      {missing.length > 0 && ` · mancano: ${peopleNames(missing, viewerId)}`}
+    </p>
   );
 }

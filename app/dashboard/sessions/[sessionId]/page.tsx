@@ -255,7 +255,7 @@ async function SessionContent({ params }: Props) {
                 <>
                   <section className="flex flex-col gap-1.5">
                     <h3 className="font-display text-base font-semibold text-heading">
-                      Checklist
+                      {SESSION_ITEM_GROUPS.checklist}
                     </h3>
                     {session.checklist.length === 0 ? (
                       <p className="text-muted-foreground">Nessuna voce.</p>

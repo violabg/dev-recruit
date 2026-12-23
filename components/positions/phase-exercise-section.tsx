@@ -2,7 +2,6 @@
 
 import { routes } from "@/lib/routes";
 import { EditExerciseForm } from "@/components/exercises/edit-exercise-form";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import {
@@ -46,6 +45,10 @@ export type PhaseExerciseSectionProps = {
   exercisesPromise: Promise<ExerciseCopyOption[]>;
   languageOptions?: React.ReactNode;
   skillSuggestions?: string[];
+  /** Whoever cannot prepare the phase only opens its exercise */
+  canPrepare?: boolean;
+  /** Changing or removing the exercise is part of editing the phase */
+  editing?: boolean;
   /** Shown as a reminder when the preparation form above has unsaved edits */
   hasUnsavedPreparation?: boolean;
 };
@@ -65,6 +68,8 @@ export function PhaseExerciseSection({
   exercisesPromise,
   languageOptions,
   skillSuggestions,
+  canPrepare = true,
+  editing = true,
   hasUnsavedPreparation = false,
 }: PhaseExerciseSectionProps) {
   const [createOpen, setCreateOpen] = useState(false);
@@ -81,16 +86,10 @@ export function PhaseExerciseSection({
     <Card id="esercizio" className="scroll-mt-6 border-s-4 border-s-section-exercises">
       <CardHeader className="flex flex-wrap flex-row items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>Esercizio pratico (facoltativo)</CardTitle>
-            <Badge variant="outline" className="text-xs font-normal">
-              Gestito a parte
-            </Badge>
-          </div>
+          <CardTitle>Esercizio pratico (facoltativo)</CardTitle>
           <CardDescription>
-            Prova pratica per il candidato (codice, quiz o codebase).
-            L&apos;intervistatore la apre durante la call e condivide il link;
-            si salva separatamente dalla preparazione sopra.
+            L&apos;intervistatore lo apre durante la call e condivide il link. Si
+            salva da solo, a parte dalla preparazione.
           </CardDescription>
         </div>
         {exercise ? (
@@ -101,27 +100,31 @@ export function PhaseExerciseSection({
             >
               Vedi l&apos;esercizio
             </Link>
-            <Link
-              href={routes.exerciseEdit(exercise.id)}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Modifica l&apos;esercizio
-            </Link>
-            <DeleteWithConfirm
-              deleteAction={removeExerciseFromPhaseAction.bind(
-                null,
-                exercise.id,
-              )}
-              title="Rimuovere l'esercizio dalla fase?"
-              description="La fase resta senza esercizio e potrà averne un altro, creato o copiato. L'esercizio resta nella libreria."
-              label="Rimuovi dalla fase"
-              variant="outline"
-              destructive={false}
-              successMessage="Esercizio rimosso dalla fase"
-              errorMessage="Errore durante la rimozione dell'esercizio dalla fase"
-            />
+            {canPrepare && editing && (
+              <>
+                <Link
+                  href={routes.exerciseEdit(exercise.id)}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                >
+                  Modifica l&apos;esercizio
+                </Link>
+                <DeleteWithConfirm
+                  deleteAction={removeExerciseFromPhaseAction.bind(
+                    null,
+                    exercise.id,
+                  )}
+                  title="Rimuovere l'esercizio dalla fase?"
+                  description="La fase resta senza esercizio e potrà averne un altro, creato o copiato. L'esercizio resta nella libreria."
+                  label="Rimuovi dalla fase"
+                  variant="outline"
+                  destructive={false}
+                  successMessage="Esercizio rimosso dalla fase"
+                  errorMessage="Errore durante la rimozione dell'esercizio dalla fase"
+                />
+              </>
+            )}
           </div>
-        ) : (
+        ) : canPrepare && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"

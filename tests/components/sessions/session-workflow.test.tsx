@@ -53,7 +53,8 @@ it("keeps a generated phase proposal and its version separate from personal ques
       positionPhaseId="phase"
       version={2}
       items={[]}
-      interviewerIds={["a"]}
+      interviewers={[{ userId: "a", name: "Anna" }]}
+      ownerName="Anna"
       users={[{ id: "a", name: "Anna", email: "anna@spindox.it" }]}
     />,
   );
@@ -83,6 +84,49 @@ it("keeps a generated phase proposal and its version separate from personal ques
       }),
     ),
   );
+});
+
+it("opens a prepared phase to read and drops the edits on Annulla", () => {
+  render(
+    <PhasePreparationForm
+      positionPhaseId="phase"
+      version={2}
+      items={[
+        { id: "i", kind: "checklist", origin: "manual", text: "Verifica REST", order: 0 },
+      ]}
+      interviewers={[{ userId: "a", name: "Anna" }]}
+      ownerName="Anna"
+      users={[{ id: "a", name: "Anna", email: "anna@example.com" }]}
+    />,
+  );
+  expect(screen.getByText("Pronta")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Modifica" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Voce 1" }), {
+    target: { value: "Altro testo" },
+  });
+  expect(screen.getByText("Modifiche non salvate")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+  expect(screen.getByText("Verifica REST")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+it("only reads the phase when the viewer cannot prepare it", () => {
+  render(
+    <PhasePreparationForm
+      positionPhaseId="phase"
+      version={0}
+      items={[]}
+      interviewers={[]}
+      ownerName="Anna Conti"
+      users={[]}
+      canPrepare={false}
+      canEditInterviewers={false}
+    />,
+  );
+  expect(screen.getByText(/tocca a Anna Conti/)).toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
 it("keeps the CV source when an assistant edits a generated question before saving", async () => {

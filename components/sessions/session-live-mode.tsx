@@ -1,6 +1,8 @@
 "use client";
 
 import { ExerciseEvaluation } from "./exercise-evaluation";
+import { SessionReport } from "./session-report";
+import { StatusLine } from "@/components/status-line";
 import { ActionBar, WorkSection } from "@/components/work-section";
 import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
@@ -8,7 +10,6 @@ import { CompleteSessionButton } from "@/components/sessions/complete-session-bu
 import { NoteActions } from "@/components/notes/note-actions";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import {
-  EXERCISE_OUTCOME_LABEL,
   SESSION_ITEM_GROUPS,
   groupSessionItems,
   phaseQuestionsLabel,
@@ -46,11 +47,9 @@ type DraftItemChange = Partial<Pick<DraftItem, "checked" | "note">>;
 /** One item of the start snapshot: checkbox, note and dictation. */
 function ItemRow({
   item,
-  editable,
   onChange,
 }: {
   item: DraftItem;
-  editable: boolean;
   onChange: (change: DraftItemChange) => void;
 }) {
   return (
@@ -59,7 +58,6 @@ function ItemRow({
         <Checkbox
           aria-label={item.text}
           checked={item.checked}
-          disabled={!editable}
           onCheckedChange={(checked) => onChange({ checked: checked === true })}
         />
         <span>{item.text}</span>
@@ -69,15 +67,12 @@ function ItemRow({
         className="min-h-16"
         placeholder="Note"
         value={item.note ?? ""}
-        disabled={!editable}
         onChange={(event) => onChange({ note: event.target.value })}
       />
-      {editable && (
-        <NoteActions
-          value={item.note ?? ""}
-          onChange={(note) => onChange({ note })}
-        />
-      )}
+      <NoteActions
+        value={item.note ?? ""}
+        onChange={(note) => onChange({ note })}
+      />
     </li>
   );
 }
@@ -86,9 +81,11 @@ function ItemRow({
 export function SessionLiveMode({
   session,
   isInterviewer,
+  viewerId,
 }: {
   session: SessionLiveView;
   isInterviewer: boolean;
+  viewerId: string;
 }) {
   const router = useRouter();
   const { run, isPending } = useAction();
@@ -172,7 +169,6 @@ export function SessionLiveMode({
         <ItemRow
           key={item.id}
           item={item}
-          editable={editable}
           onChange={(change) => updateItem(item.id, change)}
         />
       ))}
@@ -212,7 +208,20 @@ export function SessionLiveMode({
 
   return (
     <div className="flex flex-col gap-6">
+      {!editable && (
+        <StatusLine
+          tone={isInterviewer ? "done" : "neutral"}
+          lead={isInterviewer ? "Riscontro inviato" : undefined}
+        >
+          {isInterviewer
+            ? "non si modifica più"
+            : "Stai vedendo la sessione in sola lettura."}
+        </StatusLine>
+      )}
+
       <LegalReminder />
+
+      {!editable && <SessionReport session={session} viewerId={viewerId} />}
 
       {session.exercise && session.status === "in_progress" && (
         <div className="flex flex-col gap-3 rounded-xl border border-s-4 border-s-section-exercises bg-card p-4">
@@ -270,14 +279,15 @@ export function SessionLiveMode({
         </div>
       )}
 
-      {groups.checklist.length > 0 && (
+      {editable && groups.checklist.length > 0 && (
         <WorkSection title={SESSION_ITEM_GROUPS.checklist}>
           {renderRows(groups.checklist)}
         </WorkSection>
       )}
 
-      {(groups.phaseQuestions.length > 0 ||
-        groups.sessionQuestions.length > 0) && (
+      {editable &&
+        (groups.phaseQuestions.length > 0 ||
+          groups.sessionQuestions.length > 0) && (
         <WorkSection title={SESSION_ITEM_GROUPS.questions}>
           {groups.phaseQuestions.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -305,26 +315,19 @@ export function SessionLiveMode({
         />
       )}
 
-      {(isInterviewer || notes.trim().length > 0) && (
+      {editable && (
         <WorkSection title="Note libere">
           <Textarea
             aria-label="Note libere"
             className="min-h-24"
             value={notes}
-            disabled={!editable}
             onChange={(event) => persist(items, event.target.value)}
           />
-          {editable && (
-            <NoteActions
-              value={notes}
-              onChange={(text) => persist(items, text)}
-            />
-          )}
+          <NoteActions
+            value={notes}
+            onChange={(text) => persist(items, text)}
+          />
         </WorkSection>
-      )}
-
-      {session.myFeedback?.status === "submitted" && (
-        <p className="text-sm text-success">Riscontri inviati.</p>
       )}
 
       {session.exerciseAttempt && (
@@ -336,36 +339,6 @@ export function SessionLiveMode({
           onDirtyChange={setScoresDirty}
           editable={editable}
         />
-      )}
-
-      {session.otherFeedbacks.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-display font-semibold text-heading">
-            Riscontri degli altri intervistatori
-          </h2>
-          <ul className="flex flex-col gap-2">
-            {session.otherFeedbacks.map((feedback, index) => (
-              <li key={index} className="rounded-lg border p-3 text-sm">
-                <p className="font-medium">{feedback.interviewerName}</p>
-                {feedback.exerciseOutcome && (
-                  <p>
-                    Esito dell&apos;esercizio:{" "}
-                    {EXERCISE_OUTCOME_LABEL[feedback.exerciseOutcome]}
-                  </p>
-                )}
-                {feedback.notes && (
-                  <p className="whitespace-pre-wrap">{feedback.notes}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {!isInterviewer && (
-        <p className="text-sm text-muted-foreground">
-          Stai vedendo la sessione in sola lettura.
-        </p>
       )}
 
       <ActionBar

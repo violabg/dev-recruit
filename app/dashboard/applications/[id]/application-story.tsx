@@ -172,6 +172,7 @@ export async function ApplicationStory({ params, searchParams }: Props) {
                 reasons={reasons}
                 viewerId={viewerId}
                 ownerName={ownerName}
+                engagementType={detail.position.engagementType}
               />
             )}
 

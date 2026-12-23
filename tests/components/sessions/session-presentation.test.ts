@@ -85,8 +85,8 @@ describe("compensationLabel", () => {
 describe("session item groups", () => {
   it("titles the groups of a session in Italian", () => {
     expect(SESSION_ITEM_GROUPS).toEqual({
-      checklist: "Checklist e note",
-      questions: "Domande",
+      checklist: "Da verificare",
+      questions: "Da chiedere",
     });
     expect(phaseQuestionsLabel("Conoscitivo")).toBe(
       "Per tutti i candidati di Conoscitivo",

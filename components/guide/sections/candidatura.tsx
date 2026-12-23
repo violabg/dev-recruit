@@ -181,10 +181,13 @@ export function CandidaturaSection() {
 
       <GuideSubsection id="fase-candidatura" title="La fermata di una fase">
         <GuideText>
-          Mostra se la preparazione della fase è pronta (con il link{" "}
+          La prima riga dice a chi tocca e contiene i pulsanti. Sotto, la
+          fermata mostra se la preparazione della fase è pronta (con il link{" "}
           <strong>Prepara la fase</strong> se non lo è), le sessioni con stato,
           data, link della riunione e intervistatori, l&apos;
-          <strong>esito dell&apos;esercizio</strong> e i riscontri già inviati.
+          <strong>esito dell&apos;esercizio</strong> e i riscontri già inviati, una
+          colonna per intervistatore: le voci non verificate restano visibili e{" "}
+          <strong>Da chiarire</strong> segnala quelle che nessuno ha coperto.
           Il responsabile decide così:
         </GuideText>
         <GuideList>

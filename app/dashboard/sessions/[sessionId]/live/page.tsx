@@ -33,6 +33,7 @@ async function SessionLiveContent({ params }: Props) {
       <SessionLiveMode
         session={session}
         isInterviewer={session.isInterviewer}
+        viewerId={user.id}
       />
     </div>
   );

@@ -393,3 +393,21 @@ export function SelectOptionsSkeleton() {
     </SelectItem>
   );
 }
+
+/** Mirrors StatusLine: the state in one line, then its actions. */
+export function StatusLineSkeleton({
+  actions,
+}: {
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/60 px-4 py-3">
+      <TextSkeleton className="min-w-0 max-w-sm flex-[1_1_16rem]" />
+      {actions && (
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {actions}
+        </div>
+      )}
+    </div>
+  );
+}

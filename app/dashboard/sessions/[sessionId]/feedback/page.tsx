@@ -2,10 +2,10 @@ import { formatLongDateTime } from "@/lib/utils/dates";
 import { peopleNames, personName } from "@/components/people/person-label";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
 import { SessionFeedbackForm } from "@/components/sessions/session-feedback-form";
-import { SubmittedFeedbacks } from "@/components/sessions/submitted-feedbacks";
+import { SessionReport } from "@/components/sessions/session-report";
+import { StatusLine } from "@/components/status-line";
 import { SessionPageHeader } from "@/components/sessions/session-page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireViewer } from "@/lib/auth-server";
 import { getSessionFeedbackPage } from "@/lib/data/sessions";
 import { viewerOf } from "@/lib/services/visibility";
@@ -41,9 +41,6 @@ async function SessionFeedbackContent({ params }: Props) {
   const attempt = session.exerciseAttempt;
   const viewerId = user.id;
   const isInterviewerActor = user.actor === "interviewer";
-  const myName =
-    session.interviewers.find((person) => person.userId === viewerId)?.name ??
-    "Tu";
 
   const missingColleagues =
     my?.status === "submitted"
@@ -67,36 +64,42 @@ async function SessionFeedbackContent({ params }: Props) {
       <LegalReminder />
 
       {!session.isInterviewer ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-muted-foreground">
-            Non partecipi a questa sessione.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            {!isInterviewerActor ? (
-              <Link
-                href={routes.application(session.applicationId)}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                Vai alla candidatura
-              </Link>
-            ) : (
-              <>
+        <>
+          <StatusLine
+            actions={
+              !isInterviewerActor ? (
                 <Link
-                  href={routes.home()}
+                  href={routes.application(session.applicationId)}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
-                  Le mie azioni
+                  Vai alla candidatura
                 </Link>
-                <Link
-                  href={routes.agenda()}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  Agenda
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
+              ) : (
+                <>
+                  <Link
+                    href={routes.home()}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Le mie azioni
+                  </Link>
+                  <Link
+                    href={routes.agenda()}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Agenda
+                  </Link>
+                </>
+              )
+            }
+          >
+            {isInterviewerActor
+              ? "Non partecipi a questa sessione."
+              : "Non sei tra gli intervistatori: leggi i riscontri inviati."}
+          </StatusLine>
+          {!isInterviewerActor && (
+            <SessionReport session={session} viewerId={viewerId} />
+          )}
+        </>
       ) : !my ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-muted-foreground">
@@ -115,42 +118,11 @@ async function SessionFeedbackContent({ params }: Props) {
         </div>
       ) : my.status === "submitted" ? (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Il tuo riscontro</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SubmittedFeedbacks
-                engagementType={session.position.engagementType}
-                feedbacks={[
-                  {
-                    id: my.id,
-                    interviewerName: myName,
-                    submittedAt: my.submittedAt ?? session.scheduledAt,
-                    notes: my.notes,
-                    exerciseOutcome: my.exerciseOutcome,
-                    practicalInfo: my.practicalInfo,
-                    exerciseScore: my.exerciseScore,
-                    items: my.items.map((item) => ({
-                      text: item.text,
-                      kind: item.kind,
-                      checked: item.checked,
-                      note: item.note,
-                    })),
-                  },
-                ]}
-              />
-            </CardContent>
-          </Card>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
-            <span className="text-muted-foreground">
-              {missingColleagues.length > 0
-                ? `In attesa dei riscontri di ${peopleNames(missingColleagues, viewerId)}.`
-                : `Tutti i riscontri sono inviati: ora tocca a ${personName(session.position.owner, viewerId)} decidere Avanti o Stop.`}
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              {!isInterviewerActor ? (
+          <StatusLine
+            tone={missingColleagues.length > 0 ? "waiting" : "done"}
+            lead="Riscontro inviato"
+            actions={
+              !isInterviewerActor ? (
                 <Link
                   href={routes.application(session.applicationId)}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -158,55 +130,20 @@ async function SessionFeedbackContent({ params }: Props) {
                   Vai alla candidatura
                 </Link>
               ) : (
-                <>
-                  <Link
-                    href={routes.home()}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                    })}
-                  >
-                    Le mie azioni
-                  </Link>
-                  <Link
-                    href={routes.agenda()}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                    })}
-                  >
-                    Agenda
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-
-          {session.otherFeedbacks.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Riscontri degli altri intervistatori</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <SubmittedFeedbacks
-                  engagementType={session.position.engagementType}
-                  feedbacks={session.otherFeedbacks.map((feedback, index) => ({
-                    id: `other-${index}`,
-                    interviewerName: feedback.interviewerName,
-                    submittedAt: feedback.submittedAt,
-                    notes: feedback.notes,
-                    exerciseOutcome: feedback.exerciseOutcome,
-                    practicalInfo: feedback.practicalInfo,
-                    exerciseScore: feedback.exerciseScore,
-                    items: feedback.items.map((item) => ({
-                      ...item,
-                      kind: "checklist",
-                    })),
-                  }))}
-                />
-              </CardContent>
-            </Card>
-          )}
+                <Link
+                  href={routes.home()}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Le mie azioni
+                </Link>
+              )
+            }
+          >
+            {missingColleagues.length > 0
+              ? `In attesa dei riscontri di ${peopleNames(missingColleagues, viewerId)}.`
+              : `Tutti i riscontri sono inviati: ora tocca a ${personName(session.position.owner, viewerId)} decidere Avanti o Stop.`}
+          </StatusLine>
+          <SessionReport session={session} viewerId={viewerId} />
         </>
       ) : (
         <SessionFeedbackForm

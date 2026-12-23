@@ -83,8 +83,8 @@ export const WORK_MODE_LABEL: Record<WorkMode, string> = {
 
 /** Titles of the item groups of a session: the page and the live mode read them here. */
 export const SESSION_ITEM_GROUPS = {
-  checklist: "Checklist e note",
-  questions: "Domande",
+  checklist: "Da verificare",
+  questions: "Da chiedere",
 } as const;
 
 /** Group of the phase questions: the same for every candidate of the phase. */

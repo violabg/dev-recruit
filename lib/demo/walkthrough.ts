@@ -183,8 +183,8 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Proponi checklist e domande con AI", "phaseAiGenerate"),
           },
           {
-            text: `In ${target("3. Intervistatori predefiniti", "phaseInterviewers")} seleziona Marco Rossi.`,
-            highlight: targetToken("3. Intervistatori predefiniti", "phaseInterviewers"),
+            text: `In ${target("Intervistatori predefiniti", "phaseInterviewers")} seleziona Marco Rossi.`,
+            highlight: targetToken("Intervistatori predefiniti", "phaseInterviewers"),
           },
           {
             text: `Clicca ${target("Salva la preparazione", "phaseSavePreparation")} per rendere pronta la fase.`,
@@ -200,7 +200,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           },
         ],
         doneWhen:
-          "Vedi “Requisiti soddisfatti” in alto e il titolo dell’esercizio collegato nel riquadro in fondo.",
+          "Vedi “Pronta” in alto e il titolo dell’esercizio collegato nel riquadro in fondo.",
         highlightText:
           "La preparazione è unica per tutti i candidati della fase e gli esercizi si riutilizzano dalla libreria come copie indipendenti.",
       },
@@ -482,7 +482,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Positivo"),
           },
           {
-            text: "Scrivi una breve nota, spunta la checklist e clicca «Invia» per sbloccare «Riscontri degli altri intervistatori» con il parere di Marco.",
+            text: "Scrivi una breve nota, spunta la checklist e clicca «Invia» per sbloccare i «Riscontri degli intervistatori», con il parere di Marco accanto al tuo.",
             highlight: targetToken("Invia"),
           },
         ],

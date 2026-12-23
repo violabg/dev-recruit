@@ -421,7 +421,12 @@ export type SessionLiveView = SessionPreparationView & {
     practicalInfo: PracticalInfo | null;
     exerciseScores: AnswerEvaluations | null;
     exerciseScore: number | null;
-    items: { text: string; checked: boolean; note: string | null }[];
+    items: {
+      text: string;
+      kind: "checklist" | "question";
+      checked: boolean;
+      note: string | null;
+    }[];
   }[];
 };
 
@@ -533,7 +538,7 @@ export async function getSessionLive(
             interviewer: { select: { name: true } },
             items: {
               orderBy: { order: "asc" },
-              select: { text: true, checked: true, note: true },
+              select: { text: true, kind: true, checked: true, note: true },
             },
           },
         })

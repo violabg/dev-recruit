@@ -80,7 +80,7 @@ const baseSession = (
 
 describe("SessionLiveMode", () => {
   it("renders selected multiple-choice option text, Corretta/Errata, and Termina la sessione", () => {
-    render(<SessionLiveMode session={baseSession()} isInterviewer />);
+    render(<SessionLiveMode session={baseSession()} isInterviewer viewerId="user-1" />);
 
     expect(screen.getByText("Risposta: Promise.allSettled")).toBeInTheDocument();
     expect(screen.getByText("Corretta")).toBeInTheDocument();
@@ -98,6 +98,7 @@ describe("SessionLiveMode", () => {
       <SessionLiveMode
         session={baseSession({ myFeedback: null, isInterviewer: false })}
         isInterviewer={false}
+        viewerId="user-owner"
       />,
     );
 

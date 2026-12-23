@@ -285,7 +285,7 @@ describe("getSessionLive", () => {
         exerciseScore: 70,
         submittedAt: when,
         interviewer: { name: "Giulia Bianchi" },
-        items: [{ text: "Voce", checked: true, note: null }],
+        items: [{ text: "Voce", kind: "checklist", checked: true, note: null }],
       },
       {
         interviewerId: "user-3",
@@ -310,7 +310,7 @@ describe("getSessionLive", () => {
         practicalInfo: null,
         exerciseScores: { q1: { score: 7, strengths: [], weaknesses: [] } },
         exerciseScore: 70,
-        items: [{ text: "Voce", checked: true, note: null }],
+        items: [{ text: "Voce", kind: "checklist", checked: true, note: null }],
       },
     ]);
   });
