@@ -109,6 +109,7 @@ async function sendFeedback(
     sessionId,
     items,
     notes: "Note della demo",
+    opinion: "yes",
     ...extra,
   });
 }

@@ -300,7 +300,7 @@ async function run(c: Command): Promise<unknown> {
       return updateApplicationPracticalInfo(actorOf(c.actor), { applicationId: c.applicationId, practicalInfo: c.entered as never });
     case "submit": {
       const fb = FEEDBACK[c.feedbackId as FeedbackId];
-      return submitFeedback(actorOf(c.actor), { sessionId: fb?.sessionId ?? "missing", notes: "Bene", practicalInfo: Object.keys(c.entered).length ? c.entered : undefined, items: [] } as never);
+      return submitFeedback(actorOf(c.actor), { sessionId: fb?.sessionId ?? "missing", opinion: "yes", notes: "Bene", practicalInfo: Object.keys(c.entered).length ? c.entered : undefined, items: [] } as never);
     }
   }
 }

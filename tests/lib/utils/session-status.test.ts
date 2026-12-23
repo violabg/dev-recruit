@@ -2,6 +2,7 @@ import {
   allFeedbackSubmitted,
   canTransition,
   isSessionActive,
+  isSessionOverdue,
   SESSION_TRANSITIONS,
 } from "@/lib/utils/session-status";
 
@@ -76,5 +77,25 @@ describe("isSessionActive", () => {
     expect(isSessionActive("completed")).toBe(false);
     expect(isSessionActive("cancelled")).toBe(false);
     expect(isSessionActive("no_show")).toBe(false);
+  });
+});
+
+describe("isSessionOverdue", () => {
+  const planned = {
+    status: "scheduled" as const,
+    scheduledAt: new Date("2026-12-23T10:00:00Z"),
+    durationMinutes: 30,
+  };
+
+  it("waits for the planned end", () => {
+    expect(isSessionOverdue(planned, new Date("2026-12-23T10:30:00Z"))).toBe(false);
+    expect(isSessionOverdue(planned, new Date("2026-12-23T10:31:00Z"))).toBe(true);
+  });
+
+  it("concerns only sessions nobody started", () => {
+    const later = new Date("2026-12-24T10:00:00Z");
+    for (const status of ["in_progress", "completed", "cancelled", "no_show"] as const) {
+      expect(isSessionOverdue({ ...planned, status }, later)).toBe(false);
+    }
   });
 });

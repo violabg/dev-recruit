@@ -29,17 +29,17 @@ export const APPLICATION_STAGE_PRESENTATION: Record<
     dot: "bg-stage-progress",
   },
   hired: {
-    label: "Assunto",
+    label: "Assunzione",
     badge: "bg-stage-done/10 text-stage-done",
     dot: "bg-stage-done",
   },
   engaged: {
-    label: "Ingaggiato",
+    label: "Ingaggio",
     badge: "bg-stage-done/10 text-stage-done",
     dot: "bg-stage-done",
   },
   rejected: {
-    label: "Scartato",
+    label: "Non prosegue",
     badge: "bg-stage-cancelled/10 text-stage-cancelled",
     dot: "bg-stage-cancelled",
   },

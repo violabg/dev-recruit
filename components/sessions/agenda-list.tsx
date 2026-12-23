@@ -12,8 +12,12 @@ import {
 } from "@/components/ui/empty";
 import { peopleNames, personName } from "@/components/people/person-label";
 import type { AgendaSession } from "@/lib/data/sessions";
-import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
-import { formatTime, formatWeekday } from "@/lib/utils/dates";
+import {
+  OVERDUE_SESSION_PRESENTATION,
+  SESSION_STATUS_PRESENTATION,
+} from "@/lib/presentation/session";
+import { formatDayMonth, formatTime, formatWeekday } from "@/lib/utils/dates";
+import { isSessionOverdue } from "@/lib/utils/session-status";
 import { dayKey } from "@/lib/utils/session-calendar";
 import { CalendarDays } from "lucide-react";
 import type { Route } from "next";
@@ -83,6 +87,9 @@ function AgendaEmpty({ empty }: { empty: AgendaEmptyKind }) {
   );
 }
 
+/** The group of the planned sessions whose time went by, before every day */
+const OVERDUE = "overdue";
+
 /** Agenda of the sessions scheduled and in progress, grouped by day. */
 export function AgendaList({
   sessions,
@@ -103,13 +110,16 @@ export function AgendaList({
 
   const today = dayKey(now);
   const tomorrow = dayKey(new Date(now.getTime() + 24 * 60 * 60 * 1000));
-  const groups = new Map<string, AgendaSession[]>();
+  const groups = new Map<string, AgendaSession[]>([[OVERDUE, []]]);
 
   for (const session of [...sessions].sort(
     (a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime(),
   )) {
-    const key =
-      session.status === "in_progress" ? today : dayKey(session.scheduledAt);
+    const key = isSessionOverdue(session, now)
+      ? OVERDUE
+      : session.status === "in_progress"
+        ? today
+        : dayKey(session.scheduledAt);
     const rows = groups.get(key) ?? [];
     rows.push(session);
     groups.set(key, rows);
@@ -117,27 +127,52 @@ export function AgendaList({
 
   return (
     <div className="flex flex-col gap-6">
-      {[...groups.entries()].map(([key, rows]) => (
-        <Card key={key} className={key === today ? "border-s-4 border-s-primary" : undefined}>
+      {[...groups.entries()].filter(([, rows]) => rows.length > 0).map(([key, rows]) => (
+        <Card
+          key={key}
+          className={
+            key === OVERDUE
+              ? "border-s-4 border-s-warning"
+              : key === today
+                ? "border-s-4 border-s-primary"
+                : undefined
+          }
+        >
           <CardHeader>
             <CardTitle>
-              {key === today
-                ? "Oggi"
-                : key === tomorrow
-                  ? "Domani"
-                  : formatWeekday(rows[0].scheduledAt)}
+              {key === OVERDUE
+                ? OVERDUE_SESSION_PRESENTATION.label
+                : key === today
+                  ? "Oggi"
+                  : key === tomorrow
+                    ? "Domani"
+                    : formatWeekday(rows[0].scheduledAt)}
             </CardTitle>
+            {key === OVERDUE && (
+              <p className="text-muted-foreground text-sm">
+                L&apos;orario è passato e nessuno le ha iniziate: apri la
+                sessione per iniziarla, riprogrammarla o segnare Non presentato.
+              </p>
+            )}
           </CardHeader>
           <CardContent>
             <ul className="flex flex-col divide-y">
               {rows.map((session) => {
-                const status = SESSION_STATUS_PRESENTATION[session.status];
+                const status =
+                  key === OVERDUE
+                    ? OVERDUE_SESSION_PRESENTATION
+                    : SESSION_STATUS_PRESENTATION[session.status];
                 return (
                   <li
                     key={session.sessionId}
                     className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 @5xl/page:flex-row @5xl/page:items-center"
                   >
                     <span className="w-14 shrink-0 font-mono text-sm tabular-nums">
+                      {key === OVERDUE && (
+                        <span className="block">
+                          {formatDayMonth(session.scheduledAt)}
+                        </span>
+                      )}
                       {formatTime(session.scheduledAt)}
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">

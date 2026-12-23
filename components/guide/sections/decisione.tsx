@@ -15,8 +15,8 @@ const flow = `flowchart TD
     A --> L{"Ultima fase?"}:::step
     L -->|No| N["<b>Fase successiva</b>"]:::step
     L -->|Sì| F["<b>Decisione finale</b><br/>esiti di tutte le fasi"]:::entity
-    F --> E["<b>Assunto · Ingaggiato</b>"]:::outcome
-    F --> X["<b>Scartato</b><br/>motivo e nota"]:::danger
+    F --> E["<b>Assunzione · Ingaggio</b>"]:::outcome
+    F --> X["<b>Non prosegue</b><br/>motivo e nota"]:::danger
     S --> C["<b>Candidatura scartata</b>"]:::danger`;
 
 export function DecisioneSection() {
@@ -68,13 +68,13 @@ export function DecisioneSection() {
       <GuideList>
         <li>
           <strong>Esito:</strong> per un&apos;assunzione interna{" "}
-          <strong>Assunto</strong> o <strong>Scartato</strong>; per una risorsa
-          esterna <strong>Ingaggiato</strong> o <strong>Scartato</strong>.
+          <strong>Assunzione</strong> o <strong>Non prosegue</strong>; per una risorsa
+          esterna <strong>Ingaggio</strong> o <strong>Non prosegue</strong>.
         </li>
         <li>
-          <strong>Assunto:</strong> RAL (€) e tipo di contratto.{" "}
-          <strong>Ingaggiato:</strong> tariffa giornaliera (€) e durata (mesi).{" "}
-          <strong>Scartato:</strong> motivo. Per ogni esito puoi aggiungere una nota facoltativa.
+          <strong>Assunzione:</strong> RAL (€) e tipo di contratto.{" "}
+          <strong>Ingaggio:</strong> tariffa giornaliera (€) e durata (mesi).{" "}
+          <strong>Non prosegue:</strong> motivo. Per ogni esito puoi aggiungere una nota facoltativa.
         </li>
         <li>
           <strong>Registra la decisione</strong> apre il riepilogo. Verifica

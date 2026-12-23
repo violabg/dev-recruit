@@ -117,7 +117,7 @@ describe("evaluateExerciseAttemptAnswer", () => {
       exerciseAttemptRow({ answers: {} }),
     );
     await expect(evaluateExerciseAttemptAnswer("ass-1", "q1")).rejects.toThrow(
-      "Il candidato non ha risposto a questa domanda",
+      "Questa domanda non ha una risposta",
     );
   });
 

@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
+import { phaseTypeHint } from "@/lib/presentation/phase";
 import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
 import type { PhaseType, PositionStatus } from "@/lib/prisma/client";
 import { routes } from "@/lib/routes";
@@ -114,7 +114,7 @@ export function CreateExerciseForPhaseDialog({
     () =>
       (activePosition?.phases ?? []).map((phase) => ({
         value: phase.id,
-        label: `${phase.name} · ${PHASE_TYPE_LABEL[phase.type]}`,
+        label: [phase.name, phaseTypeHint(phase)].filter(Boolean).join(" · "),
       })),
     [activePosition],
   );

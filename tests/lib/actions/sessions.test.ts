@@ -285,7 +285,7 @@ describe("generateSessionQuestionsAction", () => {
   it("refuses a candidate without a CV", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue({ resumeUrl: null });
     const result = await generateSessionQuestionsAction({ sessionId: "sess-1" });
-    expect(result).toEqual({ success: false, error: "Il candidato non ha un CV: inserisci le domande a mano." });
+    expect(result).toEqual({ success: false, error: "Manca il CV: inserisci le domande a mano." });
   });
 
   it("refuses an unreadable CV", async () => {

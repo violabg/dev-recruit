@@ -754,7 +754,7 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
     case "submit": {
       const completed = sessions.filter((x) => x.status === "completed");
       const target = completed.length > 0 ? completed[completed.length - 1 - (command.pick % completed.length)] : latest;
-      return target ? attempt(() => submitFeedback(actorOf(command.who), { sessionId: target.id as string, items: [] })) : SKIPPED;
+      return target ? attempt(() => submitFeedback(actorOf(command.who), { sessionId: target.id as string, opinion: "yes", items: [] })) : SKIPPED;
     }
     case "advance":
       return phase ? attempt(() => advanceApplicationPhase(owner, { applicationPhaseId: phase.id as string })) : SKIPPED;
@@ -844,7 +844,7 @@ async function tryTurn(appId: string, turn: Turn): Promise<Outcome> {
               !(saved.sessionFeedback ?? []).some((f) => f.sessionId === x.id && f.interviewerId === person && f.status === "submitted"),
           );
           if (!owed) return { accepted: false, error: `${person} owes no feedback in the current phase` };
-          const outcome = await attempt(() => submitFeedback(actorOf(person), { sessionId: owed.id as string, items: [] }));
+          const outcome = await attempt(() => submitFeedback(actorOf(person), { sessionId: owed.id as string, opinion: "yes", items: [] }));
           if (!outcome.accepted) return outcome;
         }
         return { accepted: true };

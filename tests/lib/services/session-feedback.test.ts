@@ -210,6 +210,7 @@ describe("saveFeedbackDraft", () => {
 });
 
 describe("submitFeedback", () => {
+  const sent = { ...input, opinion: "yes" as const };
   const draft = () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(
       sessionRow({ status: "completed" }),
@@ -226,7 +227,7 @@ describe("submitFeedback", () => {
       sessionRow({ status: "completed" }),
     );
     prismaMock.sessionInterviewer.findUnique.mockResolvedValue(null);
-    await expect(submitFeedback(actor, input)).rejects.toThrow(
+    await expect(submitFeedback(actor, sent)).rejects.toThrow(
       "Non partecipi a questa sessione",
     );
   });
@@ -236,8 +237,15 @@ describe("submitFeedback", () => {
     prismaMock.phaseSession.findUnique.mockResolvedValue(sessionRow());
     prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
     prismaMock.exercise.findUnique.mockResolvedValue(null);
-    await expect(submitFeedback(actor, input)).rejects.toThrow(
+    await expect(submitFeedback(actor, sent)).rejects.toThrow(
       "Puoi inviare i riscontri solo a sessione conclusa",
+    );
+  });
+
+  it("requires the opinion", async () => {
+    draft();
+    await expect(submitFeedback(actor, input)).rejects.toThrow(
+      "Indica se andresti avanti con questa persona",
     );
   });
 
@@ -245,7 +253,7 @@ describe("submitFeedback", () => {
     draft();
     prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
     prismaMock.exercise.findUnique.mockResolvedValue({ id: "exercise-1" });
-    await expect(submitFeedback(actor, input)).rejects.toThrow(
+    await expect(submitFeedback(actor, sent)).rejects.toThrow(
       "Indica l'esito dell'esercizio",
     );
   });
@@ -254,7 +262,7 @@ describe("submitFeedback", () => {
     draft();
     prismaMock.exerciseAttempt.findUnique.mockResolvedValue({ id: "ass-1" });
     prismaMock.exercise.findUnique.mockResolvedValue(null);
-    await expect(submitFeedback(actor, input)).rejects.toThrow(
+    await expect(submitFeedback(actor, sent)).rejects.toThrow(
       "Indica l'esito dell'esercizio",
     );
   });
@@ -264,12 +272,13 @@ describe("submitFeedback", () => {
     prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
     prismaMock.exercise.findUnique.mockResolvedValue(null);
 
-    const result = await submitFeedback(actor, input);
+    const result = await submitFeedback(actor, sent);
 
     expect(prismaMock.sessionFeedback.update).toHaveBeenCalledWith({
       where: { id: "fb-1" },
       data: {
         notes: "Riscontro",
+        opinion: "yes",
         exerciseOutcome: null,
         practicalInfo: expect.anything(),
         status: "submitted",
@@ -285,7 +294,7 @@ describe("submitFeedback", () => {
     prismaMock.exerciseAttempt.findUnique.mockResolvedValue({ id: "ass-1" });
     prismaMock.exercise.findUnique.mockResolvedValue({ id: "exercise-1" });
 
-    await submitFeedback(actor, { ...input, exerciseOutcome: "partial" });
+    await submitFeedback(actor, { ...sent, exerciseOutcome: "partial" });
 
     expect(prismaMock.sessionFeedback.update).toHaveBeenCalledWith({
       where: { id: "fb-1" },

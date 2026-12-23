@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 export type AutosaveStatus = "saved" | "saving" | "error";
 
@@ -50,12 +50,12 @@ export function useFeedbackAutosave<T>(
     [delay, flush],
   );
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  // Leaving the page right after an edit saves it
+  const saveOnLeave = useEffectEvent(() => {
+    if (timer.current) clearTimeout(timer.current);
+    if (latest.current) void flush();
+  });
+  useEffect(() => () => saveOnLeave(), []);
 
   return { status, schedule, flush };
 }

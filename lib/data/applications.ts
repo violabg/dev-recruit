@@ -23,6 +23,7 @@ import {
   type PhaseOutcome,
   type PracticalInfo,
   type SessionStatus,
+  type AdvanceOpinion,
   type ExerciseOutcome,
 } from "@/lib/schemas";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
@@ -226,6 +227,7 @@ export type StoryPhase = {
       interviewerName: string;
       submittedAt: Date;
       notes: string | null;
+      opinion: AdvanceOpinion | null;
       exerciseOutcome: ExerciseOutcome | null;
       practicalInfo: PracticalInfo | null;
       /** The interviewer's own 0-100 points of the exercise */
@@ -409,6 +411,7 @@ export async function getApplicationDetail(
                   id: true,
                   submittedAt: true,
                   notes: true,
+                  opinion: true,
                   exerciseOutcome: true,
                   practicalInfo: true,
                   exerciseScore: true,
@@ -522,6 +525,7 @@ export async function getApplicationDetail(
                 interviewerName: feedback.interviewer.name,
                 submittedAt: feedback.submittedAt,
                 notes: feedback.notes,
+                opinion: feedback.opinion,
                 exerciseOutcome: feedback.exerciseOutcome,
                 practicalInfo: parsePracticalInfo(feedback.practicalInfo),
                 exerciseScore: feedback.exerciseScore,

@@ -3,6 +3,7 @@ import type {
   SessionFeedbackStatus,
   SessionStatus,
   ExerciseOutcome,
+  AdvanceOpinion,
 } from "@/lib/schemas";
 
 /**
@@ -42,12 +43,31 @@ export const SESSION_STATUS_PRESENTATION: Record<
   },
 };
 
+/** A planned session whose time went by: somebody has to say how it went */
+export const OVERDUE_SESSION_PRESENTATION = {
+  label: "Da chiudere",
+  badge: "bg-warning/10 text-warning",
+};
+
 export const SESSION_FEEDBACK_STATUS_PRESENTATION: Record<
   SessionFeedbackStatus,
   { label: string; badge: string }
 > = {
   draft: { label: "Bozza", badge: "bg-warning/10 text-warning" },
   submitted: { label: "Inviato", badge: "bg-success/10 text-success" },
+};
+
+/** The answers to "Andresti avanti con questa persona?" */
+export const ADVANCE_OPINION_LABEL: Record<AdvanceOpinion, string> = {
+  yes: "Sì",
+  unsure: "Con dubbi",
+  no: "No",
+};
+
+export const ADVANCE_OPINION_TINT: Record<AdvanceOpinion, string> = {
+  yes: "bg-success/10 text-success",
+  unsure: "bg-warning/10 text-warning",
+  no: "bg-destructive/10 text-destructive",
 };
 
 export const EXERCISE_OUTCOME_LABEL: Record<ExerciseOutcome, string> = {

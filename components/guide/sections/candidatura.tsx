@@ -13,9 +13,9 @@ const meta = GUIDE_SECTION.candidatura;
 const stages = `stateDiagram-v2
     state "Triage" as triage
     state "In fase" as inPhases
-    state "Assunto" as hired
-    state "Ingaggiato" as engaged
-    state "Scartato" as rejected
+    state "Assunzione" as hired
+    state "Ingaggio" as engaged
+    state "Non prosegue" as rejected
     [*] --> triage: Candidatura ricevuta
     triage --> inPhases: In selezione
     triage --> rejected: Scarta, con motivo

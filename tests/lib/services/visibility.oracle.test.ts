@@ -36,7 +36,9 @@
  * Feedback: on a panel, every member reads the colleagues' feedback (notes, checklist,
  * exercise outcome, the practical info they heard) only after sending their
  * own, and their own draft always; off the panel, every Responsabile and the
- * admin read it as it arrives; everyone who reads the application sees who
+ * admin read it as it arrives; the evaluation of the session's exercise
+ * (score and comment) follows the same rule, since it is a colleague's
+ * judgement too; everyone who reads the application sees who
  * already sent. Decision: other responsibles read only the outcome, the date
  * and the author of the final decision; the reason, the notes and the
  * economic terms only the responsible and the admin; an interviewer nothing,
@@ -54,8 +56,7 @@
  *
  * Limits: one application with two phases and one session each; the pages
  * themselves are not rendered (they read only these functions); the admin
- * area and the Assistant are out of scope; the exercise score of the
- * live test (decision 13) is not judged.
+ * area and the Assistant are out of scope.
  */
 import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
@@ -72,7 +73,7 @@ import { getApplicationFor, getFinalDecisionFor } from "@/lib/data/applications"
 import { getSessionLive, getSessionPreparationFor } from "@/lib/data/sessions";
 
 const AUTHORITY =
-  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: 8 (candidate data: responsibles and admin full, interviewers name and CV only for candidates of their sessions, email for responsibles and admin), 9 (official practical info: responsible and admin), 12 (independent feedback: participants read colleagues' feedback after sending their own; off the panel as it arrives), 14 (final decision: other responsibles outcome, date and author; reason, notes and terms responsible and admin; interviewers nothing). Answers of 2026-12-12: another responsible off the panel reads feedback as it arrives; triage note, do-not-contact note and CV evaluation are read by every responsible, as the position";
+  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: 8 (candidate data: responsibles and admin full, interviewers name and CV only for candidates of their sessions, email for responsibles and admin), 9 (official practical info: responsible and admin), 12 (independent feedback: participants read colleagues' feedback after sending their own; off the panel as it arrives), 14 (final decision: other responsibles outcome, date and author; reason, notes and terms responsible and admin; interviewers nothing). Answers of 2026-12-12: another responsible off the panel reads feedback as it arrives; triage note, do-not-contact note and CV evaluation are read by every responsible, as the position. Decision by Paolo Bernardini (GitHub violabg), 2026-12-23: the evaluation of the exercise, score and comment, is hidden from a panel member until they send their own feedback";
 
 // ---------------------------------------------------------------- the people
 
@@ -203,13 +204,15 @@ const marker = {
   /** The note of a checklist item of the feedback */
   item: (s: SessionId, u: User) => `MK-ITEM-${s}-${u}`,
   draftItem: (s: SessionId, u: User) => `MK-DRAFTITEM-${s}-${u}`,
+  /** The comment of the evaluation of the session's exercise */
+  exercise: (s: SessionId) => `MK-EXERCISE-${s}-comment`,
 };
 
 /** Every marker a law answers for, by law */
 type Law = "candidate" | "practical info" | "feedback" | "decision";
 const lawOf = (m: string): Law => {
   if (m === marker.official) return "practical info";
-  if (/^MK-(FB|HEARD|ITEM|DRAFT|DRAFTITEM)-/.test(m)) return "feedback";
+  if (/^MK-(FB|HEARD|ITEM|DRAFT|DRAFTITEM|EXERCISE)-/.test(m)) return "feedback";
   if ([marker.decisionReason, marker.decisionNote, marker.contract, marker.salary].includes(m)) return "decision";
   return "candidate";
 };
@@ -251,7 +254,12 @@ function seed(plan: Plan) {
       { id: "p1", positionId: "pos", name: "Conoscitivo", type: "screening", order: 1 },
       { id: "p2", positionId: "pos", name: "Tecnico", type: "technical", order: 2 },
     ],
-    evaluation: [{ id: "ev", candidateId: "c1", positionId: "pos", exerciseAttemptId: null, fitScore: 7, strengths: [marker.evaluation], weaknesses: [], evaluation: null, createdAt: T(1) }],
+    evaluation: [
+      { id: "ev", candidateId: "c1", positionId: "pos", exerciseAttemptId: null, fitScore: 7, strengths: [marker.evaluation], weaknesses: [], evaluation: null, createdAt: T(1) },
+      ...SESSIONS.map((s) => ({ id: `ev-${s}`, exerciseAttemptId: `at-${s}`, exerciseScore: 80, answerEvaluations: {}, strengths: [], weaknesses: [], evaluation: marker.exercise(s), createdAt: T(25) })),
+    ],
+    exercise: SESSIONS.map((s, i) => ({ id: `ex-${s}`, positionPhaseId: `p${i + 1}`, title: "Prova", timeLimit: null })),
+    exerciseAttempt: SESSIONS.map((s) => ({ id: `at-${s}`, exerciseId: `ex-${s}`, phaseSessionId: s, candidateId: "c1", status: "completed", token: `token-${s}`, answers: {}, codebaseStartedAt: null })),
     application: [
       {
         id: "app",
@@ -316,7 +324,7 @@ type Read = "application" | "decision" | `preparation ${SessionId}` | `live ${Se
 const READS: Read[] = ["application", "decision", "preparation s1", "preparation s2", "live s1", "live s2", "ghost application", "ghost decision", "ghost preparation", "ghost live"];
 
 type DecisionSeen = { outcome: boolean; date: boolean; author: boolean } | null;
-type SessionSeen = { submittedBy: User[]; outcomes: number };
+type SessionSeen = { submittedBy: User[]; outcomes: number; exerciseScore: boolean };
 type Seen = {
   /** The read threw instead of answering */
   crash?: string;
@@ -373,7 +381,7 @@ function model(plan: Plan): Expected {
         found: true,
         markers: sorted(markers),
         decision: plan.decided ? { outcome: true, date: true, author: !plan.missingRelations } : null,
-        sessions: Object.fromEntries(SESSIONS.map((s) => [s, { submittedBy: sentBy(s), outcomes: readsFeedback(s) ? sentBy(s).length : 0 }])),
+        sessions: Object.fromEntries(SESSIONS.map((s) => [s, { submittedBy: sentBy(s), outcomes: readsFeedback(s) ? sentBy(s).length : 0, exerciseScore: readsFeedback(s) }])),
       };
     };
     const notFound: Seen = { found: false, markers: [] };
@@ -396,7 +404,7 @@ function model(plan: Plan): Expected {
       reads[`${viewer} preparation ${s}`] = opens ? { found: true, markers: sorted(candidate) } : notFound;
       const own = ownOf(s);
       const mine = !onPanel(s) || own === "none" ? [] : own === "draft" ? [marker.draft(s, viewer), marker.draftItem(s, viewer)] : sentOf(s, viewer);
-      const colleagues = readsFeedback(s) ? sentFeedback(s) : [];
+      const colleagues = readsFeedback(s) ? [...sentFeedback(s), marker.exercise(s)] : [];
       reads[`${viewer} live ${s}`] = opens ? { found: true, markers: sorted([...candidate, ...mine, ...colleagues]) } : notFound;
     }
     for (const read of ["application", "decision", "preparation", "live"]) reads[`${viewer} ghost ${read}`] = notFound;
@@ -416,11 +424,11 @@ function markersIn(value: unknown): string[] {
 
 function wholeSeen(view: Record<string, unknown>): Pick<Seen, "decision" | "sessions"> {
   const decision = view.decision as { outcome?: unknown; decidedAt?: unknown; decidedByName?: unknown } | null | undefined;
-  const phases = (view.phases ?? []) as { sessions: { id: SessionId; submittedBy?: User[]; exerciseOutcomeSummary?: unknown[] }[] }[];
+  const phases = (view.phases ?? []) as { sessions: { id: SessionId; submittedBy?: User[]; exerciseOutcomeSummary?: unknown[]; exerciseAttempt?: { exerciseScore?: unknown } | null }[] }[];
   return {
     decision: decision ? { outcome: decision.outcome != null, date: decision.decidedAt != null, author: decision.decidedByName != null } : null,
     sessions: Object.fromEntries(
-      phases.flatMap((phase) => phase.sessions.map((s) => [s.id, { submittedBy: sorted(s.submittedBy ?? []), outcomes: s.exerciseOutcomeSummary?.length ?? 0 }])),
+      phases.flatMap((phase) => phase.sessions.map((s) => [s.id, { submittedBy: sorted(s.submittedBy ?? []), outcomes: s.exerciseOutcomeSummary?.length ?? 0, exerciseScore: s.exerciseAttempt?.exerciseScore != null }])),
     ),
   };
 }
@@ -587,9 +595,9 @@ describe("what each user reads of an application", () => {
     ],
     law: {
       statement:
-        "For every session, a panel member of any role reads the colleagues' feedback (notes, checklist, exercise outcome and points, practical info heard) only after sending their own, and their own draft always; off the panel every Responsabile and the admin read it as it arrives, and an interviewer never; everyone who reads the application sees who already sent.",
+        "For every session, a panel member of any role reads the colleagues' feedback (notes, checklist, exercise outcome and points, practical info heard) only after sending their own, and their own draft always; off the panel every Responsabile and the admin read it as it arrives, and an interviewer never; the evaluation of the session's exercise, score and comment, follows the same rule; everyone who reads the application sees who already sent.",
       authority: AUTHORITY,
-      limits: "Drafts are never read by anyone but their author; the exercise score of the live test is decision 13 and not judged here.",
+      limits: "Drafts are never read by anyone but their author; every session has an evaluated exercise.",
     },
     check: lawCheck("feedback", LAW_FEEDBACK, feedbackExtra),
     calibrations: [
@@ -600,10 +608,16 @@ describe("what each user reads of an application", () => {
         corrupt: (trace) => editRead(trace, "anna application", addMarker(marker.feedback("s1", "marco"))),
       },
       {
+        name: "a panel member reads the exercise's evaluation before their own feedback",
+        law: LAW_FEEDBACK,
+        history: { constructed: "the responsible on the panel without her feedback" },
+        corrupt: (trace) => editRead(trace, "anna live s1", addMarker(marker.exercise("s1"))),
+      },
+      {
         name: "who sent is hidden",
         law: LAW_FEEDBACK,
         history: { constructed: "the responsible on the panel without her feedback" },
-        corrupt: (trace) => editRead(trace, "anna application", (s) => ({ ...s, sessions: { ...s.sessions, s1: { submittedBy: [], outcomes: 0 } } })),
+        corrupt: (trace) => editRead(trace, "anna application", (s) => ({ ...s, sessions: { ...s.sessions, s1: { submittedBy: [], outcomes: 0, exerciseScore: false } } })),
       },
     ],
   });

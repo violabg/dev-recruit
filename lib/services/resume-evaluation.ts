@@ -99,7 +99,7 @@ export async function prepareResumeEvaluation(
 
   if (!candidate.resumeUrl) {
     throw new ResumeEvaluationError(
-      "Il candidato non ha un curriculum caricato. Carica un curriculum prima di generare la valutazione.",
+      "Manca il curriculum. Carica un curriculum prima di generare la valutazione.",
       400,
     );
   }
@@ -128,7 +128,7 @@ export async function prepareResumeEvaluation(
 
   if (!application) {
     throw new ResumeEvaluationError(
-      "Il candidato non è candidato a questa posizione",
+      "Questa persona non ha una candidatura per la posizione",
       404,
     );
   }

@@ -10,9 +10,9 @@ describe("APPLICATION_STAGE_PRESENTATION", () => {
   it("maps every stage to its Italian label and token tints", () => {
     expect(APPLICATION_STAGE_PRESENTATION.triage.label).toBe("Triage");
     expect(APPLICATION_STAGE_PRESENTATION.in_phases.label).toBe("In fase");
-    expect(APPLICATION_STAGE_PRESENTATION.hired.label).toBe("Assunto");
-    expect(APPLICATION_STAGE_PRESENTATION.engaged.label).toBe("Ingaggiato");
-    expect(APPLICATION_STAGE_PRESENTATION.rejected.label).toBe("Scartato");
+    expect(APPLICATION_STAGE_PRESENTATION.hired.label).toBe("Assunzione");
+    expect(APPLICATION_STAGE_PRESENTATION.engaged.label).toBe("Ingaggio");
+    expect(APPLICATION_STAGE_PRESENTATION.rejected.label).toBe("Non prosegue");
     expect(APPLICATION_STAGE_PRESENTATION.in_phases.badge).toBe(
       "bg-stage-progress/10 text-stage-progress",
     );
@@ -52,9 +52,9 @@ describe("board labels", () => {
 describe("DECISION_OUTCOME_LABEL", () => {
   it("names every decision outcome in Italian", () => {
     expect(DECISION_OUTCOME_LABEL).toEqual({
-      hired: "Assunto",
-      engaged: "Ingaggiato",
-      rejected: "Scartato",
+      hired: "Assunzione",
+      engaged: "Ingaggio",
+      rejected: "Non prosegue",
     });
   });
 });

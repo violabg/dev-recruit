@@ -41,8 +41,8 @@ const stored = {
 const errors: Record<string, string> = {
   "score-missing": "Domanda non trovata in questo esercizio",
   "score-repo": "Le domande di tipo Codebase si valutano manualmente nei riscontri",
-  "score-empty": "Il candidato non ha risposto a questa domanda",
-  "score-null": "Il candidato non ha risposto a questa domanda",
+  "score-empty": "Questa domanda non ha una risposta",
+  "score-null": "Questa domanda non ha una risposta",
   "complete-duplicate": "Esiste già una valutazione per questo esercizio",
   "complete-empty": "Nessuna risposta valutata",
   "complete-extra": "La valutazione contiene domande non valide",

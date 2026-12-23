@@ -164,8 +164,11 @@ async function SessionFeedbackContent({ params }: Props) {
           engagementType={session.position.engagementType}
           phaseName={session.phase.name}
           candidateFirstName={session.candidate.firstName}
+          ownerName={personName(session.position.owner, viewerId)}
+          hasColleagues={session.interviewers.length > 1}
           items={my.items}
           notes={my.notes}
+          opinion={my.opinion}
           exerciseOutcome={my.exerciseOutcome}
           practicalInfo={my.practicalInfo}
         />

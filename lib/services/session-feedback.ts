@@ -163,7 +163,7 @@ async function ownFeedback(
   return feedback;
 }
 
-/** Saves the interviewer's draft: notes, exercise outcome, practical information, item ticks. */
+/** Saves the interviewer's draft: notes, opinion, exercise outcome, practical information, item ticks. */
 export async function saveFeedbackDraft(
   actor: Actor,
   input: SaveSessionFeedbackInput,
@@ -183,6 +183,7 @@ export async function saveFeedbackDraft(
 
     const data: Prisma.SessionFeedbackUpdateInput = {};
     if (input.notes !== undefined) data.notes = input.notes ?? null;
+    if (input.opinion !== undefined) data.opinion = input.opinion;
     if (input.exerciseOutcome !== undefined) {
       data.exerciseOutcome = input.exerciseOutcome ?? null;
     }
@@ -234,6 +235,10 @@ export async function submitFeedback(
       "Puoi inviare i riscontri solo a sessione conclusa",
     );
 
+    if (!input.opinion) {
+      throw new UserError("Indica se andresti avanti con questa persona");
+    }
+
     const hasExercise =
       (await tx.exerciseAttempt.findUnique({
         where: { phaseSessionId: session.id },
@@ -252,6 +257,7 @@ export async function submitFeedback(
       where: { id: feedback.id },
       data: {
         notes: input.notes ?? null,
+        opinion: input.opinion,
         exerciseOutcome: input.exerciseOutcome ?? null,
         practicalInfo: practicalInfoJson(input.practicalInfo),
         status: "submitted",

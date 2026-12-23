@@ -1,6 +1,13 @@
 "use client";
-import { useState } from "react";
+import {
+  useImperativeHandle,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { useRouter } from "next/navigation";
+import { SaveStatus } from "@/components/sessions/save-status";
+import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
 import { useAction } from "@/hooks/use-action";
 import { WorkSection } from "@/components/work-section";
 import { ChoicePills } from "@/components/ui/choice-pills";
@@ -22,7 +29,6 @@ import {
 import { answerToText } from "@/lib/utils/exercise-answer";
 import type { EvaluationResult } from "@/lib/schemas";
 import {
-  completeExerciseAttemptEvaluationAction,
   evaluateExerciseAttemptAnswerAction,
   saveExerciseScoresAction,
 } from "@/lib/actions/evaluations";
@@ -42,25 +48,32 @@ export type ScoringAttempt = Omit<
   "token"
 >;
 
+/** Saves the current points; false when the save failed */
+export type ScoresHandle = { save: () => Promise<boolean> };
+
 /**
  * The exercise's answers with the viewer's own points: each interviewer of
- * the panel scores on their own and may change the points until they send
- * their feedback. The final evaluation is one per session.
+ * the panel scores on their own, saved as they go, and may change the points
+ * until they send their feedback.
  */
 export function ExerciseEvaluation({
   sessionId,
   attempt,
   ownScores,
   editable,
-  onDirtyChange,
+  saveRef,
+  children,
 }: {
   sessionId: string;
   attempt: ScoringAttempt;
   /** The viewer's points saved in their own feedback */
   ownScores: AnswerEvaluations | null;
-  onDirtyChange?: (dirty: boolean) => void;
+  /** Lets the page save the points before it leaves or sends the feedback */
+  saveRef?: Ref<ScoresHandle>;
   /** The viewer's own feedback is a draft */
   editable: boolean;
+  /** Shown under the answers, in the same section */
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const { run, isPending } = useAction();
@@ -75,9 +88,65 @@ export function ExerciseEvaluation({
   const stored = answerEvaluationsSchema.safeParse(
     attempt.evaluation?.answerEvaluations,
   ).data;
+  const { regularQuestions, codebaseQuestion } = splitExerciseQuestions(
+    attempt.questions,
+  );
+
+  const canEvaluate = editable && attempt.status === "completed";
+  const answers = attempt.answers as Record<string, unknown> | null;
+  const answeredQuestions = regularQuestions.filter(
+    (q) => answerToText(q, answers?.[q.dbId]) !== null,
+  );
+  const answered = answeredQuestions.length;
+
+  /** The points of every scored answer: multiple choice always from the right one */
+  const resultsOf = (own: typeof scores) => {
+    const all: typeof scores = {};
+    for (const q of answeredQuestions) {
+      if (q.type === "multiple_choice") {
+        const choice = resolveMultipleChoiceAnswer(q, answers?.[q.dbId]);
+        if (choice?.isCorrect != null) {
+          all[q.dbId] = {
+            score: choice.isCorrect ? 10 : 0,
+            evaluation: choice.isCorrect ? "Corretta" : "Errata",
+            strengths: [],
+            weaknesses: [],
+          };
+        }
+      } else if (own[q.dbId]) all[q.dbId] = own[q.dbId];
+    }
+    return all;
+  };
+  const results = resultsOf(scores);
+
+  const { status, schedule, flush } = useFeedbackAutosave<typeof scores>(
+    async (value) => {
+      const saved = await saveExerciseScoresAction({
+        sessionId,
+        scores: Object.fromEntries(
+          Object.entries(value).map(
+            ([id, { score, strengths, weaknesses }]) => [
+              id,
+              { score, strengths, weaknesses },
+            ],
+          ),
+        ),
+      });
+      if (!saved.success) throw new Error(saved.error);
+    },
+  );
+  useImperativeHandle(saveRef, () => ({
+    save: () => {
+      // Also when nothing changed: the automatic points need a save of their own
+      if (canEvaluate && Object.keys(results).length > 0) schedule(results);
+      return flush();
+    },
+  }));
+
   const updateScore = (id: string, value: EvaluationResult) => {
-    onDirtyChange?.(true);
-    setScores((current) => ({ ...current, [id]: value }));
+    const next = { ...scores, [id]: value };
+    setScores(next);
+    schedule(resultsOf(next));
   };
 
   const evaluate = (questionId: string) => {
@@ -86,71 +155,6 @@ export function ExerciseEvaluation({
     });
   };
 
-  const completeEvaluation = (questionEvaluations: typeof scores) => {
-    run(
-      () =>
-        completeExerciseAttemptEvaluationAction({
-          exerciseAttemptId: attempt.id,
-          questionEvaluations,
-        }),
-      {
-        onSuccess: () => {
-          onDirtyChange?.(false);
-        },
-      },
-    );
-  };
-
-  const saveScores = (questionEvaluations: typeof scores) => {
-    run(
-      () =>
-        saveExerciseScoresAction({
-          sessionId,
-          scores: Object.fromEntries(
-            Object.entries(questionEvaluations).map(([id, value]) => [
-              id,
-              {
-                score: value.score,
-                strengths: value.strengths,
-                weaknesses: value.weaknesses,
-              },
-            ]),
-          ),
-        }),
-      {
-        success: "I tuoi punti sono salvati",
-        onSuccess: () => {
-          onDirtyChange?.(false);
-        },
-      },
-    );
-  };
-
-  const { regularQuestions, codebaseQuestion } = splitExerciseQuestions(
-    attempt.questions,
-  );
-
-  const canEvaluate = editable && attempt.status === "completed";
-  const canComplete = canEvaluate && !attempt.evaluation;
-  const answers = attempt.answers as Record<string, unknown> | null;
-  const results: typeof scores = {};
-  let answered = 0;
-  for (const q of regularQuestions) {
-    const raw = answers?.[q.dbId];
-    if (answerToText(q, raw) === null) continue;
-    answered++;
-    if (q.type === "multiple_choice") {
-      const choice = resolveMultipleChoiceAnswer(q, raw);
-      if (choice?.isCorrect != null) {
-        results[q.dbId] = {
-          score: choice.isCorrect ? 10 : 0,
-          evaluation: choice.isCorrect ? "Corretta" : "Errata",
-          strengths: [],
-          weaknesses: [],
-        };
-      }
-    } else if (scores[q.dbId]) results[q.dbId] = scores[q.dbId];
-  }
   const covered = Object.keys(results).length;
   const ownTotal =
     answered > 0 && covered === answered
@@ -182,7 +186,7 @@ export function ExerciseEvaluation({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-base font-semibold text-heading">
-          Risposte del candidato
+          Risposte
         </h3>
         <Button
           type="button"
@@ -202,8 +206,6 @@ export function ExerciseEvaluation({
           Risposte valutate {covered}/{answered} · Domande senza risposta
           escluse ({regularQuestions.length - answered})
           {ownTotal !== null && ` · I tuoi punti ${ownTotal}/100`}
-          {attempt.evaluation &&
-            ` · Valutazione finale ${attempt.evaluation.exerciseScore ?? "—"}/100`}
         </p>
       )}
       {regularQuestions.length > 0 && (
@@ -312,7 +314,7 @@ export function ExerciseEvaluation({
               ) : null}
               <span>
                 {attempt.codebaseStartedAt
-                  ? "Avviata dal candidato"
+                  ? "Avviata"
                   : "Non ancora avviata"}
               </span>
             </div>
@@ -397,32 +399,13 @@ export function ExerciseEvaluation({
         </p>
       )}
       {canEvaluate && answered > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="w-full text-muted-foreground">
-            I tuoi punti si salvano con «Salva i miei punti» e restano
-            modificabili fino all&apos;invio del tuo riscontro. La valutazione
-            finale è una per la sessione.
-          </p>
-          <Button
-            type="button"
-            disabled={isPending || covered === 0}
-            onClick={() => saveScores(results)}
-          >
-            Salva i miei punti
-          </Button>
-          {canComplete && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isPending || covered !== answered}
-              data-agent-confirm="Completare la valutazione e salvare i punteggi definitivi?"
-              onClick={() => completeEvaluation(results)}
-            >
-              Completa la valutazione
-            </Button>
-          )}
-        </div>
+        <SaveStatus
+          status={status}
+          saved="I tuoi punti si salvano da soli."
+          onRetry={() => void flush()}
+        />
       )}
+      {children}
     </WorkSection>
   );
 }

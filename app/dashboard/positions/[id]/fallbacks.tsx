@@ -193,11 +193,11 @@ export function PositionSelectionSkeleton() {
           <ButtonSkeleton size="sm" className="w-36" />
         </div>
       </div>
-      <div className="flex gap-4 pb-2 overflow-x-auto">
+      <div className="flex gap-3 pb-2 overflow-x-auto">
         {Array.from({ length: PATH_STATIONS }, (_, i) => (
           <div
             key={i}
-            className="flex flex-col gap-3 bg-muted/40 p-3 rounded-xl min-w-64 w-72 shrink-0"
+            className="flex flex-col gap-3 flex-1 bg-muted/40 p-3 rounded-xl min-w-60 @3xl/page:min-w-44"
           >
             <TextSkeleton lineClassName="h-6" className="w-28 h-4" />
             {Array.from({ length: i % 2 === 0 ? 2 : 1 }, (_, card) => (

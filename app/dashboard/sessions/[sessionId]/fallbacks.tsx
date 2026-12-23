@@ -3,6 +3,7 @@ import {
   ButtonSkeleton,
   PageHeaderSkeleton,
   StationTrackSkeleton,
+  StatusLineSkeleton,
   TextSkeleton,
 } from "@/components/skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,41 +51,38 @@ export function SessionPageSkeleton() {
     <div className="flex flex-col">
       <SessionHeaderSkeleton
         actions={
-          <>
-            <ButtonSkeleton size="sm" className="w-36" />
-            <ButtonSkeleton size="sm" className="w-32" />
-            <ButtonSkeleton size="sm" className="w-32" />
-            <ButtonSkeleton size="sm" className="w-36" />
-            <ButtonSkeleton size="sm" className="w-14" />
-            <ButtonSkeleton size="sm" className="w-32" />
-          </>
+          <ButtonSkeleton size="sm" className="w-36" />
         }
       />
       <div className="flex flex-col gap-4">
+        <StatusLineSkeleton actions={<ButtonSkeleton className="w-40" />} />
         <LegalReminder />
-        <div className="rounded-lg border-s-4 border-primary bg-primary/5 px-4 py-3">
-          <TextSkeleton className="w-full max-w-2xl" />
-        </div>
         <div className="gap-4 grid @5xl/page:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row flex-wrap justify-between items-start gap-3">
               <CardTitle>Quando e con chi</CardTitle>
               <ButtonSkeleton size="sm" className="w-24" />
             </CardHeader>
-            <CardContent className="items-center gap-x-4 gap-y-2 grid grid-cols-[auto_1fr]">
-              {["Quando", "Riunione", "Intervistatori", "Responsabile"].map(
-                (label) => (
-                  <div key={label} className="contents">
-                    <span className="text-muted-foreground">{label}</span>
-                    <TextSkeleton className="w-44 max-w-full" />
-                  </div>
-                ),
-              )}
+            <CardContent className="flex flex-col gap-4">
+              <div className="items-center gap-x-4 gap-y-2 grid grid-cols-[auto_1fr]">
+                {["Quando", "Riunione", "Intervistatori", "Responsabile"].map(
+                  (label) => (
+                    <div key={label} className="contents">
+                      <span className="text-muted-foreground">{label}</span>
+                      <TextSkeleton className="w-44 max-w-full" />
+                    </div>
+                  ),
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 border-t pt-4">
+                <ButtonSkeleton size="sm" className="w-14" />
+                <ButtonSkeleton size="sm" className="w-32" />
+              </div>
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Candidato</CardTitle>
+              <CardTitle>Contatti e CV</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <TextSkeleton className="w-32" />
@@ -100,13 +98,13 @@ export function SessionPageSkeleton() {
               tone={tone}
               title={<Skeleton className="w-56 max-w-full h-5" />}
               description={<TextSkeleton className="w-72 max-w-full" />}
+              action={<ButtonSkeleton size="sm" className="w-44" />}
             >
               <div className="flex flex-col gap-2">
                 <TextSkeleton className="w-full" />
                 <TextSkeleton className="w-5/6" />
                 <TextSkeleton className="w-2/3" />
               </div>
-              <ButtonSkeleton className="w-40" />
             </WorkSection>
           ))}
         </div>
@@ -136,22 +134,40 @@ export function SessionLiveSkeleton() {
   );
 }
 
-/** Mirrors the feedback page: own feedback, then the items to review. */
+/** Mirrors the closing of one's own feedback: state, opinion, notes, practical facts. */
 export function SessionFeedbackSkeleton() {
   return (
     <div className="flex flex-col gap-6">
       <SessionHeaderSkeleton />
       <LegalReminder />
       <div className="flex flex-col gap-4">
-        <WorkSection title="Il tuo riscontro" tone="active">
-          <div className="flex flex-col gap-2">
-            <TextSkeleton className="w-16" />
-            <Skeleton className="rounded-lg w-full h-24" />
+        <StatusLineSkeleton />
+        <WorkSection
+          title="Andresti avanti con questa persona?"
+          tone="active"
+          description={<TextSkeleton className="w-72 max-w-full" />}
+        >
+          <div className="flex gap-1.5">
+            {Array.from({ length: 3 }, (_, i) => (
+              <Skeleton key={i} className="h-9 grow rounded-lg" />
+            ))}
+          </div>
+          <Skeleton className="h-24 w-full rounded-lg" />
+        </WorkSection>
+        <WorkSection
+          title="I tuoi appunti"
+          description="Presi durante la call: sono già nel riscontro."
+          action={<ButtonSkeleton size="sm" className="w-20" />}
+        >
+          <div className="flex flex-col gap-3">
+            {Array.from({ length: 4 }, (_, i) => (
+              <TextSkeleton key={i} className="w-2/3" />
+            ))}
           </div>
         </WorkSection>
-        <WorkSection title={SESSION_ITEM_GROUPS.checklist}>
-          <ItemRowsSkeleton rows={3} />
-        </WorkSection>
+        <ActionBar hint={<TextSkeleton className="w-80 max-w-full" />}>
+          <ButtonSkeleton className="w-20" />
+        </ActionBar>
       </div>
     </div>
   );

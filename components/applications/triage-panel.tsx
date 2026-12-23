@@ -74,7 +74,7 @@ export function TriagePanel({
     return (
       <p className="text-muted-foreground text-sm">
         {triage.reason
-          ? `Scartato · ${triage.reason}${triage.note ? ` · ${triage.note}` : ""}`
+          ? `Non prosegue · ${triage.reason}${triage.note ? ` · ${triage.note}` : ""}`
           : "In selezione"}
         {triage.triagedAt && triage.triagedByName
           ? ` · ${triage.triagedByName}`
@@ -125,7 +125,7 @@ export function TriagePanel({
           <Badge className="mr-2 bg-warning/10 text-warning">
             Non ricontattare
           </Badge>
-          {doNotContactNote ?? "Il candidato ha chiesto di non essere ricontattato."}
+          {doNotContactNote ?? "Ha chiesto di non ricevere altri contatti."}
         </p>
       )}
 

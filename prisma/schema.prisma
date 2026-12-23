@@ -281,6 +281,13 @@ enum SessionFeedbackStatus {
   submitted
 }
 
+/// Whether the interviewer would go on with the candidate
+enum AdvanceOpinion {
+  yes
+  unsure
+  no
+}
+
 enum ExerciseOutcome {
   positive
   partial
@@ -363,6 +370,8 @@ model SessionFeedback {
   interviewerId   String
   status          SessionFeedbackStatus @default(draft)
   notes           String?
+  // The interviewer's opinion, required to submit; null on a draft and on feedback sent without one
+  opinion         AdvanceOpinion?
   exerciseOutcome ExerciseOutcome?
   // The interviewer's own score of each answer of the exercise ({ questionId: { score, strengths, weaknesses } }) and its 0-100 total
   exerciseScores  Json?

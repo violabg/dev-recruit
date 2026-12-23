@@ -36,7 +36,8 @@ describe("SubmittedFeedbacks", () => {
     interviewerName: `Persona ${id}`,
     submittedAt: new Date("2026-12-10T10:00:00.000Z"),
     notes: null,
-    exerciseOutcome: null,
+    opinion: null,
+  exerciseOutcome: null,
     practicalInfo: null,
     exerciseScore: null,
     items: [

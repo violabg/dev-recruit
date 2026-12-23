@@ -159,7 +159,7 @@ export async function evaluateExerciseAttemptAnswer(
 
   const answer = answerToText(question, answers[questionId]);
   if (answer === null) {
-    throw new UserError("Il candidato non ha risposto a questa domanda");
+    throw new UserError("Questa domanda non ha una risposta");
   }
 
   const result = await generateStructured({

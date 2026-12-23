@@ -1,6 +1,7 @@
 "use client";
 
-import { ExerciseEvaluation } from "./exercise-evaluation";
+import { ExerciseEvaluation, type ScoresHandle } from "./exercise-evaluation";
+import { SaveStatus } from "./save-status";
 import { SessionReport } from "./session-report";
 import { StatusLine } from "@/components/status-line";
 import { ActionBar, WorkSection } from "@/components/work-section";
@@ -30,7 +31,7 @@ import type { SessionLiveView } from "@/lib/data/sessions";
 import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
 import { Copy, Loader2, Play, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 
 type DraftItem = {
@@ -119,7 +120,7 @@ export function SessionLiveMode({
         })),
     ]);
   }
-  const [scoresDirty, setScoresDirty] = useState(false);
+  const scores = useRef<ScoresHandle>(null);
   const [notes, setNotes] = useState(session.myFeedback?.notes ?? "");
   const [exerciseUrl, setExerciseUrl] = useState<string | null>(null);
   const activeExercisePath =
@@ -148,6 +149,10 @@ export function SessionLiveMode({
     });
     if (!result.success) throw new Error(result.error);
   });
+
+  /** Notes and points, before leaving the page */
+  const saveAll = async () =>
+    (await flush()) && ((await scores.current?.save()) ?? true);
 
   const persist = (nextItems: DraftItem[], nextNotes: string) => {
     setItems(nextItems);
@@ -336,7 +341,7 @@ export function SessionLiveMode({
           sessionId={session.id}
           attempt={session.exerciseAttempt}
           ownScores={session.myFeedback?.exerciseScores ?? null}
-          onDirtyChange={setScoresDirty}
+          saveRef={scores}
           editable={editable}
         />
       )}
@@ -348,28 +353,11 @@ export function SessionLiveMode({
               <strong className="text-heading">
                 Salvataggio automatico delle note
               </strong>
-              {scoresDirty && !session.exerciseAttempt?.evaluation && (
-                <strong className="text-warning">
-                  Punti non salvati · Completa la valutazione prima di uscire
-                </strong>
-              )}
-              <span role="status">
-                {status === "saving"
-                  ? "Salvataggio..."
-                  : status === "error"
-                    ? "Errore di salvataggio"
-                    : "Salvato"}
-                {status === "error" && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void flush()}
-                  >
-                    Riprova
-                  </Button>
-                )}
-              </span>
+              <SaveStatus
+                status={status}
+                saved="Salvato"
+                onRetry={() => void flush()}
+              />
             </div>
           )
         }
@@ -378,7 +366,7 @@ export function SessionLiveMode({
           <CompleteSessionButton
             sessionId={session.id}
             variant="default"
-            beforeComplete={flush}
+            beforeComplete={saveAll}
             onSuccess={() => router.push(routes.sessionFeedback(session.id))}
           />
         )}
@@ -388,7 +376,7 @@ export function SessionLiveMode({
             session.status === "completed" && editable ? "default" : "outline"
           }
           onClick={async () => {
-            if (await flush()) router.push(routes.sessionFeedback(session.id));
+            if (await saveAll()) router.push(routes.sessionFeedback(session.id));
           }}
         >
           Vai ai riscontri

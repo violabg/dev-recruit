@@ -4,7 +4,7 @@
  * lib/utils/file-validation.ts and lib/utils/docx-text.ts.
  *
  * ```ts
- * resumeSupport(null)                        // → not usable: "Il candidato non ha un CV: …"
+ * resumeSupport(null)                        // → not usable: "Manca il CV: …"
  * resumeSupport("https://cdn/x/CV.DOCX?v=2") // → usable, Word
  * resumeSupport("https://cdn/x/cv.doc")      // → not usable: the format reason
  * docxText(bytesOf("Mario Rossi", "Java & SQL\tsenior")) // → "Mario Rossi\nJava & SQL\tsenior"

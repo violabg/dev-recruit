@@ -22,7 +22,7 @@ import {
 import {
   invalidateCandidateCache,
   invalidateEvaluationCache,
-  invalidateFeedbackChange,
+  invalidateFeedbackDraft,
 } from "../utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
@@ -144,10 +144,10 @@ export async function saveExerciseScoresAction(input: unknown) {
     const user = await requireUser();
     const payload = saveExerciseScoresSchema.parse(input);
 
-    const refs = await prisma.$transaction((tx) =>
+    await prisma.$transaction((tx) =>
       saveExerciseScores(tx, toActor(user), payload),
     );
 
-    invalidateFeedbackChange(refs);
+    invalidateFeedbackDraft();
   });
 }

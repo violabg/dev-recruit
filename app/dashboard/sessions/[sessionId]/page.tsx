@@ -9,7 +9,10 @@ import {
 } from "@/lib/presentation/session";
 import { peopleNames, personName } from "@/components/people/person-label";
 import { LegalReminder } from "@/components/sessions/legal-reminder";
-import { SessionActions } from "@/components/sessions/session-actions";
+import {
+  SessionSecondaryActions,
+  SessionStatusLine,
+} from "@/components/sessions/session-actions";
 import { SessionQuestionsEditor } from "@/components/sessions/session-questions-editor";
 import { EditSessionButton } from "@/components/sessions/edit-session-button";
 import { SessionPageHeader } from "@/components/sessions/session-page-header";
@@ -25,6 +28,7 @@ import { resumePublicUrl } from "@/lib/services/r2-storage";
 import { resumeSupport } from "@/lib/utils/file-validation";
 import { formatArchiveSize, isSafeHttpUrl } from "@/lib/utils/codebase-url";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
+import { isSessionOverdue } from "@/lib/utils/session-status";
 import { WorkSection } from "@/components/work-section";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
@@ -62,6 +66,9 @@ async function SessionContent({ params }: Props) {
       : false;
   const candidateName = fullName(session.candidate);
   const editable = session.status === "scheduled";
+  const isAdmin = user.actor === "admin";
+  const conducts = isAdmin || isInterviewer;
+  const organizes = isAdmin || session.position.owner.id === viewerId;
   const preparationHref = routes.positionPhase(
     session.position.id,
     session.phase.id,
@@ -77,43 +84,33 @@ async function SessionContent({ params }: Props) {
         step="Sessione"
         session={session}
         actions={
-          <SessionActions
-            session={session}
-            currentUserId={viewerId}
-            myFeedbackSubmitted={myFeedbackSubmitted}
-            showApplicationLink={user.actor !== "interviewer"}
-          />
+          user.actor !== "interviewer" && (
+            <Link
+              href={routes.application(session.applicationId)}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Vai alla candidatura
+            </Link>
+          )
         }
       />
 
       <div className="flex flex-col gap-4">
-        <LegalReminder />
+        <SessionStatusLine
+          session={session}
+          isInterviewer={isInterviewer}
+          conducts={conducts}
+          myFeedbackSubmitted={myFeedbackSubmitted}
+          overdue={isSessionOverdue(session, new Date())}
+        />
 
-        {editable && (
-          <p className="rounded-lg border-s-4 border-primary bg-primary/5 px-4 py-3 text-sm leading-relaxed">
-            {isInterviewer ? (
-              <>
-                Prima della call: rivedi CV e materiale, aggiungi eventuali
-                domande su {session.candidate.firstName}, poi clicca{" "}
-                <strong className="text-foreground">Inizia la sessione</strong>{" "}
-                quando avvii la riunione.
-              </>
-            ) : (
-              <>
-                Sessione pianificata: usa{" "}
-                <strong className="text-foreground">.ics</strong> o{" "}
-                <strong className="text-foreground">Copia riepilogo</strong> in
-                alto per inviare l&apos;invito a candidato e intervistatori.
-              </>
-            )}
-          </p>
-        )}
+        <LegalReminder />
 
         <div className="gap-4 grid @5xl/page:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row flex-wrap justify-between items-start gap-3">
               <CardTitle>Quando e con chi</CardTitle>
-              {editable && (
+              {editable && organizes && (
                 <EditSessionButton
                   session={{
                     id: session.id,
@@ -126,7 +123,7 @@ async function SessionContent({ params }: Props) {
                 />
               )}
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col gap-4">
               <dl className="gap-x-4 gap-y-2 grid grid-cols-[auto_1fr] text-sm">
                 <dt className="text-muted-foreground">Quando</dt>
                 <dd>
@@ -146,7 +143,7 @@ async function SessionContent({ params }: Props) {
                     </a>
                   ) : (
                     <span className="text-muted-foreground">
-                      Nessun link{editable ? ": aggiungilo con Modifica" : ""}
+                      Nessun link{editable && organizes ? ": aggiungilo con Modifica" : ""}
                     </span>
                   )}
                 </dd>
@@ -163,12 +160,17 @@ async function SessionContent({ params }: Props) {
                 <dt className="text-muted-foreground">Responsabile</dt>
                 <dd>{personName(session.position.owner, user.id)}</dd>
               </dl>
+              <SessionSecondaryActions
+                session={session}
+                conducts={conducts}
+                organizes={organizes}
+              />
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Candidato</CardTitle>
+              <CardTitle>Contatti e CV</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2 text-sm">
               <span>{candidateName}</span>
@@ -206,23 +208,23 @@ async function SessionContent({ params }: Props) {
             <WorkSection
               title={phaseQuestionsLabel(session.phase.name)}
               tone="shared"
-              description="Materiale della fase · Sola lettura in questa sessione"
+              description="Materiale della fase, uguale per ogni candidato."
+              action={
+                <Link
+                  href={preparationHref}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <Pencil className="size-4" />
+                  {materialEmpty
+                    ? PHASE_PREPARATION_LINK.prepare
+                    : PHASE_PREPARATION_LINK.edit}
+                </Link>
+              }
             >
               <section className="flex flex-col gap-1.5">
-                <div className="flex flex-wrap justify-between items-center gap-3">
-                  <h3 className="font-display text-base font-semibold text-heading">
-                    {SESSION_ITEM_GROUPS.questions}
-                  </h3>
-                  <Link
-                    href={preparationHref}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                    })}
-                  >
-                    Modifica nella fase
-                  </Link>
-                </div>
+                <h3 className="font-display text-base font-semibold text-heading">
+                  {SESSION_ITEM_GROUPS.questions}
+                </h3>
                 {session.questions.length === 0 ? (
                   <p className="text-muted-foreground text-sm">
                     Nessuna domanda della fase.
@@ -236,21 +238,10 @@ async function SessionContent({ params }: Props) {
                 )}
               </section>
               {materialEmpty ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="text-muted-foreground text-sm">
-                    La fase non ha ancora materiale: la preparazione vale per
-                    tutti i candidati di {session.phase.name}.
-                  </p>
-                  <Link
-                    href={preparationHref}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                    })}
-                  >
-                    {PHASE_PREPARATION_LINK.prepare}
-                  </Link>
-                </div>
+                <p className="text-muted-foreground">
+                  La fase non ha ancora materiale: la preparazione vale per
+                  tutti i candidati di {session.phase.name}.
+                </p>
               ) : (
                 <>
                   <section className="flex flex-col gap-1.5">
@@ -351,15 +342,6 @@ async function SessionContent({ params }: Props) {
                     )}
                   </section>
                 </>
-              )}
-              {!materialEmpty && (
-                <Link
-                  href={preparationHref}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  <Pencil className="size-4" />
-                  {PHASE_PREPARATION_LINK.edit}
-                </Link>
               )}
             </WorkSection>
           }

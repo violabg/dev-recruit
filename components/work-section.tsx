@@ -14,11 +14,14 @@ export function WorkSection({
   children,
   tone = "plain",
   description,
+  action,
 }: {
   title: ReactNode;
   children: ReactNode;
   tone?: keyof typeof tones;
   description?: ReactNode;
+  /** A button on the right of the title */
+  action?: ReactNode;
 }) {
   return (
     <section
@@ -27,13 +30,16 @@ export function WorkSection({
         tones[tone],
       )}
     >
-      <div className="space-y-1">
-        <h2 className="font-display text-xl font-bold tracking-tight text-heading">
-          {title}
-        </h2>
-        {description && (
-          <div className="text-muted-foreground">{description}</div>
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_12rem] space-y-1">
+          <h2 className="font-display text-xl font-bold tracking-tight text-heading">
+            {title}
+          </h2>
+          {description && (
+            <div className="text-muted-foreground">{description}</div>
+          )}
+        </div>
+        {action}
       </div>
       {children}
     </section>

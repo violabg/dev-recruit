@@ -103,7 +103,7 @@ export const CV_AI_HINT =
   "Per la sintesi AI e le domande personalizzate serve un PDF con testo selezionabile o un file Word .docx. I file .doc si consultano manualmente.";
 
 export const CV_MISSING_REASON =
-  "Il candidato non ha un CV: inserisci le domande a mano.";
+  "Manca il CV: inserisci le domande a mano.";
 export const CV_FORMAT_REASON =
   "Il CV non è un PDF né un file Word .docx: aprilo e inserisci le domande a mano.";
 export const CV_NO_TEXT_REASON =

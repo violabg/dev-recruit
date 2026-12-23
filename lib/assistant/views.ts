@@ -7,6 +7,7 @@ import { fullName } from "@/lib/presentation/person";
 import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import { ENGAGEMENT_TYPE_LABEL } from "@/lib/presentation/position-status";
 import {
+  ADVANCE_OPINION_LABEL,
   EXERCISE_OUTCOME_LABEL,
   PREPARATION_ITEM_ORIGIN_LABEL,
   SESSION_STATUS_PRESENTATION,
@@ -53,7 +54,7 @@ export function buildApplicationView(
       ...base.position,
       engagementType: ENGAGEMENT_TYPE_LABEL[detail.position.engagementType],
     },
-    // The outcome of the application (Assunto, Scartato, ...) is for the
+    // The outcome of the application (Assunzione, Non prosegue, ...) is for the
     // responsible and the administrator only
     stage: getApplicationStagePresentation(detail.stage).label,
     candidate: {
@@ -84,6 +85,9 @@ export function buildApplicationView(
         feedbacks: session.feedbacks.map((feedback) => ({
           interviewer: feedback.interviewerName,
           notes: feedback.notes,
+          wouldAdvance: feedback.opinion
+            ? ADVANCE_OPINION_LABEL[feedback.opinion]
+            : null,
           exerciseOutcome: feedback.exerciseOutcome
             ? EXERCISE_OUTCOME_LABEL[feedback.exerciseOutcome]
             : null,
@@ -234,6 +238,9 @@ export function buildSessionFeedbackView(live: SessionLiveView) {
       ? {
           status: live.myFeedback.status === "submitted" ? "Inviato" : "Bozza",
           notes: live.myFeedback.notes,
+          wouldAdvance: live.myFeedback.opinion
+            ? ADVANCE_OPINION_LABEL[live.myFeedback.opinion]
+            : null,
           exerciseOutcome: live.myFeedback.exerciseOutcome
             ? EXERCISE_OUTCOME_LABEL[live.myFeedback.exerciseOutcome]
             : null,

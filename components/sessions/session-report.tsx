@@ -29,6 +29,7 @@ export function SessionReport({
                 ?.name ?? "Il tuo riscontro",
             submittedAt: my.submittedAt ?? session.scheduledAt,
             notes: my.notes,
+            opinion: my.opinion,
             exerciseOutcome: my.exerciseOutcome,
             practicalInfo: my.practicalInfo,
             exerciseScore: my.exerciseScore,

@@ -1,10 +1,8 @@
 import { SessionFeedbackForm } from "@/components/sessions/session-feedback-form";
 import { SessionQuestionsEditor } from "@/components/sessions/session-questions-editor";
 import { PhasePreparationForm } from "@/components/positions/phase-preparation-form";
-import {
-  saveSessionFeedbackDraftAction,
-  submitSessionFeedbackAction,
-} from "@/lib/actions/session-feedback";
+import { submitSessionFeedbackAction } from "@/lib/actions/session-feedback";
+import { saveExerciseScoresAction } from "@/lib/actions/evaluations";
 import { saveSessionQuestionsAction } from "@/lib/actions/sessions";
 import { savePhasePreparationAction } from "@/lib/actions/phase-preparations";
 import { createAgent } from "@ui-sdk/core/agent";
@@ -18,6 +16,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/actions/session-feedback", () => ({
   saveSessionFeedbackDraftAction: vi.fn(async () => ({ success: true })),
   submitSessionFeedbackAction: vi.fn(async () => ({ success: true })),
+}));
+vi.mock("@/lib/actions/evaluations", () => ({
+  evaluateExerciseAttemptAnswerAction: vi.fn(),
+  saveExerciseScoresAction: vi.fn(async () => ({ success: true })),
 }));
 vi.mock("@/lib/actions/sessions", () => ({
   generateSessionQuestionsAction: vi.fn(async () => ({
@@ -177,15 +179,15 @@ it("turns off the CV proposal and says why when the CV cannot be read", () => {
       items={[]}
       sessionId="session"
       editable
-      cv={{ usable: false, reason: "Il candidato non ha un CV: inserisci le domande a mano." }}
+      cv={{ usable: false, reason: "Manca il CV: inserisci le domande a mano." }}
     />,
   );
   expect(screen.getByRole("button", { name: "Genera dal CV" })).toBeDisabled();
-  expect(screen.getByText("Il candidato non ha un CV: inserisci le domande a mano.")).toBeTruthy();
+  expect(screen.getByText("Manca il CV: inserisci le domande a mano.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Aggiungi domanda" })).toBeEnabled();
 });
 
-it("saves a draft without an outcome and submits the SDK-selected personal outcome separately", async () => {
+it("submits the opinion and the SDK-selected personal outcome", async () => {
   render(
     <SessionFeedbackForm
       sessionId="s"
@@ -194,19 +196,17 @@ it("saves a draft without an outcome and submits the SDK-selected personal outco
       engagementType="internal"
       phaseName="Tecnico"
       candidateFirstName="Elena"
+      ownerName="Anna Conti"
       items={[]}
       notes={null}
+      opinion={null}
       exerciseOutcome={null}
       practicalInfo={null}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Salva bozza" }));
-  await waitFor(() =>
-    expect(saveSessionFeedbackDraftAction).toHaveBeenCalledOnce(),
-  );
-  const agent = createAgent();
-  const result = await agent.act({
+  const result = await createAgent().act({
     steps: [
+      { ref: "Andresti avanti", action: "setValue", args: ["unsure"] },
       { ref: "Esito dell'esercizio", action: "setValue", args: ["partial"] },
     ],
   });
@@ -214,59 +214,74 @@ it("saves a draft without an outcome and submits the SDK-selected personal outco
   await waitFor(() => expect(screen.getByRole("radio", { name: "Parziale" })).toBeChecked());
   const send = screen.getByRole("button", { name: "Invia" });
   expect(send).toHaveAttribute("data-agent-confirm");
-  // The draft save may still be pending: the button takes the click once it is free
   await waitFor(() => expect(send).toBeEnabled());
   fireEvent.click(send);
   await waitFor(() =>
     expect(submitSessionFeedbackAction).toHaveBeenCalledWith(
-      expect.objectContaining({ exerciseOutcome: "partial", sessionId: "s" }),
+      expect.objectContaining({
+        opinion: "unsure",
+        exerciseOutcome: "partial",
+        sessionId: "s",
+      }),
     ),
   );
 });
 
-it("lets the interviewer return to the unsaved score before submitting", async () => {
-  const { ConfirmDialogHost } = await import("@/components/ui/confirm-dialog");
+const scoredFeedback = (
+  <SessionFeedbackForm
+    sessionId="s"
+    sessionStatus="completed"
+    hasExercise
+    engagementType="internal"
+    phaseName="Tecnico"
+    candidateFirstName="Elena"
+    ownerName="Anna Conti"
+    items={[]}
+    notes={null}
+    opinion="yes"
+    exerciseOutcome="positive"
+    practicalInfo={null}
+    attempt={{
+      id: "a",
+      questions: [
+        { dbId: "q", question: "Esempio?", type: "open_question", keywords: [] },
+      ],
+      answers: { q: "Risposta" },
+      status: "completed",
+      evaluation: null,
+      codebaseStartedAt: null,
+    }}
+  />
+);
+
+it("saves the points just given before submitting", async () => {
   vi.mocked(submitSessionFeedbackAction).mockClear();
-  render(
-    <>
-      <ConfirmDialogHost />
-      <SessionFeedbackForm
-        sessionId="s"
-        sessionStatus="completed"
-        hasExercise
-        engagementType="internal"
-        phaseName="Tecnico"
-        candidateFirstName="Elena"
-        items={[]}
-        notes={null}
-        exerciseOutcome="positive"
-        practicalInfo={null}
-        attempt={{
-          id: "a",
-          questions: [
-            {
-              dbId: "q",
-              question: "Esempio?",
-              type: "open_question",
-              keywords: [],
-            },
-          ],
-          answers: { q: "Risposta" },
-          status: "completed",
-          evaluation: null,
-          codebaseStartedAt: null,
-        }}
-      />
-    </>,
-  );
+  vi.mocked(saveExerciseScoresAction).mockClear();
+  render(scoredFeedback);
   fireEvent.click(screen.getByRole("radio", { name: "7" }));
   fireEvent.click(screen.getByRole("button", { name: "Invia" }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Torna alla valutazione" }),
+  await waitFor(() => expect(submitSessionFeedbackAction).toHaveBeenCalledOnce());
+  expect(saveExerciseScoresAction).toHaveBeenCalledWith({
+    sessionId: "s",
+    scores: { q: { score: 7, strengths: [], weaknesses: [] } },
+  });
+  expect(
+    vi.mocked(saveExerciseScoresAction).mock.invocationCallOrder[0],
+  ).toBeLessThan(
+    vi.mocked(submitSessionFeedbackAction).mock.invocationCallOrder[0],
   );
-  await waitFor(() =>
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
-  );
+});
+
+it("does not submit when the points cannot be saved", async () => {
+  vi.mocked(submitSessionFeedbackAction).mockClear();
+  vi.mocked(saveExerciseScoresAction).mockResolvedValue({
+    success: false,
+    error: "Rete assente",
+  });
+  render(scoredFeedback);
+  fireEvent.click(screen.getByRole("radio", { name: "7" }));
+  fireEvent.click(screen.getByRole("button", { name: "Invia" }));
+  expect(await screen.findByText("Errore di salvataggio")).toBeInTheDocument();
   expect(submitSessionFeedbackAction).not.toHaveBeenCalled();
   expect(screen.getByRole("radio", { name: "7" })).toBeChecked();
 });

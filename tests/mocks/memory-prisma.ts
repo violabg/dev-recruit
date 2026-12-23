@@ -159,7 +159,7 @@ const DEFAULTS: Record<string, () => Row> = {
   user: () => ({ banned: false, emailVerified: false }),
   applicationPhase: () => ({ status: "pending", outcome: null, reasonId: null, note: null, decidedBy: null, decidedAt: null, enteredAt: new Date() }),
   phaseSession: () => ({ status: "scheduled", sequence: 0, startedAt: null, endedAt: null, meetingUrl: null, createdAt: new Date() }),
-  sessionFeedback: () => ({ status: "draft", notes: null, exerciseOutcome: null, exerciseScores: null, exerciseScore: null, practicalInfo: null, submittedAt: null, createdAt: new Date() }),
+  sessionFeedback: () => ({ status: "draft", notes: null, opinion: null, exerciseOutcome: null, exerciseScores: null, exerciseScore: null, practicalInfo: null, submittedAt: null, createdAt: new Date() }),
   sessionFeedbackItem: () => ({ checked: false, note: null }),
   application: () => ({ stage: "triage", decision: null, createdAt: new Date(), stageChangedAt: new Date() }),
   positionTransfer: () => ({ createdAt: new Date() }),

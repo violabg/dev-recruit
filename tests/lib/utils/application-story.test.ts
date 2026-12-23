@@ -129,7 +129,7 @@ describe("buildApplicationStory", () => {
       },
       now,
     );
-    expect(triage.summary).toBe("Scartato · Competenze tecniche");
+    expect(triage.summary).toBe("Non prosegue · Competenze tecniche");
   });
 
   it("shows an advanced phase as Avanti and the decision as current after the last phase", () => {
@@ -188,7 +188,7 @@ describe("buildApplicationStory", () => {
       now,
     );
     expect(stops[2]).toMatchObject({ state: "done" });
-    expect(stops[2].summary).toBe("Assunto · 15 nov");
+    expect(stops[2].summary).toBe("Assunzione · 15 nov");
   });
 
   it("summarises the awaiting decision state", () => {

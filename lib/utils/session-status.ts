@@ -40,3 +40,15 @@ export function allFeedbackSubmitted(
 export function isSessionActive(status: SessionStatus): boolean {
   return status === "scheduled" || status === "in_progress";
 }
+
+/** A planned session whose time went by without anybody starting it. */
+export function isSessionOverdue(
+  session: { status: SessionStatus; scheduledAt: Date; durationMinutes: number },
+  now: Date,
+): boolean {
+  return (
+    session.status === "scheduled" &&
+    session.scheduledAt.getTime() + session.durationMinutes * 60_000 <
+      now.getTime()
+  );
+}

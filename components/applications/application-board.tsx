@@ -117,7 +117,7 @@ export function ApplicationBoard({
         aria-label="Tabellone candidature"
         className="pb-3"
       >
-        <ScrollAreaContent className="flex gap-4">
+        <ScrollAreaContent className="flex gap-3">
       {columns.map((column) => {
         const cards = applications.filter(
           (card) =>
@@ -131,7 +131,7 @@ export function ApplicationBoard({
           <section
             key={column.key}
             aria-label={column.title}
-            className="flex flex-col gap-3 bg-muted/40 p-3 rounded-xl min-w-64 w-72 shrink-0"
+            className="flex flex-col gap-3 flex-1 bg-muted/40 p-3 rounded-xl min-w-60 @3xl/page:min-w-44"
           >
             <header className="flex flex-col gap-1">
               <h3 className="font-display font-semibold text-heading">
@@ -199,11 +199,11 @@ export function ApplicationBoard({
                             className={`size-2 rounded-full ${dotClass}`}
                           />
                         )}
-                        <span className="font-medium truncate">
+                        <span className="min-w-0 font-medium wrap-anywhere">
                           {card.candidateName}
                         </span>
                       </span>
-                      <span className="flex items-center gap-2">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {statusLabel && (
                           <span className="text-muted-foreground text-xs">
                             {statusLabel}
@@ -216,7 +216,7 @@ export function ApplicationBoard({
                         )}
                       </span>
                       {card.turn && (
-                        <span className="text-muted-foreground text-xs truncate">
+                        <span className="text-muted-foreground text-xs">
                           {waiting
                             ? card.turn.action
                             : turnLabel(card.turn, viewerId)}

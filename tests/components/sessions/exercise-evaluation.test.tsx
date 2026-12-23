@@ -1,10 +1,8 @@
 import { ExerciseEvaluation } from "@/components/sessions/exercise-evaluation";
 import {
-  completeExerciseAttemptEvaluationAction,
   evaluateExerciseAttemptAnswerAction,
   saveExerciseScoresAction,
 } from "@/lib/actions/evaluations";
-import { exerciseAttemptEvaluationInputSchema } from "@/lib/schemas/evaluation";
 import { createAgent } from "@ui-sdk/core/agent";
 import { settle } from "@ui-sdk/core/testing";
 import {
@@ -19,9 +17,6 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/actions/evaluations", () => ({
-  completeExerciseAttemptEvaluationAction: vi.fn(async () => ({
-    success: true,
-  })),
   saveExerciseScoresAction: vi.fn(async () => ({ success: true })),
   evaluateExerciseAttemptAnswerAction: vi.fn(async () => ({
     success: true,
@@ -71,15 +66,11 @@ const attempt = {
 };
 
 describe("ExerciseEvaluation", () => {
-  it("uses the same SDK scale for manual and AI scores and submits a valid payload", async () => {
+  it("uses the same SDK scale for manual and AI scores and saves them by itself", async () => {
     render(<ExerciseEvaluation sessionId="s1" attempt={attempt} ownScores={null} editable />);
     const agent = createAgent();
     const [automatic, open, code] = screen.getAllByRole("radiogroup");
     expect(screen.getAllByRole("radiogroup")).toHaveLength(3);
-    const complete = screen.getByRole("button", {
-      name: "Completa la valutazione",
-    });
-    expect(complete).toBeDisabled();
     fireEvent.click(within(automatic).getByRole("radio", { name: "2" }));
     await waitFor(() =>
       expect(within(automatic).getByRole("radio", { name: "10" })).toBeChecked(),
@@ -113,18 +104,18 @@ describe("ExerciseEvaluation", () => {
     await waitFor(() =>
       expect(within(code).getByRole("radio", { name: "0" })).toBeChecked(),
     );
-    fireEvent.click(complete);
-    await waitFor(() =>
-      expect(completeExerciseAttemptEvaluationAction).toHaveBeenCalledOnce(),
+    await waitFor(
+      () =>
+        expect(saveExerciseScoresAction).toHaveBeenLastCalledWith({
+          sessionId: "s1",
+          scores: {
+            mc: { score: 10, strengths: [], weaknesses: [] },
+            open: { score: 7, strengths: ["Sintesi"], weaknesses: [] },
+            code: { score: 0, strengths: [], weaknesses: [] },
+          },
+        }),
+      { timeout: 2000 },
     );
-    const { questionEvaluations } = exerciseAttemptEvaluationInputSchema.parse(
-      vi.mocked(completeExerciseAttemptEvaluationAction).mock.calls[0][0],
-    );
-    expect(questionEvaluations).toEqual({
-      mc: expect.objectContaining({ score: 10 }),
-      open: expect.objectContaining({ score: 7, strengths: ["Sintesi"] }),
-      code: expect.objectContaining({ score: 0 }),
-    });
   });
 });
 
@@ -158,12 +149,12 @@ it("renders the final scores as read-only once the own feedback is sent", async 
   expect(within(open).getByRole("radio", { name: "8" })).toBeChecked();
   expect(
     screen.queryByRole("button", {
-      name: /Valuta con AI|Completa la valutazione|Salva i miei punti/,
+      name: /Valuta con AI/,
     }),
   ).not.toBeInTheDocument();
 });
 
-it("starts from the own saved points and saves them, still editable after the final evaluation", async () => {
+it("starts from the own saved points and saves a change by itself", async () => {
   render(
     <ExerciseEvaluation
       sessionId="s1"
@@ -177,10 +168,9 @@ it("starts from the own saved points and saves them, still editable after the fi
   );
   const open = screen.getByRole("radiogroup", { name: "Punti domanda 2: Spiega" });
   expect(within(open).getByRole("radio", { name: "4" })).toBeChecked();
-  expect(screen.queryByRole("button", { name: "Completa la valutazione" })).not.toBeInTheDocument();
   fireEvent.click(within(open).getByRole("radio", { name: "9" }));
-  fireEvent.click(screen.getByRole("button", { name: "Salva i miei punti" }));
-  await waitFor(() =>
+  await waitFor(
+    () =>
     expect(saveExerciseScoresAction).toHaveBeenCalledWith({
       sessionId: "s1",
       scores: {
@@ -188,5 +178,6 @@ it("starts from the own saved points and saves them, still editable after the fi
         open: { score: 9, strengths: [], weaknesses: ["Breve"] },
       },
     }),
+    { timeout: 2000 },
   );
 });

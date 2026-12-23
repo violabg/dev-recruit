@@ -1,4 +1,6 @@
 import {
+  ADVANCE_OPINION_LABEL,
+  ADVANCE_OPINION_TINT,
   compensationLabel,
   EXERCISE_OUTCOME_LABEL,
   EXERCISE_OUTCOME_TINT,
@@ -194,17 +196,25 @@ export function SubmittedFeedbacks({
           </tr>
         </thead>
         <tbody className={cn("block", wide && "@xl/report:table-row-group")}>
-          {feedbacks.some(
-            (feedback) =>
-              feedback.exerciseOutcome || feedback.exerciseScore != null,
-          ) &&
-            renderRow(
-              "outcome",
-              "Esito dell'esercizio",
-              feedbacks.map((feedback) => (
-                <OutcomeCell key={feedback.id} feedback={feedback} />
-              )),
-            )}
+          {renderRow(
+            "opinion",
+            "Andrebbe avanti",
+            feedbacks.map((feedback) =>
+              feedback.opinion ? (
+                <span
+                  key={feedback.id}
+                  className={cn(
+                    "inline-block rounded-md px-2 py-0.5 font-medium",
+                    ADVANCE_OPINION_TINT[feedback.opinion],
+                  )}
+                >
+                  {ADVANCE_OPINION_LABEL[feedback.opinion]}
+                </span>
+              ) : (
+                <Missing key={feedback.id}>Parere non indicato</Missing>
+              ),
+            ),
+          )}
           {feedbacks.some((feedback) => feedback.notes) &&
             renderRow(
               "notes",
@@ -218,6 +228,17 @@ export function SubmittedFeedbacks({
                   <Missing key={feedback.id}>Nessuna nota</Missing>
                 ),
               ),
+            )}
+          {feedbacks.some(
+            (feedback) =>
+              feedback.exerciseOutcome || feedback.exerciseScore != null,
+          ) &&
+            renderRow(
+              "outcome",
+              "Esito dell'esercizio",
+              feedbacks.map((feedback) => (
+                <OutcomeCell key={feedback.id} feedback={feedback} />
+              )),
             )}
         </tbody>
         {renderGroup(
@@ -331,7 +352,7 @@ function OutcomeCell({ feedback }: { feedback: SubmittedFeedback }) {
 }
 
 /** The practical fields the interviewer filled, one line each. */
-function practicalFacts(
+export function practicalFacts(
   info: SubmittedFeedback["practicalInfo"],
   engagementType?: EngagementType,
 ): string[] {

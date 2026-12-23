@@ -10,6 +10,7 @@ import {
   type SavedQuestion,
   type SessionFeedbackStatus,
   type SessionStatus,
+  type AdvanceOpinion,
   type ExerciseOutcome,
 } from "@/lib/schemas";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
@@ -383,6 +384,7 @@ export type SessionLiveView = SessionPreparationView & {
     status: SessionFeedbackStatus;
     submittedAt: Date | null;
     notes: string | null;
+    opinion: AdvanceOpinion | null;
     exerciseOutcome: ExerciseOutcome | null;
     practicalInfo: PracticalInfo | null;
     /** The viewer's own points of the exercise, editable until sent */
@@ -417,6 +419,7 @@ export type SessionLiveView = SessionPreparationView & {
     interviewerName: string;
     submittedAt: Date;
     notes: string | null;
+    opinion: AdvanceOpinion | null;
     exerciseOutcome: ExerciseOutcome | null;
     practicalInfo: PracticalInfo | null;
     exerciseScores: AnswerEvaluations | null;
@@ -452,6 +455,7 @@ export async function getSessionLive(
         status: true,
         submittedAt: true,
         notes: true,
+        opinion: true,
         exerciseOutcome: true,
         practicalInfo: true,
         exerciseScores: true,
@@ -503,6 +507,7 @@ export async function getSessionLive(
         status: myFeedbackRow.status,
         submittedAt: myFeedbackRow.submittedAt ?? null,
         notes: myFeedbackRow.notes,
+        opinion: myFeedbackRow.opinion,
         exerciseOutcome: myFeedbackRow.exerciseOutcome,
         practicalInfo: parsePracticalInfo(myFeedbackRow.practicalInfo),
         exerciseScores: parseAnswerEvaluations(myFeedbackRow.exerciseScores),
@@ -515,11 +520,12 @@ export async function getSessionLive(
       }
     : null;
 
-  const others = seesColleagueFeedback(
+  const seesColleagues = seesColleagueFeedback(
     preparation,
     viewer,
     myFeedback?.status === "submitted",
-  )
+  );
+  const others = seesColleagues
       ? await prisma.sessionFeedback.findMany({
           where: {
             sessionId,
@@ -530,6 +536,7 @@ export async function getSessionLive(
           select: {
             interviewerId: true,
             notes: true,
+            opinion: true,
             exerciseOutcome: true,
             practicalInfo: true,
             exerciseScores: true,
@@ -560,7 +567,7 @@ export async function getSessionLive(
           questions: mapExerciseQuestionsToFlexible(
             exerciseAttemptRow.exercise.exerciseQuestions,
           ),
-          evaluation: exerciseAttemptRow.evaluation
+          evaluation: seesColleagues && exerciseAttemptRow.evaluation
             ? {
                 exerciseScore: exerciseAttemptRow.evaluation.exerciseScore,
                 answerEvaluations:
@@ -579,6 +586,7 @@ export async function getSessionLive(
               interviewerName: feedback.interviewer.name,
               submittedAt: feedback.submittedAt,
               notes: feedback.notes,
+              opinion: feedback.opinion,
               exerciseOutcome: feedback.exerciseOutcome,
               practicalInfo: parsePracticalInfo(feedback.practicalInfo ?? null),
               exerciseScores: parseAnswerEvaluations(feedback.exerciseScores),

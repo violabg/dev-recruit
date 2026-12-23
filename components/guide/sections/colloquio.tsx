@@ -74,15 +74,14 @@ export function ColloquioSection() {
             body: (
               <>
                 La pagina della sessione mostra <strong>Quando e con chi</strong>,
-                il <strong>Candidato</strong> (CV e modulo di candidatura) e il{" "}
+                <strong>Contatti e CV</strong> (CV e modulo di candidatura) e il{" "}
                 <strong>Materiale della fase</strong> (checklist ed esercizio,
                 uguali per tutti i candidati della fase), con{" "}
                 <strong>Modifica la preparazione</strong> per chi prepara la
                 fase; se la fase non ha ancora materiale compare il link{" "}
                 <strong>Prepara la fase</strong>. Le domande sono divise in due sezioni:{" "}
                 <strong>Per tutti i candidati di &lt;fase&gt;</strong>, le domande
-                della fase, che si cambiano con{" "}
-                <strong>Modifica nella fase</strong>, e{" "}
+                della fase, e{" "}
                 <strong>Solo per &lt;candidato&gt;</strong>, che partono solo dal
                 suo CV e dalle sue lacune (<strong>Genera dal CV</strong>) e si
                 modificano finché la sessione è pianificata: le preparano il
@@ -145,12 +144,10 @@ export function ColloquioSection() {
                 Anche le risposte a scelta multipla mostrano la stessa scala,
                 in sola lettura. In <strong>Punteggio esercizio</strong>, durante
                 la call o nei riscontri, ogni intervistatore della sessione dà i
-                propri punti e li salva con <strong>Salva i miei punti</strong>:
-                restano modificabili fino all&apos;invio del suo riscontro e gli
-                altri li vedono solo dopo aver inviato il proprio.{" "}
-                <strong>Completa la valutazione</strong> registra la valutazione
-                finale dell&apos;esercizio, una per sessione: si attiva quando
-                tutte le risposte hanno un voto. Il totale in centesimi esclude
+                propri punti, che si salvano da soli e
+                restano modificabili fino all&apos;invio del suo riscontro. Punti
+                e commenti degli altri compaiono solo dopo aver inviato il
+                proprio. Il totale in centesimi esclude
                 le domande senza risposta. Se l&apos;esercizio
                 include una domanda <strong>Codebase</strong> (repository Git o
                 archivio ZIP), viene sempre presentata al termine delle altre
@@ -177,18 +174,16 @@ export function ColloquioSection() {
                 Dopo la sessione ogni intervistatore usa{" "}
                 <strong>Scrivi i riscontri</strong> (che diventa{" "}
                 <strong>Vedi i riscontri</strong> dopo l&apos;invio):{" "}
-                <strong>Il tuo riscontro</strong> raccoglie il giudizio personale,
-                distinto dal punteggio dell’esercizio. <strong>Salva bozza</strong>
-                e <strong>Invia</strong> restano visibili in basso e riguardano
-                solo i riscontri. Se hai punti non salvati, l’app chiede
-                conferma prima di inviare senza salvarli (<strong>Invia senza
-                punti</strong>) o ti riporta alla valutazione.
-                Puoi rivedere <strong>Da verificare</strong>,
-                <strong> Da chiedere</strong>{" "}
-                (raggruppate per fase e per candidato), <strong>Note</strong>,{" "}
-                <strong>Esito dell&apos;esercizio</strong> (Positivo · Parziale
-                · Negativo · Non svolto) e, se sono emerse, le{" "}
-                <strong>Informazioni pratiche</strong>. I riscontri non
+                rispondi ad <strong>Andresti avanti con questa persona?</strong>{" "}
+                (Sì · Con dubbi · No), con il perché se vuoi, e a{" "}
+                <strong>Com&apos;è andato l&apos;esercizio?</strong> (Positivo ·
+                Parziale · Negativo · Non svolto), distinto dal punteggio. Sono
+                le uniche risposte obbligatorie.{" "}
+                <strong>I tuoi appunti</strong> riporta quello che hai scritto
+                durante la call, da rileggere o correggere con{" "}
+                <strong>Correggi</strong>; le{" "}
+                <strong>Informazioni pratiche</strong> si aggiungono solo se
+                sono emerse. Tutto si salva da solo. I riscontri non
                 contengono nessuna decisione e diventano inviabili dopo{" "}
                 <strong>Termina la sessione</strong>. Dopo <strong>Invia</strong>{" "}
                 la pagina dice in alto chi manca ancora e mostra{" "}
@@ -197,8 +192,7 @@ export function ColloquioSection() {
                 <strong>Riscontri degli intervistatori</strong>: una colonna per
                 persona (una sotto l&apos;altra se lo spazio è poco), con i punti
                 dell&apos;esercizio di ciascuno e, se sono più di uno, la loro
-                media (solo informativa: la valutazione finale resta quella
-                completata). Le voci senza spunta restano visibili come{" "}
+                media (solo informativa). Le voci senza spunta restano visibili come{" "}
                 <strong>Non verificato</strong> o <strong>Non fatta</strong>;
                 quando tutti hanno inviato, <strong>Da chiarire</strong> conta
                 quelle che nessuno ha coperto e le evidenzia; prima

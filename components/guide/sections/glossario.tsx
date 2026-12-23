@@ -36,7 +36,7 @@ export function GlossarioSection() {
           ],
           [
             <strong key="8">Stato della candidatura</strong>,
-            "Triage · In fase · Assunto · Ingaggiato · Scartato",
+            "Triage · In fase · Assunzione · Ingaggio · Non prosegue",
           ],
           [
             <strong key="9">Sessione</strong>,
@@ -68,7 +68,7 @@ export function GlossarioSection() {
           ],
           [
             <strong key="16">Decisione finale</strong>,
-            "Assunto, Ingaggiato o Scartato, dopo l'ultima fase",
+            "Assunzione, Ingaggio o Non prosegue, dopo l'ultima fase",
           ],
           [
             <strong key="17">Profilo candidato</strong>,

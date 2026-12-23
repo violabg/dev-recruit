@@ -34,7 +34,7 @@ function triageStop(detail: ApplicationDetail): StoryStop {
   const summary = !done
     ? "Scegli in selezione o scartato."
     : detail.triage.reason
-      ? `Scartato · ${detail.triage.reason}`
+      ? `Non prosegue · ${detail.triage.reason}`
       : "In selezione";
 
   return {

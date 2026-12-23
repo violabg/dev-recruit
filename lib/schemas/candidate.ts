@@ -29,7 +29,7 @@ function calculateAge(dateOfBirth: Date): number {
 const dateOfBirthSchema = z.coerce
   .date()
   .refine((date) => calculateAge(date) >= 18, {
-    message: "Il candidato deve avere almeno 18 anni",
+    message: "Servono almeno 18 anni",
   });
 
 // ====================

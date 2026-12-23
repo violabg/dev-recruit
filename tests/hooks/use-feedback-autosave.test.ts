@@ -88,7 +88,7 @@ describe("useFeedbackAutosave", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("ignores the pending timer after unmount", async () => {
+  it("saves a pending edit once when the page is left", async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const { result, unmount } = renderHook(() =>
       useFeedbackAutosave(save, 30),
@@ -96,6 +96,6 @@ describe("useFeedbackAutosave", () => {
     result.current.schedule({ notes: "bozza" });
     unmount();
     await new Promise((resolve) => setTimeout(resolve, 80));
-    expect(save).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledExactlyOnceWith({ notes: "bozza" });
   });
 });

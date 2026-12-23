@@ -11,6 +11,15 @@ export const PHASE_TYPE_LABEL: Record<PhaseType, string> = {
   final: "Finale",
 };
 
+/** The type of a phase next to its name; null when the name already says it */
+export function phaseTypeHint(phase: {
+  name: string;
+  type: PhaseType;
+}): string | null {
+  const label = PHASE_TYPE_LABEL[phase.type].toLowerCase();
+  return phase.name.toLowerCase().includes(label) ? null : `tipo ${label}`;
+}
+
 export const PHASE_TYPE_OPTIONS: { value: PhaseType; label: string }[] = [
   { value: "screening", label: PHASE_TYPE_LABEL.screening },
   { value: "technical", label: PHASE_TYPE_LABEL.technical },

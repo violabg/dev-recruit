@@ -13,7 +13,8 @@
  * - official practical info: the position's responsible and the admin.
  * - feedback: on a panel, the colleagues' feedback only after one's own is
  *   sent; off the panel, every Responsabile and the admin as it arrives.
- *   Who already sent is never hidden.
+ *   The evaluation of the exercise follows the same rule. Who already sent
+ *   is never hidden.
  * - final decision: other responsibles read outcome, date and author only;
  *   an interviewer nothing.
  */
@@ -143,7 +144,15 @@ export function applicationFor(
           session.submittedBy.includes(viewer.userId),
         )
           ? session
-          : { ...session, feedbacks: [], exerciseOutcomeSummary: [] },
+          : {
+              ...session,
+              feedbacks: [],
+              exerciseOutcomeSummary: [],
+              exerciseAttempt: session.exerciseAttempt && {
+                ...session.exerciseAttempt,
+                exerciseScore: null,
+              },
+            },
       ),
     })),
   };

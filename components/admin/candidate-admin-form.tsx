@@ -93,7 +93,7 @@ export function CandidateAdminForm({
             control={form.control}
             name="doNotContact"
             label="Non contattare"
-            description="Il candidato ha chiesto di non essere contattato"
+            description="Ha chiesto di non ricevere contatti"
             disabled={isPending}
           />
           <TextareaField

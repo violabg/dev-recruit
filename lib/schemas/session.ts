@@ -123,6 +123,10 @@ export const EXERCISE_OUTCOME_VALUES = [
 ] as const;
 export type ExerciseOutcome = (typeof EXERCISE_OUTCOME_VALUES)[number];
 
+/** Whether the interviewer would go on with the candidate */
+export const ADVANCE_OPINION_VALUES = ["yes", "unsure", "no"] as const;
+export type AdvanceOpinion = (typeof ADVANCE_OPINION_VALUES)[number];
+
 export const feedbackItemInputSchema = z.object({
   id: baseSchemas.id,
   checked: z.boolean(),
@@ -132,6 +136,7 @@ export const feedbackItemInputSchema = z.object({
 export const sessionFeedbackFormSchema = z.object({
   items: z.array(feedbackItemInputSchema).max(60),
   notes: z.string().max(8000).optional(),
+  opinion: z.enum(ADVANCE_OPINION_VALUES).optional(),
   exerciseOutcome: z.enum(EXERCISE_OUTCOME_VALUES).optional(),
   practicalInfo: practicalInfoSchema.optional(),
 });

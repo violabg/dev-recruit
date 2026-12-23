@@ -686,6 +686,7 @@ function buildLiveSessionFixture(c: PrivacyCase): SessionLiveView {
             ? new Date("2026-12-20T11:00:00.000Z")
             : null,
           notes: "Note personali bozza",
+          opinion: c.hasExerciseOutcome ? "unsure" : null,
           exerciseOutcome: c.hasExerciseOutcome ? "positive" : null,
           practicalInfo: { noticePeriod: "1 mese" },
           exerciseScores: { q1: { score: 88, note: "SECRET_SCORE_NOTE" } },
@@ -708,6 +709,7 @@ function buildLiveSessionFixture(c: PrivacyCase): SessionLiveView {
         interviewerId: "int-2",
         interviewerName: "Giulia Bianchi",
         notes: "SECRET_COLLEAGUE_FEEDBACK",
+        opinion: "no",
         exerciseOutcome: "negative",
         practicalInfo: null,
         items: [],
@@ -805,6 +807,7 @@ function modelPrivacyViews(c: PrivacyCase) {
       ? {
           status: c.myFeedbackSubmitted ? "Inviato" : "Bozza",
           notes: "Note personali bozza",
+          wouldAdvance: c.hasExerciseOutcome ? "Con dubbi" : null,
           exerciseOutcome: c.hasExerciseOutcome ? "Positivo" : null,
           practicalInfo: { noticePeriod: "1 mese" },
           items: [

@@ -35,7 +35,7 @@ export function StreamingSummary({
 
   const generate = () => {
     if (!hasResume) {
-      toast.error("Il candidato non ha un CV");
+      toast.error("Manca il CV");
       return;
     }
 
@@ -91,7 +91,7 @@ export function StreamingSummary({
   if (!hasResume) {
     return (
       <p className="text-muted-foreground text-sm">
-        Il candidato non ha un CV: la sintesi non è disponibile.
+        Manca il CV: la sintesi non è disponibile.
       </p>
     );
   }

@@ -420,11 +420,15 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Conferma"),
           },
           {
-            text: "Nei Riscontri scegli «Positivo» in «Esito dell'esercizio».",
+            text: "Nei Riscontri rispondi «Sì» ad «Andresti avanti con questa persona?».",
+            highlight: targetToken("Sì"),
+          },
+          {
+            text: "Scegli «Positivo» in «Com'è andato l'esercizio?».",
             highlight: targetToken("Positivo"),
           },
           {
-            text: "Aggiungi eventuali note finali e clicca «Invia».",
+            text: "Rileggi gli appunti, già salvati, e clicca «Invia».",
             highlight: targetToken("Invia"),
           },
         ],
@@ -478,11 +482,15 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Diego Costa", "feedbackDiego"),
           },
           {
-            text: "Scegli «Positivo» in «Esito dell'esercizio».",
+            text: "Rispondi «Con dubbi» ad «Andresti avanti con questa persona?».",
+            highlight: targetToken("Con dubbi"),
+          },
+          {
+            text: "Scegli «Positivo» in «Com'è andato l'esercizio?».",
             highlight: targetToken("Positivo"),
           },
           {
-            text: "Scrivi una breve nota, spunta la checklist e clicca «Invia» per sbloccare i «Riscontri degli intervistatori», con il parere di Marco accanto al tuo.",
+            text: "Scrivi in due righe il perché e clicca «Invia» per sbloccare i «Riscontri degli intervistatori», con il parere di Marco accanto al tuo.",
             highlight: targetToken("Invia"),
           },
         ],
@@ -572,7 +580,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
             highlight: targetToken("Riscontri inviati"),
           },
           {
-            text: "In «Esito» scegli “Assunto”.",
+            text: "In «Esito» scegli “Assunzione”.",
             highlight: targetToken("Esito"),
           },
           {
@@ -585,7 +593,7 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           },
         ],
         doneWhen:
-          "Compare «Decisione registrata» con esito Assunto e l’intero storico resta tracciato nella candidatura.",
+          "Compare «Decisione registrata» con esito Assunzione e l’intero storico resta tracciato nella candidatura.",
         highlightText:
           "Dal CV iniziale al contratto finale tutto resta in un unico dossier, con doppia conferma prima di chiudere.",
       },

@@ -67,14 +67,12 @@ async function lookupVerifiedEmployee(
   return employee;
 }
 
-async function provisionEmployeeInTx(
+/** Creates the user of an employee whose Microsoft account is not linked yet. */
+async function createEmployeeInTx(
   tx: Prisma.TransactionClient,
   accountId: string,
   employee: DirectoryEmployee,
 ): Promise<ProvisionResult> {
-  const linked = await findMicrosoftAccount(tx, accountId);
-  if (linked) return linked;
-
   // Never attach a directory oid to an existing unlinked local email.
   const email = employee.email.trim().toLowerCase();
   const emailOwner = await tx.user.findUnique({
@@ -129,8 +127,10 @@ export async function ensureDirectoryUser(
   if (existing) return existing;
 
   try {
-    return await db.$transaction((tx) =>
-      provisionEmployeeInTx(tx, normalizedOid, employee),
+    return await db.$transaction(
+      async (tx) =>
+        (await findMicrosoftAccount(tx, normalizedOid)) ??
+        (await createEmployeeInTx(tx, normalizedOid, employee)),
     );
   } catch (error) {
     if (!isUniqueConstraintError(error)) {
@@ -182,14 +182,21 @@ export async function resolveInterviewerRefs(
   if (pendingOids.length > 0) {
     const runBatch = () =>
       db.$transaction(async (tx) => {
+        // A blocked interviewer is the reason to give, whatever else is wrong
+        const pending: Array<[string, ProvisionResult | undefined]> = [];
+        for (const oid of pendingOids) {
+          pending.push([oid, await findMicrosoftAccount(tx, oid)]);
+        }
+        if (pending.some(([, account]) => account?.banned)) {
+          throw new UserError(BANNED_INTERVIEWER_MESSAGE);
+        }
+
         const entries: Array<[string, ProvisionResult]> = [];
         let createdAny = false;
-        for (const oid of pendingOids) {
-          const result = await provisionEmployeeInTx(
-            tx,
-            oid,
-            employeesByOid.get(oid)!,
-          );
+        for (const [oid, account] of pending) {
+          const result =
+            account ??
+            (await createEmployeeInTx(tx, oid, employeesByOid.get(oid)!));
           if (result.banned) {
             throw new UserError(BANNED_INTERVIEWER_MESSAGE);
           }

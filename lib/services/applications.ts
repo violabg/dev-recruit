@@ -217,7 +217,7 @@ export async function addApplicationToPosition(
   });
 
   if (existing) {
-    throw new UserError("Il candidato è già candidato per questa posizione");
+    throw new UserError("Questa persona ha già una candidatura per la posizione");
   }
 
   const created = await prisma.application.create({

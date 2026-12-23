@@ -245,6 +245,8 @@ type RaceMode =
   | "lookup-winner"
   | "pre-tx-winner"
   | "pre-tx-banned"
+  | "pre-tx-winner-renamed"
+  | "intervening-banned"
   | "intervening-commit"
   | "p2002-microsoft"
   | "post-user-create-p2002-microsoft"
@@ -262,6 +264,7 @@ async function insertCompetingWinner(
   mem: ReturnType<typeof createMemoryPrisma>,
   employee: DirectoryEmployee,
   banned = false,
+  email = employee.email,
 ) {
   const accountId = employee.oid.trim().toLowerCase();
   const alreadyLinked = (mem.tables.account ?? []).some(
@@ -275,7 +278,7 @@ async function insertCompetingWinner(
       name: employee.displayName,
       firstName: employee.firstName,
       lastName: employee.lastName,
-      email: employee.email.trim().toLowerCase(),
+      email: email.trim().toLowerCase(),
       emailVerified: true,
       actor: "owner",
       role: "user",
@@ -333,6 +336,7 @@ function wrapDbWithRace(
   const wrapUserDelegate = (
     userDelegate: Record<string, unknown>,
     savedForTx: Record<string, Record<string, unknown>[]> | null,
+    onCommitted?: (snapshot: Record<string, Record<string, unknown>[]>) => void,
   ) =>
     new Proxy(userDelegate, {
       get(target, prop) {
@@ -352,10 +356,21 @@ function wrapDbWithRace(
         if (prop === "findUnique") {
           return async (...args: unknown[]) => {
             if (counters) counters.userFindCalls++;
-            if (savedForTx && race === "intervening-commit" && !fired) {
+            if (
+              savedForTx &&
+              (race === "intervening-commit" || race === "intervening-banned") &&
+              !fired
+            ) {
               fired = true;
-              await insertCompetingWinner(mem, employee);
-              options?.onInjected?.(mem.snapshot());
+              await insertCompetingWinner(
+                mem,
+                employee,
+                race === "intervening-banned",
+              );
+              // The other transaction committed: a rollback of ours keeps it
+              const committed = mem.snapshot();
+              onCommitted?.(committed);
+              options?.onInjected?.(committed);
             }
             return (target.findUnique as (...a: unknown[]) => Promise<unknown>)(
               ...args,
@@ -448,12 +463,20 @@ function wrapDbWithRace(
                 code: "P2002",
               });
             }
-            if (!fired && (race === "pre-tx-winner" || race === "pre-tx-banned")) {
+            if (
+              !fired &&
+              (race === "pre-tx-winner" ||
+                race === "pre-tx-banned" ||
+                race === "pre-tx-winner-renamed")
+            ) {
               fired = true;
               await insertCompetingWinner(
                 mem,
                 employee,
                 race === "pre-tx-banned",
+                race === "pre-tx-winner-renamed"
+                  ? "previous.address@spindox.it"
+                  : undefined,
               );
               rollbackTarget = mem.snapshot();
               options?.onInjected?.(rollbackTarget);
@@ -480,6 +503,9 @@ function wrapDbWithRace(
                   return wrapUserDelegate(
                     txTarget.user as Record<string, unknown>,
                     rollbackTarget,
+                    (snapshot) => {
+                      rollbackTarget = snapshot;
+                    },
                   );
                 }
                 if (txProp === "account") {
@@ -1604,6 +1630,8 @@ describe("entra identity oracle", () => {
     | "none"
     | "pre-tx-winner"
     | "pre-tx-banned"
+    | "pre-tx-winner-renamed"
+    | "intervening-banned"
     | "persistent-p2002"
     | "single-p2002-then-ok"
     | "p2002-then-raw-error"
@@ -1683,6 +1711,8 @@ describe("entra identity oracle", () => {
       "none",
       "pre-tx-winner",
       "pre-tx-banned",
+      "pre-tx-winner-renamed",
+      "intervening-banned",
       "persistent-p2002",
       "single-p2002-then-ok",
       "p2002-then-raw-error",
@@ -1731,6 +1761,7 @@ describe("entra identity oracle", () => {
         "no-pending-no-tx",
         "pre-tx-winner-no-provision",
         "pre-tx-banned-refused",
+        "intervening-banned-refused",
         "persistent-p2002-refused",
         "p2002-retry-recovered",
         "p2002-then-raw-error",
@@ -1794,6 +1825,33 @@ describe("entra identity oracle", () => {
             refs: ["entra-a"],
             linkedInactive: false,
             race: "pre-tx-banned",
+          }),
+        },
+        {
+          name: "pre-tx-banned-after-a-collision",
+          enters: ["pre-tx-banned-refused"],
+          build: (): RefsHistory => ({
+            refs: ["entra-email-collision", "entra-a"],
+            linkedInactive: false,
+            race: "pre-tx-banned",
+          }),
+        },
+        {
+          name: "pre-tx-winner-with-another-email",
+          enters: ["pre-tx-winner-no-provision"],
+          build: (): RefsHistory => ({
+            refs: ["entra-a"],
+            linkedInactive: false,
+            race: "pre-tx-winner-renamed",
+          }),
+        },
+        {
+          name: "intervening-banned-refused",
+          enters: ["intervening-banned-refused"],
+          build: (): RefsHistory => ({
+            refs: ["entra-a"],
+            linkedInactive: false,
+            race: "intervening-banned",
           }),
         },
         {
@@ -1991,6 +2049,22 @@ describe("entra identity oracle", () => {
             states: ["pre-tx-banned-refused"],
           };
         }
+        // Blocked while the batch runs: known only when A's turn comes
+        if (
+          h.race === "intervening-banned" &&
+          hasA &&
+          [...pendingOids][0] === OID_A
+        ) {
+          return {
+            ok: false as const,
+            kind: "user-error" as const,
+            message: "Uno o più intervistatori risultano bloccati nell'app",
+            expectExactThrown: false,
+            lookupCalls,
+            transactionCalls: 1,
+            states: ["intervening-banned-refused"],
+          };
+        }
         if (hasCollision) {
           return {
             ok: false as const,
@@ -2015,7 +2089,7 @@ describe("entra identity oracle", () => {
       }
       if (!hasPending) {
         states.push("no-pending-no-tx");
-      } else if (h.race === "pre-tx-winner" && hasA) {
+      } else if (h.race.startsWith("pre-tx-winner") && hasA) {
         states.push("pre-tx-winner-no-provision");
       } else if (h.race === "single-p2002-then-ok" && hasA) {
         states.push("p2002-retry-recovered");
@@ -2038,7 +2112,7 @@ describe("entra identity oracle", () => {
         if (
           (token === "entra-a" || token === "entra-a-upper") &&
           !(
-            (h.race === "pre-tx-winner" ||
+            (h.race.startsWith("pre-tx-winner") ||
               h.race === "single-p2002-then-ok") &&
             hasA
           )
@@ -2138,8 +2212,8 @@ describe("entra identity oracle", () => {
       const hasA =
         h.refs.includes("entra-a") || h.refs.includes("entra-a-upper");
       const effectiveRace: RaceMode =
-        (h.race === "pre-tx-winner" ||
-          h.race === "pre-tx-banned" ||
+        (h.race.startsWith("pre-tx-") ||
+          h.race === "intervening-banned" ||
           h.race === "single-p2002-then-ok") &&
         !hasA
           ? "none"

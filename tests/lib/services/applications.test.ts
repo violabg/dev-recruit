@@ -252,7 +252,7 @@ describe("addApplicationToPosition", () => {
         applicationId: "app-1",
         positionId: "pos-2",
       }),
-    ).rejects.toThrow("Il candidato è già candidato per questa posizione");
+    ).rejects.toThrow("Questa persona ha già una candidatura per la posizione");
   });
 
   it("refuses a closed target position", async () => {

@@ -110,7 +110,7 @@ describe("prepareResumeEvaluation", () => {
   it("refuses a candidate not applied to the position", async () => {
     prismaMock.application.findUnique.mockResolvedValue(null);
     await expect(prepareResumeEvaluation("cand-1", "pos-1")).rejects.toMatchObject({
-      message: "Il candidato non è candidato a questa posizione",
+      message: "Questa persona non ha una candidatura per la posizione",
       status: 404,
     });
   });

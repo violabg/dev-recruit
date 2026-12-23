@@ -983,6 +983,7 @@ async function upsertDemoFeedback(input: {
   const data = {
     status: input.status,
     notes: input.notes ?? null,
+    opinion: input.status === "submitted" ? ("yes" as const) : null,
     exerciseOutcome: input.exerciseOutcome ?? null,
     practicalInfo: input.practicalInfo ?? Prisma.DbNull,
     submittedAt: input.submittedAt ?? null,

@@ -2,7 +2,7 @@
  * A shared phase and one interview have separate questions. The panel
  * gets them in order, even when the exercise has no codebase or no result.
  * getSessionPreparationFor("s", panel) → shared items and personal questions
- * getSessionLive("s", panel) → also the candidate's attempt
+ * getSessionLive("s", panel) → also the candidate's attempt; its evaluation once the member sent their feedback
  * getSessionLive("s", outsider) → null
  * Model the records by their intended audience. Insert them out of order.
  *
@@ -67,10 +67,11 @@ const actors = [
   { actor: "admin", userId: "admin" },
 ] as const;
 const histories = ["scored", "legacy", "ordinary", "unstarted", "absent"].flatMap((kind) =>
-  actors.map((viewer) => ({ kind, viewer })),
+  actors.flatMap((viewer) => [false, true].map((sent) => ({ kind, viewer, sent }))),
 );
 type History = (typeof histories)[number];
-function seed(kind: string) {
+/** `sent`: the panel member already sent their feedback */
+function seed(kind: string, sent = false) {
   const exercise = kind !== "absent";
   const attempt = exercise && kind !== "unstarted";
   const rows = kind === "ordinary" ? [plain] : [plain, repo];
@@ -83,6 +84,7 @@ function seed(kind: string) {
     applicationPhase: [{ id: "ap", applicationId: "a", positionPhaseId: "f", status: "session_planned" }],
     phaseSession: [{ id: "s", applicationPhaseId: "ap", status: "completed", scheduledAt: new Date(1) }],
     sessionInterviewer: [{ sessionId: "s", userId: "panel" }],
+    sessionFeedback: [{ id: "fb", sessionId: "s", interviewerId: "panel", status: sent ? "submitted" : "draft", submittedAt: sent ? new Date(2) : null }],
     phasePreparation: [{ id: "pr", positionPhaseId: "f" }],
     phasePreparationItem: [
       ...questions.map((q) => ({ ...q, kind: "question" })),
@@ -130,11 +132,11 @@ oracleProperty({
   owns: ["lib/data/sessions.ts#getSessionPreparationFor", "lib/data/sessions.ts#getSessionLive"],
   law: {
     statement:
-      "For every authorized session read preserve ordered checklist, shared and candidate-specific questions with origin, exercise and codebase details. Only live reads include the attempt, answers and evaluation when present. Unauthorized viewers receive nothing.",
-    authority: "Paolo Bernardini (GitHub violabg), 2026-12-13, session read decision and SessionLiveView.",
+      "For every authorized session read preserve ordered checklist, shared and candidate-specific questions with origin, exercise and codebase details. Only live reads include the attempt, the answers and, when present, the evaluation, which a panel member reads only after sending their own feedback. Unauthorized viewers receive nothing.",
+    authority: "Paolo Bernardini (GitHub violabg), 2026-12-13, session read decision and SessionLiveView; 2026-12-23: the evaluation is hidden from a panel member until they send their feedback.",
     limits: "One panel and one exercise. Feedback visibility has a separate oracle.",
   },
-  model({ kind, viewer }: History) {
+  model({ kind, viewer, sent }: History) {
     if (viewer.userId === "other") return [null, null];
     const simple = kind === "ordinary";
     const prep = {
@@ -163,14 +165,14 @@ oracleProperty({
             codebaseStartedAt: kind === "scored" ? 42 : null,
             answers: simple ? null : { q: "ok" },
             questions: (simple ? [plain] : [plain, repo]).map((q) => ({ ...optional, ...q })),
-            evaluation: simple
+            evaluation: simple || (viewer.userId === "panel" && !sent)
               ? null
               : { exerciseScore: 70, answerEvaluations: kind === "legacy" ? null : { q: { score: 7 } }, evaluation: "Good" },
           };
     return [prep, { ...prep, exerciseAttempt }];
   },
-  async driver({ kind, viewer }: History, observe: (k: string, v: unknown) => void) {
-    seed(kind);
+  async driver({ kind, viewer, sent }: History, observe: (k: string, v: unknown) => void) {
+    seed(kind, sent);
     try {
       const views = [await getSessionPreparationFor("s", viewer), await getSessionLive("s", viewer)];
       observe(

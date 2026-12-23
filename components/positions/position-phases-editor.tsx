@@ -45,7 +45,7 @@ import { useForm } from "react-hook-form";
 import { PhaseEditDialog } from "./phase-edit-dialog";
 import {
   PHASE_PREPARATION_LINK,
-  PHASE_TYPE_LABEL,
+  phaseTypeHint,
   PHASE_TYPE_OPTIONS,
   UNPREPARED_PHASE_LABEL,
 } from "@/lib/presentation/phase";
@@ -360,9 +360,11 @@ export function PositionPhasesEditor({
                       >
                         {phase.name}
                       </Link>
-                      <span className="text-muted-foreground text-sm">
-                        {PHASE_TYPE_LABEL[phase.type]}
-                      </span>
+                      {phaseTypeHint(phase) && (
+                        <span className="text-muted-foreground text-sm">
+                          {phaseTypeHint(phase)}
+                        </span>
+                      )}
                       {phase.isPrepared ? (
                         <Badge className="bg-success/10 text-success">pronta</Badge>
                       ) : (

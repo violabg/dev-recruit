@@ -144,8 +144,8 @@ describe("ApplicationBoard", () => {
       />,
     );
 
-    expect(screen.getByText("Assunto")).toBeInTheDocument();
+    expect(screen.getByText("Assunzione")).toBeInTheDocument();
     expect(screen.queryByText("Avanti")).not.toBeInTheDocument();
-    expect(screen.getByText("Scartato")).toBeInTheDocument();
+    expect(screen.getByText("Non prosegue")).toBeInTheDocument();
   });
 });

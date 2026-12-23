@@ -41,6 +41,7 @@ const baseSession = (
     status: "draft",
     submittedAt: null,
     notes: "",
+    opinion: null,
     exerciseOutcome: null,
     practicalInfo: null,
     exerciseScores: null,
@@ -86,7 +87,7 @@ describe("SessionLiveMode", () => {
     expect(screen.getByText("Corretta")).toBeInTheDocument();
     expect(screen.getByText("Risposta: 200")).toBeInTheDocument();
     expect(screen.getByText(/Risposte valutate 2\/2/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Completa la valutazione" })).toBeEnabled();
+    expect(screen.getByText("I tuoi punti si salvano da soli.")).toBeInTheDocument();
     expect(screen.getByText("Errata")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Termina la sessione" }),
@@ -102,7 +103,7 @@ describe("SessionLiveMode", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: /Termina la sessione|Completa la valutazione/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Termina la sessione" })).not.toBeInTheDocument();
     expect(screen.queryByText("Note libere")).not.toBeInTheDocument();
     expect(
       screen.getByText("Stai vedendo la sessione in sola lettura."),

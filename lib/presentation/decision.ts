@@ -8,9 +8,9 @@ import {
  */
 
 export const DECISION_OUTCOME_LABEL: Record<DecisionOutcomeValue, string> = {
-  hired: "Assunto",
-  engaged: "Ingaggiato",
-  rejected: "Scartato",
+  hired: "Assunzione",
+  engaged: "Ingaggio",
+  rejected: "Non prosegue",
 };
 
 export const DECISION_OUTCOME_OPTIONS: {

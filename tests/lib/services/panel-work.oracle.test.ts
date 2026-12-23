@@ -10,8 +10,8 @@
  * openSessionExercise(luca, { sessionId: "sA" }) // → the same attempt and token, created: false
  * openSessionExercise(olga, { sessionId: "sA" }) // → refused: Olga is not on the panel
  * startSession(ada, { sessionId: "sC" }) // → Nina gets a draft: the phase's items, then the session's questions; Luca's own draft stays as it was
- * submitFeedback(ivo, { sessionId: "sA", exerciseOutcome: "positive", items }) // → { …refs, feedbackId, phaseStatus: "session_planned" }: Luca still owes his
- * submitFeedback(nina, { sessionId: "sD", items: [] }) // → refused: the session has an exercise attempt, so the outcome is required
+ * submitFeedback(ivo, { sessionId: "sA", opinion: "yes", exerciseOutcome: "positive", items }) // → { …refs, feedbackId, phaseStatus: "session_planned" }: Luca still owes his
+ * submitFeedback(nina, { sessionId: "sD", opinion: "yes", items: [] }) // → refused: the session has an exercise attempt, so the outcome is required
  * ```
  *
  * Why does sD require an outcome when its phase has no exercise? The
@@ -35,8 +35,9 @@
  * exercise is refused. Drafts: each panel member gets one draft with the
  * phase items and then the personalized items, each in its order. Submit:
  * submission requires the author's started draft, not yet sent, on a
- * completed session, and an outcome when the phase has an exercise or the
- * session an attempt; it stores the notes and outcome sent (none when not
+ * completed session, the author's opinion on going on with the candidate
+ * (yes, unsure or no), and an outcome when the phase has an exercise or the
+ * session an attempt; it stores the opinion, notes and outcome sent (none when not
  * sent), the time, and the ticks and notes of the author's own items only,
  * and returns the application, candidate, position, session, phase,
  * feedback and the phase's status after it. A refused command changes
@@ -76,7 +77,7 @@ import { submitFeedback } from "@/lib/services/session-feedback";
 import { UserError } from "@/lib/services/user-error";
 
 const AUTHORITY =
-  "Decision by Paolo Bernardini (GitHub violabg), 2026-12-13: for every live session, only its panel or an admin opens the exercise, reusing one attempt and token; each panel member gets one draft with ordered phase and personalized items; submission requires a completed session and an outcome when there is an exercise, updates only the author's items, and returns all references and phase status";
+  "Decision by Paolo Bernardini (GitHub violabg), 2026-12-13: for every live session, only its panel or an admin opens the exercise, reusing one attempt and token; each panel member gets one draft with ordered phase and personalized items; submission requires a completed session and an outcome when there is an exercise, updates only the author's items, and returns all references and phase status. Decision by Paolo Bernardini (GitHub violabg), 2026-12-23: every submission also states whether the interviewer would go on with the candidate (yes, unsure, no)";
 
 const CONDUCTOR = "Solo gli intervistatori della sessione o un amministratore possono farlo";
 const STATE = "Operazione non consentita nello stato attuale della sessione";
@@ -87,6 +88,7 @@ const NOT_STARTED = "La sessione non è ancora iniziata";
 const ALREADY_SENT = "I riscontri sono già stati inviati";
 const NOT_COMPLETED = "Puoi inviare i riscontri solo a sessione conclusa";
 const OUTCOME = "Indica l'esito dell'esercizio";
+const OPINION = "Indica se andresti avanti con questa persona";
 
 // ---------------------------------------------------------------- the seed
 
@@ -192,16 +194,19 @@ const SESSIONS: SeedSession[] = [
 const OPS = ["start", "complete", "open", "submit"] as const;
 type Op = (typeof OPS)[number];
 const OUTCOMES = [undefined, "positive", "not_taken"] as const;
+/** The first is the common case, so a step says when the opinion is missing */
+const OPINIONS = ["yes", "unsure", "no", undefined] as const;
 const NOTES = [undefined, "Bene"] as const;
 /** Which item a submission ticks: one of the author's, one of another panel member's, or an id that does not exist */
 const TARGETS = ["own", "other", "unknown"] as const;
 
-type Step = { op: number; session: number; who: number; outcome: number; notes: number; target: number; index: number; checked: boolean };
+type Step = { op: number; session: number; who: number; opinion: number; outcome: number; notes: number; target: number; index: number; checked: boolean };
 type History = { steps: Step[] };
 type Command = {
   op: Op;
   session: string;
   who: string;
+  opinion: (typeof OPINIONS)[number];
   outcome: (typeof OUTCOMES)[number];
   notes: (typeof NOTES)[number];
   target: (typeof TARGETS)[number];
@@ -214,6 +219,7 @@ const stepArbitrary = fc.record({
   op: fc.nat(OPS.length - 1),
   session: fc.nat(SESSIONS.length - 1),
   who: fc.nat(ACTORS.length - 1),
+  opinion: fc.nat(OPINIONS.length - 1),
   outcome: fc.nat(OUTCOMES.length - 1),
   notes: fc.nat(NOTES.length - 1),
   target: fc.nat(TARGETS.length - 1),
@@ -227,6 +233,7 @@ const resolve = (history: History): Plan => ({
     op: OPS[step.op]!,
     session: SESSIONS[step.session]!.id,
     who: ACTORS[step.who]!,
+    opinion: OPINIONS[step.opinion],
     outcome: OUTCOMES[step.outcome],
     notes: NOTES[step.notes],
     target: TARGETS[step.target]!,
@@ -240,6 +247,7 @@ const s = (op: Op, session: string, who: string, options: Partial<Omit<Step, "op
   op: OPS.indexOf(op),
   session: SESSIONS.findIndex((x) => x.id === session),
   who: ACTORS.indexOf(who as (typeof ACTORS)[number]),
+  opinion: 0,
   outcome: 0,
   notes: 0,
   target: 0,
@@ -260,7 +268,7 @@ const constructed = [
         s("open", "sA", "luca"),
         s("complete", "sA", "ivo"),
         s("submit", "sA", "ivo", { ...POSITIVE, notes: 1, index: 1 }),
-        s("submit", "sA", "luca", { outcome: 2, index: 3, checked: false }),
+        s("submit", "sA", "luca", { opinion: 1, outcome: 2, index: 3, checked: false }),
         s("submit", "sA", "ivo", POSITIVE),
       ],
     }),
@@ -274,6 +282,7 @@ const constructed = [
       "submit refused: not on the panel",
       "submit refused: not started",
       "submit refused: session not completed",
+      "submit refused: opinion missing",
       "submitted without an exercise",
     ],
     build: (): History => ({
@@ -287,7 +296,8 @@ const constructed = [
         s("submit", "sB", "nina"),
         s("submit", "sB", "ivo"),
         s("complete", "sB", "ivo"),
-        s("submit", "sB", "ivo", { notes: 1 }),
+        s("submit", "sB", "ivo", { opinion: 3, notes: 1 }),
+        s("submit", "sB", "ivo", { opinion: 2, notes: 1 }),
       ],
     }),
   },
@@ -342,6 +352,7 @@ type Feedback = {
   ordered: boolean;
   status: string;
   notes: string | null;
+  opinion: string | null;
   exerciseOutcome: string | null;
   submittedAt: number | null;
   marks: Mark[];
@@ -382,6 +393,7 @@ function model(plan: Plan): Expected {
         ordered: true,
         status: "draft",
         notes: d.notes,
+        opinion: null,
         exerciseOutcome: null,
         submittedAt: null,
         marks: d.items.map((i) => ({ checked: i.checked, note: null })),
@@ -436,6 +448,7 @@ function model(plan: Plan): Expected {
             ordered: true,
             status: "draft",
             notes: null,
+            opinion: null,
             exerciseOutcome: null,
             submittedAt: null,
             marks: items.map(() => ({ checked: false, note: null })),
@@ -467,6 +480,7 @@ function model(plan: Plan): Expected {
         else if (!own) errors.push(NOT_STARTED) && states.add("submit refused: not started");
         if (own?.status === "submitted") errors.push(ALREADY_SENT) && states.add("submit refused: already sent");
         if (session.status !== "completed") errors.push(NOT_COMPLETED) && states.add("submit refused: session not completed");
+        if (!c.opinion) errors.push(OPINION) && states.add("submit refused: opinion missing");
         const judged = seed.exercise !== null || session.attempts.length > 0;
         if (judged && !c.outcome) {
           errors.push(OUTCOME);
@@ -482,7 +496,7 @@ function model(plan: Plan): Expected {
           states.add("own item ticked");
           own!.marks[target.index] = { checked: c.checked, note: c.notes ?? null };
         }
-        Object.assign(own!, { status: "submitted", notes: c.notes ?? null, exerciseOutcome: c.outcome ?? null, submittedAt: i });
+        Object.assign(own!, { status: "submitted", notes: c.notes ?? null, opinion: c.opinion ?? null, exerciseOutcome: c.outcome ?? null, submittedAt: i });
         // The phase holds this session alone: it waits for the decision once every panel member has sent
         const complete = seed.panel.every((m) => session.feedbacks.some((f) => f.interviewer === m && f.status === "submitted"));
         states.add(complete ? "panel complete" : "panel partly in");
@@ -563,6 +577,7 @@ function read(): { world: World; labels: Map<string, string> } {
           ordered: items.every((item, k) => typeof item.order === "number" && (k === 0 || item.order > (items[k - 1]!.order as number))),
           status: f.status as string,
           notes: (f.notes as string | null | undefined) ?? null,
+          opinion: (f.opinion as string | null | undefined) ?? null,
           exerciseOutcome: (f.exerciseOutcome as string | null | undefined) ?? null,
           submittedAt: stepOf(f.submittedAt) as number | null,
           marks: items.map((item) => ({ checked: item.checked as boolean, note: (item.note as string | null | undefined) ?? null })),
@@ -598,6 +613,7 @@ async function run(c: Command): Promise<unknown> {
         sessionId: c.session,
         items: tickedItems(c),
         ...(c.notes === undefined ? {} : { notes: c.notes }),
+        ...(c.opinion === undefined ? {} : { opinion: c.opinion }),
         ...(c.outcome === undefined ? {} : { exerciseOutcome: c.outcome }),
       });
   }
@@ -637,7 +653,7 @@ const VIEWS = {
   drafts: (w: World) => Object.fromEntries(Object.entries(w).map(([id, x]) => [id, x.feedbacks.map(({ label, interviewer, items, ordered }) => ({ label, interviewer, items, ordered }))])),
   submit: (w: World) =>
     Object.fromEntries(
-      Object.entries(w).map(([id, x]) => [id, x.feedbacks.map(({ interviewer, status, notes, exerciseOutcome, submittedAt, marks }) => ({ interviewer, status, notes, exerciseOutcome, submittedAt, marks }))]),
+      Object.entries(w).map(([id, x]) => [id, x.feedbacks.map(({ interviewer, status, notes, opinion, exerciseOutcome, submittedAt, marks }) => ({ interviewer, status, notes, opinion, exerciseOutcome, submittedAt, marks }))]),
     ),
 } as const;
 type LawKey = keyof typeof VIEWS;
@@ -755,7 +771,7 @@ describe("the panel's work on a session", () => {
     ...common,
     law: {
       statement:
-        "For every feedback submitted: it needs the author on the panel with a draft not yet sent, a completed session, and an outcome when the phase has an exercise or the session an attempt; it stores the notes and outcome sent (none when not sent), the time, and the ticks and notes of the author's own items only; it returns the application, candidate, position, session, phase, feedback and the phase status after it; a refused one changes nothing.",
+        "For every feedback submitted: it needs the author on the panel with a draft not yet sent, a completed session, the author's opinion on going on with the candidate, and an outcome when the phase has an exercise or the session an attempt; it stores the opinion, notes and outcome sent (none when not sent), the time, and the ticks and notes of the author's own items only; it returns the application, candidate, position, session, phase, feedback and the phase status after it; a refused one changes nothing.",
       authority: AUTHORITY,
       limits: "Each session is alone in its phase, so the phase status follows that session; the turn oracle judges phases with several sessions.",
     },
@@ -772,6 +788,12 @@ describe("the panel's work on a session", () => {
         law: LAWS.submit,
         history: { constructed: "a detached exercise" },
         corrupt: (trace) => editStep(trace, 3, (seen) => void Object.assign(seen, { accepted: true, error: undefined })),
+      },
+      {
+        name: "a missing opinion accepted",
+        law: LAWS.submit,
+        history: { constructed: "refusals" },
+        corrupt: (trace) => editStep(trace, 9, (seen) => void Object.assign(seen, { accepted: true, error: undefined })),
       },
       {
         name: "the wrong phase status returned",

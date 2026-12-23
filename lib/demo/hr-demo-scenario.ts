@@ -394,6 +394,7 @@ async function insertHrDemoRecords(
                     status: draft ? "draft" : "submitted",
                     submittedAt: draft ? null : at(day, 12 + index),
                     notes: draft ? null : notes,
+                    opinion: draft ? null : i === 1 && index ? "unsure" : "yes",
                     exerciseOutcome: i === 1 && !draft ? "not_taken" : null,
                     ...(i === 0 && { practicalInfo: terms }),
                     items: {

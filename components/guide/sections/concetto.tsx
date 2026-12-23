@@ -56,7 +56,7 @@ export function ConcettoSection() {
           [
             {
               title: "Esito",
-              detail: "Assunto · Ingaggiato · Scartato",
+              detail: "Assunzione · Ingaggio · Non prosegue",
               tone: "outcome",
             },
           ],

@@ -5,16 +5,16 @@ import {
 
 describe("decision presentation", () => {
   it("labels the three outcomes in Italian", () => {
-    expect(DECISION_OUTCOME_LABEL.hired).toBe("Assunto");
-    expect(DECISION_OUTCOME_LABEL.engaged).toBe("Ingaggiato");
-    expect(DECISION_OUTCOME_LABEL.rejected).toBe("Scartato");
+    expect(DECISION_OUTCOME_LABEL.hired).toBe("Assunzione");
+    expect(DECISION_OUTCOME_LABEL.engaged).toBe("Ingaggio");
+    expect(DECISION_OUTCOME_LABEL.rejected).toBe("Non prosegue");
   });
 
   it("builds one option per outcome, in the schema order", () => {
     expect(DECISION_OUTCOME_OPTIONS).toEqual([
-      { value: "hired", label: "Assunto" },
-      { value: "engaged", label: "Ingaggiato" },
-      { value: "rejected", label: "Scartato" },
+      { value: "hired", label: "Assunzione" },
+      { value: "engaged", label: "Ingaggio" },
+      { value: "rejected", label: "Non prosegue" },
     ]);
   });
 });
