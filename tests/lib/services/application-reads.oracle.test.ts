@@ -2,10 +2,12 @@
  * The board and "Le mie azioni" must identify the work that belongs to
  * each person. The same applications feed the detail and decision reads.
  *
+ * ```ts
  * getActionCenterData() // → one preparation per needed phase, even for two candidates
  * getApplicationsByPosition("B") // → newest first, with the current phase
  * getApplicationFor("a0", owner) // → current CV evaluation in triage
  * getFinalDecisionFor("a0", interviewer) // → null
+ * ```
  *
  * Decision by Paolo Bernardini (GitHub violabg), 2026-12-13.
  * For every open application, triage needs the first phase and an active

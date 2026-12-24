@@ -3,10 +3,12 @@
  * informs the owner, but only the colleague has a turn. Every recorded
  * decision must preserve its author, terms and reason for the administrator.
  *
+ * ```ts
  * getActionCenterForUser(owner) // → their positions and their own panel work
  * waitingApplicationIds(ownerQueues) // → excludes waits for colleagues
  * getPendingWorkOverview() // → assignments across owners and panels
  * getAdminDecisionDetail(id) // → null before the decision
+ * ```
  *
  * Decision by Paolo Bernardini (GitHub violabg), 2026-12-13, and the queue
  * contracts in tests/lib/data/applications.test.ts. Owner work follows the

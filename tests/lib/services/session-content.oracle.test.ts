@@ -1,15 +1,21 @@
 /**
  * A shared phase and one interview have separate questions. The panel
  * gets them in order, even when the exercise has no codebase or no result.
- * getSessionPreparationFor("s", panel) → shared items and personal questions
- * getSessionLive("s", panel) → also the candidate's attempt; its evaluation once the member sent their feedback
- * getSessionLive("s", outsider) → null
+ *
+ * ```ts
+ * getSessionPreparationFor("s", panel) // → shared items and personal questions
+ * getSessionLive("s", panel) // → also the candidate's attempt; its evaluation once the member sent their feedback
+ * getSessionLive("s", outsider) // → null
+ * ```
+ *
  * Model the records by their intended audience. Insert them out of order.
  *
  * The preparation is cached, so it also names the rows it depends on:
  *
- * getSessionPreparation("s") → refreshed by the session, its candidate, its position, its exercise
- * getSessionPreparation("ghost") → refreshed by any change to the sessions
+ * ```ts
+ * getSessionPreparation("s") // → refreshed by the session, its candidate, its position, its exercise
+ * getSessionPreparation("ghost") // → refreshed by any change to the sessions
+ * ```
  *
  * Removing a question changes the exercise alone, so a preparation that
  * names only its position keeps counting the question. A missing session
