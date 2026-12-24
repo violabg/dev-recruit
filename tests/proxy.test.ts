@@ -35,7 +35,12 @@ afterEach(() => {
   delete process.env.POC_MODE;
 });
 
-describe("proxy with the POC flag off", () => {
+// The POC flag changes nothing here: the same rules hold with it on and off
+describe.each(["false", "true"])("proxy with POC_MODE %s", (pocMode) => {
+  beforeEach(() => {
+    vi.stubEnv("POC_MODE", pocMode);
+  });
+
   it("redirects a signed-out page visit to the login with its callback", async () => {
     sessionOf(null);
 
@@ -79,6 +84,23 @@ describe("proxy with the POC flag off", () => {
 
     expect(isNext(response)).toBe(true);
   });
+
+  it("requires the login for an admin page", async () => {
+    sessionOf(null);
+
+    const response = await proxy(request("/admin"));
+
+    expect(response.status).toBe(307);
+    const location = response.headers.get("location") ?? "";
+    expect(location).toContain("/auth/login");
+    expect(location).toContain("callbackUrl=%2Fadmin");
+  });
+
+  it("lets a signed-in person through to an admin page", async () => {
+    sessionOf({ user: { id: "u-1" } });
+
+    expect(isNext(await proxy(request("/admin")))).toBe(true);
+  });
 });
 
 describe("proxy and the session cookies", () => {
@@ -110,66 +132,5 @@ describe("proxy and the session cookies", () => {
     await proxy(request("/guida"));
 
     expect(getSession).not.toHaveBeenCalled();
-  });
-});
-
-describe("proxy with the POC flag on", () => {
-  beforeEach(() => {
-    vi.stubEnv("POC_MODE", "true");
-  });
-
-  it("still requires the login for a work-area page", async () => {
-    sessionOf(null);
-
-    const response = await proxy(request("/dashboard"));
-
-    expect(response.status).toBe(307);
-    const location = response.headers.get("location") ?? "";
-    expect(location).toContain("/auth/login");
-    expect(location).toContain("callbackUrl=%2Fdashboard");
-  });
-
-  it("still requires the login for an admin page", async () => {
-    sessionOf(null);
-
-    const response = await proxy(request("/admin"));
-
-    expect(response.status).toBe(307);
-    const location = response.headers.get("location") ?? "";
-    expect(location).toContain("/auth/login");
-    expect(location).toContain("callbackUrl=%2Fadmin");
-  });
-
-  it("keeps the candidate pages public", async () => {
-    sessionOf(null);
-
-    const response = await proxy(request("/recruiting/positions/x"));
-
-    expect(isNext(response)).toBe(true);
-  });
-
-  it("keeps the video presentation and its files public", async () => {
-    sessionOf(null);
-
-    for (const path of ["/presentazione", "/presentazione/audio/percorso.m4a"]) {
-      expect(isNext(await proxy(request(path)))).toBe(true);
-    }
-  });
-
-  it("sends a signed-in person from the root to the dashboard", async () => {
-    sessionOf({ user: { id: "u-1" } });
-
-    const response = await proxy(request("/"));
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("http://localhost:3000/dashboard");
-  });
-
-  it("lets a signed-in person through", async () => {
-    sessionOf({ user: { id: "u-1" } });
-
-    const response = await proxy(request("/admin"));
-
-    expect(isNext(response)).toBe(true);
   });
 });

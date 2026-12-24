@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoCompanionClient } from "@/components/demo/demo-companion-client";
 import type { DemoBridgeMessage } from "@/lib/demo/bridge";
@@ -56,6 +62,42 @@ class FakeBroadcastChannel {
   }
 }
 
+/** The app window at the other end of the bridge: answers each ping with its page and keeps what it receives */
+function openApp(
+  page: Omit<Extract<DemoBridgeMessage, { type: "pong" }>, "type" | "id">,
+) {
+  const peer = new FakeBroadcastChannel("devrecruit-demo-bridge");
+  const received: DemoBridgeMessage[] = [];
+  const onMessage = (event: MessageEvent) => {
+    const msg = event.data as DemoBridgeMessage;
+    received.push(msg);
+    if (msg.type === "ping") {
+      peer.postMessage({
+        type: "pong",
+        id: msg.id,
+        ...page,
+      } satisfies DemoBridgeMessage);
+    }
+  };
+  peer.addEventListener("message", onMessage);
+  return {
+    received,
+    /** Says something to the guide */
+    send: (message: DemoBridgeMessage) => act(() => peer.postMessage(message)),
+    /** Stops answering, as a window being closed */
+    mute: () => peer.removeEventListener("message", onMessage),
+    close: () => peer.close(),
+  };
+}
+
+const renderGuide = () =>
+  render(
+    <DemoCompanionClient
+      initialHealth={{ state: "clean", reasons: [] }}
+      initialPersonaEmail="anna.conti@example.com"
+    />,
+  );
+
 describe("DemoCompanionClient", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -91,18 +133,8 @@ describe("DemoCompanionClient", () => {
   });
 
   it("warns immediately when demo data is stale and resets cleanly on click", async () => {
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    const receivedByApp: DemoBridgeMessage[] = [];
-    appPeer.addEventListener("message", (event) => {
-      const msg = event.data as DemoBridgeMessage;
-      receivedByApp.push(msg);
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard/positions/hr-demo-backend",
-        } satisfies DemoBridgeMessage);
-      }
+    const app = openApp({
+      pathname: "/dashboard/positions/hr-demo-backend",
     });
 
     window.localStorage.setItem(
@@ -143,37 +175,22 @@ describe("DemoCompanionClient", () => {
     });
 
     expect(await screen.findByText(/Dati pronti/i)).toBeInTheDocument();
-    expect(receivedByApp).toContainEqual(
+    expect(app.received).toContainEqual(
       expect.objectContaining({ type: "refresh" }),
     );
     expect(window.localStorage.getItem("dr-hr-demo-completed-steps-v2")).toBe(
       "[]",
     );
 
-    appPeer.close();
+    app.close();
   });
 
   it("jumps directly to Chapter 3 without auto-completing earlier chapters and switches persona", async () => {
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    const receivedByApp: DemoBridgeMessage[] = [];
-    appPeer.addEventListener("message", (event) => {
-      const msg = event.data as DemoBridgeMessage;
-      receivedByApp.push(msg);
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard",
-        } satisfies DemoBridgeMessage);
-      }
+    const app = openApp({
+      pathname: "/dashboard",
     });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     expect(
       await screen.findByText("Collegata alla finestra dell’app"),
@@ -188,7 +205,7 @@ describe("DemoCompanionClient", () => {
 
     await waitFor(() => {
       expect(mockSwitchPersona).toHaveBeenCalledWith("marco.rossi@example.com");
-      expect(receivedByApp).toContainEqual({
+      expect(app.received).toContainEqual({
         type: "navigate",
         href: "/dashboard",
         hardReload: true,
@@ -198,40 +215,23 @@ describe("DemoCompanionClient", () => {
     // Jumping to Chapter 3 must NOT auto-tick Chapter 1 or Chapter 2 steps
     expect(screen.getByText("0/17")).toBeInTheDocument();
 
-    appPeer.close();
+    app.close();
   });
 
   it("auto-highlights progressive actions on matching pages and advances on target-interacted", async () => {
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    const highlights: DemoBridgeMessage[] = [];
-    appPeer.addEventListener("message", (event) => {
-      const msg = event.data as DemoBridgeMessage;
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard/positions/hr-demo-frontend-draft",
-          search: "?tab=percorso",
-        } satisfies DemoBridgeMessage);
-      }
-      if (msg.type === "highlight") {
-        highlights.push(msg);
-      }
+    const app = openApp({
+      pathname: "/dashboard/positions/hr-demo-frontend-draft",
+      search: "?tab=percorso",
     });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     expect(
       await screen.findByText("Pagina pronta nell’app"),
     ).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(highlights).toContainEqual({
+      expect(app.received).toContainEqual({
         type: "highlight",
         label: "Aggiungi fase|addPhaseSubmit",
         stepIndex: 1,
@@ -240,15 +240,13 @@ describe("DemoCompanionClient", () => {
     });
 
     // Simulate the presenter clicking the highlighted button in the app
-    act(() => {
-      appPeer.postMessage({
-        type: "target-interacted",
-        label: "Aggiungi fase|addPhaseSubmit",
-      } satisfies DemoBridgeMessage);
+    app.send({
+      type: "target-interacted",
+      label: "Aggiungi fase|addPhaseSubmit",
     });
 
     await waitFor(() => {
-      expect(highlights).toContainEqual({
+      expect(app.received).toContainEqual({
         type: "highlight",
         label: "Prepara la fase|prepareFirstPhase",
         stepIndex: 2,
@@ -256,22 +254,19 @@ describe("DemoCompanionClient", () => {
       });
     });
 
-    appPeer.close();
+    app.close();
   });
 
   it("does not re-open the stale warning on window focus during an active demo", async () => {
     mockCheckHealth.mockResolvedValue({
       success: true,
       state: "dirty",
-      reasons: ["È presente 1 candidatura aggiuntiva inserita in una prova precedente."],
+      reasons: [
+        "È presente 1 candidatura aggiuntiva inserita in una prova precedente.",
+      ],
     });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     expect(screen.getByText(/Dati pronti/i)).toBeInTheDocument();
 
@@ -284,35 +279,19 @@ describe("DemoCompanionClient", () => {
   });
 
   it("handles disconnect cleanly and does not tick steps when persona switch fails", async () => {
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    const onAppMessage = (event: MessageEvent) => {
-      const msg = event.data as DemoBridgeMessage;
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard",
-        } satisfies DemoBridgeMessage);
-      }
-    };
-    appPeer.addEventListener("message", onAppMessage);
+    const app = openApp({
+      pathname: "/dashboard",
+    });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     expect(
       await screen.findByText("Collegata alla finestra dell’app"),
     ).toBeInTheDocument();
 
-    appPeer.removeEventListener("message", onAppMessage);
-    act(() => {
-      appPeer.postMessage({ type: "disconnect" } satisfies DemoBridgeMessage);
-    });
-    appPeer.close();
+    app.mute();
+    app.send({ type: "disconnect" });
+    app.close();
 
     expect(
       await screen.findByText(
@@ -333,33 +312,16 @@ describe("DemoCompanionClient", () => {
   });
 
   it("previews an inline label on hover and restores the active progressive highlight on mouse leave", async () => {
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    const highlights: DemoBridgeMessage[] = [];
-    appPeer.addEventListener("message", (event) => {
-      const msg = event.data as DemoBridgeMessage;
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard/positions/hr-demo-frontend-draft",
-          search: "?tab=percorso",
-          personaEmail: "anna.conti@example.com",
-        } satisfies DemoBridgeMessage);
-      }
-      if (msg.type === "highlight") {
-        highlights.push(msg);
-      }
+    const app = openApp({
+      pathname: "/dashboard/positions/hr-demo-frontend-draft",
+      search: "?tab=percorso",
+      personaEmail: "anna.conti@example.com",
     });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     await waitFor(() => {
-      expect(highlights).toContainEqual({
+      expect(app.received).toContainEqual({
         type: "highlight",
         label: "Aggiungi fase|addPhaseSubmit",
         stepIndex: 1,
@@ -367,37 +329,32 @@ describe("DemoCompanionClient", () => {
       });
     });
 
-    highlights.length = 0;
+    app.received.length = 0;
     const inlineBtn = screen.getByRole("button", {
       name: "Aggiungi una fase al percorso",
     });
     fireEvent.mouseEnter(inlineBtn);
-    expect(highlights).toContainEqual({
+    expect(app.received).toContainEqual({
       type: "highlight",
       label: "Aggiungi una fase al percorso|addPhaseForm",
       stepIndex: undefined,
       persistent: false,
     });
 
-    highlights.length = 0;
+    app.received.length = 0;
     fireEvent.mouseLeave(inlineBtn);
-    expect(highlights).toContainEqual({
+    expect(app.received).toContainEqual({
       type: "highlight",
       label: "Aggiungi fase|addPhaseSubmit",
       stepIndex: 1,
       persistent: true,
     });
 
-    appPeer.close();
+    app.close();
   });
 
   it("resets back to Chapter 1 Step 1 when Ripristina is confirmed from Chapter 4", async () => {
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     fireEvent.click(screen.getByRole("tab", { name: /Controllo e esito/i }));
     expect(
@@ -426,87 +383,58 @@ describe("DemoCompanionClient", () => {
   });
 
   it("syncs personaEmail from location messages sent by the app window", async () => {
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    appPeer.addEventListener("message", (event) => {
-      const msg = event.data as DemoBridgeMessage;
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard",
-          personaEmail: "anna.conti@example.com",
-        } satisfies DemoBridgeMessage);
-      }
+    const app = openApp({
+      pathname: "/dashboard",
+      personaEmail: "anna.conti@example.com",
     });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     await screen.findByText("Collegata alla finestra dell’app");
     fireEvent.click(screen.getByRole("tab", { name: /Colloqui e team/i }));
 
     // As Anna on /dashboard, Marco's step should NOT report page ready
-    expect(screen.queryByText("Pagina pronta nell’app")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Pagina pronta nell’app"),
+    ).not.toBeInTheDocument();
 
     // App manually switches user to Marco Rossi
-    act(() => {
-      appPeer.postMessage({
-        type: "location",
-        pathname: "/dashboard",
-        personaEmail: "marco.rossi@example.com",
-      } satisfies DemoBridgeMessage);
+    app.send({
+      type: "location",
+      pathname: "/dashboard",
+      personaEmail: "marco.rossi@example.com",
     });
 
-    expect(await screen.findByText("Pagina pronta nell’app")).toBeInTheDocument();
-    appPeer.close();
+    expect(
+      await screen.findByText("Pagina pronta nell’app"),
+    ).toBeInTheDocument();
+    app.close();
   });
 
   it("auto-advances to the next step when all actions are done and the app moves onto the next step page", async () => {
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    appPeer.addEventListener("message", (event) => {
-      const msg = event.data as DemoBridgeMessage;
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard/positions/hr-demo-frontend-draft",
-          search: "?tab=percorso",
-          personaEmail: "anna.conti@example.com",
-        } satisfies DemoBridgeMessage);
-      }
+    const app = openApp({
+      pathname: "/dashboard/positions/hr-demo-frontend-draft",
+      search: "?tab=percorso",
+      personaEmail: "anna.conti@example.com",
     });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     await screen.findByText("Pagina pronta nell’app");
 
-    act(() => {
-      appPeer.postMessage({
-        type: "target-interacted",
-        label: "Aggiungi fase|addPhaseSubmit",
-      } satisfies DemoBridgeMessage);
+    app.send({
+      type: "target-interacted",
+      label: "Aggiungi fase|addPhaseSubmit",
     });
-    act(() => {
-      appPeer.postMessage({
-        type: "target-interacted",
-        label: "Prepara la fase|prepareFirstPhase",
-      } satisfies DemoBridgeMessage);
+    app.send({
+      type: "target-interacted",
+      label: "Prepara la fase|prepareFirstPhase",
     });
-    act(() => {
-      appPeer.postMessage({
-        type: "location",
-        pathname: "/dashboard/positions/hr-demo-frontend-draft/phases/hr-demo-frontend-draft-1",
-        personaEmail: "anna.conti@example.com",
-      } satisfies DemoBridgeMessage);
+    app.send({
+      type: "location",
+      pathname:
+        "/dashboard/positions/hr-demo-frontend-draft/phases/hr-demo-frontend-draft-1",
+      personaEmail: "anna.conti@example.com",
     });
 
     expect(
@@ -515,29 +443,16 @@ describe("DemoCompanionClient", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText("1/17")).toBeInTheDocument();
-    appPeer.close();
+    app.close();
   });
 
   it("does not flicker to disconnected when disconnect arrives during a pending navigation", async () => {
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    appPeer.addEventListener("message", (event) => {
-      const msg = event.data as DemoBridgeMessage;
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard",
-          personaEmail: "anna.conti@example.com",
-        } satisfies DemoBridgeMessage);
-      }
+    const app = openApp({
+      pathname: "/dashboard",
+      personaEmail: "anna.conti@example.com",
     });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     await screen.findByText("Collegata alla finestra dell’app");
 
@@ -549,9 +464,7 @@ describe("DemoCompanionClient", () => {
     });
 
     // Simulate pagehide disconnect during hard reload
-    act(() => {
-      appPeer.postMessage({ type: "disconnect" } satisfies DemoBridgeMessage);
-    });
+    app.send({ type: "disconnect" });
 
     expect(
       screen.getByText("Apertura della pagina nell’app…"),
@@ -564,43 +477,26 @@ describe("DemoCompanionClient", () => {
     ).not.toBeInTheDocument();
 
     // New page announces itself before grace timer expires
-    act(() => {
-      appPeer.postMessage({
-        type: "location",
-        pathname: "/dashboard/positions/hr-demo-frontend-draft",
-        search: "?tab=percorso",
-        personaEmail: "anna.conti@example.com",
-      } satisfies DemoBridgeMessage);
+    app.send({
+      type: "location",
+      pathname: "/dashboard/positions/hr-demo-frontend-draft",
+      search: "?tab=percorso",
+      personaEmail: "anna.conti@example.com",
     });
 
-    expect(await screen.findByText("Pagina pronta nell’app")).toBeInTheDocument();
-    appPeer.close();
+    expect(
+      await screen.findByText("Pagina pronta nell’app"),
+    ).toBeInTheDocument();
+    app.close();
   });
 
   it("jumps to action 2 and highlights Tocca a te when navigating via secondaryLink on Chapter 4", async () => {
-    const highlights: DemoBridgeMessage[] = [];
-    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
-    appPeer.addEventListener("message", (event) => {
-      const msg = event.data as DemoBridgeMessage;
-      if (msg.type === "ping") {
-        appPeer.postMessage({
-          type: "pong",
-          id: msg.id,
-          pathname: "/dashboard",
-          personaEmail: "anna.conti@example.com",
-        } satisfies DemoBridgeMessage);
-      }
-      if (msg.type === "highlight") {
-        highlights.push(msg);
-      }
+    const app = openApp({
+      pathname: "/dashboard",
+      personaEmail: "anna.conti@example.com",
     });
 
-    render(
-      <DemoCompanionClient
-        initialHealth={{ state: "clean", reasons: [] }}
-        initialPersonaEmail="anna.conti@example.com"
-      />,
-    );
+    renderGuide();
 
     await screen.findByText("Collegata alla finestra dell’app");
     fireEvent.click(screen.getByRole("tab", { name: /Controllo e esito/i }));
@@ -611,23 +507,21 @@ describe("DemoCompanionClient", () => {
     });
     expect(secondaryButtons).toHaveLength(1);
 
-    highlights.length = 0;
+    app.received.length = 0;
     fireEvent.click(secondaryButtons[0]);
 
     await waitFor(() => {
       expect(mockSwitchPersona).toHaveBeenCalledWith("anna.conti@example.com");
     });
 
-    act(() => {
-      appPeer.postMessage({
-        type: "location",
-        pathname: "/dashboard/positions/hr-demo-backend",
-        personaEmail: "anna.conti@example.com",
-      } satisfies DemoBridgeMessage);
+    app.send({
+      type: "location",
+      pathname: "/dashboard/positions/hr-demo-backend",
+      personaEmail: "anna.conti@example.com",
     });
 
     await waitFor(() => {
-      expect(highlights).toContainEqual({
+      expect(app.received).toContainEqual({
         type: "highlight",
         label: "Tocca a te",
         stepIndex: 2,
@@ -638,7 +532,7 @@ describe("DemoCompanionClient", () => {
     expect(
       screen.getByRole("button", { name: "Attiva azione 2" }),
     ).toHaveAttribute("aria-pressed", "true");
-    appPeer.close();
+    app.close();
   });
 
   it("delivers the prepared answers, refreshes the app and moves to the next action in Chapter 5", async () => {
@@ -650,9 +544,13 @@ describe("DemoCompanionClient", () => {
     appPeer.addEventListener("message", (event) =>
       received.push(event.data as DemoBridgeMessage),
     );
-    render(<DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />);
+    render(
+      <DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />,
+    );
     fireEvent.click(screen.getByRole("tab", { name: /Cap\. 5/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Le risposte arrivano/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Le risposte arrivano/ }),
+    );
 
     const deliver = () =>
       fireEvent.click(
@@ -686,15 +584,17 @@ describe("DemoCompanionClient", () => {
       success: true,
       health: { state: "clean", reasons: [] },
     });
-    render(<DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />);
+    render(
+      <DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />,
+    );
     fireEvent.click(screen.getByRole("tab", { name: /Cap\. 5/ }));
     fireEvent.click(
       screen.getByRole("button", { name: "Ripristina solo questo capitolo" }),
     );
     await waitFor(() =>
-      expect(
-        window.localStorage.getItem("dr-hr-demo-completed-steps-v2"),
-      ).toBe(JSON.stringify(["setup-draft-path"])),
+      expect(window.localStorage.getItem("dr-hr-demo-completed-steps-v2")).toBe(
+        JSON.stringify(["setup-draft-path"]),
+      ),
     );
     expect(mockResetDemo).not.toHaveBeenCalled();
   });
