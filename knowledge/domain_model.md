@@ -52,7 +52,7 @@ editable: true
 
 - The flow's state rules (transitions, locks, "final", "cannot delete") bind the working area only, except one active session per phase. The admin area may edit any field, undo flow state (reopen a feedback or an application, undo an outcome, change or clear a decision) and delete any entity (users only under the rule in Users).
 - Admin writes go through a service (admin corrections or the entity's own service, never raw Prisma from a page or action), require a reason, and record before/after row snapshots in `AdminCorrection`.
-- Application-level corrections snapshot the whole application tree and can be undone (`undoCorrection`) while every touched row still holds its `after` values. Non-application entity corrections (position, phase, candidate, exercise, question) snapshot that row only, so deleting one cannot be undone from history.
+- Application-level corrections snapshot the whole application tree and can be undone (`undoCorrection`) while every touched row still holds its `after` values and whatever contained a row to put back still exists. Non-application entity corrections (position, phase, candidate, exercise, question) snapshot that row only, so deleting one cannot be undone from history.
 - The position's responsible sees corrections on their applications until marking them seen (`markCorrectionSeen`).
 
 ## Candidates and applications
