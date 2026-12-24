@@ -1,6 +1,7 @@
 "use client";
 import { BrandLockup } from "@/components/brand/spindox";
 import { ExerciseAttemptCodebase } from "@/components/recruiting/exercise-attempt-codebase";
+import { ExerciseAttemptCodebaseIntro } from "@/components/recruiting/exercise-attempt-codebase-intro";
 import { ExerciseAttemptComplete } from "@/components/recruiting/exercise-attempt-complete";
 import { ExerciseAttemptInactive } from "@/components/recruiting/exercise-attempt-inactive";
 import { ExerciseAttemptQuestion } from "@/components/recruiting/exercise-attempt-question";
@@ -126,13 +127,19 @@ export function ExerciseAttemptClient({
   if (isInactive) return <ExerciseAttemptInactive />;
 
   if (codebaseQuestion && (isCompleted || isCodebaseOnly)) {
-    return (
+    return codebaseQuestion.material ? (
       <ExerciseAttemptCodebase
         exerciseTitle={exercise.title}
         candidateName={candidateName}
         question={codebaseQuestion}
+        material={codebaseQuestion.material}
+        startedAt={exerciseAttempt.codebaseStartedAt}
+      />
+    ) : (
+      <ExerciseAttemptCodebaseIntro
+        exerciseTitle={exercise.title}
+        question={codebaseQuestion}
         token={exerciseAttempt.token}
-        initialCodebaseStartedAt={exerciseAttempt.codebaseStartedAt}
         hasCompletedRegularQuestions={!isCodebaseOnly}
         onError={showError}
       />

@@ -198,8 +198,8 @@ describe("startCodebaseStepAction", () => {
       exerciseQuestions: [{ question: { type: "codebase" } }],
     });
 
-    const first = await startCodebaseStepAction("token-1");
-    expect(first.success).toBe(true);
+    expect(await startCodebaseStepAction("token-1")).toEqual({ success: true });
+    expect(refresh).toHaveBeenCalled();
     expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
       where: { id: "ass-1" },
       data: {
@@ -220,11 +220,8 @@ describe("startCodebaseStepAction", () => {
       exerciseQuestions: [{ question: { type: "codebase" } }],
     });
 
-    const second = await startCodebaseStepAction("token-1");
-    expect(second).toEqual({
-      success: true,
-      codebaseStartedAt: existing.toISOString(),
-    });
+    expect(await startCodebaseStepAction("token-1")).toEqual({ success: true });
+    expect(refresh).toHaveBeenCalled();
     expect(prismaMock.exerciseAttempt.update).not.toHaveBeenCalled();
   });
 

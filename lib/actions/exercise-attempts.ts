@@ -18,7 +18,8 @@ import { runAction } from "./run-action";
 // is the credential, so these never call requireUser().
 // ============================================================================
 
-/** The response carries the page again: only a started attempt gets its questions. */
+// Each start answers with the page again: only then does it hold what has started,
+// the questions or the material of the codebase step.
 export async function startExerciseAttemptAction(token: string) {
   return runAction("startExerciseAttemptAction", async () => {
     const { exerciseAttemptId } = await startExerciseAttempt(token);
@@ -30,10 +31,9 @@ export async function startExerciseAttemptAction(token: string) {
 
 export async function startCodebaseStepAction(token: string) {
   return runAction("startCodebaseStepAction", async () => {
-    const { exerciseAttemptId, codebaseStartedAt } =
-      await startCodebaseStep(token);
+    const { exerciseAttemptId } = await startCodebaseStep(token);
     if (exerciseAttemptId) invalidateExerciseAttemptCache({ exerciseAttemptId });
-    return { codebaseStartedAt: codebaseStartedAt.toISOString() };
+    refresh();
   });
 }
 

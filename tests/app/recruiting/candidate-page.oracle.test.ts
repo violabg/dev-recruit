@@ -1,13 +1,15 @@
 /**
  * This oracle owns what the browser of a candidate receives when the exercise
- * link opens: the questions without their solutions, and only once the
- * candidate has started. Checked on the props the page sends to its client
+ * link opens: the questions without their solutions and only once the
+ * candidate has started, the practical step's material only once that step
+ * has. Checked on the props the page sends to its client
  * component. It owns the page's content (app/recruiting/[token]/page.tsx) and
  * its read (lib/data/exercise-attempts.ts).
  *
  * ```ts
  * ExerciseAttemptPage({ params: { token } }) // → title, time limits and the number of questions, before the start
  * // → the questions, each with what it takes to answer it, once started
+ * // → the repository or the archive, once "Inizia fase pratica" is pressed
  * // → never a right answer, a sample answer or a sample solution
  * // → nothing, when the session has ended or the attempt is cancelled
  * ExerciseAttemptPage({ params: { token: "unknown" } }) // → not found
@@ -17,12 +19,14 @@
  * of a client component is in the source of the page. A question handed over
  * whole reads "Quale risposta?" on the screen and `"correctAnswer":1` in the
  * source; handed over with the start button, it can be read with the clock
- * still at zero.
+ * still at zero. The practical step has a clock of its own: a repository
+ * handed over with the questions can be cloned before it runs.
  *
  * The moving parts: the attempt is pending, started (it has a start time) or
  * closed (its session is over, or it was cancelled); a question is a browser
  * question, answered in the page, or the codebase step, done on the
- * candidate's computer.
+ * candidate's computer, with its own start and its material: the repository
+ * or the archive, the instructions and the tags.
  *
  * The laws. No solutions: for every attempt, at every moment, nothing the page
  * sends holds a question's right answer, sample answer or sample solution,
@@ -35,18 +39,20 @@
  * questions there are; a closed attempt gets nothing. An attempt completed
  * without ever starting is the edge: it is not pending, and still has no
  * right to the questions. The page shows the attempt as it is at each
- * request, never one rendered earlier.
+ * request, never one rendered earlier. Material after its step's start: for
+ * every attempt, the material is sent only once the codebase step has
+ * started; until then the page says what the step asks, its time limit and
+ * whether its code is a Git repository or a ZIP archive. In an exercise with
+ * nothing else, starting the attempt starts the step.
  *
- * How the oracle knows. Every solution in the database is marked, so one sent
- * under any name is found. The model replays the candidate's steps and
+ * How the oracle knows. Every solution and every material in the database is
+ * marked, so one sent under any name is found. The model replays the candidate's steps and
  * predicts every prop, so a field too many, or one the candidate needs and
  * does not get, shows. The steps run through the real services on the
  * in-memory database, beside another candidate's attempt; the page is called
  * as the server does, and its props are read as JSON.
  *
- * Limits: the repository or archive of the codebase step comes with the other
- * questions, before "Inizia fase pratica". How the page draws what it
- * receives is not judged.
+ * Limits: how the page draws what it receives is not judged.
  */
 import { differs, oracleProperty, pass, type Observation, type Verdict } from "@tanstack/oracles";
 import fc from "fast-check";
@@ -102,13 +108,18 @@ const h = (steps: Op[], rest: Partial<History> = {}): History => ({ regular: ["m
 const constructed = [
   {
     name: "every kind of question, from the link to the end",
-    enters: ["start shown", "started", "answer saved", "completed", "codebase step started", "closed after the start"],
+    enters: ["start shown", "started", "answer saved", "completed", "codebase step waiting", "codebase step started", "closed after the start"],
     build: (): History => h(["start", "answer", "finish", "codebase", "end"], { regular: [...TYPES], codebase: "git" }),
   },
   {
     name: "a codebase step alone, with an archive",
     enters: ["start shown for a codebase step alone", "started", "codebase step started"],
     build: (): History => h(["start"], { regular: [], codebase: "zip" }),
+  },
+  {
+    name: "an archive started beside the questions",
+    enters: ["codebase step waiting", "codebase step started"],
+    build: (): History => h(["start", "codebase"], { codebase: "zip" }),
   },
   {
     name: "questions with only what is required, no time limit",
@@ -137,6 +148,9 @@ const TITLE = "Esercizio tecnico";
 /** A right answer no other number of the page is equal to */
 const RIGHT_ANSWER = 7919;
 const solution = (id: string, field: string) => `soluzione ${id} ${field}`;
+/** The material of the codebase step: every text of it says so */
+const material = (what: string) => `materiale ${what}`;
+const ARCHIVE_SIZE = 204_811;
 const CODEBASE_MINUTES = 45;
 const EXERCISE_MINUTES = 30;
 
@@ -150,13 +164,13 @@ function questionRow(id: string, type: string, { bare, codebase }: Pick<History,
     options: bare ? [] : [`prima di ${id}`, `seconda di ${id}`],
     codeSnippet: bare ? null : `codice ${id}`,
     language: bare ? null : `linguaggio ${id}`,
-    repositoryUrl: step && codebase === "git" ? "https://git.example.com/starter.git" : null,
-    archiveUrl: step && codebase === "zip" ? "https://files.example.com/starter.zip" : null,
-    archiveName: step && codebase === "zip" ? "starter.zip" : null,
-    archiveSize: step && codebase === "zip" ? 2048 : null,
+    repositoryUrl: step && codebase === "git" ? material("repository") : null,
+    archiveUrl: step && codebase === "zip" ? material("archivio") : null,
+    archiveName: step && codebase === "zip" ? material("nome") : null,
+    archiveSize: step && codebase === "zip" ? ARCHIVE_SIZE : null,
     timeLimit: step && !bare ? CODEBASE_MINUTES : null,
-    explanation: !step ? solution(id, "spiegazione") : bare ? null : "istruzioni per il candidato",
-    keywords: !step ? [solution(id, "parola chiave")] : bare ? [] : ["react", "vitest"],
+    explanation: !step ? solution(id, "spiegazione") : bare ? null : material("istruzioni"),
+    keywords: !step ? [solution(id, "parola chiave")] : bare ? [] : [material("react"), material("vitest")],
     correctAnswer: RIGHT_ANSWER,
     sampleAnswer: solution(id, "risposta"),
     sampleSolution: solution(id, "codice"),
@@ -190,11 +204,12 @@ function load(plan: Plan) {
 
 // ---------------------------------------------------------------- model
 
-type Expected = { pages: unknown[]; started: boolean[]; states: string[] };
+type Expected = { pages: unknown[]; started: boolean[]; stepStarted: boolean[]; states: string[] };
 
-/** What the candidate may read of a question */
-function shown(row: ReturnType<typeof questionRow>) {
-  const { id, type, question, options, codeSnippet, language, repositoryUrl, archiveUrl, archiveName, archiveSize, timeLimit } = row;
+/** What the candidate may read of a question; of the codebase step, its material only once it has started */
+function shown(row: ReturnType<typeof questionRow>, stepStarted: boolean) {
+  const { id, type, question, options, codeSnippet, language, timeLimit } = row;
+  const { repositoryUrl, archiveUrl, archiveName, archiveSize, explanation: instructions, keywords: tags } = row;
   const step = type === "codebase";
   return {
     dbId: id,
@@ -203,18 +218,14 @@ function shown(row: ReturnType<typeof questionRow>) {
     options,
     codeSnippet,
     language,
-    repositoryUrl,
-    archiveUrl,
-    archiveName,
-    archiveSize,
     timeLimit,
-    instructions: step ? row.explanation : null,
-    tags: step ? row.keywords : [],
+    source: !step ? null : archiveUrl ? "zip" : "git",
+    material: step && stepStarted ? { repositoryUrl, archiveUrl, archiveName, archiveSize, instructions, tags } : null,
   };
 }
 
 function model(plan: Plan): Expected {
-  const questions = rowsOf(plan).map(shown);
+  const questions = rowsOf(plan);
   const step = questions.find((q) => q.type === "codebase");
   const timeLimit = plan.timeLimit ? EXERCISE_MINUTES : null;
   const states = new Set<string>();
@@ -233,16 +244,17 @@ function model(plan: Plan): Expected {
     states.add(attempt.startedAt === null ? "completed without starting" : attempt.status === "completed" ? "completed" : "started");
     if (attempt.startedAt && plan.bare) states.add("nothing but the required columns");
     if (Object.keys(attempt.answers).length > 0) states.add("answer saved");
-    if (attempt.codebaseStartedAt) states.add("codebase step started");
+    if (step && attempt.startedAt) states.add(attempt.codebaseStartedAt ? "codebase step started" : "codebase step waiting");
     return {
       exerciseAttempt: { token: TOKEN, ...attempt, answers: { ...attempt.answers } },
-      exercise: { title: TITLE, timeLimit, questions: attempt.startedAt ? questions : [] },
+      exercise: { title: TITLE, timeLimit, questions: attempt.startedAt ? questions.map((q) => shown(q, attempt.codebaseStartedAt !== null)) : [] },
       candidateName: "Elena",
     };
   };
 
   const pages: unknown[] = [page()];
   const started = [false];
+  const stepStarted = [false];
   plan.steps.forEach((op, i) => {
     const now = timeOf(i + 1).toISOString();
     const open = !sessionOver && ["pending", "in_progress"].includes(attempt.status);
@@ -265,8 +277,9 @@ function model(plan: Plan): Expected {
     }
     pages.push(page());
     started.push(attempt.startedAt !== null);
+    stepStarted.push(attempt.codebaseStartedAt !== null);
   });
-  return { pages, started, states: [...states] };
+  return { pages, started, stepStarted, states: [...states] };
 }
 
 // ---------------------------------------------------------------- driver
@@ -348,6 +361,22 @@ function checkQuestions(_plan: Plan, trace: ReadonlyArray<Observation>, expected
   return differs("unknown link", AFTER_THE_START, last?.value, { read: null, page: "NEXT_HTTP_ERROR_FALLBACK;404" }) ?? pass;
 }
 
+const AFTER_THE_STEP = "material after its step's start";
+function checkMaterial(_plan: Plan, trace: ReadonlyArray<Observation>, expected: Expected): Verdict {
+  // Under any name: where the page puts it is the other law's
+  const materialIn = (sent: unknown) =>
+    leaves(sent)
+      .map(({ leaf }) => leaf)
+      .filter((leaf) => leaf === ARCHIVE_SIZE || (typeof leaf === "string" && leaf.startsWith("materiale")))
+      .sort();
+  for (const [i, o] of pagesOf(trace).entries()) {
+    const owed = expected.stepStarted[i] ? materialIn(expected.pages[i]) : [];
+    const verdict = differs(`material sent, ${o.checkpoint}`, AFTER_THE_STEP, materialIn(o.value), owed);
+    if (verdict) return verdict;
+  }
+  return pass;
+}
+
 const DECISION =
   "Decision by Paolo Bernardini (GitHub violabg), 2026-12-24: for every exercise, the candidate never receives the solutions, and receives the questions only after starting it.";
 
@@ -372,7 +401,7 @@ describe("what the candidate's page receives", () => {
       statement:
         "For every exercise attempt, at every moment, nothing the candidate's page sends to the browser holds a question's right answer, sample answer or sample solution, nor the explanation or the keywords of a question answered in the page.",
       authority: DECISION,
-      limits: "The explanation and the keywords of the codebase step are its instructions and tags, written for the candidate: they are sent.",
+      limits: "The explanation and the keywords of the codebase step are its instructions and tags, written for the candidate: they are sent with its material.",
     },
     check: checkSolutions,
     calibrations: [
@@ -397,7 +426,7 @@ describe("what the candidate's page receives", () => {
       statement:
         "For every exercise attempt, the candidate's page receives the questions, in the exercise's order and each with all it takes to answer it, only once the attempt has started and while it is open; before the start it receives the title, the time limits and how many questions there are; once the session is over or the attempt is cancelled it receives nothing, and an unknown link is not found. Each request gets the attempt as it is at that moment.",
       authority: DECISION,
-      limits: "The repository or archive of the codebase step comes with the other questions, before the codebase step starts.",
+      limits: "How the page draws what it receives is not judged.",
     },
     check: checkQuestions,
     calibrations: [
@@ -414,6 +443,38 @@ describe("what the candidate's page receives", () => {
         corrupt: (trace) =>
           editPage(trace, "page 1", (sent: { exercise: { questions: { options?: string[] }[] } }) => {
             delete sent.exercise.questions[0]!.options;
+            return sent;
+          }),
+      },
+    ],
+  });
+
+  oracleProperty({
+    owns: ["app/recruiting/[token]/page.tsx", "lib/data/exercise-attempts.ts"],
+    id: "candidate-page/material-after-the-step",
+    ...base,
+    law: {
+      statement:
+        "For every exercise attempt, the candidate's page receives the material of the codebase step (its repository or archive, its instructions and its tags) only while the attempt is open and once that step has started; until then it receives what the step asks, its time limit and whether its code is a Git repository or a ZIP archive.",
+      authority:
+        "Decision by Paolo Bernardini (GitHub violabg), 2026-12-24: the link to the repository or to the archive of the practical step reaches the candidate only once they start that step.",
+      limits: "A candidate may start the codebase step before completing the questions: its clock starts with it.",
+    },
+    check: checkMaterial,
+    calibrations: [
+      {
+        name: "the repository sent with the questions",
+        law: AFTER_THE_STEP,
+        history: { constructed: "every kind of question, from the link to the end" },
+        corrupt: (trace) => editPage(trace, "page 1", (sent: object) => ({ ...sent, repositoryUrl: material("repository") })),
+      },
+      {
+        name: "a started step without its material",
+        law: AFTER_THE_STEP,
+        history: { constructed: "an archive started beside the questions" },
+        corrupt: (trace) =>
+          editPage(trace, "page 2", (sent: { exercise: { questions: { type: string; material: unknown }[] } }) => {
+            sent.exercise.questions.find((q) => q.type === "codebase")!.material = null;
             return sent;
           }),
       },

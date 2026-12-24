@@ -8,84 +8,47 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { startCodebaseStepAction } from "@/lib/actions/exercise-attempts";
-import type { CandidateQuestion } from "@/lib/data/exercise-attempts";
-import { unwrap } from "@/lib/utils/action-result";
+import type { CandidateQuestion, CodebaseMaterial } from "@/lib/data/exercise-attempts";
 import { formatArchiveSize, isSafeHttpUrl } from "@/lib/utils/codebase-url";
 import { getRemainingSeconds } from "@/lib/utils/exercise-attempt-utils";
 import {
   AlertTriangle,
-  CheckCircle,
-  Clock,
   Copy,
   Download,
   ExternalLink,
   FileArchive,
   GitBranch,
-  Play,
 } from "lucide-react";
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "@/components/ui/toast";
 
 type ExerciseAttemptCodebaseProps = {
   exerciseTitle: string;
   candidateName: string;
   question: CandidateQuestion;
-  token: string;
-  initialCodebaseStartedAt: string | null;
-  hasCompletedRegularQuestions: boolean;
-  onError: (cause: unknown, fallback: string) => void;
+  material: CodebaseMaterial;
+  startedAt: string | null;
 };
 
+/** The codebase step once started: its material and its own clock */
 export function ExerciseAttemptCodebase({
   exerciseTitle,
   candidateName,
-  question,
-  token,
-  initialCodebaseStartedAt,
-  hasCompletedRegularQuestions,
-  onError,
+  question: { question, timeLimit },
+  material,
+  startedAt,
 }: ExerciseAttemptCodebaseProps) {
-  const [startedAt, setStartedAt] = useState<string | null>(
-    initialCodebaseStartedAt,
-  );
-  const { timeLimit } = question;
-  const initialRemaining = getRemainingSeconds(startedAt, timeLimit);
-  const [timeRemaining, setTimeRemaining] = useState<number | null>(
-    initialRemaining,
-  );
-  const [isTimeExpired, setIsTimeExpired] = useState(
-    () => initialRemaining !== null && initialRemaining === 0,
-  );
-  const [isPending, startTransition] = useTransition();
+  // Seconds left when the step opens; the timer counts down from here
+  const [timeRemaining] = useState(() => getRemainingSeconds(startedAt, timeLimit));
+  const [isTimeExpired, setIsTimeExpired] = useState(timeRemaining === 0);
 
-  const repoUrl = question.repositoryUrl?.trim();
-  const archiveUrl = question.archiveUrl?.trim();
-  const sizeLabel = formatArchiveSize(question.archiveSize);
-
-  const handleStartPhaseTwo = () => {
-    startTransition(async () => {
-      try {
-        const result = unwrap(await startCodebaseStepAction(token));
-        setStartedAt(result.codebaseStartedAt);
-        if (timeLimit) {
-          const remaining = getRemainingSeconds(
-            result.codebaseStartedAt,
-            timeLimit,
-          );
-          setTimeRemaining(remaining);
-          if (remaining === 0) setIsTimeExpired(true);
-        }
-      } catch (cause) {
-        onError(cause, "Impossibile avviare la fase pratica");
-      }
-    });
-  };
+  const { archiveName, instructions, tags } = material;
+  const repoUrl = material.repositoryUrl?.trim();
+  const archiveUrl = material.archiveUrl?.trim();
+  const sizeLabel = formatArchiveSize(material.archiveSize);
 
   const handleTimeExpired = useCallback(() => {
     setIsTimeExpired(true);
@@ -96,73 +59,6 @@ export function ExerciseAttemptCodebase({
     await navigator.clipboard.writeText(`git clone ${repoUrl}`);
     toast.success("Comando git clone copiato");
   };
-
-  if (!startedAt) {
-    return (
-      <div className="flex flex-col justify-center items-center p-4 min-h-dvh">
-        <Card className="w-full max-w-xl">
-          <CardHeader className="text-center">
-            <div className="flex justify-center">
-            <BrandLockup />
-          </div>
-            {hasCompletedRegularQuestions && (
-              <div className="flex justify-center items-center gap-2 bg-success/10 mx-auto mt-2 px-3 py-1.5 rounded-full text-success text-sm">
-                <CheckCircle className="size-4" />
-                Risposte salvate con successo
-              </div>
-            )}
-            <CardTitle className="mt-2 text-2xl">
-              Fase pratica su codebase
-            </CardTitle>
-            <CardDescription>{exerciseTitle}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2 p-4 border rounded-lg">
-              <p className="font-semibold text-base">{question.question}</p>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Badge variant="secondary" className="gap-1 font-normal">
-                  {archiveUrl ? (
-                    <>
-                      <FileArchive className="size-3.5" />
-                      Archivio ZIP da scaricare
-                    </>
-                  ) : (
-                    <>
-                      <GitBranch className="size-3.5" />
-                      Repository Git da clonare
-                    </>
-                  )}
-                </Badge>
-                {timeLimit ? (
-                  <Badge variant="outline" className="gap-1 font-normal">
-                    <Clock className="size-3.5" />
-                    Tempo a disposizione: {timeLimit} minuti
-                  </Badge>
-                ) : null}
-              </div>
-            </div>
-
-            <p className="text-muted-foreground text-sm">
-              Quando sei pronto e l&apos;intervistatore ti dà il via, avvia la
-              fase pratica per accedere al materiale e lavorare in locale sul
-              tuo computer.
-            </p>
-          </CardContent>
-          <CardFooter>
-            <Button
-              type="button"
-              className="w-full"
-              onClick={handleStartPhaseTwo}
-              disabled={isPending}
-            >
-              <Play className="mr-1.5 size-4" />
-              Inizia fase pratica
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col min-h-dvh">
@@ -214,10 +110,10 @@ export function ExerciseAttemptCodebase({
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-xl">{question.question}</CardTitle>
-              {question.tags.length > 0 && (
+              <CardTitle className="text-xl">{question}</CardTitle>
+              {tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {question.tags.map((tag) => (
+                  {tags.map((tag) => (
                     <Badge
                       key={tag}
                       variant="secondary"
@@ -273,7 +169,7 @@ export function ExerciseAttemptCodebase({
                     <FileArchive className="size-6 shrink-0 text-primary" />
                     <div className="flex flex-col min-w-0">
                       <span className="font-medium text-sm truncate">
-                        {question.archiveName || "Archivio ZIP della codebase"}
+                        {archiveName || "Archivio ZIP della codebase"}
                       </span>
                       {sizeLabel && (
                         <span className="text-muted-foreground text-xs">
@@ -284,7 +180,7 @@ export function ExerciseAttemptCodebase({
                   </div>
                   <a
                     href={archiveUrl}
-                    download={question.archiveName || true}
+                    download={archiveName || true}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={buttonVariants({ variant: "default", size: "sm" })}
@@ -295,11 +191,11 @@ export function ExerciseAttemptCodebase({
                 </div>
               )}
 
-              {question.instructions && (
+              {instructions && (
                 <div className="flex flex-col gap-2">
                   <h2 className="font-semibold text-base">Istruzioni</h2>
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                    {question.instructions}
+                    {instructions}
                   </p>
                 </div>
               )}

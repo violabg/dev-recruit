@@ -68,10 +68,9 @@ export async function startExerciseAttempt(token: string) {
  * Starts the independent Phase 2 (codebase) timer. Idempotent: once started,
  * the original `codebaseStartedAt` timestamp is kept across refreshes.
  */
-export async function startCodebaseStep(token: string): Promise<{
-  exerciseAttemptId: string | null;
-  codebaseStartedAt: Date;
-}> {
+export async function startCodebaseStep(
+  token: string,
+): Promise<{ exerciseAttemptId: string | null }> {
   const attempt = await assertTokenLive(db, token);
 
   const exercise = await db.orm.public.Exercise.where({
@@ -90,12 +89,7 @@ export async function startCodebaseStep(token: string): Promise<{
     throw new UserError("Questo esercizio non prevede una fase Codebase");
   }
 
-  if (attempt.codebaseStartedAt) {
-    return {
-      exerciseAttemptId: null,
-      codebaseStartedAt: attempt.codebaseStartedAt,
-    };
-  }
+  if (attempt.codebaseStartedAt) return { exerciseAttemptId: null };
 
   const codebaseStartedAt = new Date();
   await db.orm.public.ExerciseAttempt.where({ id: attempt.id }).updateFirst({
@@ -105,7 +99,7 @@ export async function startCodebaseStep(token: string): Promise<{
       : {}),
   });
 
-  return { exerciseAttemptId: attempt.id, codebaseStartedAt };
+  return { exerciseAttemptId: attempt.id };
 }
 
 /** The attempt ran out of time while answering: it was closed. */
