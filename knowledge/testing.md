@@ -29,7 +29,7 @@ Vitest is the runner; its API is in the official docs. Only this project's conve
 - Action tests mock the service and assert parsing, delegation with the actor, the invalidation helper call and the returned result (`{ success: false, error }`). Mock `next/navigation` when the action redirects.
 - Data-layer tests provide read delegates only.
 - AI: mock `generateStructured` in service and action tests. A test reaching `generateStructured` mocks `ai` keeping the real exports (`importOriginal`), because strict mode uses them. Pass a zero retry delay.
-- Time: no fake timers; time-dependent rules take a `now` argument; build dates relative to `Date.now()`.
+- Time: no fake timers, except an oracle driver that sets the clock of its history (`toFake: ["Date"]`); time-dependent rules take a `now` argument; build dates relative to `Date.now()`.
 - Network (Vitest): stub `fetch`; never call a real database, network or AI provider.
 
 ## End-to-end tests

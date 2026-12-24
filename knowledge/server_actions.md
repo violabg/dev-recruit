@@ -68,4 +68,4 @@ export async function doThingAction(input: ThingInput) {
 - NEVER return a hand-built `{ success, … }` instead of `runAction`, or handle an action result by hand in a component instead of `useAction`.
 - NEVER skip `requireUser()` because "the page is protected", or parse input or touch the database before it.
 - NEVER put a domain rule or access guard only in an action instead of its service.
-- NEVER write an interview decision, recommendation or overall score through a feedback action (exercise scores go through `saveExerciseScores`).
+- NEVER write an interview decision or overall score through a feedback action (exercise scores go through `saveExerciseScores`).

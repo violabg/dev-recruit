@@ -39,8 +39,9 @@ UI primitives come from `@ui-sdk/react` wrapped in `components/ui/` (see the `ui
 - A sequence is drawn as stations on a line with the flow components (done green, current blue, future grey rail, warning amber), never a separate stepper.
 - The application page is a vertical story: triage, one stop per phase, the final decision. Done stops collapse, the current one is open with the primary button, future ones are dashed with their unlock condition. Never tabs.
 - The position page shows its path in the header, each phase "pronta" or "da preparare" (warning, with the link that prepares it); its board has a Triage column, one per phase and Chiuse, with one "Tocca a te" marker on a card that waits for the current actor.
-- Read-only detail pages use the shared detail blocks; editing is a separate route.
-- Every editor shows unsaved changes as a `warning` "Modifiche non salvate".
+- What a page shows opens to read, never as inputs. Entities (candidate, position, exercise, preset) use the shared detail blocks and are edited on their own route; the phase preparation is edited in place, with one "Modifica" for all of it.
+- `StatusLine` says where a page stands and what to do about it: the state first, then at most one primary button. Its skeleton is `StatusLineSkeleton`.
+- Every editor shows unsaved changes as a `warning` "Modifiche non salvate"; feedback and exercise points save by themselves (`useFeedbackAutosave`) and show `SaveStatus` instead.
 - All UI text, `aria-label` and screen-reader text are Italian.
 
 ## Navigation and sections

@@ -11,10 +11,10 @@ editable: true
 
 - `Position` owns its path (`PositionPhase` rows), copied from a `PathTemplate` at creation. A template is never linked back: editing or deleting it never changes a position.
 - Each phase has at most one `PhasePreparation`, shared by every candidate of the phase, and at most one `Exercise`. `Exercise.positionPhaseId` is nullable: an exercise can be detached from its phase (`detachExerciseFromPhase`) and stays in the library, while existing attempts keep pointing to it. Reusing an exercise copies it into a phase that has none.
-- `Application` = one `Candidate` for one `Position` (unique pair). It owns one `ApplicationPhase` per phase reached; each owns its `PhaseSession` rows, at most one active at a time; cancelled and no-show sessions stay as history.
+- `Application` = one `Candidate` for one `Position` (unique pair). It owns one `ApplicationPhase` per phase reached; each owns its `PhaseSession` rows, at most one active at a time (`assertNoActiveSession`, admin corrections and their undo included); cancelled and no-show sessions stay as history.
 - `PhaseSession` owns its panel, its personalized questions, one `SessionFeedback` per panel member and at most one `ExerciseAttempt`.
 - `Position.ownerId` is the responsible of the position; `createdBy` is the author only. No one owns an application. `PositionTransfer` records responsible transfers.
-- `Evaluation` is either the CV triage summary (candidate + position) or an exercise evaluation (exercise attempt). Exercise evaluations are never found by `candidateId`.
+- `Evaluation` is the CV triage summary (candidate + position), the only one the app writes. Rows linked to an exercise attempt are read-only data, never found by `candidateId`.
 - `Question` is shared across exercises; order lives on the `ExerciseQuestion` link.
 - `Reason` is an admin list cited by applications and phases. A cited reason is retired by deactivating it (a delete clears its citations); only active reasons are accepted for new triage, stop or rejection.
 - `AdminCorrection` records off-flow admin edits and deletions with before/after row snapshots, reason, undo link and `seenAt`.
@@ -38,7 +38,7 @@ editable: true
 - Read visibility (`applicationFor`, `sessionFor`, `seesColleagueFeedback`) is applied after cached reads:
   - An interviewer reads an application only when on the panel of one of its sessions, and only candidate name, CV and their own sessions — never email, stage, final decision, other phases, outcomes, reasons, triage note or practical info.
   - Another responsible reads the application without official practical info, and for the final decision sees outcome, date and author only (no reason, note or economic terms).
-  - On a session panel, colleagues' submitted feedback stays hidden until the viewer submits their own; off the panel, every Responsabile and admin read it as it arrives.
+  - On a session panel, colleagues' submitted feedback, exercise points and AI comments stay hidden until the viewer submits their own (who already sent is shown); off the panel, every Responsabile and admin read it as it arrives.
 
 ## Users
 
@@ -50,7 +50,7 @@ editable: true
 
 ## Admin corrections and history
 
-- The flow's state rules (transitions, locks, "final", "cannot delete") bind the working area only. The admin area may edit any field, undo flow state (reopen a feedback or an application, undo an outcome, change or clear a decision) and delete any entity (users only under the rule in Users).
+- The flow's state rules (transitions, locks, "final", "cannot delete") bind the working area only, except one active session per phase. The admin area may edit any field, undo flow state (reopen a feedback or an application, undo an outcome, change or clear a decision) and delete any entity (users only under the rule in Users).
 - Admin writes go through a service (admin corrections or the entity's own service, never raw Prisma from a page or action), require a reason, and record before/after row snapshots in `AdminCorrection`.
 - Application-level corrections snapshot the whole application tree and can be undone (`undoCorrection`) while every touched row still holds its `after` values. Non-application entity corrections (position, phase, candidate, exercise, question) snapshot that row only, so deleting one cannot be undone from history.
 - The position's responsible sees corrections on their applications until marking them seen (`markCorrectionSeen`).
@@ -58,9 +58,10 @@ editable: true
 ## Candidates and applications
 
 - No candidate status: a candidate's situation is the stage of their furthest application. `doNotContact` is a warning, never a block.
-- `Candidate.email` is unique and normalised. The public application answers identically in every case (new, known email, already applied); a known email attaches new applications and never overwrites the candidate's identity.
+- `Candidate.email` is unique and normalised. The public application answers identically in every case (new, known email, already applied); a known email attaches new applications and never overwrites the candidate's identity or CV: the CV sent waits as a proposal (`proposedResumeUrl`), accepted or discarded by any Responsabile or administrator (`settleProposedResume`).
 - An application starts at triage. The responsible chooses *in selezione* (enters the first phase) or *scartato* (closed with a reason).
 - A closed application never changes automatically and never reopens from the working area. Withdrawal is a reason, not a stage. Bacino: "Aggiungi a un'altra posizione" creates a new application at triage on another position; nothing is copied.
+- A closed application stays in "Candidati da avvisare" of its responsible until the candidate is marked as told (`setCandidateNotified`); a notice counts only for the closure it follows (`candidateNotifiedAt` not older than `stageChangedAt`), so every stage change stamps `stageChangedAt`. `doNotContact` candidates are left out.
 - Practical information: an interviewer records what emerged in their own feedback; the application's practical information is edited separately. Nothing copies one into the other.
 
 ## Position and path
@@ -80,13 +81,14 @@ editable: true
 ## Phases and sessions
 
 - `ApplicationPhase.status` is derived: every session or feedback change recomputes it in the same transaction; only advance and stop write a final status. Never set it by hand.
+- Planning a session at a time when an interviewer has another active session warns (`findInterviewerOverlaps`: who and when, never the candidate), never refuses.
 - Session transitions follow the shared transition rule; any other is a `UserError`. Cancel and no-show make the phase plannable again. No working-area action deletes a session.
 - Starting a session snapshots its content: one draft feedback per panel member, with the preparation items and personalized questions copied. Later preparation edits never reach a started session.
 - While a session is `in_progress`, a panel conductor may add a live question (`addLiveSessionQuestion`, `origin: "live"`): it appends to the session and to every panel member's feedback without altering prepared questions.
-- A feedback is one interviewer's record: no interview decision, recommendation or overall interview score. It is submitted only after the session ends, with the exercise outcome when the phase has an exercise, and is then locked for everyone.
+- A feedback is one interviewer's record. Its only judgment on the person is the `opinion` ("Andresti avanti con questa persona?": `yes`, `unsure`, `no`): it informs the responsible, never decides or changes a state. It is submitted only after the session ends, with the opinion and, when the phase has an exercise, the exercise outcome, and is then locked for everyone.
 - Exercise scoring (`saveExerciseScores`): before submitting feedback, a panel interviewer records per-answer 0–10 points (`exerciseScores`) and a nullable 0–100 total (`exerciseScore`) on their own draft feedback; multiple-choice points derive from correctness.
 - Advance (responsible) requires the phase to await a decision: no active session and every feedback of the last completed session submitted. It moves to the next phase, or to the final decision after the last. Stop is allowed at any moment until the last phase is advanced (then the discard is the final decision), needs a reason, cancels the active session and exercise attempt, and closes the application as rejected.
-- No email is sent: the session summary and `.ics` are shared by hand.
+- No email is sent: the session summary, `.ics` and the outcome email draft (`mailto:`) are sent by hand.
 
 ## Final decision
 
@@ -97,7 +99,7 @@ editable: true
 - The token is the candidate's only credential, bound to one session and accepted only while that session is in progress. One exercise attempt per session: "Apri esercizio" reuses it.
 - An exercise is taken only live, during the session, through the exercise of the session's phase.
 - Expiry is derived, never stored: use the shared exercise-attempt helpers, never compute it by hand. Running out of time completes the attempt with the given answers.
-- An evaluation is written once. AI scores are an aid; the interviewer records the exercise scores and exercise outcome in their feedback.
+- AI scores one answer at a time and stores nothing: the interviewer keeps or corrects the points, saved in their own feedback with the exercise outcome.
 
 ## Schema and data
 
@@ -115,7 +117,7 @@ editable: true
 
 - NEVER write "quiz", "test" (for the exercise), "kit", "guida colloquio", "scheda", "scorecard", "criteri", "colloquio" or "round" in user-facing text.
 - NEVER bypass the service access guards or add ad-hoc role checks outside them.
-- NEVER add a decision, recommendation or overall interview score/weight to a feedback.
+- NEVER add a decision, a recommendation other than the opinion, or an overall interview score/weight to a feedback, and never aggregate opinions into an outcome.
 - NEVER store candidate-derived content in a phase preparation.
 - NEVER open an exercise outside a live session, reuse a session's token, or attach a second exercise to a phase (`UserError`).
 - NEVER confuse `Preset` with `ReferenceData`.

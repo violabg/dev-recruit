@@ -9,7 +9,7 @@ editable: true
 
 Vercel AI Gateway first, Groq as fallback and for transcription. Model ids, retries, timeouts, temperatures and length caps are read from the AI layer.
 
-Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. An evaluation (CV triage summary, exercise evaluation) is stored by the server but never changes a stage or records an outcome; its recommendation may propose a next step in the dashboard.
+Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. The CV triage summary is stored by the server but never changes a stage or records an outcome. The score of an exercise answer is returned, not stored: the interviewer saves it in their own feedback.
 
 ## Entry points
 
@@ -26,7 +26,7 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 
 ## Determinism
 
-- Exercise-answer and overall exercise evaluations pass `temperature: 0` and a fixed seed explicitly (the default is creative). Generations stay creative.
+- Exercise-answer evaluations pass `temperature: 0` and a fixed seed explicitly (the default is creative). Generations stay creative.
 
 ## Prompts and untrusted text
 
@@ -43,7 +43,6 @@ Every AI output is an aid; a person decides. A generation returns a proposal tha
 - Personalized questions: that candidate's CV (redacted) and the phase preparation, to avoid duplicates; never exercises, previous phases, feedbacks or identity.
 - Answer evaluation: the server loads question and answer (excluding `codebase`); the client sends ids only.
 - CV triage summary: requires an existing application; written once.
-- Exercise evaluation: written once.
 
 ## Prohibitions
 
