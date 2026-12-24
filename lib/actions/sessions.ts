@@ -51,7 +51,6 @@ import { extractResumeText } from "../services/resume-evaluation";
 import { resumePublicUrl } from "../services/r2-storage";
 import type { ActionResult } from "../utils/action-result";
 import {
-  invalidateExerciseAttemptCache,
   invalidateSessionChange,
   invalidateUserCache,
 } from "../utils/cache-utils";

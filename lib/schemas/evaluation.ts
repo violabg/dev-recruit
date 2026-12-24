@@ -57,8 +57,6 @@ export const saveExerciseScoresSchema = z.object({
   scores: z.record(z.string(), answerEvaluationSchema),
 });
 
-export type SaveExerciseScoresInput = z.infer<typeof saveExerciseScoresSchema>;
-
 export const answerEvaluationsSchema = z.record(
   z.string(),
   answerEvaluationSchema,

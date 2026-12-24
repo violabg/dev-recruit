@@ -22,12 +22,6 @@ describe("Schema exports", () => {
     expect(schemas.questionSchemas.multipleChoice).toBeDefined();
   });
 
-  it("should export type guards", () => {
-    expect(schemas.isMultipleChoiceQuestion).toBeDefined();
-    expect(schemas.isOpenQuestion).toBeDefined();
-    expect(schemas.isCodeSnippetQuestion).toBeDefined();
-  });
-
   it("should export conversion utilities", () => {
     expect(schemas.convertToStrictQuestion).toBeDefined();
     expect(schemas.convertToStrictQuestions).toBeDefined();
@@ -39,11 +33,11 @@ describe("Schema type inference", () => {
     const mcQuestion: schemas.MultipleChoiceQuestion = {
       type: "multiple_choice",
       question: "Test?",
-      options: ["A", "B", "C", "D"],
+      options: ["AAA", "BBB", "CCC", "DDD"],
       correctAnswer: 0,
     };
 
-    expect(schemas.isMultipleChoiceQuestion(mcQuestion)).toBe(true);
+    expect(schemas.questionSchemas.strict.safeParse(mcQuestion).success).toBe(true);
   });
 
   it("should properly infer flexible question types", () => {

@@ -2,8 +2,6 @@ import type { ExercisePickerOption } from "@/lib/data/exercises";
 import {
   DEFAULT_EXERCISE_PICKER_FILTERS,
   filterExercisePickerOptions,
-  formatExerciseAddSummary,
-  getAddableExerciseOptions,
   getExercisePickerLevelItems,
   getExercisePickerPositionItems,
   hasTitleOnPosition,
@@ -52,26 +50,6 @@ describe("DEFAULT_EXERCISE_PICKER_FILTERS", () => {
       level: "all",
       sort: "newest",
     });
-  });
-});
-
-describe("getAddableExerciseOptions", () => {
-  it("drops the exercises that already belong to the position", () => {
-    const options = [
-      option({ id: "own", position: position({ id: "pos-1" }) }),
-      option({ id: "other", position: position({ id: "pos-2" }) }),
-    ];
-
-    expect(ids(getAddableExerciseOptions(options, "pos-1"))).toEqual(["other"]);
-  });
-
-  it("keeps every exercise of other positions, whatever their status", () => {
-    const options = [
-      option({ id: "a", position: position({ id: "p-a", status: "draft" }) }),
-      option({ id: "b", position: position({ id: "p-b", status: "closed" }) }),
-    ];
-
-    expect(ids(getAddableExerciseOptions(options, "pos-1"))).toEqual(["a", "b"]);
   });
 });
 
@@ -325,15 +303,5 @@ describe("hasTitleOnPosition", () => {
       hasTitleOnPosition(option({ title: "Exercise React" }), ["Exercise Vue"]),
     ).toBe(false);
     expect(hasTitleOnPosition(option({ title: "Exercise React" }), [])).toBe(false);
-  });
-});
-
-describe("formatExerciseAddSummary", () => {
-  it("uses the singular for one exercise", () => {
-    expect(formatExerciseAddSummary(1)).toBe("1 esercizio aggiunto alla posizione");
-  });
-
-  it("uses the plural for more exercises", () => {
-    expect(formatExerciseAddSummary(3)).toBe("3 esercizi aggiunti alla posizione");
   });
 });

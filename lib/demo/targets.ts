@@ -13,7 +13,6 @@ import {
 } from "./scenario-info";
 
 export const SOFIA_APPLICATION = routes.application(SOFIA_APPLICATION_ID);
-export const MARTA_APPLICATION = routes.application(MARTA_APPLICATION_ID);
 export const DIEGO_APPLICATION = routes.application(DIEGO_APPLICATION_ID);
 export const ALICE_APPLICATION = routes.application(ALICE_APPLICATION_ID);
 export const ELISA_APPLICATION = routes.application(ELISA_APPLICATION_ID);

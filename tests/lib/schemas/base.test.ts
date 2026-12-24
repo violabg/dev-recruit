@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   baseSchemas,
   commonSchemas,
-  formTransformers,
 } from "../../../lib/schemas/base";
 
 describe("baseSchemas", () => {
@@ -239,92 +238,6 @@ describe("commonSchemas", () => {
       expect(() =>
         commonSchemas.pagination.parse({ page: 1, limit: 0 })
       ).toThrow();
-    });
-  });
-});
-
-describe("formTransformers", () => {
-  describe("stringToBoolean", () => {
-    it("transforms 'true' to true", () => {
-      expect(formTransformers.stringToBoolean.parse("true")).toBe(true);
-    });
-
-    it("transforms 'false' to false", () => {
-      expect(formTransformers.stringToBoolean.parse("false")).toBe(false);
-    });
-
-    it("transforms other strings to false", () => {
-      expect(formTransformers.stringToBoolean.parse("random")).toBe(false);
-    });
-  });
-
-  describe("stringToNumber", () => {
-    it("transforms valid string to number", () => {
-      expect(formTransformers.stringToNumber.parse("42")).toBe(42);
-      expect(formTransformers.stringToNumber.parse("-5")).toBe(-5);
-    });
-
-    it("throws on invalid string", () => {
-      expect(() =>
-        formTransformers.stringToNumber.parse("not-a-number")
-      ).toThrow();
-    });
-  });
-
-  describe("stringToArray", () => {
-    it("splits comma-separated string", () => {
-      expect(formTransformers.stringToArray.parse("a,b, c")).toEqual([
-        "a",
-        "b",
-        "c",
-      ]);
-    });
-
-    it("trims whitespace from items", () => {
-      expect(formTransformers.stringToArray.parse(" a , b , c ")).toEqual([
-        "a",
-        "b",
-        "c",
-      ]);
-    });
-
-    it("filters empty values", () => {
-      expect(formTransformers.stringToArray.parse("a,,b,,c")).toEqual([
-        "a",
-        "b",
-        "c",
-      ]);
-    });
-
-    it("handles single item", () => {
-      expect(formTransformers.stringToArray.parse("single")).toEqual([
-        "single",
-      ]);
-    });
-  });
-
-  describe("coerceNumber", () => {
-    it("coerces string to number", () => {
-      expect(formTransformers.coerceNumber.parse("42")).toBe(42);
-    });
-
-    it("accepts number directly", () => {
-      expect(formTransformers.coerceNumber.parse(42)).toBe(42);
-    });
-  });
-
-  describe("coerceInt", () => {
-    it("accepts integer", () => {
-      expect(formTransformers.coerceInt.parse(42)).toBe(42);
-    });
-
-    it("rejects float", () => {
-      expect(() => formTransformers.coerceInt.parse(42.5)).toThrow();
-    });
-
-    it("rejects string (does not coerce)", () => {
-      // coerceInt is z.int() which doesn't coerce strings
-      expect(() => formTransformers.coerceInt.parse("42")).toThrow();
     });
   });
 });

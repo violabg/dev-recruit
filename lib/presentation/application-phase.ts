@@ -1,4 +1,4 @@
-import type { ApplicationPhaseStatus, PhaseOutcome } from "@/lib/schemas";
+import type { ApplicationPhaseStatus } from "@/lib/schemas";
 
 /**
  * Italian labels and tints of the phase progress of an application, in one
@@ -34,11 +34,6 @@ export const APPLICATION_PHASE_STATUS_PRESENTATION: Record<
     badge: "bg-stage-cancelled/10 text-stage-cancelled",
     dot: "bg-stage-cancelled",
   },
-};
-
-export const PHASE_OUTCOME_LABEL: Record<PhaseOutcome, string> = {
-  advance: "Avanti",
-  stop: "Stop",
 };
 
 /** Label when a session ended but at least one interviewer has not sent feedback yet. */

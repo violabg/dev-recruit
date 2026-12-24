@@ -29,7 +29,6 @@ export const HR_DEMO_POSITION_IDS = [
 
 export const HR_DEMO_EXERCISE_ID = "hr-demo-orders";
 export const HR_DEMO_QUESTION_ID = "hr-demo-orders-q1";
-export const HR_DEMO_OWNER_EMAIL = "anna.conti@example.com";
 
 export const HR_DEMO_SCENARIOS = [
   ["Sofia", "Riva", "triage"],
@@ -323,6 +322,7 @@ async function insertHrDemoRecords(
           decision: "hired",
           decidedBy: ownerId,
           decidedAt: at(-1),
+          candidateNotifiedAt: at(-1, 17),
           decisionSalary: 49000,
           decisionContractType: "Tempo indeterminato",
         }),

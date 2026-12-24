@@ -10,11 +10,6 @@ type OpenQuestionFormProps = {
 export const OpenQuestionForm = ({ index }: OpenQuestionFormProps) => {
   const form = useFormContext();
 
-  const questionsErrors = form.formState.errors.questions;
-  const questionErrors = Array.isArray(questionsErrors)
-    ? questionsErrors[index]
-    : undefined;
-
   return (
     <div className="flex flex-col gap-4">
       <TextareaField

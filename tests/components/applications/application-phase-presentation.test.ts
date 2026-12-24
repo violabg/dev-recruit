@@ -1,7 +1,6 @@
 import {
   APPLICATION_PHASE_STATUS_PRESENTATION,
   AWAITING_FEEDBACK_LABEL,
-  PHASE_OUTCOME_LABEL,
   phaseProgressLabel,
 } from "@/lib/presentation/application-phase";
 
@@ -25,12 +24,6 @@ describe("APPLICATION_PHASE_STATUS_PRESENTATION", () => {
       expect(value.badge).toMatch(/^bg-stage-/);
       expect(value.dot).toMatch(/^bg-stage-/);
     }
-  });
-});
-
-describe("PHASE_OUTCOME_LABEL", () => {
-  it("labels the two outcomes", () => {
-    expect(PHASE_OUTCOME_LABEL).toEqual({ advance: "Avanti", stop: "Stop" });
   });
 });
 

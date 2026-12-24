@@ -30,17 +30,6 @@ import { QuestionsList } from "./questions-list";
 import type { GeneratedExercise } from "./exercise-generation-form";
 import { ExerciseSettings } from "./exercise-settings";
 
-const _: EditExerciseFormData = {
-  title: "string",
-  timeLimit: 0,
-  questions: [
-    {
-      type: "code_snippet" as const,
-      question: "string",
-    },
-  ],
-};
-// to avoid unused type error
 
 type EditExerciseFormProps = {
   exercise: ExerciseForEdit;

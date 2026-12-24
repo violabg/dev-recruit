@@ -24,9 +24,3 @@ export const submitAnswerSchema = z.object({
 export const transcriptionRequestSchema = z.object({
   token: z.string().min(1, "Il token dell'esercizio è obbligatorio"),
 });
-
-// ====================
-// TYPE EXPORTS
-// ====================
-
-export type ExerciseAttemptAnswer = z.infer<typeof exerciseAttemptAnswerSchema>;

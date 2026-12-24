@@ -49,6 +49,14 @@ export function FaqSection() {
             "Fermare una candidatura",
             "Candidatura → fermata della fase → Stop (non c'è dopo l'ultima fase: si usa la decisione finale)",
           ],
+          [
+            "Dire a un candidato com'è andata",
+            "Candidatura chiusa → Scrivi l'email → Segna come avvisato",
+          ],
+          [
+            "Usare il nuovo CV di chi si è ricandidato",
+            "Candidatura o profilo → Nuovo CV → Usa questo",
+          ],
           ["Vedere tutte le sessioni di domani", "Agenda"],
           [
             "Riproporre un candidato scartato per un'altra posizione",

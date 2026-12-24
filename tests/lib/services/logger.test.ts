@@ -97,15 +97,6 @@ describe("logger module", () => {
       expect(typeof aiLogger.error).toBe("function");
     });
 
-    it("should export dbLogger", async () => {
-      const { dbLogger } = await import("@/lib/services/logger");
-
-      expect(typeof dbLogger.debug).toBe("function");
-      expect(typeof dbLogger.info).toBe("function");
-      expect(typeof dbLogger.warn).toBe("function");
-      expect(typeof dbLogger.error).toBe("function");
-    });
-
     it("should export authLogger", async () => {
       const { authLogger } = await import("@/lib/services/logger");
 

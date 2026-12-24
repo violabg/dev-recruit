@@ -41,7 +41,6 @@ import {
   updateCandidateAction,
 } from "@/lib/actions/candidates";
 import { requireUser } from "@/lib/auth-server";
-import { UserError } from "@/lib/services/user-error";
 
 const form = (fields: Record<string, string>) => {
   const formData = new FormData();

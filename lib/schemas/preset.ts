@@ -74,7 +74,3 @@ export const updatePresetSchema = presetSchema.partial();
 // Type exports - validation input types only
 export type CreatePresetInput = z.infer<typeof createPresetSchema>;
 export type UpdatePresetInput = z.infer<typeof updatePresetSchema>;
-
-export type ExpectedResponseLength = z.infer<
-  typeof expectedResponseLengthSchema
->;

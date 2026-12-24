@@ -21,7 +21,6 @@ import {
   updateCandidate,
 } from "../services/candidates";
 import { invalidateCandidateCache } from "../utils/cache-utils";
-import { routes } from "../routes";
 import { runAction, UserError } from "./run-action";
 
 const readFormValue = (formData: FormData, key: string) => {

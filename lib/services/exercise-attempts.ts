@@ -14,7 +14,6 @@ import {
   acceptsAnswers,
   exerciseAttemptState,
 } from "@/lib/utils/exercise-attempt-utils";
-import { findOrThrow } from "./find-or-throw";
 import { assertTokenLive } from "./session-exercises";
 import { UserError } from "./user-error";
 
@@ -183,28 +182,4 @@ export async function completeExerciseAttempt(token: string) {
   }
   await closeAttempt(attempt.id);
   return attempt.id;
-}
-
-/** Closes an in-progress attempt whose time limit has passed. */
-export async function closeExpiredExerciseAttempt(exerciseAttemptId: string) {
-  const attempt = await findOrThrow(
-    prisma.exerciseAttempt.findUnique({
-      where: { id: exerciseAttemptId },
-      select: {
-        id: true,
-        status: true,
-        startedAt: true,
-        exercise: { select: { timeLimit: true } },
-      },
-    }),
-    "Esercizio non trovato",
-  );
-  const expired =
-    exerciseAttemptState({
-      status: attempt.status,
-      startedAt: attempt.startedAt,
-      timeLimit: attempt.exercise.timeLimit,
-    }) === "expired";
-  if (expired) await closeAttempt(attempt.id);
-  return expired;
 }

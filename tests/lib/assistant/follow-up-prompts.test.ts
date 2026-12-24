@@ -1,7 +1,6 @@
 import {
   buildFollowUpPrompts,
   EMPTY_PAGE_CONTROLS,
-  findFirstPlaceholderRange,
   getVerifiedQuickPrompts,
   readPageControls,
   type PageControlsSnapshot,
@@ -41,20 +40,6 @@ function toolPart(
     output,
   } as unknown as AssistantUIMessage["parts"][number];
 }
-
-describe("findFirstPlaceholderRange", () => {
-  it("finds the first [placeholder] token range", () => {
-    const text =
-      "Compila in anteprima la posizione: [ruolo e stack], [assunzione interna / consulenza]";
-    const range = findFirstPlaceholderRange(text);
-    expect(range).not.toBeNull();
-    expect(text.slice(range!.start, range!.end)).toBe("[ruolo e stack]");
-  });
-
-  it("returns null when there are no placeholders", () => {
-    expect(findFirstPlaceholderRange("Pubblica la posizione")).toBeNull();
-  });
-});
 
 describe("getVerifiedQuickPrompts", () => {
   it("hides 'Vai a creare una nuova posizione' on /dashboard when the button is absent (interviewer)", () => {

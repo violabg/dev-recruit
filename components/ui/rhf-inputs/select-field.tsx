@@ -2,7 +2,6 @@ import { type ListData } from "@ui-sdk/react/select";
 import {
   Fragment,
   isValidElement,
-  type ComponentProps,
   type ReactNode,
   type RefAttributes,
 } from "react";

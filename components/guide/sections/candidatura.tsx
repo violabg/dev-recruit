@@ -117,7 +117,17 @@ export function CandidaturaSection() {
             ],
             [
               "Fase da pianificare",
-              <strong key="b">Pianifica sessione</strong>,
+              <span key="b">
+                <strong>Pianifica sessione</strong> (responsabile o
+                Amministratore)
+              </span>,
+            ],
+            [
+              "Candidato non presentato",
+              <span key="g">
+                <strong>Pianifica sessione</strong>, per rifarla, o{" "}
+                <strong>Stop</strong>
+              </span>,
             ],
             [
               "Sessione pianificata",
@@ -130,6 +140,13 @@ export function CandidaturaSection() {
             [
               "Ultima fase avanzata",
               <strong key="e">Registra la decisione</strong>,
+            ],
+            [
+              "Candidatura chiusa, candidato da avvisare",
+              <span key="h">
+                <strong>Scrivi l&apos;email</strong>, poi{" "}
+                <strong>Segna come avvisato</strong>
+              </span>,
             ],
             [
               "Candidatura scartata",
@@ -193,7 +210,8 @@ export function CandidaturaSection() {
         <GuideList>
           <li>
             <strong>Avanti:</strong> solo quando tutti i riscontri delle
-            sessioni concluse della fase sono inviati (stato In attesa).
+            sessioni concluse della fase sono inviati (stato In attesa); si
+            conferma con <strong>Conferma Avanti</strong>.
           </li>
           <li>
             <strong>Stop:</strong> si può dare in qualsiasi momento di una fase,

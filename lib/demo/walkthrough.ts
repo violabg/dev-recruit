@@ -118,8 +118,6 @@ export type DemoChapter = {
   steps: DemoStep[];
 };
 
-export type DemoPhaseGroup = DemoChapter;
-
 export const HR_DEMO_CHAPTERS: DemoChapter[] = [
   {
     id: "setup",
@@ -510,8 +508,12 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           "Quando tutti i riscontri sono presenti, il responsabile decide se proseguire o fermare il candidato.",
         actions: [
           {
-            text: `Mostra i due riscontri inviati nella Prova tecnica di Alice Serra, poi clicca ${target("Avanti", "advance")} (accanto a Stop) per portarla nell’Incontro con il cliente.`,
+            text: `Mostra i due riscontri inviati nella Prova tecnica di Alice Serra, poi clicca ${target("Avanti", "advance")} (accanto a Stop).`,
             highlight: targetToken("Avanti", "advance"),
+          },
+          {
+            text: "Nella finestra di conferma clicca «Conferma Avanti» per portarla nell’Incontro con il cliente.",
+            highlight: targetToken("Conferma Avanti"),
           },
         ],
         doneWhen:
@@ -593,16 +595,13 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           },
         ],
         doneWhen:
-          "Compare «Decisione registrata» con esito Assunzione e l’intero storico resta tracciato nella candidatura.",
+          "Compare «Decisione registrata» con esito Assunzione; nella candidatura, «Candidato da avvisare» ricorda di scrivere a Elisa.",
         highlightText:
           "Dal CV iniziale al contratto finale tutto resta in un unico dossier, con doppia conferma prima di chiudere.",
       },
     ],
   },
 ];
-
-/** Backward-compatible alias */
-export const HR_DEMO_PHASES = HR_DEMO_CHAPTERS;
 
 export const ALL_HR_DEMO_STEPS: DemoStep[] = HR_DEMO_CHAPTERS.flatMap(
   (chapter) => chapter.steps,

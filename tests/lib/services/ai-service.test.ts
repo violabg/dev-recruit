@@ -230,16 +230,6 @@ describe("ai-service exports", () => {
     it("is a function", () => {
       expect(typeof streamPositionDescription).toBe("function");
     });
-
-    it("accepts position description parameters", async () => {
-      const params = {
-        positionTitle: "Senior Engineer",
-        skills: ["TypeScript", "React"],
-        specificModel: "custom-model",
-      };
-      // Function should be callable with valid params (actual stream test requires mocking)
-      expect(typeof streamPositionDescription).toBe("function");
-    });
   });
 
   describe("Type exports", () => {

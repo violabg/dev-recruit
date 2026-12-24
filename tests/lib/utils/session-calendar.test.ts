@@ -4,7 +4,6 @@ import {
   buildSessionSummary,
   dayKey,
   formatSessionDateTime,
-  isTodayOrTomorrow,
   sessionIcsFileName,
   type SessionInviteData,
 } from "@/lib/utils/session-calendar";
@@ -32,28 +31,6 @@ describe("dayKey", () => {
 
   it("uses the project time zone by default", () => {
     expect(APP_TIME_ZONE).toBe("Europe/Rome");
-  });
-});
-
-describe("isTodayOrTomorrow", () => {
-  const now = new Date("2026-11-17T10:00:00.000Z");
-
-  it("is true for today and tomorrow in Rome", () => {
-    expect(isTodayOrTomorrow(new Date("2026-11-17T12:00:00.000Z"), now)).toBe(
-      true,
-    );
-    expect(isTodayOrTomorrow(new Date("2026-11-18T12:00:00.000Z"), now)).toBe(
-      true,
-    );
-  });
-
-  it("is false for yesterday and the day after tomorrow", () => {
-    expect(isTodayOrTomorrow(new Date("2026-11-16T12:00:00.000Z"), now)).toBe(
-      false,
-    );
-    expect(isTodayOrTomorrow(new Date("2026-11-19T12:00:00.000Z"), now)).toBe(
-      false,
-    );
   });
 });
 

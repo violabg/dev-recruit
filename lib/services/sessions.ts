@@ -106,7 +106,7 @@ export async function requireSessionInterviewer(
   sessionId: string,
   userId: string,
 ): Promise<void> {
-  const interviewer = await findOrThrow(
+  await findOrThrow(
     client.sessionInterviewer.findUnique({
       where: { sessionId_userId: { sessionId, userId } },
       select: { id: true },

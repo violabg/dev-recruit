@@ -1,6 +1,5 @@
 import {
   aiSessionQuestionsSchema,
-  dictationRequestSchema,
   rescheduleSessionSchema,
   saveSessionFeedbackSchema,
   saveSessionQuestionsSchema,
@@ -222,18 +221,6 @@ describe("aiSessionQuestionsSchema", () => {
       aiSessionQuestionsSchema.safeParse({
         questions: [{ text: "Domanda", origin: "manual", sourceRef: "riga 3" }],
       }).success,
-    ).toBe(false);
-  });
-});
-
-describe("dictationRequestSchema", () => {
-  it("requires a field name of at most 80 characters", () => {
-    expect(dictationRequestSchema.safeParse({ field: "notes" }).success).toBe(
-      true,
-    );
-    expect(dictationRequestSchema.safeParse({ field: "" }).success).toBe(false);
-    expect(
-      dictationRequestSchema.safeParse({ field: "x".repeat(81) }).success,
     ).toBe(false);
   });
 });

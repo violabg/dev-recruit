@@ -33,7 +33,7 @@ export async function savePathTemplate(
   let templateId: string;
 
   if (id) {
-    const existing = await findOrThrow(
+    await findOrThrow(
       tx.pathTemplate.findUnique({
         where: { id },
         select: { id: true },

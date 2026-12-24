@@ -13,7 +13,6 @@ const cache = vi.hoisted(() => ({ invalidateExerciseAttemptCache: vi.fn() }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
 import {
-  closeExpiredExerciseAttemptAction,
   completeExerciseAttemptAction,
   startCodebaseStepAction,
   startExerciseAttemptAction,
@@ -258,59 +257,5 @@ describe("completeExerciseAttemptAction", () => {
       await completeExerciseAttemptAction("token-1");
       expect(prismaMock.exerciseAttempt.update).not.toHaveBeenCalled();
     }
-  });
-});
-
-describe("closeExpiredExerciseAttemptAction", () => {
-  it("requires a signed-in user", async () => {
-    vi.mocked(requireUser).mockRejectedValue(
-      new Error("UNAUTHENTICATED"),
-    );
-    const result = await closeExpiredExerciseAttemptAction("ass-1");
-    expect(result).toEqual({
-      success: false,
-      error: "Sessione scaduta. Accedi di nuovo per continuare.",
-    });
-  });
-
-  it("refuses an unknown exercise attempt", async () => {
-    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(null);
-    expect(await closeExpiredExerciseAttemptAction("ass-1")).toEqual({
-      success: false,
-      error: "Esercizio non trovato",
-    });
-  });
-
-  it("closes an expired exercise attempt", async () => {
-    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
-      id: "ass-1",
-      status: "in_progress",
-      startedAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
-      exercise: { timeLimit: 30 },
-    });
-
-    expect(await closeExpiredExerciseAttemptAction("ass-1")).toEqual({
-      success: true,
-      closed: true,
-    });
-    expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
-      where: { id: "ass-1" },
-      data: { status: "completed", completedAt: expect.any(Date) },
-    });
-  });
-
-  it("leaves a exercise attempt within its time limit open", async () => {
-    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({
-      id: "ass-1",
-      status: "in_progress",
-      startedAt: new Date(),
-      exercise: { timeLimit: 30 },
-    });
-
-    expect(await closeExpiredExerciseAttemptAction("ass-1")).toEqual({
-      success: true,
-      closed: false,
-    });
-    expect(prismaMock.exerciseAttempt.update).not.toHaveBeenCalled();
   });
 });

@@ -7,9 +7,7 @@
 import {
   DEFAULT_GENERATION_MODEL,
   FALLBACK_MODELS,
-  getAllAvailableModels,
   getModelProvider,
-  getModelsByCategory,
   getOptimalModel,
   LLM_MODELS,
 } from "@/lib/services/ai/models";
@@ -106,30 +104,5 @@ describe("FALLBACK_MODELS", () => {
       LLM_MODELS.QWEN3_8_27B,
     ]);
     expect(FALLBACK_MODELS).not.toContain(DEFAULT_GENERATION_MODEL);
-  });
-});
-
-describe("getAllAvailableModels", () => {
-  it("should return array of all models", () => {
-    const models = getAllAvailableModels();
-    expect(Array.isArray(models)).toBe(true);
-    expect(models).toContain(LLM_MODELS.BEAM_CONTRIBUTOR);
-    expect(models).toContain(LLM_MODELS.GPT_OSS_120B);
-    expect(models).toContain(LLM_MODELS.GPT_OSS_20B);
-  });
-});
-
-describe("getModelsByCategory", () => {
-  it("should return models organized by category", () => {
-    const categories = getModelsByCategory();
-
-    expect(categories.production.text).toContain(LLM_MODELS.BEAM_CONTRIBUTOR);
-    expect(categories.production.text).toContain(
-      LLM_MODELS.NEMOTRON_3_5_SUPER_VL,
-    );
-    expect(categories.production.text).toContain(LLM_MODELS.ERGO_1_0);
-    expect(categories.production.text).toContain(LLM_MODELS.GPT_OSS_120B);
-    expect(categories.production.audio).toContain(LLM_MODELS.WHISPER_LARGE_V3);
-    expect(categories.preview.text).toContain(LLM_MODELS.QWEN3_8_27B);
   });
 });

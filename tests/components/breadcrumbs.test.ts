@@ -1,7 +1,6 @@
 import type { Route } from "next";
 import {
   applicationTrail,
-  decisionTrail,
   positionTrail,
   sectionTrail,
   sessionTrail,
@@ -60,17 +59,6 @@ describe("applicationTrail", () => {
       { label: "Senior Frontend Developer", href: "/dashboard/positions/p1" },
       { label: "Luca Bianchi", href: "/dashboard/applications/app-1" },
       { label: "Storia" },
-    ]);
-  });
-});
-
-describe("decisionTrail", () => {
-  it("ends the application trail with the decision", () => {
-    expect(decisionTrail(application)).toEqual([
-      { label: "Posizioni", href: "/dashboard/positions" },
-      { label: "Senior Frontend Developer", href: "/dashboard/positions/p1" },
-      { label: "Luca Bianchi", href: "/dashboard/applications/app-1" },
-      { label: "Decisione" },
     ]);
   });
 });
@@ -136,7 +124,6 @@ describe("real labels", () => {
       positionTrail(position, { label: "Modifica" }),
       applicationTrail(application),
       applicationTrail(application, { label: "Storia" }),
-      decisionTrail(application),
       sessionTrail({
         sessionId: "sess-1",
         positionId: "p1",

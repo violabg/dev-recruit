@@ -200,23 +200,6 @@ export type CodebaseQuestion = z.infer<typeof codebaseQuestionSchema>;
 // SavedQuestion is a FlexibleQuestion with required dbId (for questions loaded from DB)
 export type SavedQuestion = FlexibleQuestion & { dbId: string };
 
-// Type guards for runtime type checking
-export const isMultipleChoiceQuestion = (
-  q: Question | FlexibleQuestion,
-): q is MultipleChoiceQuestion => q.type === "multiple_choice";
-
-export const isOpenQuestion = (
-  q: Question | FlexibleQuestion,
-): q is OpenQuestion => q.type === "open_question";
-
-export const isCodeSnippetQuestion = (
-  q: Question | FlexibleQuestion,
-): q is CodeSnippetQuestion => q.type === "code_snippet";
-
-export const isCodebaseQuestion = (
-  q: Question | FlexibleQuestion,
-): q is CodebaseQuestion => q.type === "codebase";
-
 // Question conversion utilities
 export const convertToStrictQuestion = (
   flexibleQuestion: FlexibleQuestion,

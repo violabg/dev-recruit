@@ -1,7 +1,6 @@
 import {
   APPLICATION_STAGE_VALUES,
   applicationStageSchema,
-  CLOSED_STAGE_VALUES,
   DECISION_OUTCOME_VALUES,
   decisionOutcomeSchema,
   practicalInfoSchema,
@@ -19,7 +18,6 @@ describe("application stage", () => {
       "engaged",
       "rejected",
     ]);
-    expect(CLOSED_STAGE_VALUES).toEqual(["hired", "engaged", "rejected"]);
   });
 
   it("accepts every stage and refuses an unknown one", () => {

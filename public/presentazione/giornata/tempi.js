@@ -15,7 +15,7 @@
     voce2: 0.8, invia2: 5.9, piano2: 6.4, avvia2: 8.0, esito2: 8.5, agenda: 10.5, // 7
     aggiungi: 4.0, live: 4.5, link2: 8.0, // 8
     codice: 1.0, completa: 6.0, // 9
-    ai: 2.0, dieci: 2.6, invio: 6.5, // 10
+    ai: 2.0, dieci: 2.6, positivo: 3.4, si: 4.6, invio: 6.7, // 10
     scrive: 1.0, invioLuca: 5.5, sblocco: 6.0, // 11
     gira: 3.5, // 12
     avanti: 5.0, decisione: 6.5, registra: 9.5, conferma: 11.5, assunta: 12.0, // 13

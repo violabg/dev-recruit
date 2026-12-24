@@ -134,33 +134,6 @@ export const commonSchemas = {
   }),
 } as const;
 
-// Form-specific transformers for handling FormData
-export const formTransformers = {
-  // Transform string "true"/"false" to boolean
-  stringToBoolean: z.string().transform((val) => val === "true"),
-
-  // Transform string number to number with validation
-  stringToNumber: z.string().transform((val) => {
-    const num = Number(val);
-    if (isNaN(num)) throw new Error("Numero non valido");
-    return num;
-  }),
-
-  // Transform comma-separated string to array
-  stringToArray: z.string().transform((val) =>
-    val
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean),
-  ),
-
-  // Coerce string to number (for FormData)
-  coerceNumber: z.coerce.number(),
-
-  // Coerce string to integer (for FormData)
-  coerceInt: z.int(),
-} as const;
-
 // Type exports for the base schemas
 export type AiQuestionType = z.infer<typeof baseSchemas.aiQuestionType>;
 export type QuestionType = z.infer<typeof baseSchemas.questionType>;

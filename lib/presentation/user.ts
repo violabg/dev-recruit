@@ -17,12 +17,6 @@ export const ACTOR_TYPE_OPTIONS: { value: ActorType; label: string }[] = [
   { value: "admin", label: ACTOR_TYPE_LABEL.admin },
 ];
 
-export const ACTOR_BADGE_CLASS: Record<ActorType, string> = {
-  owner: "bg-secondary/10 text-secondary-foreground",
-  interviewer: "bg-muted text-muted-foreground",
-  admin: "bg-primary/10 text-primary",
-};
-
 export type UserStatus = "active" | "banned";
 
 export const USER_STATUS_PRESENTATION: Record<

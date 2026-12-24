@@ -161,7 +161,3 @@ export const saveSessionFeedbackSchema = sessionFeedbackFormSchema.extend({
 export type SaveSessionFeedbackInput = z.infer<
   typeof saveSessionFeedbackSchema
 >;
-
-export const dictationRequestSchema = z.object({
-  field: z.string().min(1).max(80),
-});

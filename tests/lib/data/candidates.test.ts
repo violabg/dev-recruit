@@ -12,9 +12,7 @@ vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 
 import {
   getCandidatePickerOptions,
-  getCandidatesByPosition,
   getCandidateWithDetails,
-  getCandidatesCount,
   getFilteredCandidates,
 } from "@/lib/data/candidates";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
@@ -125,17 +123,6 @@ describe("getFilteredCandidates", () => {
   });
 });
 
-describe("getCandidatesByPosition", () => {
-  it("reads the candidates with an application on the position", async () => {
-    prismaMock.candidate.findMany.mockResolvedValue([]);
-    await getCandidatesByPosition("pos-1");
-    expect(prismaMock.candidate.findMany).toHaveBeenCalledWith({
-      where: { applications: { some: { positionId: "pos-1" } } },
-      orderBy: { createdAt: "desc" },
-    });
-  });
-});
-
 describe("getCandidateWithDetails", () => {
   it("returns the candidate or null, with the latest exercise attempts first", async () => {
     prismaMock.candidate.findFirst.mockResolvedValue(null);
@@ -150,13 +137,6 @@ describe("getCandidateWithDetails", () => {
         }),
       }),
     );
-  });
-});
-
-describe("getCandidatesCount", () => {
-  it("counts every candidate", async () => {
-    prismaMock.candidate.count.mockResolvedValue(12);
-    expect(await getCandidatesCount()).toBe(12);
   });
 });
 

@@ -18,11 +18,14 @@ const flow = `flowchart TD
     B -->|In attesa di riscontri| J["<b>Vedi chi manca</b>"]:::step
     B -->|Pronte per avanti/stop| H["<b>Avanti o stop</b>"]:::step
     B -->|Decisioni finali| I["<b>Decidi</b>"]:::outcome
+    B -->|Candidati da avvisare| K["<b>Scrivi l'esito</b>"]:::step
+    B -->|Nuovi CV ricevuti| L["<b>Usa o scarta il CV</b>"]:::step
     C --> D
     D --> F
     F --> G
     G --> H
-    H --> I`;
+    H --> I
+    I --> K`;
 
 export function GiornoPerGiornoSection() {
   return (
@@ -74,7 +77,10 @@ export function GiornoPerGiornoSection() {
         una sessione conclusa sulle sue posizioni aspetta ancora il riscontro
         di uno o più intervistatori), <strong>Riscontri da scrivere</strong> e{" "}
         <strong>Sessioni in arrivo</strong> quando partecipa a una sessione
-        come intervistatore, e in cima gli eventuali avvisi di{" "}
+        come intervistatore, <strong>Candidati da avvisare</strong> (candidature
+        chiuse il cui candidato non sa ancora l&apos;esito) e{" "}
+        <strong>Nuovi CV ricevuti</strong> (chi si è ricandidato con un altro
+        CV) quando ce ne sono, e in cima gli eventuali avvisi di{" "}
         <strong>Correzioni dell&apos;amministratore</strong> sulle sue
         candidature finché non li segna con <strong>Visto</strong>.
         L&apos;<strong>intervistatore</strong> trova: Fasi

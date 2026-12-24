@@ -178,27 +178,6 @@ export async function getFilteredCandidates(
   };
 }
 
-export const getCandidatesByPosition = async (positionId: string) => {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(
-    CacheTags.CANDIDATES,
-    CacheTags.APPLICATION_PHASES,
-    entityTag.position(positionId),
-  );
-
-  return prisma.candidate.findMany({
-    where: {
-      applications: {
-        some: {
-          positionId,
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-};
-
 export const getCandidateWithDetails = async (
   id: string
 ): Promise<CandidateWithRelations | null> => {
@@ -224,14 +203,6 @@ export const getCandidateWithDetails = async (
   );
 
   return candidate;
-};
-
-export const getCandidatesCount = async () => {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(CacheTags.CANDIDATES);
-
-  return prisma.candidate.count();
 };
 
 /**

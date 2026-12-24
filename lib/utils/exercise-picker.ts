@@ -23,14 +23,6 @@ export const DEFAULT_EXERCISE_PICKER_FILTERS: ExercisePickerFilters = {
 
 type PickerItem = { value: string; label: string };
 
-/** Exercises that can be added: the ones of this position are never offered. */
-export function getAddableExerciseOptions(
-  options: ExercisePickerOption[],
-  positionId: string
-): ExercisePickerOption[] {
-  return options.filter((option) => option.position.id !== positionId);
-}
-
 /** Applies the picker filters and sort; returns a new array. */
 export function filterExercisePickerOptions(
   options: ExercisePickerOption[],
@@ -109,11 +101,4 @@ export function hasTitleOnPosition(
 ): boolean {
   const title = option.title.trim().toLowerCase();
   return positionExerciseTitles.some((t) => t.trim().toLowerCase() === title);
-}
-
-/** Toast text after a successful add. */
-export function formatExerciseAddSummary(count: number): string {
-  return count === 1
-    ? "1 esercizio aggiunto alla posizione"
-    : `${count} esercizi aggiunti alla posizione`;
 }

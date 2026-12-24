@@ -16,7 +16,6 @@ import { deleteExerciseAction } from "@/lib/actions/exercises";
 import { Exercise } from "@/lib/data/exercises";
 import { formatDate } from "@/lib/utils/dates";
 import { ArrowUpDown, Clock } from "lucide-react";
-import Link from "next/link";
 
 interface ExerciseTableProps {
   exercises: Exercise[];

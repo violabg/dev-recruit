@@ -95,39 +95,6 @@ export type LLMTaskType =
 export type LLMModelName = (typeof LLM_MODELS)[keyof typeof LLM_MODELS];
 
 /**
- * Returns an array of all available model names
- */
-export const getAllAvailableModels = (): LLMModelName[] => {
-  return Object.values(LLM_MODELS);
-};
-
-/**
- * Returns an object with model categories for easier selection
- */
-export const getModelsByCategory = () => {
-  return {
-    production: {
-      text: [
-        LLM_MODELS.BEAM_CONTRIBUTOR,
-        LLM_MODELS.NEMOTRON_3_5_SUPER_VL,
-        LLM_MODELS.ERGO_1_0,
-        LLM_MODELS.GPT_OSS_120B,
-        LLM_MODELS.GPT_OSS_20B,
-      ],
-      audio: [LLM_MODELS.WHISPER_LARGE_V3, LLM_MODELS.WHISPER_LARGE_V3_TURBO],
-    },
-    preview: {
-      text: [LLM_MODELS.QWEN3_8_27B],
-      safety: [
-        LLM_MODELS.GPT_OSS_SAFEGUARD_20B,
-        LLM_MODELS.LLAMA_PROMPT_GUARD_2_22M,
-        LLM_MODELS.LLAMA_PROMPT_GUARD_2_86M,
-      ],
-    },
-  };
-};
-
-/**
  * Groq free-plan fallback chain used when the primary Vercel AI Gateway model
  * fails or runs out of credit (or when a specific Groq model fails):
  * GPT-OSS 120B first, then GPT-OSS 20B (faster), then Qwen3.8 27B (separate

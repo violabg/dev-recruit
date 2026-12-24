@@ -251,6 +251,7 @@ export function SessionSecondaryActions({
               title="Segnare «Non presentato»?"
               description="La fase torna da pianificare; la sessione resta nella storia."
               label="Non presentato"
+              confirmLabel="Segna non presentato"
               successMessage="Sessione segnata come non presentata"
             >
               <Button type="button" variant="ghost" size="sm">
@@ -266,6 +267,7 @@ export function SessionSecondaryActions({
               title="Annullare la sessione?"
               description="La fase torna da pianificare; la sessione resta nella storia."
               label="Annulla sessione"
+              confirmLabel="Conferma annullamento"
               successMessage="Sessione annullata"
             >
               <Button type="button" variant="ghost" size="sm">

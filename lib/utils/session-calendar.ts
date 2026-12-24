@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import type { SessionStatus } from "@/lib/schemas";
 import { APP_TIME_ZONE } from "./dates";
 
@@ -34,18 +33,6 @@ export function dayKey(
     month: "2-digit",
     day: "2-digit",
   }).format(toDate(date));
-}
-
-/** Key of the calendar day after the given 'YYYY-MM-DD' key */
-function nextDayKey(key: string): string {
-  return addDays(new Date(`${key}T00:00:00Z`), 1).toISOString().slice(0, 10);
-}
-
-/** true when date falls on the same day as now or the next day in APP_TIME_ZONE. */
-export function isTodayOrTomorrow(date: Date | string, now: Date): boolean {
-  const key = dayKey(date);
-  const today = dayKey(now);
-  return key === today || key === nextDayKey(today);
 }
 
 const SESSION_DATE_PARTS = new Intl.DateTimeFormat("it-IT", {

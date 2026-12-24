@@ -253,7 +253,7 @@ export async function addCandidatesToPosition(
 ): Promise<AddCandidatesToPositionResult> {
   const ids = [...new Set(input.candidateIds)];
 
-  const position = await findOrThrow(
+  await findOrThrow(
     tx.position.findUnique({
       where: { id: input.positionId },
       select: { id: true },

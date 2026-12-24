@@ -34,7 +34,6 @@ export function VoiceTextarea({
   const analyserRef = useRef<AnalyserNode | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const animationIdRef = useRef<number | null>(null);
 
   // Audio recording and transcription logic
   const handleStartRecording = async () => {

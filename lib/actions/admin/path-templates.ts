@@ -7,14 +7,13 @@ import {
   pathTemplateFormSchema,
   type PathTemplateFormData,
 } from "@/lib/schemas/path-template";
-import { routes } from "@/lib/routes";
 import {
   deletePathTemplate,
   savePathTemplate,
 } from "@/lib/services/path-templates";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { invalidatePathTemplateCache } from "@/lib/utils/cache-utils";
-import { runAction, UserError } from "../run-action";
+import { runAction } from "../run-action";
 
 // Path template actions: administrators only (requireAdmin right after the
 // session check, before parsing input). A template is copied into a position;

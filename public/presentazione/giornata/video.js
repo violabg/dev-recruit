@@ -9,6 +9,7 @@ const q = (x, y, w, h, st = "") => `left:${x}px;top:${y}px;width:${w}px;height:$
 const copri = (x, y, w, h, c, t, d = .25) => `<div class="copri" style="${q(x, y, w, h, `background:${c}`)}" data-a="out:${t}:${d}"></div>`;
 const vela = (x, y, w, h, c, t, d, n) => `<div class="vela" style="${q(x, y, w, h, `background:${c}`)}" data-vela="${t}:${d}:${n}"></div>`;
 const fuoco = (x, y, w, h, a, z) => `<div class="fuoco" style="${q(x, y, w, h)}" data-a="in:${a}:.3;out:${z}:.3"></div>`;
+const vuoto = (x, y, w, h, testo, t) => `<div class="copri" style="${q(x, y, w, h, `box-sizing:border-box;background:#fff;border:1px solid #9aa19e;border-radius:9px;font:600 14px/${h - 2}px RedHat;text-align:center;color:#101010`)}" data-a="out:${t}:.1">${testo}</div>`;
 const strato = (img, da, dentro = "", rivela = "") => ({ img, da, dentro, rivela });
 const fatta = (x, y, t) => `<div class="fatta" style="left:${x - 10}px;top:${y - 10}px" data-a="pop:${t}:.3">${spunta}</div>`;
 const frase = (a, z, t, s = "") => h1(t, `up:${a}:.45;out:${z - .25}:.25`, 96, 880, 58) + (s ? `<div class="sotto" style="left:98px;top:962px" data-a="up:${a + .25}:.45;out:${z - .25}:.25">${s}</div>` : "");
@@ -65,22 +66,23 @@ const ATTI = [
   cur: [[s8 + .9, 560, 640, 1], [s8 + T.completa, 1265, 881, 1]],
   frasi: frase(s8 + .3, s8 + 4.6, "Sofia risolve un problema vero, in diretta.", "Apre il link e scrive il codice nel browser.") + frase(s8 + 4.6, s9, "Le risposte arrivano subito a chi la valuta.") },
 { chi: "marco", nome: "Marco", ruolo: "intervistatore", tinta: "blu", da: s9, a: sA,
-  strati: [strato("risc0", 0), strato("risc1", s9 + T.dieci, vela(888, 684, 480, 24, "#fcfdfd", s9 + 4.4, 1.2, 40) + fuoco(312, 900, 508, 100, s9 + T.dieci + .2, s9 + 3.7))],
-  cam: [[0, 720, 420, 1440], [s9 + .4, 640, 840, 760], [s9 + 3.6, 1130, 650, 620], [s9 + 5.5, 1100, 1330, 700]], rett: [[0, ...PIENA]],
-  cur: [[s9 + T.ai, 758, 934, 1], [s9 + 4.3, 940, 614, 1], [s9 + T.invio, 1366, 1458, 1]],
+  strati: [strato("risc0", 0), strato("risc1", s9 + T.dieci, fuoco(316, 1205, 1080, 98, s9 + T.dieci + .1, s9 + T.positivo - .1)),
+    strato("risc2", s9 + T.positivo + .1, vuoto(312, 626, 334, 36, "Sì", s9 + T.si + .1) + vela(320, 712, 480, 26, "#fafcfb", s9 + T.si + .4, 1, 40))],
+  cam: [[0, 720, 420, 1440], [s9 + .4, 850, 1230, 1130], [s9 + T.positivo + .3, 850, 790, 1130], [s9 + 5.6, 850, 1430, 1130]], rett: [[0, ...PIENA]],
+  cur: [[s9 + T.ai, 1325, 1234, 1], [s9 + T.positivo, 441, 1456, 1], [s9 + T.si, 479, 644, 1], [s9 + T.invio, 1366, 1667, 1]],
   frasi: frase(s9 + .3, s9 + 3.8, "L’AI propone il punteggio.", "Marco lo conferma o lo corregge.") + frase(s9 + 3.8, sA, "Il giudizio, però, lo scrive lui.") },
 { chi: "luca", nome: "Luca", ruolo: "intervistatore", tinta: "petrolio", da: sA, a: sB,
-  strati: [strato("luca1", 0, vela(888, 684, 490, 20, "#fcfdfd", sA + T.scrive, 1.5, 45) + vela(888, 704, 200, 20, "#fcfdfd", sA + T.scrive + 1.5, .3, 9)), strato("luca2", sA + T.sblocco - .2, copri(288, 780, 1122, 262, "#eef2f0", sA + T.sblocco + .9, .5) + fuoco(290, 766, 1118, 272, sA + T.sblocco + 1.5, sB - .3))],
-  cam: [[0, 1125, 630, 620], [sA + 3.6, 1125, 1000, 620], [sA + T.sblocco - .5, 850, 700, 1160], [sA + T.sblocco + .7, 850, 860, 1160]], rett: [[0, ...PIENA]],
-  cur: [[sA + T.scrive, 1000, 700, 1], [sA + T.invioLuca, 1366, 1147, 1]],
+  strati: [strato("luca1", 0, vela(320, 712, 560, 26, "#fafcfb", sA + T.scrive, 1.8, 54)), strato("luca2", sA + T.sblocco - .2, copri(1024, 640, 372, 850, "#fff", sA + T.sblocco + .9, .5) + fuoco(1026, 646, 370, 242, sA + T.sblocco + 1.5, sB - .3))],
+  cam: [[0, 850, 790, 1130], [sA + 3.6, 850, 1430, 1130], [sA + T.sblocco - .5, 850, 640, 1160], [sA + T.sblocco + .7, 850, 790, 1160]], rett: [[0, ...PIENA]],
+  cur: [[sA + T.scrive, 700, 738, 1], [sA + T.invioLuca, 1366, 1667, 1]],
   frasi: frase(sA + .3, sA + T.sblocco - .1, "Luca scrive senza leggere quello di Marco.", "I riscontri degli altri restano nascosti finché non invia il suo.") + frase(sA + T.sblocco, sB, "Inviato. Ora si leggono entrambi.") },
 { chi: "anna", nome: "Anna", ruolo: "responsabile", tinta: "verde", da: sB, a: sD,
-  strati: [strato("board2", 0), strato("board3", sB + T.gira + .2), strato("sofia3", sC - .1, fuoco(368, 636, 684, 204, sC + 1.3, sC + 2.8) + fuoco(368, 850, 684, 104, sC + 3, sC + 4.4)), strato("sofia4", sC + T.avanti + .4), strato("dec1", sC + T.decisione + .3), strato("dec2", sC + T.registra + .3), strato("sofia5", sC + T.conferma + .3, fuoco(328, 550, 762, 54, sC + 13.6, sD - .4))],
-  volta: true,
-  cam: [[0, 850, 770, 1180], [sB + 1.8, 1030, 860, 640], [sB + 5.6, 900, 800, 1000], [sC - .5, 760, 430, 1000], [sC + .8, 720, 780, 800], [sC + 3.9, 720, 880, 800], [sC + T.avanti + .3, 740, 560, 960], [sC + T.decisione + .1, 850, 500, 1140], [sC + 8.1, 850, 940, 1140], [sC + T.registra, 740, 600, 760], [sC + T.conferma + .1, 760, 390, 1040]], rett: [[0, ...PIENA]],
-  cur: [[sB + 5.6, 1100, 895, 1], [sC + 2, 1080, 820], [sC + T.avanti, 386, 998, 1], [sC + T.decisione, 700, 716, 1], [sC + T.registra, 1295, 1151, 1], [sC + T.conferma, 823, 652, 1]],
+  strati: [strato("board2", 0), strato("board3", sB + T.gira + .2), strato("sofia3", sC - .1, fuoco(596, 706, 226, 240, sC + 1.3, sC + 2.8) + fuoco(826, 706, 232, 240, sC + 3, sC + 4.3)), strato("sofia4", sC + T.avanti + .4), strato("dec1", sC + T.decisione + .3), strato("dec2", sC + T.registra + .3), strato("sofia5", sC + T.conferma + .3, fuoco(286, 266, 804, 66, sC + 13.6, sD - .4))],
+  volta: true, alto: 2100,
+  cam: [[0, 850, 770, 1180], [sB + 1.8, 860, 680, 640], [sB + 5.6, 850, 720, 1000], [sC - .5, 760, 430, 1000], [sC + .8, 720, 780, 800], [sC + 3.9, 760, 600, 900], [sC + T.avanti + .3, 740, 560, 960], [sC + T.decisione + .1, 850, 500, 1140], [sC + 8.1, 850, 1830, 1140], [sC + T.registra + .32, 740, 600, 900, .001], [sC + T.registra + .4, 740, 600, 760], [sC + T.conferma + .1, 760, 450, 1040]], rett: [[0, ...PIENA]],
+  cur: [[sB + 5.6, 800, 592, 1], [sC + 2, 1080, 820], [sC + T.avanti, 1016, 496, 1], [sC + T.decisione, 700, 716, 1], [sC + T.registra, 1293, 2067, 1], [sC + T.conferma, 823, 652, 1]],
   frasi: frase(sB + .3, sB + T.gira + .3, "Nessuno deve chiedere a che punto siamo.", "Ogni candidato dice a chi tocca.") + frase(sB + T.gira + .3, sC - .1, "E ora tocca ad Anna.")
-    + frase(sC + .2, sC + T.avanti, "Anna legge i pareri di tutti, insieme.") + frase(sC + T.avanti, sC + T.decisione + .3, "Avanti, fino all’ultima fase.") + frase(sC + T.decisione + .3, sC + T.conferma + .2, "La decisione finale è sua.", "La registra con tutti i riscontri sotto gli occhi.") + frase(sC + T.assunta, sD, "Sofia è dei nostri."),
+    + frase(sC + .2, sC + T.avanti, "Anna legge i pareri di tutti, insieme.") + frase(sC + T.avanti, sC + T.decisione + .3, "Avanti, fino all’ultima fase.") + frase(sC + T.decisione + .3, sC + T.conferma + .2, "La decisione finale è sua.", "La registra con tutti i riscontri sotto gli occhi.") + frase(sC + T.assunta, sD, "Sofia è dei nostri.", "L’app ricorda ad Anna di avvisarla."),
   timbri: timbro(sC + T.avanti + .1, 440, "Avanti", 960, 448) + timbro(sC + T.assunta + .1, 480, "Assunta") },
 ];
 
@@ -99,13 +101,14 @@ const RIEPILOGO = `<section class="atto verde" data-t><div class="piano"></div>`
 // --- montaggio ---
 const palco = document.getElementById("palco");
 palco.innerHTML = `<div id="atti">${TITOLO + ATTI.map(a => `<section class="atto ${a.tinta}" data-t>${a.tinta == "verde" ? '<div class="piano"></div>' : ""}<svg class="l" viewBox="0 0 1920 1080"><g transform="translate(0 ${GIU})"><path data-id="base" d="M-140 ${B}L1484 ${B}"/>${path([[1480, B], ...posa(a.chi, 1490, B, .43), [1660, B], [1920, B], [2060, B]], `draw:${a.da - .1}:1.3`)}</g></svg>${box(1640, 940, 0, `<b>${a.nome}</b><br><span class="t">${a.ruolo}</span>`, `up:${a.da + .5}:.4`, "font-size:30px;line-height:1.25")}${a.frasi}</section>`).join("") + RIEPILOGO}</div>
-<div class="vetrina">${ATTI.map(a => `<div class="finestra" data-t><div class="mondo">${a.strati.map((s, i) => `<div class="strato"><img src="${APP}${s.img}.webp" alt="" decoding="async">${s.dentro}</div>`).join("")}${a.volta ? `<div class="a" style="${q(908, 857, 264, 92, "perspective:700px")}" data-id="volta"><div class="copri" style="inset:-1px;background:#e9edeb"></div><div class="ritaglio" data-id="fronte" style="inset:0;background-image:url(${APP}board2.webp);background-position:-908px -857px"></div><div class="ritaglio" data-id="retro" style="inset:0;background-image:url(${APP}board3.webp);background-position:-908px -857px"></div></div>` : ""}</div></div>`).join("")}</div>
+<div class="vetrina">${ATTI.map(a => `<div class="finestra" data-t><div class="mondo">${a.strati.map((s, i) => `<div class="strato"><img src="${APP}${s.img}.webp" alt="" decoding="async">${s.dentro}</div>`).join("")}${a.volta ? `<div class="a" style="${q(750, 568, 196, 94, "perspective:700px")}" data-id="volta"><div class="copri" style="inset:-1px;background:#e9edeb"></div><div class="ritaglio" data-id="fronte" style="inset:0;background-image:url(${APP}board2.webp);background-position:-750px -568px"></div><div class="ritaglio" data-id="retro" style="inset:0;background-image:url(${APP}board3.webp);background-position:-750px -568px"></div></div>` : ""}</div></div>`).join("")}</div>
 <div id="sopra">${ATTI.map(a => `<div data-t>${a.timbri || ""}</div>`).join("")}<div class="tocco" id="tocco"></div><div class="cvmini" id="cvmini">CV<i></i><i></i><i style="width:60%"></i></div><svg class="puntatore" id="puntatore" viewBox="0 0 23 29"><path d="M2 1.5v21l5.2-4.7 3.6 8.4 4-1.7-3.6-8.2 7-.6z" fill="#fff" stroke="#00331E" stroke-width="1.8" stroke-linejoin="round"/></svg></div>`;
 const $ = id => document.getElementById(id), sez = [...$("atti").children].map(parti), fin = [...palco.querySelectorAll(".finestra")].map(e => ({ ...parti(e), mondo: e.firstChild, strati: [...e.querySelectorAll(".strato")], imm: [...e.querySelectorAll(".strato>img")], vele: [...e.querySelectorAll("[data-vela]")].map(v => { const [t, d, n] = v.dataset.vela.split(":").map(Number); return { e: v, t, d, n }; }), pulsa: [...e.querySelectorAll("[data-pulsa]")].map(v => { const [a, z] = v.dataset.pulsa.split(":").map(Number); return { e: v, a, z }; }) })), sopra = [...$("sopra").querySelectorAll("[data-t]")].map(parti);
 const voli = [...palco.querySelectorAll(".volo")], mini = [...palco.querySelectorAll(".mini")], LIM = [{ da: 0, a: s1 }, ...ATTI, { da: sD, a: T.durata + 9 }];
 
 // valore di una pista a chiavi [istante, ...valori]: ogni chiave si raggiunge in "dur" secondi
-const pista = (k, t, dur = 1.1) => { let v = k[0].slice(1), da = 0; for (const [a, ...n] of k.slice(1)) { if (t < a) break; const x = io(p(t, a, dur)); v = v.map((z, i) => mix(z, n[i], x)); da = a; } return [v, da]; };
+// una chiave può chiudere con una durata sua: quasi zero è uno stacco
+const pista = (k, t, dur = 1.1) => { let v = k[0].slice(1), da = 0; for (const [a, ...n] of k.slice(1)) { if (t < a) break; const x = io(p(t, a, n[v.length] ?? dur)); v = v.map((z, i) => mix(z, n[i], x)); da = a; } return [v, da]; };
 const vai = (e, k) => { e.style.opacity = k; e.style.display = k > 0 ? "" : "none"; };
 
 function mostra(t) {
@@ -128,7 +131,7 @@ function mostra(t) {
     if (i == 1) w.id.conta3.textContent = T.spunte.filter(x => t >= s2 + x).length + "/3";
     if (a.volta) { const k = io(p(t, sB + T.gira, .55)); w.id.volta.style.display = t < sC - .1 && k > 0 && k < 1 ? "" : "none"; w.id.fronte.style.transform = `rotateX(${k * 180}deg)`; w.id.retro.style.transform = `rotateX(${(k - 1) * 180}deg)`; w.id.fronte.style.opacity = k < .5 ? 1 : 0; w.id.retro.style.opacity = k < .5 ? 0 : 1; }
     // telecamera
-    const [[rx, ry, rw, rh]] = pista(a.rett, t), [[cx, cy, cw], ck] = pista(a.cam, t), alt = w.imm[0].naturalHeight / 2 || 1180;
+    const [[rx, ry, rw, rh]] = pista(a.rett, t), [[cx, cy, cw], ck] = pista(a.cam, t), alt = a.alto || w.imm[0].naturalHeight / 2 || 1180;
     const vw = cw * (1 - .0035 * cl(t - Math.max(ck, a.da), 0, 8)), k = rw / vw, vh = rh / k, ax = cl(cx - vw / 2, 0, 1440 - vw), ay = cl(cy - vh / 2, 0, Math.max(0, alt - vh));
     w.mondo.style.transform = `translate(${(-ax * k).toFixed(2)}px,${(-ay * k).toFixed(2)}px) scale(${k.toFixed(5)})`;
     w.el.style.width = rw.toFixed(1) + "px"; w.el.style.height = rh.toFixed(1) + "px";

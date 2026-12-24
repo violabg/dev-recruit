@@ -1,10 +1,8 @@
 "use server";
 
 import { submitAnswerSchema } from "@/lib/schemas";
-import { requireUser } from "../auth-server";
 import type { Prisma } from "../prisma/client";
 import {
-  closeExpiredExerciseAttempt,
   completeExerciseAttempt,
   ExerciseAttemptClosedError,
   startCodebaseStep,
@@ -66,18 +64,5 @@ export async function completeExerciseAttemptAction(token: string) {
   return runAction("completeExerciseAttemptAction", async () => {
     const exerciseAttemptId = await completeExerciseAttempt(token);
     if (exerciseAttemptId) invalidateExerciseAttemptCache({ exerciseAttemptId });
-  });
-}
-
-/**
- * Close an in-progress exercise attempt whose time limit has passed, so the
- * dashboard stops showing it as running.
- */
-export async function closeExpiredExerciseAttemptAction(exerciseAttemptId: string) {
-  return runAction("closeExpiredExerciseAttemptAction", async () => {
-    await requireUser();
-    const closed = await closeExpiredExerciseAttempt(exerciseAttemptId);
-    if (closed) invalidateExerciseAttemptCache({ exerciseAttemptId });
-    return { closed };
   });
 }

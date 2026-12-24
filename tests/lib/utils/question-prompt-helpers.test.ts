@@ -8,7 +8,6 @@ import {
   createCodeSnippetParams,
   createMultipleChoiceParams,
   createOpenQuestionParams,
-  createQuestionParams,
 } from "@/lib/utils/question-prompt-helpers";
 import { describe, expect, it } from "vitest";
 
@@ -202,46 +201,5 @@ describe("createCodeSnippetParams", () => {
     expect(params.bugType).toBe("logic");
     expect(params.codeComplexity).toBe("intermediate");
     expect(params.includeComments).toBe(true);
-  });
-});
-
-describe("createQuestionParams", () => {
-  const baseConfig = {
-    exerciseTitle: "Generic Exercise",
-    positionTitle: "Developer",
-    experienceLevel: "junior",
-    skills: ["JavaScript"],
-  };
-
-  it("should create multiple choice params for multiple_choice type", () => {
-    const params = createQuestionParams("multiple_choice", baseConfig);
-
-    expect(params.type).toBe("multiple_choice");
-  });
-
-  it("should create open question params for open_question type", () => {
-    const params = createQuestionParams("open_question", baseConfig);
-
-    expect(params.type).toBe("open_question");
-  });
-
-  it("should create code snippet params for code_snippet type", () => {
-    const params = createQuestionParams("code_snippet", baseConfig);
-
-    expect(params.type).toBe("code_snippet");
-  });
-
-  it("should pass type-specific options", () => {
-    const params = createQuestionParams("multiple_choice", baseConfig, {
-      focusAreas: ["React"],
-    });
-
-    expect((params as { focusAreas?: string[] }).focusAreas).toEqual(["React"]);
-  });
-
-  it("should throw for unsupported question type", () => {
-    expect(() =>
-      createQuestionParams("invalid_type" as "multiple_choice", baseConfig)
-    ).toThrow("Unsupported question type: invalid_type");
   });
 });

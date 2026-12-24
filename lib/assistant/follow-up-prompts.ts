@@ -160,18 +160,6 @@ function readFormTitle(
 }
 
 /**
- * Finds the character range of the first `[placeholder]` token inside a draft
- * prompt so the UI can select it immediately for fast manual editing.
- */
-export function findFirstPlaceholderRange(
-  text: string,
-): { start: number; end: number } | null {
-  const match = /\[[^\]\n]+\]/.exec(text);
-  if (!match || match.index === undefined) return null;
-  return { start: match.index, end: match.index + match[0].length };
-}
-
-/**
  * Reads the currently mounted, enabled interactive controls on the active
  * dashboard page so follow-up suggestions only reference actions that are
  * genuinely available for the current user and entity state.

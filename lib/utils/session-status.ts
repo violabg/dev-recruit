@@ -16,13 +16,6 @@ export const SESSION_TRANSITIONS: Record<
   reschedule: ["scheduled"],
 };
 
-export function canTransition(
-  status: SessionStatus,
-  transition: keyof typeof SESSION_TRANSITIONS,
-): boolean {
-  return SESSION_TRANSITIONS[transition].includes(status);
-}
-
 /** true when every interviewer of the panel has submitted their feedback */
 export function allFeedbackSubmitted(
   interviewerIds: string[],
@@ -34,11 +27,6 @@ export function allFeedbackSubmitted(
       .map((feedback) => feedback.interviewerId),
   );
   return interviewerIds.every((id) => submitted.has(id));
-}
-
-/** A session is active while scheduled or in progress */
-export function isSessionActive(status: SessionStatus): boolean {
-  return status === "scheduled" || status === "in_progress";
 }
 
 /** A planned session whose time went by without anybody starting it. */

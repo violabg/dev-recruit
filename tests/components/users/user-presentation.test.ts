@@ -1,5 +1,4 @@
 import {
-  ACTOR_BADGE_CLASS,
   ACTOR_TYPE_LABEL,
   ACTOR_TYPE_OPTIONS,
   getUserStatusPresentation,
@@ -14,13 +13,6 @@ describe("actor presentation", () => {
       interviewer: "Intervistatore",
       admin: "Amministratore",
     });
-    expect(ACTOR_BADGE_CLASS.owner).toBe(
-      "bg-secondary/10 text-secondary-foreground",
-    );
-    expect(ACTOR_BADGE_CLASS.interviewer).toBe(
-      "bg-muted text-muted-foreground",
-    );
-    expect(ACTOR_BADGE_CLASS.admin).toBe("bg-primary/10 text-primary");
   });
 
   it("offers the actors in a fixed order", () => {
@@ -28,14 +20,6 @@ describe("actor presentation", () => {
       { value: "owner", label: "Responsabile" },
       { value: "interviewer", label: "Intervistatore" },
       { value: "admin", label: "Amministratore" },
-    ]);
-  });
-
-  it("defines a tint for every actor", () => {
-    expect(Object.keys(ACTOR_BADGE_CLASS)).toEqual([
-      "owner",
-      "interviewer",
-      "admin",
     ]);
   });
 });

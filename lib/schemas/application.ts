@@ -15,12 +15,6 @@ export const APPLICATION_STAGE_VALUES = [
   "rejected",
 ] as const;
 
-export const CLOSED_STAGE_VALUES = [
-  "hired",
-  "engaged",
-  "rejected",
-] as const;
-
 export const applicationStageSchema = z.enum(APPLICATION_STAGE_VALUES, {
   error: () => "Stato della candidatura non valido",
 });

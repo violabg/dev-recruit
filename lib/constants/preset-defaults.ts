@@ -1,9 +1,8 @@
 /**
  * The default presets, defined once.
  *
- * Plain data with a type-only Prisma import, so both the server action
- * (lib/actions/seed-presets.ts, via @/) and the seed script
- * (prisma/seed.ts, via a relative path) can use the same list.
+ * Plain data with a type-only Prisma import, so the seed script
+ * (prisma/seed.ts) can import it via a relative path.
  */
 
 import type { Prisma } from "@/lib/prisma/client";

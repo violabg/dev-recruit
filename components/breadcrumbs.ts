@@ -78,15 +78,6 @@ export function sessionTrail(session: {
   ]);
 }
 
-/** The application trail, then the final decision of the application. */
-export function decisionTrail(app: {
-  id: string;
-  candidateName: string;
-  position: { id: string; title: string };
-}): Crumb[] {
-  return applicationTrail(app, { label: "Decisione" });
-}
-
 /** A section root trail, for the inner pages of that section. */
 export function sectionTrail(
   section: { label: string; href: Route },

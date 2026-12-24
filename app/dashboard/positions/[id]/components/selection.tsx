@@ -14,7 +14,7 @@ import { getCandidatePickerOptions } from "@/lib/data/candidates";
 import { getPositionById, getPositionItemsForSelect } from "@/lib/data/positions";
 import { getPositionPhases } from "@/lib/data/position-phases";
 import { cn } from "cn";
-import { ExternalLink, Plus, Users } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
 
 type Props = {

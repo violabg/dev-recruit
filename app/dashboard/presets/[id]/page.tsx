@@ -19,7 +19,6 @@ import { getRecentPresetIds } from "@/lib/data/presets";
 import { questionTypes } from "@/lib/utils/exercise-form-utils";
 import { sectionTrail } from "@/components/breadcrumbs";
 import { Edit, Gauge, Hash, ListChecks, Star } from "lucide-react";
-import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";

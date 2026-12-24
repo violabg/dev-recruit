@@ -40,7 +40,6 @@ export function PathTemplateForm({
 }) {
   const router = useRouter();
   const { run, isPending } = useAction();
-  const isEdit = Boolean(template);
 
   const form = useForm<PathTemplateFormData>({
     resolver: zodResolver(pathTemplateFormSchema),

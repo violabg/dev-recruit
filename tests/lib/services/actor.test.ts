@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/lib/prisma";
 import {
   assertActorEnabled,
-  assertAdminActor,
   toActor,
 } from "@/lib/services/actor";
 import { UserError } from "@/lib/services/user-error";
@@ -81,19 +80,5 @@ describe("assertActorEnabled", () => {
     await expect(
       assertActorEnabled(prisma, { userId: "u1", role: "admin" }),
     ).rejects.toBeInstanceOf(UserError);
-  });
-});
-
-describe("assertAdminActor", () => {
-  it("accepts an admin", () => {
-    expect(() =>
-      assertAdminActor({ userId: "u1", role: "admin" }),
-    ).not.toThrow();
-  });
-
-  it("refuses a non-admin", () => {
-    expect(() => assertAdminActor({ userId: "u1", role: "user" })).toThrow(
-      "Operazione riservata agli amministratori",
-    );
   });
 });

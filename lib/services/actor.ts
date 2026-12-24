@@ -17,7 +17,6 @@ export interface Actor {
 
 const SESSION_EXPIRED_MESSAGE =
   "Sessione scaduta. Accedi di nuovo per continuare.";
-const ADMIN_ONLY_MESSAGE = "Operazione riservata agli amministratori";
 
 /** Actor of a user row: any role other than 'admin' is 'user'. */
 export function toActor(user: { id: string; role?: string | null }): Actor {
@@ -39,12 +38,5 @@ export async function assertActorEnabled(
 
   if (!user || !user.emailVerified || user.banned) {
     throw new UserError(SESSION_EXPIRED_MESSAGE);
-  }
-}
-
-/** Refuses a non-admin actor. */
-export function assertAdminActor(actor: Actor): void {
-  if (actor.role !== "admin") {
-    throw new UserError(ADMIN_ONLY_MESSAGE);
   }
 }
