@@ -4,94 +4,63 @@
  */
 import type { FlexibleQuestion, SavedQuestion } from "@/lib/schemas";
 
-type ExerciseQuestionWithQuestion = {
-  question: {
-    id: string;
-    type: string;
-    question: string;
-    keywords: readonly string[];
-    explanation: string | null;
-    options: readonly string[];
-    correctAnswer: number | null;
-    sampleAnswer: string | null;
-    codeSnippet: string | null;
-    sampleSolution: string | null;
-    language: string | null;
-    repositoryUrl?: string | null;
-    archiveUrl?: string | null;
-    archiveName?: string | null;
-    archiveSize?: number | null;
-    timeLimit?: number | null;
-    isFavorite: boolean;
-  };
+type QuestionRow = {
+  id: string;
+  type: string;
+  question: string;
+  keywords: readonly string[];
+  explanation: string | null;
+  options: readonly string[];
+  correctAnswer: number | null;
+  sampleAnswer: string | null;
+  codeSnippet: string | null;
+  sampleSolution: string | null;
+  language: string | null;
+  repositoryUrl?: string | null;
+  archiveUrl?: string | null;
+  archiveName?: string | null;
+  archiveSize?: number | null;
+  timeLimit?: number | null;
+  isFavorite: boolean;
 };
 
 /**
- * Convert linked questions from ExerciseQuestion join table to SavedQuestion format
- * Returns SavedQuestion[] since questions from DB always have an id.
- * Shared between exercises.ts and questions.ts data layers
+ * Database row → question of the exercise editor: `dbId` is the row id and
+ * null strings are absent values.
  */
-export function mapExerciseQuestionsToFlexible(
-  exerciseQuestions: ExerciseQuestionWithQuestion[]
-): SavedQuestion[] {
-  return exerciseQuestions.map((qq) => ({
-    dbId: qq.question.id, // Database ID
-    type: qq.question.type as SavedQuestion["type"],
-    question: qq.question.question,
-    keywords: [...qq.question.keywords],
-    explanation: qq.question.explanation || undefined,
-    options: [...qq.question.options],
-    correctAnswer: qq.question.correctAnswer ?? undefined,
-    sampleAnswer: qq.question.sampleAnswer || undefined,
-    codeSnippet: qq.question.codeSnippet || undefined,
-    sampleSolution: qq.question.sampleSolution || undefined,
-    language: qq.question.language || undefined,
-    repositoryUrl: qq.question.repositoryUrl || undefined,
-    archiveUrl: qq.question.archiveUrl || undefined,
-    archiveName: qq.question.archiveName || undefined,
-    archiveSize: qq.question.archiveSize ?? undefined,
-    timeLimit: qq.question.timeLimit ?? undefined,
-    isFavorite: qq.question.isFavorite,
-  }));
-}
-
-/**
- * Prepare question data for Prisma create operation
- * Converts FlexibleQuestion to the shape needed for prisma.question.create.
- * Built field by field, so internal editor fields never reach the row.
- */
-export function prepareQuestionForCreate(
-  question: FlexibleQuestion,
-  userId: string
-) {
-  const repositoryUrl = question.repositoryUrl?.trim() || null;
-  const archiveUrl = question.archiveUrl?.trim() || null;
-
+export function toSavedQuestion(row: QuestionRow): SavedQuestion {
   return {
-    type: question.type,
-    question: question.question,
-    keywords: question.keywords || [],
-    explanation: question.explanation,
-    options: question.options || [],
-    correctAnswer: question.correctAnswer,
-    sampleAnswer: question.sampleAnswer,
-    codeSnippet: question.codeSnippet,
-    sampleSolution: question.sampleSolution,
-    language: question.language,
-    repositoryUrl,
-    archiveUrl,
-    archiveName: archiveUrl ? (question.archiveName?.trim() || null) : null,
-    archiveSize: archiveUrl ? (question.archiveSize ?? null) : null,
-    timeLimit: question.type === "codebase" ? (question.timeLimit ?? null) : null,
-    isFavorite: question.isFavorite ?? false,
-    createdBy: userId,
+    dbId: row.id,
+    type: row.type as SavedQuestion["type"],
+    question: row.question,
+    keywords: [...row.keywords],
+    explanation: row.explanation || undefined,
+    options: [...row.options],
+    correctAnswer: row.correctAnswer ?? undefined,
+    sampleAnswer: row.sampleAnswer || undefined,
+    codeSnippet: row.codeSnippet || undefined,
+    sampleSolution: row.sampleSolution || undefined,
+    language: row.language || undefined,
+    repositoryUrl: row.repositoryUrl || undefined,
+    archiveUrl: row.archiveUrl || undefined,
+    archiveName: row.archiveName || undefined,
+    archiveSize: row.archiveSize ?? undefined,
+    timeLimit: row.timeLimit ?? undefined,
+    isFavorite: row.isFavorite,
   };
 }
 
+/** The questions an exercise links, in the order given */
+export function mapExerciseQuestionsToFlexible(
+  exerciseQuestions: { question: QuestionRow }[],
+): SavedQuestion[] {
+  return exerciseQuestions.map((link) => toSavedQuestion(link.question));
+}
+
 /**
- * Prepare question data for Prisma update operation
- * Converts FlexibleQuestion to the shape needed for prisma.question.update
- * Does NOT include createdBy as that should not change on update
+ * The columns an update of a question writes. Built field by field, so
+ * internal editor fields never reach the row; `isFavorite` is not among them,
+ * as it is changed on its own.
  */
 export function prepareQuestionForUpdate(question: FlexibleQuestion) {
   const repositoryUrl = question.repositoryUrl?.trim() || null;
@@ -110,10 +79,22 @@ export function prepareQuestionForUpdate(question: FlexibleQuestion) {
     language: question.language,
     repositoryUrl,
     archiveUrl,
-    archiveName: archiveUrl ? (question.archiveName?.trim() || null) : null,
+    archiveName: archiveUrl ? question.archiveName?.trim() || null : null,
     archiveSize: archiveUrl ? (question.archiveSize ?? null) : null,
-    timeLimit: question.type === "codebase" ? (question.timeLimit ?? null) : null,
-    // isFavorite is not updated here - it's managed separately
+    timeLimit:
+      question.type === "codebase" ? (question.timeLimit ?? null) : null,
+  };
+}
+
+/** The columns of a new question, with its author */
+export function prepareQuestionForCreate(
+  question: FlexibleQuestion,
+  userId: string,
+) {
+  return {
+    ...prepareQuestionForUpdate(question),
+    isFavorite: question.isFavorite ?? false,
+    createdBy: userId,
   };
 }
 

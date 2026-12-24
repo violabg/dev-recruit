@@ -34,6 +34,7 @@ import type { SessionStatus } from "@/lib/db-types";
 import { routes } from "@/lib/routes";
 import { APPLICATION_STAGE_VALUES } from "@/lib/schemas/application";
 import { baseSchemas } from "@/lib/schemas/base";
+import { refuseInterviewer } from "@/lib/services/staff";
 import { UserError } from "@/lib/services/user-error";
 import { viewerOf } from "@/lib/services/visibility";
 import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
@@ -439,9 +440,7 @@ const readers = {
       "Elenca le candidature filtrabili per nome/email candidato, stato (triage, in_phases, hired, engaged, rejected, all) e posizione, 12 per pagina (solo Responsabile e Amministratore). Non espone email né punteggi.",
     inputSchema: listApplicationsInputSchema,
     async handler(user, input) {
-      if (user.actor === "interviewer") {
-        throw new UserError("Accesso non disponibile");
-      }
+      refuseInterviewer(user);
       const page = await getFilteredApplications({
         search: input.search,
         stage: input.stage,
@@ -712,9 +711,7 @@ const readers = {
       "Cerca candidati nel bacino per nome, cognome o indirizzo email (solo Responsabile e Amministratore). Restituisce ID, nome, eventuale avviso 'Non ricontattare' e candidature attuali, senza esporre l'email in chiaro.",
     inputSchema: searchCandidatesInputSchema,
     async handler(user, input) {
-      if (user.actor === "interviewer") {
-        throw new UserError("Accesso non disponibile");
-      }
+      refuseInterviewer(user);
       const all = await getCandidatePickerOptions();
       const matched = all.filter((candidate) =>
         matchesAllTokens(
@@ -760,9 +757,7 @@ const readers = {
       "Dettaglio di un candidato nel bacino (solo Responsabile e Amministratore): nome, stato CV, eventuale avviso 'Non ricontattare' con nota ed elenco candidature con applicationId. newResume avvisa di un nuovo CV ancora da accettare. Mai email, link CV grezzi né punteggi. Testo CV solo con includeCv: true.",
     inputSchema: getCandidateInputSchema,
     async handler(user, input) {
-      if (user.actor === "interviewer") {
-        throw new UserError("Accesso non disponibile");
-      }
+      refuseInterviewer(user);
       const candidate = await getCandidateWithDetails(input.candidateId);
       if (!candidate) throw new UserError("Candidato non trovato");
 

@@ -4,6 +4,7 @@
  * Shared types and interfaces for the AI service modules.
  */
 
+import type { QuestionGenerationOptions } from "@/lib/schemas";
 import { FALLBACK_MODELS } from "./models";
 
 // AI-specific error types
@@ -86,26 +87,26 @@ export interface BaseQuestionParams {
 export interface MultipleChoiceQuestionParams extends BaseQuestionParams {
   type: "multiple_choice";
   focusAreas?: readonly string[];
-  distractorComplexity?: "simple" | "moderate" | "complex";
+  distractorComplexity?: QuestionGenerationOptions["distractorComplexity"];
 }
 
 export interface OpenQuestionParams extends BaseQuestionParams {
   type: "open_question";
-  expectedResponseLength?: "short" | "medium" | "long";
+  expectedResponseLength?: QuestionGenerationOptions["expectedResponseLength"];
   evaluationCriteria?: string[];
 }
 
 export interface CodeSnippetQuestionParams extends BaseQuestionParams {
   type: "code_snippet";
   language?: string;
-  bugType?: "syntax" | "logic" | "performance" | "security";
-  codeComplexity?: "basic" | "intermediate" | "advanced";
+  bugType?: QuestionGenerationOptions["bugType"];
+  codeComplexity?: QuestionGenerationOptions["codeComplexity"];
   includeComments?: boolean;
 }
 
 export interface BehavioralScenarioQuestionParams extends BaseQuestionParams {
   type: "behavioral_scenario";
-  expectedResponseLength?: "short" | "medium" | "long";
+  expectedResponseLength?: QuestionGenerationOptions["expectedResponseLength"];
   evaluationCriteria?: string[];
 }
 

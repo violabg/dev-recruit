@@ -21,6 +21,7 @@ import {
   updateCandidate,
 } from "../services/candidates";
 import { invalidateCandidateCache } from "../utils/cache-utils";
+import { requireStaff } from "./require-staff";
 import { runAction, UserError } from "./run-action";
 
 const readFormValue = (formData: FormData, key: string) => {
@@ -68,18 +69,12 @@ const parseCandidateForm = (formData: FormData): CandidateFormData => {
   });
 };
 
-async function requireCandidateManager() {
-  const user = await requireUser();
-  if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
-  return user;
-}
-
 // Candidate actions
 
 /** Add a candidate from the dashboard. */
 export async function createCandidateAction(formData: FormData) {
   return runAction("createCandidateAction", async () => {
-    const user = await requireCandidateManager();
+    const user = await requireStaff();
     const { responsibles, uploadFailed, ...change } = await createCandidate(
       toActor(user),
       parseCandidateForm(formData),
@@ -106,7 +101,7 @@ export async function applyAsCandidateAction(formData: FormData) {
 
 export async function updateCandidateAction(id: string, formData: FormData) {
   return runAction("updateCandidateAction", async () => {
-    await requireCandidateManager();
+    await requireStaff();
 
     const dateOfBirthRaw = readFormValue(formData, "dateOfBirth");
     const doNotContactNoteRaw = readFormValue(formData, "doNotContactNote");
@@ -133,7 +128,7 @@ export async function updateCandidateAction(id: string, formData: FormData) {
 /** Accepts or throws away the CV a known candidate sent through the public form. */
 export async function settleProposedResumeAction(input: ProposedResumeInput) {
   return runAction("settleProposedResumeAction", async () => {
-    await requireCandidateManager();
+    await requireStaff();
     const { candidateId, ...choice } = proposedResumeSchema.parse(input);
     invalidateCandidateCache(await settleProposedResume(candidateId, choice));
   });
@@ -151,7 +146,7 @@ export async function deleteCandidateAction(id: string) {
 
 export async function findExistingCandidateAction(email: string) {
   return runAction("findExistingCandidateAction", async () => {
-    await requireCandidateManager();
+    await requireStaff();
     return { candidate: await findExistingCandidate(candidateEmailSchema.parse(email)) };
   });
 }

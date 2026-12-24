@@ -3,19 +3,14 @@
 import { useAction } from "@/hooks/use-action";
 import { PracticalInfoFields } from "@/components/applications/practical-info-fields";
 import { Button } from "@/components/ui/button";
-import {
-  WORK_MODE_LABEL,
-} from "@/lib/presentation/session";
+import { WORK_MODE_LABEL } from "@/lib/presentation/session";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import {
   importPracticalInfoValueAction,
   updateApplicationPracticalInfoAction,
 } from "@/lib/actions/applications";
 import type { EngagementType } from "@/lib/db-types";
-import {
-  practicalInfoSchema,
-  type PracticalInfo,
-} from "@/lib/schemas";
+import { practicalInfoSchema, type PracticalInfo } from "@/lib/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo } from "react";
 import { useForm } from "react-hook-form";
@@ -128,7 +123,10 @@ export function PracticalInfoEditor({
   return (
     <div className="flex flex-col gap-4">
       <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
-        <PracticalInfoFields control={form.control} engagementType={engagementType} />
+        <PracticalInfoFields
+          control={form.control}
+          engagementType={engagementType}
+        />
 
         {form.formState.isDirty && (
           <p className="bg-warning/10 px-3 py-2 rounded-md text-warning text-sm">
@@ -149,9 +147,13 @@ export function PracticalInfoEditor({
               <p className="font-medium text-xs">{report.interviewerName}</p>
               <ul className="flex flex-col gap-1 text-muted-foreground text-xs">
                 {FIELDS.filter(
-                  (field) => report.info[field] != null && report.info[field] !== "",
+                  (field) =>
+                    report.info[field] != null && report.info[field] !== "",
                 ).map((field) => (
-                  <li key={field} className="flex items-center justify-between gap-2">
+                  <li
+                    key={field}
+                    className="flex items-center justify-between gap-2"
+                  >
                     <span>
                       {FIELD_LABEL[field]}: {valueText(report.info, field)}
                     </span>

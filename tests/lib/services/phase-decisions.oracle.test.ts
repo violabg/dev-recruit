@@ -741,7 +741,11 @@ describe("avanti, stop and a new phase", () => {
   });
 
   oracleProperty({
-    owns: ["lib/services/application-phases.ts#advanceApplicationPhase", "lib/services/application-phases.ts#stopApplication"],
+    owns: [
+      "lib/services/application-phases.ts#advanceApplicationPhase",
+      "lib/services/application-phases.ts#stopApplication",
+      "lib/services/reasons.ts#requireActiveReason",
+    ],
     id: "phase-decisions/records",
     ...common,
     law: {

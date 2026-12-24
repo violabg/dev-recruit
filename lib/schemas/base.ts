@@ -25,6 +25,12 @@ export const baseSchemas = {
     .max(2000, "Le istruzioni non possono superare 2000 caratteri")
     .optional(),
 
+  // Options of an AI question, in the generator and in its presets
+  distractorComplexity: z.enum(["simple", "moderate", "complex"]),
+  expectedResponseLength: z.enum(["short", "medium", "long"]),
+  bugType: z.enum(["syntax", "logic", "performance", "security"]),
+  codeComplexity: z.enum(["basic", "intermediate", "advanced"]),
+
   // Email validation with Italian error message
   email: z.email(),
 

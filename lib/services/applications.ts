@@ -22,6 +22,7 @@ import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import type { Actor } from "./actor";
 import { enterPhase } from "./application-phases";
 import { findOrThrow } from "./find-or-throw";
+import { requireActiveReason } from "./reasons";
 import { UserError } from "./user-error";
 import { assertOrganizer } from "./access";
 
@@ -146,18 +147,12 @@ export async function triageApplication(
       return { ...ref, stage: "in_phases", applicationPhaseId };
     }
 
-    const reason = await tx.orm.public.Reason.where({ id: input.reasonId })
-      .select("id", "isActive")
-      .first();
-
-    if (!reason || !reason.isActive) {
-      throw new UserError("Motivo non valido");
-    }
+    const reasonId = await requireActiveReason(tx, input.reasonId);
 
     await tx.orm.public.Application.where({ id: application.id }).updateFirst({
       stage: "rejected",
       stageChangedAt: new Date(),
-      triageReasonId: reason.id,
+      triageReasonId: reasonId,
       triageNote: input.note ?? null,
       triagedAt: new Date(),
       triagedBy: actor.userId,

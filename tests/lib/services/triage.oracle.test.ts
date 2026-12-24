@@ -376,7 +376,10 @@ describe("triage", () => {
   });
 
   oracleProperty({
-    owns: ["lib/services/applications.ts#triageApplication"],
+    owns: [
+      "lib/services/applications.ts#triageApplication",
+      "lib/services/reasons.ts#requireActiveReason",
+    ],
     id: "triage/records",
     ...common,
     law: {

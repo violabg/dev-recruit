@@ -27,10 +27,7 @@ import {
 } from "@/lib/presentation/session";
 import { PracticalInfoFields } from "@/components/applications/practical-info-fields";
 import { Button } from "@/components/ui/button";
-import {
-  CheckboxField,
-  TextareaField,
-} from "@/components/ui/rhf-inputs";
+import { CheckboxField, TextareaField } from "@/components/ui/rhf-inputs";
 import {
   saveSessionFeedbackDraftAction,
   submitSessionFeedbackAction,
@@ -377,7 +374,9 @@ export function SessionFeedbackForm({
               </h3>
               <ul
                 className={
-                  editingNotes ? "flex flex-col gap-3" : "flex flex-col divide-y"
+                  editingNotes
+                    ? "flex flex-col gap-3"
+                    : "flex flex-col divide-y"
                 }
               >
                 {group.rows.map(({ fieldKey, index, text }) =>
@@ -441,7 +440,11 @@ export function SessionFeedbackForm({
       >
         {editingPractical && (
           <div className="grid gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
-            <PracticalInfoFields control={control} engagementType={engagementType} under="practicalInfo" />
+            <PracticalInfoFields
+              control={control}
+              engagementType={engagementType}
+              under="practicalInfo"
+            />
           </div>
         )}
       </WorkSection>
@@ -450,8 +453,8 @@ export function SessionFeedbackForm({
         hint={
           <>
             <SaveStatus status={status} onRetry={() => void flush()} />
-            Dopo l&apos;invio non si modifica più. Lo leggono il responsabile e i
-            colleghi che hanno già inviato il proprio.
+            Dopo l&apos;invio non si modifica più. Lo leggono il responsabile e
+            i colleghi che hanno già inviato il proprio.
           </>
         }
       >

@@ -1,5 +1,6 @@
 "use server";
 
+import { INTERVIEWER_ALLOWED_PLAN_ACTIONS } from "@/lib/assistant/plan-validation";
 import { rescheduledWhen } from "@/lib/assistant/session-when";
 import { requireUser } from "@/lib/auth-server";
 import { getPhasePreparation } from "@/lib/data/phase-preparations";
@@ -43,6 +44,7 @@ import {
   saveSessionQuestions,
   scheduleSession,
 } from "@/lib/services/sessions";
+import { refuseInterviewer } from "@/lib/services/staff";
 import { viewerOf } from "@/lib/services/visibility";
 import type { ActionResult } from "@/lib/utils/action-result";
 import {
@@ -68,6 +70,34 @@ function resolveOrThrow(
   return resolved.value;
 }
 
+const POSITION_STATUS_STEP = {
+  publish_position: {
+    status: "open",
+    summary: "Posizione pubblicata (aperta).",
+  },
+  close_position: { status: "closed", summary: "Posizione chiusa." },
+  reopen_position: { status: "open", summary: "Posizione riaperta." },
+} as const;
+
+/** What a step that plans a session returns */
+function sessionStepResult(
+  stepId: string,
+  summary: string,
+  session: Awaited<ReturnType<typeof scheduleSession>>,
+): AssistantStepExecutionResult {
+  return {
+    stepId,
+    summary,
+    path: routes.session(session.sessionId),
+    data: {
+      sessionId: session.sessionId,
+      applicationId: session.applicationId,
+      positionId: session.positionId,
+      applicationPhaseId: session.applicationPhaseId,
+    },
+  };
+}
+
 function normalizeTextKey(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
 }
@@ -85,14 +115,13 @@ export async function executeAssistantPlanStepAction(
   return runAction("executeAssistantPlanStepAction", async () => {
     const user = await requireUser();
     const { step, priorOutputs } = executeAssistantPlanStepSchema.parse(input);
+    if (!INTERVIEWER_ALLOWED_PLAN_ACTIONS.has(step.action)) {
+      refuseInterviewer(user);
+    }
     const actor = toActor(user);
 
     switch (step.action) {
       case "create_position": {
-        if (user.actor === "interviewer") {
-          throw new UserError("Accesso non disponibile");
-        }
-
         const {
           title,
           description,
@@ -157,10 +186,6 @@ export async function executeAssistantPlanStepAction(
       }
 
       case "update_position": {
-        if (user.actor === "interviewer") {
-          throw new UserError("Accesso non disponibile");
-        }
-
         const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
         const current = await getPositionById(positionId);
         if (!current) {
@@ -189,52 +214,17 @@ export async function executeAssistantPlanStepAction(
         };
       }
 
-      case "publish_position": {
-        if (user.actor === "interviewer") {
-          throw new UserError("Accesso non disponibile");
-        }
-
-        const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
-        await updatePositionStatus(actor, positionId, "open");
-        invalidatePositionCache(positionId);
-
-        return {
-          stepId: step.id,
-          summary: "Posizione pubblicata (aperta).",
-          path: routes.position(positionId),
-          data: { positionId },
-        };
-      }
-
-      case "close_position": {
-        if (user.actor === "interviewer") {
-          throw new UserError("Accesso non disponibile");
-        }
-
-        const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
-        await updatePositionStatus(actor, positionId, "closed");
-        invalidatePositionCache(positionId);
-
-        return {
-          stepId: step.id,
-          summary: "Posizione chiusa.",
-          path: routes.position(positionId),
-          data: { positionId },
-        };
-      }
-
+      case "publish_position":
+      case "close_position":
       case "reopen_position": {
-        if (user.actor === "interviewer") {
-          throw new UserError("Accesso non disponibile");
-        }
-
+        const { status, summary } = POSITION_STATUS_STEP[step.action];
         const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
-        await updatePositionStatus(actor, positionId, "open");
+        await updatePositionStatus(actor, positionId, status);
         invalidatePositionCache(positionId);
 
         return {
           stepId: step.id,
-          summary: "Posizione riaperta.",
+          summary,
           path: routes.position(positionId),
           data: { positionId },
         };
@@ -376,10 +366,6 @@ export async function executeAssistantPlanStepAction(
       }
 
       case "create_candidate": {
-        if (user.actor === "interviewer") {
-          throw new UserError("Accesso non disponibile");
-        }
-
         const positionIds = step.params.positionIds.map((ref) =>
           resolveOrThrow(ref, priorOutputs),
         );
@@ -426,10 +412,6 @@ export async function executeAssistantPlanStepAction(
       }
 
       case "update_candidate": {
-        if (user.actor === "interviewer") {
-          throw new UserError("Accesso non disponibile");
-        }
-
         const candidateId = resolveOrThrow(
           step.params.candidateId,
           priorOutputs,
@@ -463,10 +445,6 @@ export async function executeAssistantPlanStepAction(
       }
 
       case "add_candidates_to_position": {
-        if (user.actor === "interviewer") {
-          throw new UserError("Accesso non disponibile");
-        }
-
         const positionId = resolveOrThrow(step.params.positionId, priorOutputs);
         const candidateIds = step.params.candidateIds.map((ref) =>
           resolveOrThrow(ref, priorOutputs),
@@ -599,17 +577,7 @@ export async function executeAssistantPlanStepAction(
 
         invalidateSessionChange(result);
 
-        return {
-          stepId: step.id,
-          summary: "Sessione pianificata.",
-          path: routes.session(result.sessionId),
-          data: {
-            sessionId: result.sessionId,
-            applicationId: result.applicationId,
-            positionId: result.positionId,
-            applicationPhaseId: result.applicationPhaseId,
-          },
-        };
+        return sessionStepResult(step.id, "Sessione pianificata.", result);
       }
 
       case "reschedule_session": {
@@ -626,17 +594,7 @@ export async function executeAssistantPlanStepAction(
 
         invalidateSessionChange(result);
 
-        return {
-          stepId: step.id,
-          summary: "Sessione ripianificata.",
-          path: routes.session(result.sessionId),
-          data: {
-            sessionId: result.sessionId,
-            applicationId: result.applicationId,
-            positionId: result.positionId,
-            applicationPhaseId: result.applicationPhaseId,
-          },
-        };
+        return sessionStepResult(step.id, "Sessione ripianificata.", result);
       }
 
       case "save_session_questions": {

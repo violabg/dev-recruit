@@ -6,7 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Preset } from "@/lib/data/presets";
 import type { QuestionWithMetadata } from "@/lib/data/questions";
 import { ExerciseForEdit } from "@/lib/data/exercises";
-import { FlexibleQuestion, QuestionType } from "@/lib/schemas";
+import type {
+  FlexibleQuestion,
+  QuestionGenerationOptions,
+  QuestionType,
+} from "@/lib/schemas";
 import { DEFAULT_GENERATION_MODEL } from "@/lib/services/ai/models";
 import { cn } from "cn";
 import { getSaveButtonContent } from "@/lib/utils/exercise-form-utils";
@@ -228,19 +232,7 @@ export function EditExerciseForm({
     };
     await handleGenerateQuestion(
       type,
-      enhancedOptions as {
-        llmModel: string;
-        difficulty?: number;
-        instructions?: string;
-        focusAreas?: string[];
-        distractorComplexity?: "simple" | "moderate" | "complex";
-        expectedResponseLength?: "short" | "medium" | "long";
-        evaluationCriteria?: string[];
-        language?: string;
-        bugType?: "syntax" | "logic" | "performance" | "security";
-        codeComplexity?: "basic" | "intermediate" | "advanced";
-        includeComments?: boolean;
-      },
+      enhancedOptions as QuestionGenerationOptions,
     );
   };
 

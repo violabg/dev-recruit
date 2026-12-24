@@ -2,7 +2,7 @@
 
 import { AIExerciseGenerationDialog } from "@/components/exercises/ai-exercise-generation-dialog";
 import type { GeneratedExercise } from "@/components/exercises/exercise-generation-form";
-import { QuestionType } from "@/lib/schemas";
+import type { QuestionGenerationOptions, QuestionType } from "@/lib/schemas";
 import { AIQuestionGenerationDialog } from "./ai-question-generation-dialog";
 
 type AIDialogsProps = {
@@ -12,20 +12,7 @@ type AIDialogsProps = {
   generatingQuestionType: QuestionType | null;
   onGenerateQuestion: (
     type: QuestionType,
-    data: {
-      instructions?: string;
-      llmModel: string;
-      difficulty?: number;
-      // Type-specific options
-      focusAreas?: string[];
-      distractorComplexity?: "simple" | "moderate" | "complex";
-      expectedResponseLength?: "short" | "medium" | "long";
-      evaluationCriteria?: string[];
-      language?: string;
-      bugType?: "syntax" | "logic" | "performance" | "security";
-      codeComplexity?: "basic" | "intermediate" | "advanced";
-      includeComments?: boolean;
-    }
+    data: QuestionGenerationOptions,
   ) => Promise<void>;
 
   // Question Regeneration Dialog
@@ -33,20 +20,7 @@ type AIDialogsProps = {
   setRegenerateDialogOpen: (open: boolean) => void;
   onRegenerateQuestion: (
     type: QuestionType,
-    data: {
-      instructions?: string;
-      llmModel: string;
-      difficulty?: number;
-      // Type-specific options
-      focusAreas?: string[];
-      distractorComplexity?: "simple" | "moderate" | "complex";
-      expectedResponseLength?: "short" | "medium" | "long";
-      evaluationCriteria?: string[];
-      language?: string;
-      bugType?: "syntax" | "logic" | "performance" | "security";
-      codeComplexity?: "basic" | "intermediate" | "advanced";
-      includeComments?: boolean;
-    }
+    data: QuestionGenerationOptions,
   ) => Promise<void>;
 
   fullExerciseDialogOpen: boolean;

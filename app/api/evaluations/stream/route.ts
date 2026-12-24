@@ -1,3 +1,4 @@
+import { SESSION_EXPIRED_MESSAGE } from "@/lib/services/actor";
 import { requireUser } from "@/lib/auth-server";
 import {
   resumeEvaluationRequestSchema,
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof Error && error.message === "UNAUTHENTICATED") {
       return Response.json(
-        { error: "Sessione scaduta. Accedi di nuovo per continuare." },
+        { error: SESSION_EXPIRED_MESSAGE },
         { status: 401 },
       );
     }

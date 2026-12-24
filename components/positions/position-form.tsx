@@ -15,13 +15,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { BaseController } from "@/components/ui/rhf-inputs/base-controller";
-import { InputWithTagField } from "@/components/ui/rhf-inputs/input-with-tag-field";
 import { SelectField } from "@/components/ui/rhf-inputs/select-field";
 import { SelectItem } from "@/components/ui/select";
-import { createPositionAction, updatePositionAction } from "@/lib/actions/positions";
+import {
+  createPositionAction,
+  updatePositionAction,
+} from "@/lib/actions/positions";
 import type { PathTemplateRow } from "@/lib/data/path-templates";
 import type { UserOption } from "@/lib/data/users";
 import type { Position } from "@/lib/db-types";
@@ -36,16 +35,15 @@ import { Brain, Briefcase, ChevronDown, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import {
-  useForm,
-  useWatch,
-  type Resolver,
-} from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { toast } from "@/components/ui/toast";
-import { ENGAGEMENT_TYPE_OPTIONS } from "@/lib/presentation/position-status";
 import {
   PositionContractField,
   PositionDescriptionField,
+  PositionEngagementField,
+  PositionLevelField,
+  PositionOwnerField,
+  PositionSkillsFields,
   PositionTitleField,
   type PositionFormValues,
 } from "./position-fields";
@@ -66,7 +64,6 @@ function ReferenceDataLink() {
     </Link>
   );
 }
-
 
 /** Sentinel value when the user chooses to build phases from scratch */
 const NO_PATH_TEMPLATE = "__none__";
@@ -159,7 +156,9 @@ export function PositionForm({
   const form = useForm<PositionFormValues>({
     resolver: (isEditing
       ? zodResolver(positionEditSchema)
-      : zodResolver(positionCreateSchema)) as unknown as Resolver<PositionFormValues>,
+      : zodResolver(
+          positionCreateSchema,
+        )) as unknown as Resolver<PositionFormValues>,
     defaultValues,
   });
 
@@ -326,106 +325,23 @@ export function PositionForm({
                 <PositionTitleField control={control} />
               </div>
 
-              {!isEditing && (
+              {(!isEditing || !hasApplications) && (
                 <div className="@3xl/page:col-span-2">
-                  <BaseController<PositionFormValues>
+                  <PositionEngagementField
                     control={control}
-                    name="engagementType"
-                    label="Tipo di ingaggio"
-                    required
-                  >
-                    {({ field }) => (
-                      <RadioGroup
-                        value={(field.value as string | undefined) ?? ""}
-                        onValueChange={field.onChange}
-                        className="flex flex-col gap-3 @3xl/page:flex-row"
-                      >
-                        {ENGAGEMENT_TYPE_OPTIONS.map((option) => (
-                          <div
-                            key={option.value}
-                            className="flex items-center gap-2 p-3 border rounded-md"
-                          >
-                            <RadioGroupItem
-                              value={option.value}
-                              id={`engagement-${option.value}`}
-                            />
-                            <Label htmlFor={`engagement-${option.value}`}>
-                              {option.label}
-                            </Label>
-                          </div>
-                        ))}
-                      </RadioGroup>
-                    )}
-                  </BaseController>
+                    required={!isEditing}
+                  />
                 </div>
               )}
 
               {isEditing ? (
                 <>
-                  {!hasApplications && (
-                    <div className="@3xl/page:col-span-2">
-                      <BaseController<PositionFormValues>
-                        control={control}
-                        name="engagementType"
-                        label="Tipo di ingaggio"
-                      >
-                        {({ field }) => (
-                          <RadioGroup
-                            value={(field.value as string | undefined) ?? ""}
-                            onValueChange={field.onChange}
-                            className="flex flex-col gap-3 @3xl/page:flex-row"
-                          >
-                            {ENGAGEMENT_TYPE_OPTIONS.map((option) => (
-                              <div
-                                key={option.value}
-                                className="flex items-center gap-2 p-3 border rounded-md"
-                              >
-                                <RadioGroupItem
-                                  value={option.value}
-                                  id={`edit-engagement-${option.value}`}
-                                />
-                                <Label
-                                  htmlFor={`edit-engagement-${option.value}`}
-                                >
-                                  {option.label}
-                                </Label>
-                              </div>
-                            ))}
-                          </RadioGroup>
-                        )}
-                      </BaseController>
-                    </div>
-                  )}
+                  <PositionOwnerField control={control} users={users} />
 
-                  <SelectField<PositionFormValues>
+                  <PositionLevelField
                     control={control}
-                    name="ownerId"
-                    label="Responsabile"
-                    required
-                    placeholder="Scegli un responsabile"
-                    triggerProps={{ className: "w-full" }}
-                  >
-                    {users.map((user) => (
-                      <SelectItem key={user.id} value={user.id}>
-                        {user.name}
-                      </SelectItem>
-                    ))}
-                  </SelectField>
-
-                  <SelectField<PositionFormValues>
-                    control={control}
-                    name="experienceLevel"
-                    label="Livello di esperienza"
-                    description="Indica il livello di esperienza richiesto"
-                    placeholder="Seleziona un livello"
-                    triggerProps={{ className: "w-full" }}
-                  >
-                    {experienceLevels.map((level) => (
-                      <SelectItem key={level} value={level}>
-                        {level}
-                      </SelectItem>
-                    ))}
-                  </SelectField>
+                    experienceLevels={experienceLevels}
+                  />
 
                   <PositionContractField
                     control={control}
@@ -453,7 +369,8 @@ export function PositionForm({
                       ))}
                     </SelectField>
                     <p className="text-muted-foreground text-xs leading-snug">
-                      {selectedTemplate && selectedTemplate.phases.length > 0 ? (
+                      {selectedTemplate &&
+                      selectedTemplate.phases.length > 0 ? (
                         <>
                           Fasi proposte:{" "}
                           {selectedTemplate.phases
@@ -467,20 +384,7 @@ export function PositionForm({
                     </p>
                   </div>
 
-                  <SelectField<PositionFormValues>
-                    control={control}
-                    name="ownerId"
-                    label="Responsabile"
-                    required
-                    placeholder="Scegli un responsabile"
-                    triggerProps={{ className: "w-full" }}
-                  >
-                    {users.map((user) => (
-                      <SelectItem key={user.id} value={user.id}>
-                        {user.name}
-                      </SelectItem>
-                    ))}
-                  </SelectField>
+                  <PositionOwnerField control={control} users={users} />
                 </>
               )}
             </CardContent>
@@ -520,43 +424,17 @@ export function PositionForm({
                 </CardHeader>
                 <CollapsibleContent>
                   <CardContent className="grid grid-cols-1 gap-6 border-t pt-5 @3xl/page:grid-cols-2">
-                    <SelectField<PositionFormValues>
+                    <PositionLevelField
                       control={control}
-                      name="experienceLevel"
-                      label="Livello di esperienza"
-                      description="Indica il livello di esperienza richiesto"
-                      placeholder="Seleziona un livello"
-                      triggerProps={{ className: "w-full" }}
-                    >
-                      {experienceLevels.map((level) => (
-                        <SelectItem key={level} value={level}>
-                          {level}
-                        </SelectItem>
-                      ))}
-                    </SelectField>
+                      experienceLevels={experienceLevels}
+                    />
 
                     <PositionContractField
                       control={control}
                       contractTypes={contractTypes}
                     />
 
-                    <InputWithTagField<PositionFormValues>
-                      control={control}
-                      name="skills"
-                      label="Tech Stack"
-                      description="Competenze tecniche richieste"
-                      placeholder="Aggiungi una competenza..."
-                      showClear
-                    />
-
-                    <InputWithTagField<PositionFormValues>
-                      control={control}
-                      name="softSkills"
-                      label="Soft Skills"
-                      description="Competenze trasversali"
-                      placeholder="Aggiungi una soft skill..."
-                      showClear
-                    />
+                    <PositionSkillsFields control={control} />
 
                     <div className="@3xl/page:col-span-2">
                       <ReferenceDataLink />
@@ -619,22 +497,7 @@ export function PositionForm({
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-6">
-                <InputWithTagField<PositionFormValues>
-                  control={control}
-                  name="skills"
-                  label="Tech Stack"
-                  description="Competenze tecniche richieste"
-                  placeholder="Aggiungi una competenza..."
-                  showClear
-                />
-                <InputWithTagField<PositionFormValues>
-                  control={control}
-                  name="softSkills"
-                  label="Soft Skills"
-                  description="Competenze trasversali"
-                  placeholder="Aggiungi una soft skill..."
-                  showClear
-                />
+                <PositionSkillsFields control={control} />
                 <ReferenceDataLink />
               </CardContent>
             </Card>

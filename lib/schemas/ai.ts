@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { baseSchemas } from "./base";
 
 // ====================
 // AI GENERATION SCHEMAS
@@ -12,16 +13,16 @@ export const questionGenerationOptionsSchema = z.object({
 
   // Multiple choice
   focusAreas: z.array(z.string()).optional(),
-  distractorComplexity: z.enum(["simple", "moderate", "complex"]).optional(),
+  distractorComplexity: baseSchemas.distractorComplexity.optional(),
 
   // Open question / behavioral scenario
-  expectedResponseLength: z.enum(["short", "medium", "long"]).optional(),
+  expectedResponseLength: baseSchemas.expectedResponseLength.optional(),
   evaluationCriteria: z.array(z.string()).optional(),
 
   // Code snippet
   language: z.string().optional(),
-  bugType: z.enum(["syntax", "logic", "performance", "security"]).optional(),
-  codeComplexity: z.enum(["basic", "intermediate", "advanced"]).optional(),
+  bugType: baseSchemas.bugType.optional(),
+  codeComplexity: baseSchemas.codeComplexity.optional(),
   includeComments: z.boolean().optional(),
 });
 
@@ -58,29 +59,27 @@ const generateQuestionBaseSchema = z.object({
 const generateMultipleChoiceParamsSchema = generateQuestionBaseSchema.extend({
   type: z.literal("multiple_choice"),
   focusAreas: z.array(z.string()).optional(),
-  distractorComplexity: z
-    .enum(["simple", "moderate", "complex"])
-    .optional(),
+  distractorComplexity: baseSchemas.distractorComplexity.optional(),
 });
 
 const generateOpenQuestionParamsSchema = generateQuestionBaseSchema.extend({
   type: z.literal("open_question"),
-  expectedResponseLength: z.enum(["short", "medium", "long"]).optional(),
+  expectedResponseLength: baseSchemas.expectedResponseLength.optional(),
   evaluationCriteria: z.array(z.string()).optional(),
 });
 
 const generateCodeSnippetParamsSchema = generateQuestionBaseSchema.extend({
   type: z.literal("code_snippet"),
   language: z.string().optional(),
-  bugType: z.enum(["syntax", "logic", "performance", "security"]).optional(),
-  codeComplexity: z.enum(["basic", "intermediate", "advanced"]).optional(),
+  bugType: baseSchemas.bugType.optional(),
+  codeComplexity: baseSchemas.codeComplexity.optional(),
   includeComments: z.boolean().optional(),
 });
 
 const generateBehavioralScenarioParamsSchema =
   generateQuestionBaseSchema.extend({
     type: z.literal("behavioral_scenario"),
-    expectedResponseLength: z.enum(["short", "medium", "long"]).optional(),
+    expectedResponseLength: baseSchemas.expectedResponseLength.optional(),
     evaluationCriteria: z.array(z.string()).optional(),
   });
 
