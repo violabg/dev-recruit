@@ -5,9 +5,12 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { AnswerProposal } from "@/components/sessions/answer-proposal";
+import { CandidateAnswer } from "@/components/sessions/candidate-answer";
 import { SaveStatus } from "@/components/sessions/save-status";
+import { ScoringProgress } from "@/components/sessions/scoring-progress";
 import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
 import { useAction } from "@/hooks/use-action";
 import { WorkSection } from "@/components/work-section";
@@ -26,7 +29,7 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
-import { answerToText } from "@/lib/utils/exercise-answer";
+import { answerLanguage, answerToText } from "@/lib/utils/exercise-answer";
 import {
   evaluateExerciseAttemptAnswerAction,
   saveExerciseScoresAction,
@@ -138,11 +141,13 @@ export function ExerciseEvaluation({
 
   /** Asks the AI for each answer in turn: a result shows as soon as it is ready, a failure stops nothing */
   const evaluate = async (questionIds: string[]) => {
+    let ready = 0;
     for (const [done, id] of questionIds.entries()) {
       setScoring({ current: id, done, total: questionIds.length });
       setFailed(({ [id]: _, ...others }) => others);
       await run(() => evaluateExerciseAttemptAnswerAction(attempt.id, id), {
         onSuccess: ({ proposal }) => {
+          ready += 1;
           setProposals((all) => ({ ...all, [id]: proposal }));
           // As the server does: the proposal fills the points only where they are missing
           setScores((own) =>
@@ -153,11 +158,22 @@ export function ExerciseEvaluation({
       });
     }
     setScoring(null);
+    // The bar is gone: say how the whole round ended
+    if (questionIds.length > 1) {
+      const message = `Valutazione AI finita: ${ready} di ${questionIds.length} risposte pronte`;
+      if (ready === questionIds.length) toast.success(message);
+      else toast.warning(message);
+    }
   };
   /** What "Valuta tutte con AI" scores: the open and code answers still without points */
   const toEvaluate = answeredQuestions.flatMap((q) =>
     q.type !== "multiple_choice" && !scores[q.dbId] ? [q.dbId] : [],
   );
+
+  const questionTitle = (id: string) => {
+    const index = regularQuestions.findIndex((q) => q.dbId === id);
+    return `${index + 1}. ${regularQuestions[index]?.question}`;
+  };
 
   const covered = Object.keys(results).length;
   const ownTotal =
@@ -216,9 +232,11 @@ export function ExerciseEvaluation({
         </div>
       </div>
       {scoring && (
-        <p className="text-muted-foreground" role="status">
-          L&apos;AI sta valutando: {scoring.done} di {scoring.total} pronte.
-        </p>
+        <ScoringProgress
+          done={scoring.done}
+          total={scoring.total}
+          question={questionTitle(scoring.current)}
+        />
       )}
 
       {canEvaluate && answered > 0 && (
@@ -257,16 +275,24 @@ export function ExerciseEvaluation({
             return (
               <li
                 key={question.dbId}
-                className="flex min-w-0 flex-col gap-1 rounded-lg border p-3 text-sm"
+                className={cn(
+                  "flex min-w-0 flex-col gap-1 rounded-lg border p-3 text-sm",
+                  evaluating && "border-primary ring-2 ring-primary/30",
+                )}
               >
                 <span className="font-semibold text-heading">
                   {index + 1}. {question.question}
                 </span>
-                <span className="whitespace-pre-wrap text-muted-foreground">
-                  {answeredQuestion
-                    ? `Risposta: ${answerText}`
-                    : "Senza risposta · esclusa dal punteggio"}
-                </span>
+                {answeredQuestion ? (
+                  <CandidateAnswer
+                    answer={answerText}
+                    language={answerLanguage(question)}
+                  />
+                ) : (
+                  <p className="text-muted-foreground">
+                    Senza risposta · esclusa dal punteggio
+                  </p>
+                )}
                 {correct !== null && (
                   <span
                     className={correct ? "text-success" : "text-destructive"}

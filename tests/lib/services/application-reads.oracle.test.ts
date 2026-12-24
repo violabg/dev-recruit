@@ -202,6 +202,7 @@ function seed(h: History) {
       type,
       question: "Question " + id,
       options: id === "choice" ? ["GET", "POST"] : [],
+      language: type === "code_snippet" ? "python" : null,
       keywords: [],
     })),
     evaluation: [
@@ -496,7 +497,7 @@ oracleProperty({
                 a.session === "completed"
                   ? [
                       { id: "choice", question: "Question choice", answer: "POST" },
-                      { id: "code", question: "Question code", answer: "sort()" },
+                      { id: "code", question: "Question code", answer: "sort()", language: "python" },
                     ]
                   : [],
             },

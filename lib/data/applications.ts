@@ -421,7 +421,7 @@ export async function getApplicationDetail(
                     e
                       .select("id")
                       .include("question", (q) =>
-                        q.select("id", "type", "question", "options"),
+                        q.select("id", "type", "question", "options", "language"),
                       )
                       .orderBy((e) => e.order.asc()),
                   ),

@@ -1,4 +1,5 @@
 import { AnswerProposal } from "@/components/sessions/answer-proposal";
+import { CandidateAnswer } from "@/components/sessions/candidate-answer";
 import {
   ADVANCE_OPINION_LABEL,
   ADVANCE_OPINION_TINT,
@@ -307,15 +308,13 @@ function ExerciseDetail({
       <h3 className="font-display font-semibold text-base text-heading">
         Dettaglio dell&apos;esercizio
       </h3>
-      {answers.map(({ id, question, answer }, index) => (
+      {answers.map(({ id, question, answer, language }, index) => (
         <details key={id} className="rounded-lg border p-3">
           <summary className="cursor-pointer font-medium">
             {index + 1}. {question}
           </summary>
           <div className="flex flex-col gap-4 pt-3">
-            <p className="whitespace-pre-wrap text-muted-foreground">
-              Risposta: {answer}
-            </p>
+            <CandidateAnswer answer={answer} language={language} />
             {feedbacks.map((feedback, column) => {
               const score = feedback.exerciseScores?.[id]?.score;
               const proposal = feedback.exerciseProposals?.[id];

@@ -14,9 +14,12 @@ function Progress({
   className,
   children,
   value,
+  track,
   ...props
 }: Omit<React.ComponentProps<typeof ProgressRoot>, "children"> & {
   children?: React.ReactNode
+  /** Replaces the default thin track */
+  track?: React.ReactNode
 }) {
   return (
     <ProgressRoot
@@ -26,9 +29,11 @@ function Progress({
       {...props}
     >
       {children}
-      <ProgressTrack>
-        <ProgressIndicator />
-      </ProgressTrack>
+      {track ?? (
+        <ProgressTrack>
+          <ProgressIndicator />
+        </ProgressTrack>
+      )}
     </ProgressRoot>
   )
 }

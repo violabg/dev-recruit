@@ -190,6 +190,38 @@ it("scores every open answer with one click, keeps the given points and goes on 
   expect(within(code).getByRole("radio", { name: "6" })).toBeChecked();
 });
 
+it("shows how far the AI is, one step per answer, and the code answers as code", async () => {
+  const pending: (() => void)[] = [];
+  vi.mocked(evaluateExerciseAttemptAnswerAction).mockImplementation(
+    () =>
+      new Promise((resolve) =>
+        pending.push(() =>
+          resolve({
+            success: true,
+            proposal: { score: 6, strengths: [], weaknesses: [], evaluation: "" },
+          }),
+        ),
+      ),
+  );
+  render(
+    <ExerciseEvaluation sessionId="s1" attempt={attempt} ownScores={null} ownProposals={null} editable />,
+  );
+  expect(document.querySelector("[data-slot=code-block]")).toHaveTextContent("sort()");
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Valuta tutte con AI" }));
+  const bar = await screen.findByRole("progressbar");
+  expect(bar).toHaveAttribute("aria-valuenow", "0");
+  expect(screen.getByText(/risposta 1 di 2/)).toBeInTheDocument();
+  await waitFor(() => expect(pending).toHaveLength(1));
+  pending[0]();
+  await waitFor(() => expect(bar).toHaveAttribute("aria-valuenow", "50"));
+  expect(screen.getByText(/risposta 2 di 2/)).toBeInTheDocument();
+  await waitFor(() => expect(pending).toHaveLength(2));
+  pending[1]();
+  await waitFor(() => expect(bar).not.toBeInTheDocument());
+});
+
 it("shows the proposal beside the points that differ from it", () => {
   render(
     <ExerciseEvaluation

@@ -142,8 +142,8 @@ export function ColloquioSection() {
                 trascrizione, e il link vale solo per quella sessione. Le
                 risposte a scelta multipla si correggono da sole; per le risposte
                 aperte e di codice, dopo la consegna, scegli un punteggio da 0 a 10
-                oppure usa <strong>Valuta tutte con AI</strong>: i risultati
-                compaiono uno alla volta, ognuno con punti, commento, punti di
+                oppure usa <strong>Valuta tutte con AI</strong>: una barra
+                mostra a che risposta è arrivata e i risultati compaiono uno alla volta, ognuno con punti, commento, punti di
                 forza e punti deboli. La proposta riempie i punti solo dove
                 mancano; se li correggi resta scritto quanto proponeva
                 l&apos;AI. Con il pulsante della singola risposta la valuti da

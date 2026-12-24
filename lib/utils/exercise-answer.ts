@@ -30,7 +30,23 @@ export function answerToText(
 }
 
 /** An answered question as a person reads it */
-export type ReadableAnswer = { id: string; question: string; answer: string };
+export type ReadableAnswer = {
+  id: string;
+  question: string;
+  answer: string;
+  /** The language of an answer written as code, absent for any other */
+  language?: string;
+};
+
+/** The language of a code answer; JavaScript, as in the candidate's editor, when the question names none */
+export function answerLanguage(question: {
+  type: FlexibleQuestion["type"];
+  language?: string | null;
+}): string | undefined {
+  return question.type === "code_snippet"
+    ? question.language || "javascript"
+    : undefined;
+}
 
 /**
  * The answered questions of an exercise with the answer as text, a choice as
@@ -42,6 +58,7 @@ export function readableAnswers(
     type: FlexibleQuestion["type"];
     question: string;
     options?: readonly string[];
+    language?: string | null;
   }[],
   stored: unknown,
 ): ReadableAnswer[] {
@@ -53,11 +70,13 @@ export function readableAnswers(
       question.type === "multiple_choice"
         ? resolveMultipleChoiceAnswer(question, text)
         : null;
+    const language = answerLanguage(question);
     return [
       {
         id: question.id,
         question: question.question,
         answer: choice?.optionText ?? text,
+        ...(language && { language }),
       },
     ];
   });

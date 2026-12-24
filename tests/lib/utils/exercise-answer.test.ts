@@ -23,6 +23,16 @@ describe("answerToText", () => {
 });
 
 describe("readableAnswers", () => {
+  it("names the language of a code answer only, JavaScript when the question names none", () => {
+    const code = (id: string, language: string | null) => ({ id, type: "code_snippet" as const, question: id, language });
+    expect(
+      readableAnswers(
+        [code("py", "python"), code("none", null), { id: "open", type: "open_question", question: "open", language: "python" }],
+        { py: { code: "x = 1" }, none: { code: "a" }, open: "Testo" },
+      ).map(({ language }) => language),
+    ).toEqual(["python", "javascript", undefined]);
+  });
+
   it("keeps the answered questions, a choice in the option's words, never the codebase part", () => {
     const question = (id: string, type: "multiple_choice" | "open_question" | "codebase") => ({
       id,
