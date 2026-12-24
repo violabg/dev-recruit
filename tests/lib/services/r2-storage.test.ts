@@ -19,8 +19,10 @@ vi.mock("@aws-sdk/client-s3", () => {
 });
 
 import {
-  extractKeyFromResumeUrl,
+  deleteCodebaseArchiveFromR2,
+  deleteResumeFromR2,
   resumePublicUrl,
+  uploadCodebaseArchiveToR2,
   uploadResumeToR2,
 } from "@/lib/services/r2-storage";
 
@@ -82,16 +84,60 @@ describe("resumePublicUrl", () => {
   });
 });
 
-describe("extractKeyFromResumeUrl", () => {
-  it("extracts the key from a public URL", () => {
-    expect(extractKeyFromResumeUrl(`${FILES}/resumes/cand1/cv.pdf`)).toBe(
-      "resumes/cand1/cv.pdf",
-    );
+/** Keys of the files deleted from the bucket */
+const deleted = () =>
+  requests.filter(({ kind }) => kind === "delete").map(({ input }) => input.Key);
+
+describe("deleteResumeFromR2", () => {
+  it("deletes the file an upload stored, whatever the public base", async () => {
+    vi.stubEnv("R2_PUBLIC_URL", `${FILES}/`);
+    const url = await uploadResumeToR2(new File(["%PDF-1.7"], "cv.pdf"), "cand-1");
+
+    await deleteResumeFromR2(url);
+
+    expect(deleted()).toEqual([requests[0].input.Key]);
   });
 
-  it("returns a bare key unchanged", () => {
-    expect(extractKeyFromResumeUrl("resumes/verifica-marco.pdf")).toBe(
-      "resumes/verifica-marco.pdf",
+  it.each([
+    ["a bare key", "resumes/verifica-marco.pdf"],
+    ["a key with a leading slash", "/resumes/verifica-marco.pdf"],
+    ["an address with the bucket name", `${FILES}/bucket/resumes/verifica-marco.pdf`],
+    ["an address with a double slash", `${FILES}//resumes/verifica-marco.pdf`],
+  ])("deletes by %s", async (_, address) => {
+    vi.stubEnv("R2_BUCKET_NAME", "bucket");
+    await deleteResumeFromR2(address);
+    expect(deleted()).toEqual(["resumes/verifica-marco.pdf"]);
+  });
+
+  it.each([
+    `${FILES}/exercises/codebase/1/app.zip`,
+    `${FILES}/resumes/../exercises/codebase/1/app.zip`,
+    "",
+  ])("leaves a file of another folder alone: %s", async (address) => {
+    await deleteResumeFromR2(address);
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("deleteCodebaseArchiveFromR2", () => {
+  it("deletes the archive an upload stored", async () => {
+    const { url } = await uploadCodebaseArchiveToR2(
+      new File([new Uint8Array([0x50, 0x4b, 3, 4])], "app.zip"),
     );
+
+    await deleteCodebaseArchiveFromR2(url);
+
+    expect(deleted()).toEqual([requests[0].input.Key]);
+  });
+
+  it.each([
+    ["a resume", `${FILES}/resumes/cand-1/1.pdf`],
+    ["a resume behind the archive folder", `${FILES}/exercises/codebase/../../resumes/cand-1/1.pdf`],
+    ["an archive under an altered address", `${FILES}/exercises/codebase/1/app.zip?x`],
+    ["an archive of another host", "https://other.example/exercises/codebase/1/app.zip"],
+    ["a bare key", "exercises/codebase/1/app.zip"],
+  ])("leaves alone %s", async (_, address) => {
+    await deleteCodebaseArchiveFromR2(address);
+    expect(requests).toEqual([]);
   });
 });
