@@ -99,6 +99,15 @@ I messaggi di errore possono contenere dati personali: passano da un filtro e la
 
 L'errore è gestito, quindi `onRequestError` non scatta: per questi casi la fonte è il log di `runAction`.
 
+### L'assistente conosce gli ultimi errori
+
+La persona non deve copiare il codice prima che la notifica si chiuda: scrive "ho avuto un errore, puoi controllare?" e l'assistente sa già di quale errore si tratta.
+
+- L'app tiene nel browser gli ultimi errori mostrati: codice, pagina, operazione e ora. Li conserva per la durata della scheda, così resistono a un ricaricamento.
+- Gli errori arrivano all'assistente insieme alla domanda. Se sono più di uno, l'assistente chiede a quale ci si riferisce.
+- Con questi dati l'assistente dice quale operazione è fallita e prepara la segnalazione.
+- Per spiegare la causa servono i dettagli del server: vanno salvati nel database e ritrovati con il codice. L'assistente non mostra alla persona il dettaglio tecnico completo, riservato a chi amministra.
+
 ## 7. Collegamento a GitHub
 
 - **Accesso:** una GitHub App dell'organizzazione, installata solo su quel repository, con il permesso di scrittura sulle sole issue. Il server usa token temporanei, che scadono dopo un'ora.
@@ -125,7 +134,7 @@ Ognuno vede solo le proprie segnalazioni. Chi amministra le vede tutte.
 | Fase | Contenuto | Dimensione | Dipende da GitHub |
 |---|---|---|---|
 | 0 | L'assistente risponde dalla guida | Piccola | No |
-| 1 | Bozza, modulo semplice, dettagli tecnici, salvataggio, creazione della issue | Media | Sì |
+| 1 | Bozza, modulo semplice, dettagli tecnici, ultimi errori noti all'assistente, salvataggio, creazione della issue | Media | Sì |
 | 2 | "Le mie segnalazioni", stato aggiornato, segnalazioni simili | Media | Sì |
 | 3 | Dalla issue approvata al piano di sviluppo con gli agenti, con revisione umana | Piccola nel codice, delicata nel processo | Sì |
 
