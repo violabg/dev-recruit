@@ -24,7 +24,8 @@ const nextConfig: NextConfig = {
     // public deployment never exposes it.
     exposeTestingApiInProductionBuild: process.env.EXPOSE_TESTING_API === "1",
     serverActions: {
-      bodySizeLimit: "50mb",
+      // Vercel's own limit: a larger request never reaches the app there
+      bodySizeLimit: "4.5mb",
     },
   },
 };

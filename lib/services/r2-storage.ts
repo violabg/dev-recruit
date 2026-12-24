@@ -15,7 +15,7 @@ import { storageLogger } from "./logger";
 import { UserError } from "./user-error";
 
 import { hasZipMagicBytes, validateCodebaseArchiveFile } from "../utils/file-validation";
-export { hasZipMagicBytes, validateResumeFile, validateCodebaseArchiveFile, MAX_CODEBASE_ARCHIVE_BYTES } from "../utils/file-validation";
+export { hasZipMagicBytes, validateResumeFile, validateCodebaseArchiveFile } from "../utils/file-validation";
 
 /**
  * Create S3 client configured for Cloudflare R2

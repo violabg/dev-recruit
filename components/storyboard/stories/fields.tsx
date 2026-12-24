@@ -312,7 +312,7 @@ export function FieldStories() {
           <FileUpload label="Curriculum" onFileSelect={() => {}} />
           <FileUpload
             label="Con errore"
-            error="Il file supera 10 MB."
+            error="Il file supera 4 MB."
             onFileSelect={() => {}}
           />
           <FileUpload label="Bloccato" disabled onFileSelect={() => {}} />

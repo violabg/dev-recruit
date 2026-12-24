@@ -9,11 +9,11 @@
 import {
   extractKeyFromResumeUrl,
   hasZipMagicBytes,
-  MAX_CODEBASE_ARCHIVE_BYTES,
   resumePublicUrl,
   validateCodebaseArchiveFile,
   validateResumeFile,
 } from "@/lib/services/r2-storage";
+import { MAX_UPLOAD_BYTES } from "@/lib/utils/file-validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock AWS SDK
@@ -95,9 +95,8 @@ describe("r2-storage", () => {
       expect(result.valid).toBe(true);
     });
 
-    it("should reject file larger than 10MB", () => {
-      // Create a file object with a large size (11MB)
-      const largeContent = new Uint8Array(11 * 1024 * 1024);
+    it("should reject a file over the upload limit", () => {
+      const largeContent = new Uint8Array(MAX_UPLOAD_BYTES + 1);
       const file = new File([largeContent], "large-resume.pdf", {
         type: "application/pdf",
       });
@@ -105,12 +104,13 @@ describe("r2-storage", () => {
       const result = validateResumeFile(file);
 
       expect(result.valid).toBe(false);
-      expect(result.error).toContain("troppo grande");
-      expect(result.error).toContain("10MB");
+      expect(result.error).toBe(
+        "Il file è troppo grande. Dimensione massima: 4 MB",
+      );
     });
 
-    it("should accept file at exactly 10MB", () => {
-      const exactContent = new Uint8Array(10 * 1024 * 1024);
+    it("should accept a file at exactly the upload limit", () => {
+      const exactContent = new Uint8Array(MAX_UPLOAD_BYTES);
       const file = new File([exactContent], "resume.pdf", {
         type: "application/pdf",
       });
@@ -242,7 +242,7 @@ describe("r2-storage", () => {
   });
 
   describe("validateCodebaseArchiveFile and hasZipMagicBytes", () => {
-    it("accepts a valid ZIP file within 25MB", () => {
+    it("accepts a valid ZIP file within the upload limit", () => {
       const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]);
       const file = new File([zipBytes], "starter.zip", {
         type: "application/zip",
@@ -266,7 +266,7 @@ describe("r2-storage", () => {
       const oversized = {
         name: "huge.zip",
         type: "application/zip",
-        size: MAX_CODEBASE_ARCHIVE_BYTES + 1,
+        size: MAX_UPLOAD_BYTES + 1,
       } as File;
       expect(validateCodebaseArchiveFile(oversized).valid).toBe(false);
     });

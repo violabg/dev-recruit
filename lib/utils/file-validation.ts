@@ -1,4 +1,12 @@
-export const MAX_CODEBASE_ARCHIVE_BYTES = 25 * 1024 * 1024; // 25MB
+/**
+ * Largest file a form sends. Vercel refuses a request over 4.5 MB before it
+ * reaches the app, so nothing could explain the refusal: the difference is
+ * room for the form's other fields.
+ */
+export const MAX_UPLOAD_MB = 4;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+
+const TOO_LARGE_MESSAGE = `Il file è troppo grande. Dimensione massima: ${MAX_UPLOAD_MB} MB`;
 
 const CODEBASE_ALLOWED_TYPES = [
   "application/zip",
@@ -37,11 +45,8 @@ export function validateCodebaseArchiveFile(file: File): {
     };
   }
 
-  if (file.size > MAX_CODEBASE_ARCHIVE_BYTES) {
-    return {
-      valid: false,
-      error: "Il file è troppo grande. Dimensione massima: 25MB",
-    };
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { valid: false, error: TOO_LARGE_MESSAGE };
   }
 
   const ext = "." + (file.name.split(".").pop()?.toLowerCase() || "");
@@ -69,7 +74,6 @@ export function validateResumeFile(file: File): {
   valid: boolean;
   error?: string;
 } {
-  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
   const ALLOWED_TYPES = [
     "application/pdf",
     "application/msword",
@@ -77,11 +81,8 @@ export function validateResumeFile(file: File): {
   ];
   const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx"];
 
-  if (file.size > MAX_FILE_SIZE) {
-    return {
-      valid: false,
-      error: "Il file è troppo grande. Dimensione massima: 10MB",
-    };
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { valid: false, error: TOO_LARGE_MESSAGE };
   }
 
   const fileExtension = "." + (file.name.split(".").pop()?.toLowerCase() || "");

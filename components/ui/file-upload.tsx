@@ -16,6 +16,7 @@ import {
   FileInputTrigger,
   formatFileSize,
 } from "@ui-sdk/react/file-input";
+import { MAX_UPLOAD_MB } from "@/lib/utils/file-validation";
 import { cn } from "cn";
 import { FileText, Loader2, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useState } from "react";
@@ -77,7 +78,7 @@ export function FileUpload({
   validateFile,
   clickToUploadText = "Clicca per caricare",
   orDragAndDropText = "o trascina qui il file",
-  fileTypesText = "PDF, DOC, DOCX (max 10MB)",
+  fileTypesText = `PDF, DOC, DOCX (max ${MAX_UPLOAD_MB} MB)`,
   invalidFileErrorText = "File non valido",
   uploadingText = "Caricamento in corso...",
   viewCurrentFileText = "Vedi il file attuale",
