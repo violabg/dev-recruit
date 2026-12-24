@@ -15,7 +15,7 @@ import {
   ResizableHandle,
   ResizablePanel,
 } from "@/components/ui/resizable";
-import { FlexibleQuestion } from "@/lib/schemas";
+import type { CandidateQuestion } from "@/lib/data/exercise-attempts";
 import Editor from "@monaco-editor/react";
 import { useAppTheme } from "@/lib/preferences";
 import { useEffect, useState } from "react";
@@ -41,7 +41,7 @@ const EDITOR_OPTIONS = {
 type QuestionAnswer = string | { code: string } | null;
 
 interface QuestionProps {
-  question: FlexibleQuestion;
+  question: CandidateQuestion;
   questionNumber: number;
   onAnswerChange: (answer: QuestionAnswer) => void;
   currentAnswer: QuestionAnswer;
@@ -142,9 +142,9 @@ export function ExerciseAttemptQuestion({
             onValueChange={(value) => setAnswer(value)}
             className="flex flex-col gap-3"
           >
-            {question.options?.map((option: string, index: number) => (
+            {question.options.map((option, index) => (
               <div
-                key={`${question.dbId ?? questionNumber}-${index}-${option}`}
+                key={`${question.dbId}-${index}-${option}`}
                 className="flex items-center gap-2 p-3 border rounded-md"
               >
                 <RadioGroupItem

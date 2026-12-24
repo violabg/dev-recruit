@@ -6,6 +6,9 @@ import { addMinutes, isAfter, parseISO } from "date-fns";
  * answer.
  */
 
+/** Refusal of every candidate action once the session is over or the attempt cancelled */
+export const EXERCISE_INACTIVE_MESSAGE = "L'esercizio non è più attivo";
+
 type DateInput = string | Date | null | undefined;
 
 type TimedExerciseAttempt = {

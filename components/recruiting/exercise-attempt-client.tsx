@@ -1,11 +1,8 @@
 "use client";
 import { BrandLockup } from "@/components/brand/spindox";
-import {
-  ExerciseInstructions,
-  ExerciseLeaveWarning,
-} from "@/components/recruiting/exercise-intro";
 import { ExerciseAttemptCodebase } from "@/components/recruiting/exercise-attempt-codebase";
 import { ExerciseAttemptComplete } from "@/components/recruiting/exercise-attempt-complete";
+import { ExerciseAttemptInactive } from "@/components/recruiting/exercise-attempt-inactive";
 import { ExerciseAttemptQuestion } from "@/components/recruiting/exercise-attempt-question";
 import { ExerciseAttemptTimer } from "@/components/recruiting/exercise-attempt-timer";
 import {
@@ -18,22 +15,15 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { useExerciseErrors } from "@/hooks/use-exercise-errors";
 import {
   completeExerciseAttemptAction,
-  startExerciseAttemptAction,
   submitAnswerAction,
 } from "@/lib/actions/exercise-attempts";
-import { ExerciseAttemptStatus, type SavedQuestion } from "@/lib/schemas";
-import { unwrap, errorMessage } from "@/lib/utils/action-result";
+import type { CandidateQuestion } from "@/lib/data/exercise-attempts";
+import type { ExerciseAttemptStatus } from "@/lib/schemas";
+import { unwrap } from "@/lib/utils/action-result";
 import { getRemainingSeconds } from "@/lib/utils/exercise-attempt-utils";
 import { splitExerciseQuestions } from "@/lib/utils/question-utils";
 import { AlertTriangle } from "lucide-react";
@@ -47,29 +37,24 @@ type ExerciseAttemptRecord = {
   status: ExerciseAttemptStatus;
   answers: ExerciseAnswers | null;
   startedAt: string | null;
-  codebaseStartedAt?: string | null;
-};
-
-type Candidate = {
-  id: string;
-  name: string;
-  email: string;
+  codebaseStartedAt: string | null;
 };
 
 type ExerciseData = {
   title: string;
   timeLimit: number | null;
-  questions: SavedQuestion[];
+  questions: CandidateQuestion[];
 };
 
+/** The exercise once started: its questions, then the codebase step when it has one */
 export function ExerciseAttemptClient({
   exerciseAttempt,
   exercise,
-  candidate,
+  candidateName,
 }: {
   exerciseAttempt: ExerciseAttemptRecord;
   exercise: ExerciseData;
-  candidate: Candidate;
+  candidateName: string;
 }) {
   const { regularQuestions, codebaseQuestion } = splitExerciseQuestions(
     exercise.questions,
@@ -77,46 +62,22 @@ export function ExerciseAttemptClient({
   const isCodebaseOnly =
     regularQuestions.length === 0 && codebaseQuestion !== null;
 
-  const [codebaseStartedAt, setCodebaseStartedAt] = useState<string | null>(
-    exerciseAttempt.codebaseStartedAt ?? null,
+  // Seconds left when the page opens; the timer counts down from here
+  const [timeRemaining] = useState(() =>
+    isCodebaseOnly
+      ? null
+      : getRemainingSeconds(exerciseAttempt.startedAt, exercise.timeLimit),
   );
-  // Calculate remaining time from startedAt if exercise attempt is in progress
-  // Note: We compute this during render but defer side effects to useEffect
-  const initialTimeRemaining = isCodebaseOnly
-    ? null
-    : getRemainingSeconds(exerciseAttempt.startedAt, exercise.timeLimit);
-
-  const [timeRemaining, setTimeRemaining] = useState<number | null>(
-    initialTimeRemaining
-  );
-  // Initialize isTimeExpired based on initial remaining time
-  const [isTimeExpired, setIsTimeExpired] = useState(
-    () => initialTimeRemaining !== null && initialTimeRemaining === 0
-  );
+  const [isTimeExpired, setIsTimeExpired] = useState(timeRemaining === 0);
   const [isCompleted, setIsCompleted] = useState(
     exerciseAttempt.status === "completed"
   );
-  const [isStarted, setIsStarted] = useState(
-    exerciseAttempt.status === "in_progress"
-  );
-  const [isInactive, setIsInactive] = useState(false);
+  const { isInactive, showError } = useExerciseErrors();
   const [isPending, startTransition] = useTransition();
-
-  const showActionError = (cause: unknown, fallback: string) => {
-    const message = errorMessage(cause, fallback);
-    if (message === "L'esercizio non è più attivo") {
-      setIsInactive(true);
-      return;
-    }
-    toast.error("Errore", { description: message });
-  };
 
   // Show dialog on mount if time is already expired and exercise attempt not completed
   const [showTimeExpiredDialog, setShowTimeExpiredDialog] = useState(
-    () =>
-      initialTimeRemaining !== null &&
-      initialTimeRemaining === 0 &&
-      exerciseAttempt.status !== "completed"
+    timeRemaining === 0 && exerciseAttempt.status !== "completed"
   );
 
   const handleTimeExpired = () => setShowTimeExpiredDialog(true);
@@ -126,7 +87,7 @@ export function ExerciseAttemptClient({
       try {
         await work();
       } catch (cause) {
-        showActionError(cause, failure);
+        showError(cause, failure);
       }
     });
 
@@ -151,33 +112,6 @@ export function ExerciseAttemptClient({
     setShowTimeExpiredDialog(false);
   };
 
-  // Calculate remaining time from startedAt if exercise attempt is in progress
-  // Note: We compute this during render but defer side effects to useEffect
-  const handleStartExerciseAttempt = () => {
-    startTransition(async () => {
-      try {
-        const result = unwrap(await startExerciseAttemptAction(exerciseAttempt.token));
-        setIsStarted(true);
-        if (result.codebaseStartedAt) {
-          setCodebaseStartedAt(result.codebaseStartedAt);
-        }
-        // Calculate remaining time from server's startedAt timestamp (Phase 1 only)
-        if (!isCodebaseOnly && exercise.timeLimit && result.startedAt) {
-          const remaining = getRemainingSeconds(
-            result.startedAt,
-            exercise.timeLimit
-          );
-          setTimeRemaining(remaining);
-          if (remaining === 0) {
-            setIsTimeExpired(true);
-          }
-        }
-      } catch (cause) {
-        showActionError(cause, "Impossibile avviare l'esercizio");
-      }
-    });
-  };
-
   const handleSaveAndNext = () => {
     // Block navigation if time expired
     if (isTimeExpired) {
@@ -189,133 +123,24 @@ export function ExerciseAttemptClient({
     exerciseAnswers.next();
   };
 
-  if (isInactive) {
-    return (
-      <div className="flex flex-col justify-center items-center p-4 min-h-dvh">
-        <div className="bg-card shadow-lg p-6 border rounded-lg w-full max-w-md">
-          <h1 className="font-bold text-2xl text-center">
-            L&apos;esercizio non è più attivo
-          </h1>
-        </div>
-      </div>
-    );
-  }
+  if (isInactive) return <ExerciseAttemptInactive />;
 
-  if (isCompleted) {
-    if (codebaseQuestion) {
-      return (
-        <ExerciseAttemptCodebase
-          exerciseTitle={exercise.title}
-          candidateName={candidate.name}
-          question={codebaseQuestion}
-          token={exerciseAttempt.token}
-          initialCodebaseStartedAt={codebaseStartedAt}
-          hasCompletedRegularQuestions={regularQuestions.length > 0}
-          onInactive={() => setIsInactive(true)}
-        />
-      );
-    }
-    return <ExerciseAttemptComplete />;
-  }
-
-  if (isStarted && isCodebaseOnly && codebaseQuestion) {
+  if (codebaseQuestion && (isCompleted || isCodebaseOnly)) {
     return (
       <ExerciseAttemptCodebase
         exerciseTitle={exercise.title}
-        candidateName={candidate.name}
+        candidateName={candidateName}
         question={codebaseQuestion}
         token={exerciseAttempt.token}
-        initialCodebaseStartedAt={codebaseStartedAt}
-        hasCompletedRegularQuestions={false}
-        onInactive={() => setIsInactive(true)}
+        initialCodebaseStartedAt={exerciseAttempt.codebaseStartedAt}
+        hasCompletedRegularQuestions={!isCodebaseOnly}
+        onError={showError}
       />
     );
   }
 
-  if (!isStarted) {
-    return (
-      <div className="flex flex-col justify-center items-center p-4 min-h-dvh">
-        <Card className="w-full max-w-xl">
-          <CardHeader>
-            <div className="flex justify-center">
-            <BrandLockup />
-          </div>
-            <CardTitle className="text-2xl text-center">
-              Benvenuto all&apos;esercizio tecnico
-            </CardTitle>
-            <CardDescription className="text-center">
-              Stai per iniziare l&apos;esercizio.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="p-4 border rounded-lg">
-              <h3 className="font-medium">Dettagli dell&apos;esercizio</h3>
-              <div className="flex flex-col gap-2 mt-2 text-sm">
-                <div className="flex justify-between">
-                  <span>Titolo:</span>
-                  <span className="font-medium">{exercise.title}</span>
-                </div>
-                {regularQuestions.length > 0 && (
-                  <div className="flex justify-between">
-                    <span>Numero di domande:</span>
-                    <span className="font-medium">{regularQuestions.length}</span>
-                  </div>
-                )}
-                {!isCodebaseOnly && exercise.timeLimit && (
-                  <div className="flex justify-between">
-                    <span>Limite di tempo domande:</span>
-                    <span className="font-medium">{exercise.timeLimit} minuti</span>
-                  </div>
-                )}
-                {codebaseQuestion && (
-                  <div className="flex justify-between">
-                    <span>Fase pratica (Codebase):</span>
-                    <span className="font-medium">
-                      {codebaseQuestion.timeLimit
-                        ? `${codebaseQuestion.timeLimit} minuti`
-                        : isCodebaseOnly
-                          ? "Inclusa"
-                          : "Al termine delle domande"}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
+  if (isCompleted) return <ExerciseAttemptComplete />;
 
-            {!isCodebaseOnly ? (
-              <>
-                <ExerciseInstructions
-                  timeLimit={
-                    exercise.timeLimit
-                      ? `• Hai ${exercise.timeLimit} minuti per completare le domande, dopodiché verranno inviate automaticamente`
-                      : undefined
-                  }
-                />
-                <ExerciseLeaveWarning />
-              </>
-            ) : (
-              <div className="p-4 border rounded-lg text-sm">
-                <p>
-                  Questo esercizio prevede una fase pratica in locale sul tuo
-                  computer. Avviandolo potrai accedere al repository o scaricare
-                  l&apos;archivio ZIP con le istruzioni.
-                </p>
-              </div>
-            )}
-          </CardContent>
-          <CardFooter>
-            <Button
-              className="w-full"
-              onClick={handleStartExerciseAttempt}
-              disabled={isPending}
-            >
-              Inizia l&apos;esercizio
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
-    );
-  }
   const currentQuestion = regularQuestions[currentQuestionIndex];
   return (
     <div className="flex flex-col min-h-dvh">
@@ -325,7 +150,7 @@ export function ExerciseAttemptClient({
           <div className="flex items-center gap-4">
             <ExerciseAttemptTimer
               timeRemaining={timeRemaining}
-              isStarted={isStarted}
+              isStarted
               isCompleted={isCompleted}
               isTimeExpired={isTimeExpired}
               onTimeExpired={handleTimeExpired}
@@ -346,7 +171,7 @@ export function ExerciseAttemptClient({
               <div className="text-muted-foreground text-sm">
                 Domanda {currentQuestionIndex + 1} di {regularQuestions.length}
               </div>
-              <div className="font-medium text-sm">{candidate.name}</div>
+              <div className="font-medium text-sm">{candidateName}</div>
             </div>
             <Progress
               aria-label="Avanzamento esercizio"

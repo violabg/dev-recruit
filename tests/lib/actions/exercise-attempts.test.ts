@@ -21,6 +21,7 @@ import {
   submitAnswerAction,
 } from "@/lib/actions/exercise-attempts";
 import { requireUser } from "@/lib/auth-server";
+import { refresh } from "next/cache";
 import { UserError } from "@/lib/services/user-error";
 
 const live = {
@@ -44,31 +45,26 @@ describe("startExerciseAttemptAction", () => {
   it("marks a pending exercise attempt as in progress", async () => {
     const result = await startExerciseAttemptAction("token-1");
 
-    expect(result.success).toBe(true);
+    expect(result).toEqual({ success: true });
     expect(prismaMock.exerciseAttempt.update).toHaveBeenCalledWith({
       where: { id: "ass-1" },
       data: { status: "in_progress", startedAt: expect.any(Date) },
     });
+    expect(refresh).toHaveBeenCalled();
     expect(cache.invalidateExerciseAttemptCache).toHaveBeenCalledWith({
       exerciseAttemptId: "ass-1",
     });
   });
 
-  it("returns the original start time of an already started exercise attempt", async () => {
-    const startedAt = new Date("2026-11-18T10:00:00.000Z");
+  it("renders the page again for an attempt already started, keeping its time", async () => {
     assertTokenLive.mockResolvedValue({
       ...live,
       status: "in_progress",
-      startedAt,
+      startedAt: new Date("2026-11-18T10:00:00.000Z"),
     });
 
-    const result = await startExerciseAttemptAction("token-1");
-
-    expect(result).toEqual({
-      success: true,
-      startedAt: startedAt.toISOString(),
-      codebaseStartedAt: null,
-    });
+    expect(await startExerciseAttemptAction("token-1")).toEqual({ success: true });
+    expect(refresh).toHaveBeenCalled();
     expect(prismaMock.exerciseAttempt.update).not.toHaveBeenCalled();
   });
 

@@ -9,6 +9,7 @@
 import { db, type DbTransaction } from "@/lib/db";
 import type { JsonValue } from "@/lib/db-types";
 import type { SessionIdInput } from "@/lib/schemas";
+import { EXERCISE_INACTIVE_MESSAGE } from "@/lib/utils/exercise-attempt-utils";
 import { generateExerciseAttemptToken } from "@/lib/utils/token";
 import type { Actor } from "./actor";
 import {
@@ -141,7 +142,7 @@ export async function assertTokenLive(
     exerciseAttempt.status === "cancelled" ||
     exerciseAttempt.phaseSession.status !== "in_progress"
   ) {
-    throw new UserError("L'esercizio non è più attivo");
+    throw new UserError(EXERCISE_INACTIVE_MESSAGE);
   }
 
   return {

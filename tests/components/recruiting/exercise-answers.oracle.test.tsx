@@ -76,7 +76,6 @@ vi.mock("@/lib/actions/exercise-attempts", () => ({
     server.completed = true;
     return { success: true };
   }),
-  startExerciseAttemptAction: vi.fn(async () => ({ success: true })),
 }));
 vi.mock("@/components/recruiting/voice-textarea", () => ({
   VoiceTextarea: ({ value, onChange }: { value: string | null; onChange: (value: string) => void }) => (
@@ -276,9 +275,9 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
     const answers = Object.keys(plan.initial).length > 0 ? { ...plan.initial } : null;
     render(
       <ExerciseAttemptClient
-        exerciseAttempt={{ token: "t", status: "in_progress", answers, startedAt: new Date().toISOString() }}
+        exerciseAttempt={{ token: "t", status: "in_progress", answers, startedAt: new Date().toISOString(), codebaseStartedAt: null }}
         exercise={{ title: "Esercizio", timeLimit: 30, questions: plan.ids.map(QUESTION) as never }}
-        candidate={{ id: "c", name: "Carla", email: "carla@example.com" }}
+        candidateName="Carla"
       />,
     );
     for (const [i, { op, text }] of plan.ops.entries()) {

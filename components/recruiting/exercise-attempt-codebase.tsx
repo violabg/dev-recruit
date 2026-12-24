@@ -14,8 +14,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { startCodebaseStepAction } from "@/lib/actions/exercise-attempts";
-import type { SavedQuestion } from "@/lib/schemas";
-import { errorMessage, unwrap } from "@/lib/utils/action-result";
+import type { CandidateQuestion } from "@/lib/data/exercise-attempts";
+import { unwrap } from "@/lib/utils/action-result";
 import { formatArchiveSize, isSafeHttpUrl } from "@/lib/utils/codebase-url";
 import { getRemainingSeconds } from "@/lib/utils/exercise-attempt-utils";
 import {
@@ -35,11 +35,11 @@ import { toast } from "@/components/ui/toast";
 type ExerciseAttemptCodebaseProps = {
   exerciseTitle: string;
   candidateName: string;
-  question: SavedQuestion;
+  question: CandidateQuestion;
   token: string;
   initialCodebaseStartedAt: string | null;
   hasCompletedRegularQuestions: boolean;
-  onInactive: () => void;
+  onError: (cause: unknown, fallback: string) => void;
 };
 
 export function ExerciseAttemptCodebase({
@@ -49,12 +49,12 @@ export function ExerciseAttemptCodebase({
   token,
   initialCodebaseStartedAt,
   hasCompletedRegularQuestions,
-  onInactive,
+  onError,
 }: ExerciseAttemptCodebaseProps) {
   const [startedAt, setStartedAt] = useState<string | null>(
     initialCodebaseStartedAt,
   );
-  const timeLimit = question.timeLimit ?? null;
+  const { timeLimit } = question;
   const initialRemaining = getRemainingSeconds(startedAt, timeLimit);
   const [timeRemaining, setTimeRemaining] = useState<number | null>(
     initialRemaining,
@@ -82,15 +82,7 @@ export function ExerciseAttemptCodebase({
           if (remaining === 0) setIsTimeExpired(true);
         }
       } catch (cause) {
-        const message = errorMessage(
-          cause,
-          "Impossibile avviare la fase pratica",
-        );
-        if (message === "L'esercizio non è più attivo") {
-          onInactive();
-          return;
-        }
-        toast.error("Errore", { description: message });
+        onError(cause, "Impossibile avviare la fase pratica");
       }
     });
   };
@@ -223,9 +215,9 @@ export function ExerciseAttemptCodebase({
           <Card>
             <CardHeader>
               <CardTitle className="text-xl">{question.question}</CardTitle>
-              {question.keywords && question.keywords.length > 0 && (
+              {question.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {question.keywords.map((tag) => (
+                  {question.tags.map((tag) => (
                     <Badge
                       key={tag}
                       variant="secondary"
@@ -303,11 +295,11 @@ export function ExerciseAttemptCodebase({
                 </div>
               )}
 
-              {question.explanation && (
+              {question.instructions && (
                 <div className="flex flex-col gap-2">
                   <h2 className="font-semibold text-base">Istruzioni</h2>
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                    {question.explanation}
+                    {question.instructions}
                   </p>
                 </div>
               )}
