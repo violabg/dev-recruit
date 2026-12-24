@@ -1,6 +1,7 @@
 "use client";
 
 import { routes } from "@/lib/routes";
+import { toast } from "@/components/ui/toast";
 import { useAction } from "@/hooks/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -160,7 +161,10 @@ export function PositionPhasesEditor({
 
     setOrderedPhases(next);
     run(() => reorderPositionPhasesAction(positionId, nextIds), {
-      onError: () => setOrderedPhases(previous),
+      onError: (message) => {
+        setOrderedPhases(previous);
+        toast.error(message);
+      },
     });
   };
 

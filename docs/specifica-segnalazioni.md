@@ -91,17 +91,13 @@ L'app non può leggere la console del browser a posteriori. Registra quindi gli 
 
 I messaggi di errore possono contenere dati personali: passano da un filtro e la persona li vede prima dell'invio.
 
-### Prerequisito: codice errore nelle azioni del server
+### Codice errore nelle azioni del server (già presente)
 
-**Situazione attuale:** le pagine di errore mostrano un codice quando è disponibile. Quando invece fallisce un'azione, per esempio un salvataggio, `runAction` (`lib/actions/run-action.ts`) intercetta l'errore: la persona vede un messaggio generico senza codice e `onRequestError` non scatta, perché l'errore è già gestito.
+- `runAction` (`lib/actions/run-action.ts`) genera un codice per ogni errore imprevisto e lo scrive nel log con l'operazione (`errorCode`).
+- Il messaggio mostrato alla persona termina con "Codice errore: …".
+- Gli errori previsti (dati non validi, sessione scaduta, servizio AI non disponibile, regole dell'app) restano senza codice.
 
-**Intervento:**
-
-- `runAction` genera un codice per ogni errore imprevisto e lo scrive nel log con l'operazione.
-- Il risultato dell'azione porta il codice fino all'interfaccia, che lo mostra accanto al messaggio.
-- Gli errori previsti (dati non validi, sessione scaduta, regole dell'app) restano senza codice: non sono guasti.
-
-L'intervento è piccolo, non dipende da GitHub ed è utile anche da solo.
+L'errore è gestito, quindi `onRequestError` non scatta: per questi casi la fonte è il log di `runAction`.
 
 ## 7. Collegamento a GitHub
 
@@ -128,13 +124,12 @@ Ognuno vede solo le proprie segnalazioni. Chi amministra le vede tutte.
 
 | Fase | Contenuto | Dimensione | Dipende da GitHub |
 |---|---|---|---|
-| Prerequisito | Codice errore nelle azioni del server | Piccola | No |
 | 0 | L'assistente risponde dalla guida | Piccola | No |
 | 1 | Bozza, modulo semplice, dettagli tecnici, salvataggio, creazione della issue | Media | Sì |
 | 2 | "Le mie segnalazioni", stato aggiornato, segnalazioni simili | Media | Sì |
 | 3 | Dalla issue approvata al piano di sviluppo con gli agenti, con revisione umana | Piccola nel codice, delicata nel processo | Sì |
 
-La proposta iniziale comprende il prerequisito e le fasi 0 e 1. Le dimensioni sono relative: la stima si fa dopo le decisioni aperte.
+La proposta iniziale comprende le fasi 0 e 1. Le dimensioni sono relative: la stima si fa dopo le decisioni aperte.
 
 ## 10. Criteri di accettazione della prima versione
 

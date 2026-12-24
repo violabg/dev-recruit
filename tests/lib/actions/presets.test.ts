@@ -99,7 +99,13 @@ describe("createPresetAction", () => {
 
     const result = await createPresetAction(preset as any);
 
-    expect(result).toEqual({ success: false, error: GENERIC_ERROR });
+    expect(result).toEqual({
+      success: false,
+      error: expect.stringContaining(GENERIC_ERROR),
+    });
+    expect(result).not.toMatchObject({
+      error: expect.stringContaining("unique constraint"),
+    });
   });
 
   it("requires a signed-in user", async () => {

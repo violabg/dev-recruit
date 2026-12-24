@@ -42,6 +42,14 @@ export function unwrap<R extends { success: boolean }>(
 export const GENERIC_ERROR = "Si è verificato un errore. Riprova.";
 
 /**
+ * Message of an unexpected failure. The code is the one written in the server
+ * log; it travels inside the message so every caller that shows it shows both.
+ */
+export function unexpectedErrorMessage(code: string) {
+  return `${GENERIC_ERROR} Codice errore: ${code}`;
+}
+
+/**
  * Message to show for a failure on the client: an `ActionFailure.error`
  * string, or anything caught (an Error carries its own message).
  */

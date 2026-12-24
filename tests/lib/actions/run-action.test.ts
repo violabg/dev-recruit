@@ -81,11 +81,17 @@ describe("runAction", () => {
       throw new Error("connection refused at 10.0.0.1");
     });
 
-    expect(result).toEqual({ success: false, error: GENERIC_ERROR });
-    expect(logger.error).toHaveBeenCalledWith(
-      "saveThing failed",
-      expect.anything(),
-    );
+    expect(logger.error).toHaveBeenCalledWith("saveThing failed", {
+      errorCode: expect.stringMatching(/^[0-9A-F]{8}$/),
+      error: expect.any(Error),
+    });
+    const { errorCode } = vi.mocked(logger.error).mock.lastCall![1] as {
+      errorCode: string;
+    };
+    expect(result).toEqual({
+      success: false,
+      error: `${GENERIC_ERROR} Codice errore: ${errorCode}`,
+    });
   });
 
   it("lets redirects through", async () => {

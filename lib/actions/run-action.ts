@@ -5,6 +5,7 @@
  * Not a "use server" module: it is imported by the action files.
  */
 
+import { randomUUID } from "node:crypto";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { describeAIError } from "../services/ai/generate";
@@ -16,7 +17,7 @@ import {
 import { logger } from "../services/logger";
 import { UserError } from "../services/user-error";
 import {
-  GENERIC_ERROR,
+  unexpectedErrorMessage,
   type ActionResult,
 } from "../utils/action-result";
 
@@ -39,13 +40,16 @@ function toUserMessage(operation: string, error: unknown): string {
     return "Sessione scaduta. Accedi di nuovo per continuare.";
   }
 
-  logger.error(`${operation} failed`, { error });
-  return GENERIC_ERROR;
+  // Same code on screen and in the log: it finds this entry from a report
+  const errorCode = randomUUID().slice(0, 8).toUpperCase();
+  logger.error(`${operation} failed`, { errorCode, error });
+  return unexpectedErrorMessage(errorCode);
 }
 
 /**
  * Run an action body. What it returns is merged into `{ success: true }`;
- * what it throws becomes `{ success: false, error }`.
+ * what it throws becomes `{ success: false, error }`. An unexpected error is
+ * logged and its message carries the code of the log entry.
  * redirect() and notFound() pass through untouched.
  */
 export async function runAction<T extends object>(

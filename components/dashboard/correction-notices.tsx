@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/ui/toast";
 import { useAction } from "@/hooks/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,7 +33,10 @@ export function CorrectionNotices({
     void run(() => markCorrectionSeenAction(id), {
       success: "Avviso segnato come visto",
       onSuccess: () => setPendingId(null),
-      onError: () => setPendingId(null),
+      onError: (message) => {
+        setPendingId(null);
+        toast.error(message);
+      },
     });
   };
 
