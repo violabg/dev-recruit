@@ -251,7 +251,10 @@ export function describeToolOutput(
       const count = typeof result.appliedCount === "number" ? result.appliedCount : 0;
       return result.ok === false || count === 0
         ? { text: "Nessun campo compilato", failed: true }
-        : { text: `${plural(count, "campo", "campi")} in anteprima`, failed: false };
+        : {
+            text: `${plural(count, "campo", "campi")} ${result.savedInDraft === true ? "nella bozza" : "in anteprima"}`,
+            failed: false,
+          };
     }
     case "navigate": {
       const destination = text(result.navigatedTo) ?? "";

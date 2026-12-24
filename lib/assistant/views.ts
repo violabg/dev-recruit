@@ -14,12 +14,34 @@ import {
 } from "@/lib/presentation/session";
 import { routes } from "@/lib/routes";
 import type { ApplicationView } from "@/lib/services/visibility";
+import { isClosedStage } from "@/lib/utils/application-stage";
+import { formatShortDate } from "@/lib/utils/dates";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import { wrapCv } from "./cv";
+
+/** A CV sent again waits for a choice: every text read is still the current one */
+const newResumeNote = (receivedAt: Date | null) =>
+  receivedAt &&
+  `Nuovo CV arrivato il ${formatShortDate(receivedAt)}, da accettare o scartare nella scheda. Testo e sintesi letti qui sono del CV attuale, non del nuovo.`;
+
+/** What is left to do around the phases of an application */
+export type ApplicationFollowUps = {
+  /** When the candidate was told the outcome of this closure */
+  notifiedAt: Date | null;
+  /** When a new CV, still to accept or discard, arrived */
+  newResumeAt: Date | null;
+};
+
+/** Whether the candidate of a closed application knows how it ended */
+function candidateNotice(doNotContact: boolean, notifiedAt: Date | null) {
+  if (notifiedAt) return `Avvisato il ${formatShortDate(notifiedAt)}`;
+  return doNotContact ? "Non va avvisato: non ricontattare" : "Da avvisare";
+}
 
 export function buildApplicationView(
   detail: ApplicationView,
   cvText?: string | null,
+  followUps: ApplicationFollowUps = { notifiedAt: null, newResumeAt: null },
 ) {
   const base = {
     id: detail.id,
@@ -61,7 +83,16 @@ export function buildApplicationView(
       ...base.candidate,
       doNotContact: detail.candidate.doNotContact,
       doNotContactNote: detail.candidate.doNotContactNote,
+      newResume: newResumeNote(followUps.newResumeAt),
     },
+    ...(isClosedStage(detail.stage)
+      ? {
+          candidateNotice: candidateNotice(
+            detail.candidate.doNotContact,
+            followUps.notifiedAt,
+          ),
+        }
+      : {}),
     triageNote: detail.triage.note,
     practicalInfo: detail.practicalInfo,
     resumeSummary: detail.resumeEvaluation
@@ -82,6 +113,12 @@ export function buildApplicationView(
         status: SESSION_STATUS_PRESENTATION[session.status].label,
         scheduledAt: formatSessionDateTime(session.scheduledAt),
         interviewers: session.interviewers.map((person) => person.name),
+        feedbackSentBy: session.interviewers
+          .filter((person) => session.submittedBy.includes(person.userId))
+          .map((person) => person.name),
+        // Sent but not readable: the viewer is on the panel and has not sent theirs
+        feedbacksHidden:
+          session.submittedBy.length > 0 && session.feedbacks.length === 0,
         feedbacks: session.feedbacks.map((feedback) => ({
           interviewer: feedback.interviewerName,
           notes: feedback.notes,
@@ -184,6 +221,7 @@ export function buildCandidateView(
     hasResume: Boolean(candidate.resumeUrl),
     doNotContact: candidate.doNotContact,
     doNotContactNote: candidate.doNotContactNote,
+    newResume: newResumeNote(candidate.proposedResumeAt),
     path: routes.candidate(candidate.id),
     editPath: routes.candidateEdit(candidate.id),
     applications: candidate.applications.map((application) => ({
@@ -260,7 +298,6 @@ export function buildSessionFeedbackView(live: SessionLiveView) {
             live.exerciseAttempt.status,
           totalQuestions: live.exerciseAttempt.questions.length,
           answeredCount,
-          hasEvaluation: Boolean(live.exerciseAttempt.evaluation),
         }
       : null,
   };

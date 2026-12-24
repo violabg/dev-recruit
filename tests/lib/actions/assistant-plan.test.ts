@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   scheduleSession: vi.fn(),
   rescheduleSession: vi.fn(),
   saveSessionQuestions: vi.fn(),
+  setCandidateNotified: vi.fn(),
   createPreset: vi.fn(),
   createReferenceData: vi.fn(),
   getPositionById: vi.fn(),
@@ -62,6 +63,9 @@ vi.mock("@/lib/services/sessions", () => ({
   scheduleSession: mocks.scheduleSession,
   rescheduleSession: mocks.rescheduleSession,
   saveSessionQuestions: mocks.saveSessionQuestions,
+}));
+vi.mock("@/lib/services/candidate-notice", () => ({
+  setCandidateNotified: mocks.setCandidateNotified,
 }));
 vi.mock("@/lib/services/presets", () => ({
   createPreset: mocks.createPreset,
@@ -203,6 +207,79 @@ describe("assistantPlanSchema", () => {
 });
 
 describe("executeAssistantPlanStepAction", () => {
+  const move = (params: Record<string, unknown>) =>
+    executeAssistantPlanStepAction({
+      step: {
+        id: "s1",
+        label: "Sposta la sessione",
+        action: "reschedule_session",
+        params: { sessionId: "sess-1", ...params },
+      },
+      priorOutputs: {},
+    });
+
+  it("keeps what a move does not name: link, duration and panel", async () => {
+    mocks.getSessionPreparationFor.mockResolvedValue({
+      scheduledAt: new Date("2026-12-21T09:00:00Z"),
+      durationMinutes: 90,
+      meetingUrl: "https://meet.example.com/room",
+      interviewers: [{ userId: "user-int", name: "Giulia" }],
+    });
+    mocks.rescheduleSession.mockResolvedValue({ sessionId: "sess-1" });
+
+    await move({ scheduledAt: "2026-12-22T11:00:00+01:00" });
+    expect(mocks.rescheduleSession).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        sessionId: "sess-1",
+        scheduledAt: "2026-12-22T11:00:00+01:00",
+        durationMinutes: 90,
+        meetingUrl: "https://meet.example.com/room",
+        interviewerIds: ["user-int"],
+      },
+    );
+
+    await move({ meetingUrl: "" });
+    expect(mocks.rescheduleSession).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        scheduledAt: "2026-12-21T09:00:00.000Z",
+        meetingUrl: "",
+      }),
+    );
+  });
+
+  it("refuses a move that changes nothing or an unknown session", async () => {
+    expect((await move({})).success).toBe(false);
+    mocks.getSessionPreparationFor.mockResolvedValue(null);
+    expect(await move({ durationMinutes: 30 })).toMatchObject({
+      success: false,
+      error: "Sessione non trovata",
+    });
+    expect(mocks.rescheduleSession).not.toHaveBeenCalled();
+  });
+
+  it("marks the candidate as told and refreshes them", async () => {
+    mocks.setCandidateNotified.mockResolvedValue({ candidateId: "cand-1" });
+    const result = await executeAssistantPlanStepAction({
+      step: {
+        id: "s1",
+        label: "Segna come avvisato",
+        action: "mark_candidate_notified",
+        params: { applicationId: "app-1" },
+      },
+      priorOutputs: {},
+    });
+    expect(result.success).toBe(true);
+    expect(mocks.setCandidateNotified).toHaveBeenCalledWith(expect.anything(), {
+      applicationId: "app-1",
+      notified: true,
+    });
+    expect(mocks.invalidateCandidateCache).toHaveBeenCalledWith({
+      candidateId: "cand-1",
+    });
+  });
+
   it("creates a position with extended details, invalidates cache, and returns its phases", async () => {
     mocks.createPosition.mockResolvedValue({ positionId: "pos-new" });
     mocks.updatePosition.mockResolvedValue(undefined);
@@ -639,6 +716,12 @@ describe("executeAssistantPlanStepAction", () => {
       null,
     );
 
+    mocks.getSessionPreparationFor.mockResolvedValue({
+      scheduledAt: new Date("2026-12-21T09:00:00Z"),
+      durationMinutes: 90,
+      meetingUrl: "https://meet.example.com/room",
+      interviewers: [{ userId: "user-old", name: "Giulia" }],
+    });
     const rescheduled = await executeAssistantPlanStepAction({
       step: {
         id: "s3",

@@ -7,6 +7,7 @@ const MINUTE = 60_000;
 export type InterviewerOverlap = {
   /** Unique per interviewer and session */
   key: string;
+  sessionId: string;
   name: string;
   scheduledAt: Date;
   endsAt: Date;
@@ -56,6 +57,7 @@ export async function findInterviewerOverlaps({
     if (endsAt.getTime() <= start) return [];
     return session.interviewers.map(({ userId, user }) => ({
       key: `${session.id}-${userId}`,
+      sessionId: session.id,
       name: user.name,
       scheduledAt: session.scheduledAt,
       endsAt,

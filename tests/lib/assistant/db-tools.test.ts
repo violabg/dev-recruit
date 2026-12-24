@@ -22,6 +22,8 @@ const data = vi.hoisted(() => ({
   getSessionPreparationFor: vi.fn(),
   getSelectableUsers: vi.fn(),
   loadCandidateCvText: vi.fn(),
+  getCandidateNotifiedAt: vi.fn(),
+  getProposedResume: vi.fn(),
 }));
 
 vi.mock("@/lib/data/applications", () => ({
@@ -33,6 +35,10 @@ vi.mock("@/lib/data/applications", () => ({
 vi.mock("@/lib/data/candidates", () => ({
   getCandidatePickerOptions: data.getCandidatePickerOptions,
   getCandidateWithDetails: data.getCandidateWithDetails,
+}));
+vi.mock("@/lib/data/follow-ups", () => ({
+  getCandidateNotifiedAt: data.getCandidateNotifiedAt,
+  getProposedResume: data.getProposedResume,
 }));
 vi.mock("@/lib/data/exercises", () => ({
   getExercises: data.getExercises,
@@ -121,6 +127,8 @@ const emptyQueues = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  data.getCandidateNotifiedAt.mockResolvedValue(null);
+  data.getProposedResume.mockResolvedValue(null);
 });
 
 describe("read tools registry", () => {
@@ -569,6 +577,89 @@ describe("get_application", () => {
     expect(json).not.toContain("Avanti");
     expect(structured.application).not.toHaveProperty("stage");
     expect(result.summary).not.toContain("In fase");
+  });
+
+  it("tells hidden colleague feedback apart from feedback nobody wrote", async () => {
+    const [first, second] = detail.phases;
+    const session = {
+      ...first.sessions[0],
+      interviewers: [
+        { userId: "user-owner", name: "Anna Conti" },
+        { userId: "user-other", name: "Giulia" },
+      ],
+      submittedBy: ["user-other"],
+    };
+    data.getApplicationFor.mockImplementation((_, viewer) =>
+      applicationFor(
+        { ...detail, phases: [{ ...first, sessions: [session] }, second] } as never,
+        viewer,
+      ),
+    );
+
+    const result = await execute("get_application", owner, {
+      applicationId: "app-1",
+      includeCv: false,
+    });
+    const { phases } = (
+      result.data as { application: { phases: { sessions: unknown[] }[] } }
+    ).application;
+
+    expect(phases[0].sessions[0]).toMatchObject({
+      feedbackSentBy: ["Giulia"],
+      feedbacksHidden: true,
+      feedbacks: [],
+    });
+    expect(phases[1].sessions[0]).toMatchObject({
+      feedbackSentBy: [],
+      feedbacksHidden: false,
+    });
+    expect(JSON.stringify(result)).not.toContain("Comunicativa");
+  });
+
+  it.each([
+    [null, false, "Da avvisare"],
+    [new Date("2026-12-20T10:00:00Z"), false, "Avvisato il 20 dic 2026"],
+    [null, true, "Non va avvisato: non ricontattare"],
+  ])("says whether the candidate knows the outcome (%s, %s)", async (notifiedAt, doNotContact, expected) => {
+    data.getCandidateNotifiedAt.mockResolvedValue(notifiedAt);
+    data.getApplicationFor.mockImplementation((_, viewer) =>
+      applicationFor(
+        {
+          ...detail,
+          stage: "rejected",
+          candidate: { ...detail.candidate, doNotContact },
+        } as never,
+        viewer,
+      ),
+    );
+    const result = await execute("get_application", owner, {
+      applicationId: "app-1",
+      includeCv: false,
+    });
+    expect(result.data).toMatchObject({
+      application: { candidateNotice: expected },
+    });
+  });
+
+  it("reports a new CV to the responsible, never to an interviewer", async () => {
+    data.getProposedResume.mockResolvedValue({
+      url: "https://r2.secret/new.pdf",
+      receivedAt: new Date("2026-12-18T09:00:00Z"),
+    });
+    data.getApplicationFor.mockImplementation((_, viewer) =>
+      applicationFor(detail as never, viewer),
+    );
+    const input = { applicationId: "app-1", includeCv: false };
+
+    const asOwner = JSON.stringify(await execute("get_application", owner, input));
+    expect(asOwner).toContain("Nuovo CV arrivato il 18 dic 2026");
+    expect(asOwner).not.toContain("r2.secret");
+    expect(asOwner).not.toContain("candidateNotice");
+
+    data.getProposedResume.mockClear();
+    const asInterviewer = await execute("get_application", interviewer, input);
+    expect(JSON.stringify(asInterviewer)).not.toContain("Nuovo CV");
+    expect(data.getProposedResume).not.toHaveBeenCalled();
   });
 
   it("delimits the CV as candidate data when asked", async () => {

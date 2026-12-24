@@ -284,26 +284,55 @@ export const updateCandidateStepSchema = z.object({
     ),
 });
 
+/** Only what changes: a field left out stays as it is on the session. */
 export const rescheduleSessionStepSchema = z.object({
   ...stepMetaFields,
   action: z.literal("reschedule_session"),
+  params: z
+    .object({
+      sessionId: stepRefOrIdSchema,
+      scheduledAt: z.iso
+        .datetime({ offset: true, error: "Data e ora non valide" })
+        .optional(),
+      durationMinutes: z
+        .number()
+        .int()
+        .min(10, "Durata minima 10 minuti")
+        .max(480, "Durata massima 480 minuti")
+        .optional()
+        .describe("Solo se cambia: senza, la durata resta quella attuale."),
+      interviewerIds: z
+        .array(baseSchemas.id)
+        .min(1, "Aggiungi almeno un intervistatore")
+        .max(10, "Al massimo 10 intervistatori")
+        .refine((ids) => new Set(ids).size === ids.length, {
+          message: "Un intervistatore è indicato più volte",
+        })
+        .optional()
+        .describe(
+          "Solo se cambia: il gruppo completo, che sostituisce quello attuale.",
+        ),
+      meetingUrl: z
+        .union([meetingLinkSchema, z.literal("")])
+        .optional()
+        .describe(
+          'Solo se cambia: senza, il link resta quello attuale; "" lo toglie.',
+        ),
+    })
+    .refine(
+      ({ scheduledAt, durationMinutes, interviewerIds, meetingUrl }) =>
+        [scheduledAt, durationMinutes, interviewerIds, meetingUrl].some(
+          (value) => value !== undefined,
+        ),
+      { message: "Specifica cosa cambia nella sessione" },
+    ),
+});
+
+export const markCandidateNotifiedStepSchema = z.object({
+  ...stepMetaFields,
+  action: z.literal("mark_candidate_notified"),
   params: z.object({
-    sessionId: stepRefOrIdSchema,
-    scheduledAt: z.iso.datetime({ offset: true, error: "Data e ora non valide" }),
-    durationMinutes: z
-      .number()
-      .int()
-      .min(10, "Durata minima 10 minuti")
-      .max(480, "Durata massima 480 minuti")
-      .default(60),
-    interviewerIds: z
-      .array(baseSchemas.id)
-      .min(1, "Aggiungi almeno un intervistatore")
-      .max(10, "Al massimo 10 intervistatori")
-      .refine((ids) => new Set(ids).size === ids.length, {
-        message: "Un intervistatore è indicato più volte",
-      }),
-    meetingUrl: z.union([meetingLinkSchema, z.literal("")]).optional(),
+    applicationId: stepRefOrIdSchema,
   }),
 });
 
@@ -365,6 +394,7 @@ export const assistantPlanStepSchema = z.discriminatedUnion("action", [
   addCandidatesToPositionStepSchema,
   advanceTriageStepSchema,
   updatePracticalInfoStepSchema,
+  markCandidateNotifiedStepSchema,
   scheduleSessionStepSchema,
   rescheduleSessionStepSchema,
   saveSessionQuestionsStepSchema,

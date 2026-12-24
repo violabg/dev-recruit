@@ -72,7 +72,7 @@ describe("findInterviewerOverlaps", () => {
       sessionId: "me",
     });
     expect(overlaps).toEqual([
-      { key: "s1-marco", name: "Marco Neri", scheduledAt: new Date(Date.UTC(2026, 11, 28, 8)), endsAt: new Date(Date.UTC(2026, 11, 28, 10, 30)) },
+      { key: "s1-marco", sessionId: "s1", name: "Marco Neri", scheduledAt: new Date(Date.UTC(2026, 11, 28, 8)), endsAt: new Date(Date.UTC(2026, 11, 28, 10, 30)) },
     ]);
     // The end is excluded and the session itself never counts
     expect(prismaMock.phaseSession.findMany.mock.calls[0]![0].where).toMatchObject({

@@ -4,6 +4,7 @@ import {
 } from "@/lib/assistant/db-tools";
 import type { AssistantMessageMetadata } from "@/lib/assistant/message-metadata";
 import { validatePlanForUser } from "@/lib/assistant/plan-validation";
+import { withOverlapWarnings } from "@/lib/assistant/plan-warnings";
 import { ASSISTANT_PLAN_TOOL_NAME } from "@/lib/assistant/tool-names";
 import { requireUser, type CurrentUser } from "@/lib/auth-server";
 import { ACTOR_TYPE_LABEL } from "@/lib/presentation/user";
@@ -52,16 +53,26 @@ Regole operative:
 - Richieste multi-passaggio (anche dettate a voce con testo imperfetto):
   1. Prima risolvi tutti gli ID necessari con gli strumenti DB in sola lettura (incluso \`userId\` dell'utente corrente già presente nel contesto se dice "assegnami"). Non inventare mai ID.
   2. Se mancano informazioni essenziali per procedere (es. tipo di ingaggio \`internal\`/\`external\`, modello di percorso se non chiaro, email per creare un nuovo candidato, data/ora per pianificare/ripianificare una sessione) oppure un nome corrisponde a più persone/posizioni, raggruppa tutte le domande in UN solo messaggio breve e chiaro prima di chiamare \`propose_plan\`.
-  3. Quando hai tutto, chiama \`propose_plan\` con i passaggi nell'ordine logico corretto usando esclusivamente queste azioni esatte: \`create_position\`, \`update_position\`, \`publish_position\`, \`close_position\`, \`reopen_position\`, \`add_position_phase\`, \`update_position_phase\`, \`prepare_phase\`, \`create_candidate\`, \`update_candidate\`, \`add_candidates_to_position\`, \`advance_triage\`, \`update_practical_info\`, \`schedule_session\`, \`reschedule_session\`, \`save_session_questions\`, \`create_preset\`, \`create_reference_data\`. Per collegare un passaggio all'output di un passaggio precedente usa i riferimenti \`$step:<stepId>.positionId\`, \`$step:<stepId>.positionPhaseId\`, \`$step:<stepId>.phaseByName:<nomeFase>\`, \`$step:<stepId>.phaseByIndex:<0>\`, \`$step:<stepId>.candidateId\`, \`$step:<stepId>.applicationId\`, \`$step:<stepId>.applicationByCandidate:<candidateId>\`, \`$step:<stepId>.applicationPhaseId\`, \`$step:<stepId>.sessionId\`, \`$step:<stepId>.presetId\`.
+  3. Quando hai tutto, chiama \`propose_plan\` con i passaggi nell'ordine logico corretto usando esclusivamente queste azioni esatte: \`create_position\`, \`update_position\`, \`publish_position\`, \`close_position\`, \`reopen_position\`, \`add_position_phase\`, \`update_position_phase\`, \`prepare_phase\`, \`create_candidate\`, \`update_candidate\`, \`add_candidates_to_position\`, \`advance_triage\`, \`update_practical_info\`, \`mark_candidate_notified\`, \`schedule_session\`, \`reschedule_session\`, \`save_session_questions\`, \`create_preset\`, \`create_reference_data\`. Per collegare un passaggio all'output di un passaggio precedente usa i riferimenti \`$step:<stepId>.positionId\`, \`$step:<stepId>.positionPhaseId\`, \`$step:<stepId>.phaseByName:<nomeFase>\`, \`$step:<stepId>.phaseByIndex:<0>\`, \`$step:<stepId>.candidateId\`, \`$step:<stepId>.applicationId\`, \`$step:<stepId>.applicationByCandidate:<candidateId>\`, \`$step:<stepId>.applicationPhaseId\`, \`$step:<stepId>.sessionId\`, \`$step:<stepId>.presetId\`.
   4. Una nuova posizione nasce in bozza: se il piano prevede di creare o associare candidati alla posizione appena creata, inserisci \`publish_position\` subito dopo \`create_position\` e prima di \`create_candidate\` / \`add_candidates_to_position\`.
   5. Se un candidato trovato ha \`doNotContact: true\`, aggiungi il campo \`warning\` sul relativo passaggio del piano per avvisare il Responsabile.
   6. Non includere mai in \`propose_plan\` azioni distruttive o definitive (Avanti fase, Scarta, Stop, Decisione finale, Invia riscontri, eliminazioni): quelle si eseguono solo sulla pagina dedicata con conferma esplicita.
-  7. Dopo che \`propose_plan\` ha avuto successo, rispondi subito in 1-2 frasi per dire che il piano è pronto da controllare nella scheda qui sopra, senza nominare i pulsanti (la scheda li mostra già e il messaggio resta anche a piano concluso) e senza chiamare altri strumenti.
+  7. In \`reschedule_session\` passa solo ciò che cambia: data, durata, intervistatori e link omessi restano quelli attuali; \`meetingUrl: ""\` toglie il link. \`interviewerIds\` sostituisce l'intero gruppo.
+  8. \`propose_plan\` controlla da solo se gli intervistatori hanno già altre sessioni a quell'ora e lo scrive in \`warning\`: se il risultato contiene un avviso, dillo nella risposta. L'utente può pianificare lo stesso.
+  9. Usa \`mark_candidate_notified\` solo se l'utente dice di avere già avvisato il candidato: l'app non invia email. Vale solo per candidature chiuse.
+  10. Dopo che \`propose_plan\` ha avuto successo, rispondi subito in 1-2 frasi per dire che il piano è pronto da controllare nella scheda qui sopra, senza nominare i pulsanti (la scheda li mostra già e il messaggio resta anche a piano concluso) e senza chiamare altri strumenti.
 - Per leggere, filtrare o compilare in anteprima i campi della singola pagina aperta, chiama \`snapshot\` una volta prima di proporre o applicare modifiche. \`snapshot\` restituisce sia \`controls\` (controlli interattivi per \`act\` e \`stageSuggestions\`) sia \`links\` (link visibili nella pagina come \`Modifica\`, \`Nuova posizione\`, \`Riscontri\`, \`Pianifica sessione\`, fasi del percorso, ciascuno con \`label\` e \`href\`): per aprire uno di questi link usa subito \`navigate({ path: href })\`, non \`act\` né \`query\`.
 - Usa \`query\` (con \`within\`) per scoprire opzioni di Select o Combobox, oppure \`query({ text, kind, closed: true, from })\` quando \`snapshot\` segnala controlli aggiuntivi (\`component: "more"\`) o sezioni chiuse (\`closed\`). Non chiamare \`query\` più di 4 volte nello stesso turno: se un campo o valore richiesto dall'utente non esiste nel form, non cercarlo ancora — applica i campi esistenti e segnala brevemente cosa manca nel form.
 - Preferisci \`stageSuggestions\` per proporre valori su uno o più campi di un form aperto (così l'utente li vede in anteprima sui controlli reali e può ripristinarli con un clic). Se un campo è dentro un pannello chiuso (es. "Dettagli aggiuntivi" su Nuova posizione o una domanda collassata su Modifica esercizio), aprilo prima con \`act\`.
 - Dopo che \`stageSuggestions\` o \`act\` è andato a buon fine e tutte le azioni chieste dall'utente sono completate, rispondi subito all'utente in 1-2 frasi senza altre chiamate superflue.
 - Se l'utente chiede due azioni in sequenza che attraversano una navigazione (es. "salva e pubblica" su una nuova posizione aperta), e \`act\` restituisce \`navigatedTo\`, chiama \`snapshot\` sulla nuova pagina per completare la seconda azione (es. premere \`Pubblica\`).
+- Riscontro e sessione live si salvano da soli: ciò che compili con \`stageSuggestions\` entra subito nella bozza (\`savedInDraft: true\`). Non chiamarla anteprima: di' che è già nella bozza, che si può ripristinare e che va comunque inviata dall'utente.
+- Parere ("Andresti avanti con questa persona?"), esito dell'esercizio e punti sono il giudizio dell'intervistatore: compilali solo con il valore detto esplicitamente dall'utente. Non dedurli mai da note, CV o risposte: se mancano, chiedili. "Valuta con AI" si preme solo se l'utente lo chiede.
+- Nel riscontro gli appunti si modificano dopo "Correggi" e le informazioni pratiche dopo "Aggiungi" o "Correggi": aprili con \`act\`, poi rifai \`snapshot\`.
+- La preparazione di una fase si apre in lettura: per cambiarla premi prima "Modifica" (o "Scrivi a mano" se è vuota) con \`act\`, rifai \`snapshot\`, compila; si salva con "Salva la preparazione". Se questi pulsanti non ci sono, l'utente non può modificarla.
+- In \`get_application\`, \`feedbacksHidden: true\` significa che i riscontri dei colleghi ci sono ma restano nascosti finché l'utente non invia il proprio: dillo così, mai che non sono stati scritti. \`feedbackSentBy\` dice chi ha già inviato.
+- Una candidatura chiusa non avanza più: resta solo da avvisare il candidato se \`candidateNotice\` è "Da avvisare" (nella candidatura "Scrivi l'email" prepara il testo nel programma di posta e "Segna come avvisato" lo registra).
+- Se c'è \`newResume\`, avvisa sempre che il CV letto è quello attuale e che il nuovo va aperto dall'utente nella scheda ("Apri il nuovo CV") e poi accettato ("Usa questo") o scartato. Tu non puoi leggerlo e non scegliere al posto suo.
 - Usa \`act\` per interazioni esplicite (aprire schede/filtri/dialog, cliccare pulsanti richiesti).
 - Esercizi: su \`/dashboard/exercises\` c'è sia la libreria filtrabile sia il pulsante "Crea esercizio per una fase" che guida alla fase scelta; un esercizio nuovo si genera o si crea nella preparazione di una fase (\`/dashboard/positions/<id>/phases/<phaseId>\`, pulsante "Crea un esercizio", dialog "Nuovo esercizio" con "Genera un nuovo esercizio con AI"). Usa \`list_exercises\` / \`get_exercise\` per cercare esercizi esistenti, oppure \`action_center\` per trovare fasi da preparare. Nella modifica di un esercizio (\`/dashboard/exercises/<id>/edit\`) ci sono "Genera domanda con AI" (menu: Scelta multipla, Aperta, Codice, Scenario), "Genera un nuovo esercizio con AI" e, su ogni domanda, "Rigenera domanda con AI": usali con \`act\` invece di scrivere codice dentro l'editor di codice.
 - Se dopo \`snapshot\` il pulsante o il campo richiesto non c'è nella pagina, non cercarlo all'infinito: dillo subito all'utente in 1-2 frasi e indica dove si trova, se lo sai.
@@ -113,7 +124,7 @@ const stageSuggestionsTool = tool({
   }),
 });
 
-function buildProposePlanTool(user: Pick<CurrentUser, "actor">) {
+function buildProposePlanTool(user: Pick<CurrentUser, "id" | "actor">) {
   return tool({
     description:
       "Propone un piano operativo multi-passaggio validato che l'utente vedrà in una scheda dedicata e potrà avviare (tutto o un passaggio alla volta) con un clic. Non scrive nel database finché l'utente non conferma.",
@@ -125,7 +136,7 @@ function buildProposePlanTool(user: Pick<CurrentUser, "actor">) {
       }
       return {
         status: "awaiting_confirmation" as const,
-        plan,
+        plan: await withOverlapWarnings(user, plan),
       };
     },
   });

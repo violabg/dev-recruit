@@ -10,6 +10,7 @@ import {
   getCandidateWithDetails,
 } from "@/lib/data/candidates";
 import { getExerciseData, getExercises } from "@/lib/data/exercises";
+import { getCandidateNotifiedAt, getProposedResume } from "@/lib/data/follow-ups";
 import { getPathTemplates } from "@/lib/data/path-templates";
 import { getPhasePreparation } from "@/lib/data/phase-preparations";
 import { getPositionPhases } from "@/lib/data/position-phases";
@@ -266,10 +267,18 @@ function readTool<Input>(definition: {
     });
 }
 
+async function readFollowUps(applicationId: string, candidateId: string) {
+  const [notifiedAt, proposed] = await Promise.all([
+    getCandidateNotifiedAt(applicationId, candidateId),
+    getProposedResume(candidateId),
+  ]);
+  return { notifiedAt, newResumeAt: proposed?.receivedAt ?? null };
+}
+
 const readers = {
   action_center: readTool({
     description:
-      "Il lavoro che aspetta l'utente, con le code del suo attore. Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali e candidature in attesa di riscontri. Intervistatore: fasi da preparare, riscontri da scrivere, sessioni in arrivo.",
+      "Il lavoro che aspetta l'utente, con le code del suo attore. Responsabile: CV da valutare, fasi pronte per avanti/stop, candidati senza sessione, fasi da preparare, decisioni finali, candidati da avvisare dell'esito, nuovi CV ricevuti da accettare o scartare e candidature in attesa di riscontri. Intervistatore: fasi da preparare, riscontri da scrivere, sessioni in arrivo.",
     inputSchema: actionCenterInputSchema,
     async handler(user) {
       return actionCenterSummary(await getActionCenterForUser(user));
@@ -472,7 +481,7 @@ const readers = {
 
   get_application: readTool({
     description:
-      "Una candidatura: candidato, posizione, fasi (applicationPhaseId) e sessioni. Al responsabile anche i riscontri inviati; a un intervistatore solo le sue sessioni. Mai la decisione finale né punteggi. Il testo del CV solo con includeCv: true.",
+      "Una candidatura: candidato, posizione, fasi (applicationPhaseId) e sessioni. Al responsabile anche i riscontri inviati (feedbacksHidden: true = inviati ma nascosti finché l'utente non invia il proprio), se il candidato è stato avvisato dell'esito (candidateNotice) e se c'è un nuovo CV in attesa (newResume); a un intervistatore solo le sue sessioni. Mai la decisione finale né punteggi. Il testo del CV solo con includeCv: true.",
     inputSchema: getApplicationInputSchema,
     async handler(user, input) {
       const detail = await getApplicationFor(
@@ -484,7 +493,13 @@ const readers = {
       const cvText = input.includeCv
         ? await loadCandidateCvText(detail.candidate.id)
         : undefined;
-      const application = buildApplicationView(detail, cvText);
+      const application = buildApplicationView(
+        detail,
+        cvText,
+        detail.access === "interviewer"
+          ? undefined
+          : await readFollowUps(detail.id, detail.candidate.id),
+      );
 
       return {
         summary: lines(
@@ -744,7 +759,7 @@ const readers = {
 
   get_candidate: readTool({
     description:
-      "Dettaglio di un candidato nel bacino (solo Responsabile e Amministratore): nome, stato CV, eventuale avviso 'Non ricontattare' con nota ed elenco candidature con applicationId. Mai email, link CV grezzi né punteggi. Testo CV solo con includeCv: true.",
+      "Dettaglio di un candidato nel bacino (solo Responsabile e Amministratore): nome, stato CV, eventuale avviso 'Non ricontattare' con nota ed elenco candidature con applicationId. newResume avvisa di un nuovo CV ancora da accettare. Mai email, link CV grezzi né punteggi. Testo CV solo con includeCv: true.",
     inputSchema: getCandidateInputSchema,
     async handler(user, input) {
       if (user.actor === "interviewer") {

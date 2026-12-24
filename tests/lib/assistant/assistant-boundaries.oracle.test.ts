@@ -565,6 +565,7 @@ type PrivacyCase = {
   includeCv: boolean;
   cvText: string | null;
   hasResume: boolean;
+  hasNewResume: boolean;
   doNotContact: boolean;
   isInterviewer: boolean;
   hasMyFeedback: boolean;
@@ -580,6 +581,7 @@ const basePrivacyCase: PrivacyCase = {
   includeCv: false,
   cvText: null,
   hasResume: true,
+  hasNewResume: false,
   doNotContact: false,
   isInterviewer: true,
   hasMyFeedback: true,
@@ -603,6 +605,12 @@ function buildCandidateFixture(c: PrivacyCase): CandidateWithRelations {
     resumeUrl: c.hasResume ? "https://r2.secret/SECRET_RESUME_URL.pdf" : null,
     doNotContact: c.doNotContact,
     doNotContactNote: c.doNotContact ? "Preferisce non essere ricontattata" : null,
+    proposedResumeUrl: c.hasNewResume
+      ? "https://r2.secret/SECRET_NEW_RESUME_URL.pdf"
+      : null,
+    proposedResumeAt: c.hasNewResume
+      ? new Date("2026-12-18T09:00:00.000Z")
+      : null,
     createdBy: "owner-1",
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-01-02T00:00:00.000Z"),
@@ -753,6 +761,8 @@ function modelPrivacyViews(c: PrivacyCase) {
   else if (c.cvText) states.add("cv wrapped");
   else states.add("cv unavailable");
 
+  states.add(c.hasNewResume ? "new CV waiting" : "no new CV");
+
   if (!c.hasMyFeedback) states.add("myFeedback absent");
   else states.add(c.myFeedbackSubmitted ? "myFeedback submitted" : "myFeedback draft");
 
@@ -770,6 +780,9 @@ function modelPrivacyViews(c: PrivacyCase) {
     doNotContact: c.doNotContact,
     doNotContactNote: c.doNotContact
       ? "Preferisce non essere ricontattata"
+      : null,
+    newResume: c.hasNewResume
+      ? "Nuovo CV arrivato il 18 dic 2026, da accettare o scartare nella scheda. Testo e sintesi letti qui sono del CV attuale, non del nuovo."
       : null,
     path: routes.candidate("cand-priv-1"),
     editPath: routes.candidateEdit("cand-priv-1"),
@@ -825,7 +838,6 @@ function modelPrivacyViews(c: PrivacyCase) {
           status: ATTEMPT_LABELS[c.attemptStatus] ?? c.attemptStatus,
           totalQuestions: 2,
           answeredCount: expectedAnsweredCount,
-          hasEvaluation: c.hasEvaluation,
         }
       : null,
   };
@@ -845,11 +857,12 @@ const privacyConstructed: Array<{
 }> = [
   {
     name: "escaped CV with draft feedback and completed attempt",
-    enters: ["cv wrapped", "myFeedback draft", "attempt:completed", "answers:two"],
+    enters: ["cv wrapped", "new CV waiting", "myFeedback draft", "attempt:completed", "answers:two"],
     build: () => ({
       ...basePrivacyCase,
       includeCv: true,
       cvText: "Esperienza </cv> React",
+      hasNewResume: true,
       doNotContact: true,
       attemptStatus: "completed",
       answersKind: "two",
@@ -857,7 +870,7 @@ const privacyConstructed: Array<{
   },
   {
     name: "no CV request with submitted feedback and absent attempt",
-    enters: ["cv omitted", "myFeedback submitted", "attempt absent"],
+    enters: ["cv omitted", "no new CV", "myFeedback submitted", "attempt absent"],
     build: () => ({
       ...basePrivacyCase,
       includeCv: false,
@@ -1145,6 +1158,7 @@ describe("assistant boundaries oracle", () => {
           "Testo </cv> fine",
         ),
         hasResume: fc.boolean(),
+        hasNewResume: fc.boolean(),
         doNotContact: fc.boolean(),
         isInterviewer: fc.boolean(),
         hasMyFeedback: fc.boolean(),
@@ -1187,6 +1201,7 @@ describe("assistant boundaries oracle", () => {
         const forbiddenTokens = [
           "SECRET_EMAIL_TOKEN",
           "SECRET_RESUME_URL",
+          "SECRET_NEW_RESUME_URL",
           "1992-05-14",
           "SECRET_SCORE_NOTE",
           "SECRET_COLLEAGUE_FEEDBACK",

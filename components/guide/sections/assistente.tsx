@@ -101,7 +101,17 @@ export function AssistenteSection() {
             [
               <strong key="feedback">Riscontro sessione</strong>,
               '"Compila il riscontro: solido su React, da verificare SQL; preavviso 1 mese, modalità ibrida"',
-              "Popola le note, le voci della checklist e le informazioni pratiche del riscontro (anche partendo da dettatura vocale) o riassume prima la preparazione della sessione",
+              "Scrive note, voci della checklist e informazioni pratiche direttamente nella bozza del riscontro, che si salva da sola (anche partendo da dettatura vocale), o riassume prima la preparazione della sessione. Il parere, l'esito dell'esercizio e i punti li compila solo se glieli dici tu",
+            ],
+            [
+              <strong key="fase">Preparazione della fase</strong>,
+              '"Modifica la preparazione di questa fase: aggiungi una voce sui test automatici"',
+              "Apre la modifica, compila checklist, domande e intervistatori in anteprima e, se lo chiedi, salva la preparazione",
+            ],
+            [
+              <strong key="candidatura">Candidatura</strong>,
+              '"Qual è il prossimo passo per questa candidatura?" oppure "Ho avvisato il candidato: segnalo come avvisato"',
+              "Riassume il percorso, dice chi ha già inviato i riscontri (senza mostrarti quelli dei colleghi finché non invii il tuo), se il candidato va ancora avvisato e se c'è un nuovo CV da guardare: fino alla tua scelta legge quello attuale",
             ],
             [
               <strong key="decisione">Decisione finale</strong>,
@@ -127,8 +137,10 @@ export function AssistenteSection() {
           pubblicare, chiudere o riaprire una posizione, aggiungere o rinominare
           fasi, preparare una fase con checklist, domande e intervistatori,
           creare o aggiornare un candidato, associarlo a una posizione aperta,
-          passarlo in selezione, aggiornare le informazioni pratiche, pianificare
-          o riprogrammare una sessione, aggiungere domande personalizzate, o
+          passarlo in selezione, aggiornare le informazioni pratiche, segnare un
+          candidato come avvisato, pianificare
+          o riprogrammare una sessione (ciò che non chiedi di cambiare resta
+          com&apos;è), aggiungere domande personalizzate, o
           creare preset e dati di riferimento — l&apos;assistente cerca prima
           persone, posizioni e modelli di percorso nel sistema e, se manca un
           dato essenziale o un nome è ambiguo, ti fa una domanda breve prima di
@@ -136,7 +148,9 @@ export function AssistenteSection() {
         </GuideText>
         <GuideText>
           Appena tutto è chiaro propone una scheda con i passaggi numerati e
-          risolti (segnalando eventuali avvisi come <em>Non ricontattare</em>).
+          risolti, con gli eventuali avvisi: <em>Non ricontattare</em>, oppure un
+          intervistatore che a quell&apos;ora ha già un&apos;altra sessione. Puoi
+          pianificare lo stesso.
           Nessuna modifica viene salvata finché non premi{" "}
           <strong>Avvia piano</strong> (esegue tutti i passaggi in sequenza e apre
           il risultato) oppure <strong>Un passo</strong> (esegue un solo passaggio
@@ -159,7 +173,10 @@ export function AssistenteSection() {
           scegliere <strong>Mantieni</strong> per confermare,{" "}
           <strong>Ripristina</strong> / <strong>Ripristina ultima</strong> per
           annullare solo l&apos;ultima richiesta, oppure{" "}
-          <strong>Ripristina tutte</strong> se hai accumulato più proposte.
+          <strong>Ripristina tutte</strong> se hai accumulato più proposte. Nel
+          riscontro e nella sessione live, che si salvano da soli, la fascia dice{" "}
+          <strong>Compilato dall&apos;AI, già nella bozza</strong>: puoi sempre
+          ripristinare, e l&apos;invio resta tuo.
         </GuideText>
         <GuideText>
           Nell&apos;intestazione del pannello il pulsante{" "}

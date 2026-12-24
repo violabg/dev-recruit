@@ -117,7 +117,7 @@ describe("getVerifiedQuickPrompts", () => {
     const feedbackPrompts = getVerifiedQuickPrompts(
       "/dashboard/sessions/s1/feedback",
       {
-        buttons: ["Salva bozza"],
+        buttons: ["Invia"],
         tabs: [],
         links: [],
         hasFormFields: true,
@@ -129,7 +129,7 @@ describe("getVerifiedQuickPrompts", () => {
     expect(feedbackPrompts[0].prompt).not.toContain("valutazione");
     expect(feedbackPrompts[1].mode).toBe("send");
     expect(feedbackPrompts[2]).toEqual({
-      prompt: "Salva il riscontro come bozza",
+      prompt: "Cosa manca per inviare il riscontro?",
       mode: "send",
     });
 
@@ -282,6 +282,43 @@ describe("getVerifiedQuickPrompts", () => {
     }).map((p) => p.prompt);
     expect(candPrompts.join(" ")).not.toContain("ruolo");
     expect(candPrompts.join(" ")).not.toContain("note");
+  });
+
+  it("follows the pages that open to read, the closed applications and the new CVs", () => {
+    const prompts = (pathname: string, buttons: string[]) =>
+      getVerifiedQuickPrompts(pathname, {
+        buttons,
+        tabs: [],
+        links: [],
+        hasFormFields: false,
+      }).map((p) => p.prompt);
+
+    expect(
+      prompts("/dashboard/positions/p1/phases/ph1", ["Modifica"]),
+    ).toContain("Modifica la preparazione di questa fase: [cosa cambiare]");
+    expect(
+      prompts("/dashboard/applications/a1", ["Segna come avvisato"]),
+    ).toContain("Ho avvisato il candidato: segnalo come avvisato");
+    for (const path of ["/dashboard/applications/a1", "/dashboard/candidates/c1"]) {
+      expect(prompts(path, ["Scarta", "Usa questo"])).toContain(
+        "È arrivato un nuovo CV: cosa devo fare?",
+      );
+    }
+  });
+
+  it("speaks of a draft, not of a preview, where the page saves by itself", () => {
+    const result = buildFollowUpPrompts({
+      pathname: "/dashboard/sessions/s1/feedback",
+      messages: [
+        userMessage("Compila"),
+        assistantMessage([toolPart("stageSuggestions", { ok: true })]),
+      ],
+      staged: true,
+      pageControls: { buttons: [], tabs: [], links: [], hasFormFields: true },
+      navigatedSinceLastTurn: false,
+    });
+    expect(result.heading).toBe("Prossimi passi sulla bozza");
+    expect(JSON.stringify(result.prompts)).not.toContain("anteprima");
   });
 
   it("distinguishes creating vs editing an exercise on phase preparation pages", () => {

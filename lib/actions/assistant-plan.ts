@@ -1,5 +1,6 @@
 "use server";
 
+import { rescheduledWhen } from "@/lib/assistant/session-when";
 import { requireUser } from "@/lib/auth-server";
 import { getPhasePreparation } from "@/lib/data/phase-preparations";
 import { getPositionPhases } from "@/lib/data/position-phases";
@@ -19,6 +20,7 @@ import {
   triageApplication,
   updateApplicationPracticalInfo,
 } from "@/lib/services/applications";
+import { setCandidateNotified } from "@/lib/services/candidate-notice";
 import {
   createCandidate,
   requireOpenPosition,
@@ -564,6 +566,25 @@ export async function executeAssistantPlanStepAction(
         };
       }
 
+      case "mark_candidate_notified": {
+        const applicationId = resolveOrThrow(
+          step.params.applicationId,
+          priorOutputs,
+        );
+        const { candidateId } = await setCandidateNotified(actor, {
+          applicationId,
+          notified: true,
+        });
+        invalidateCandidateCache({ candidateId });
+
+        return {
+          stepId: step.id,
+          summary: "Candidato segnato come avvisato.",
+          path: routes.application(applicationId),
+          data: { applicationId, candidateId },
+        };
+      }
+
       case "schedule_session": {
         const applicationPhaseId = resolveOrThrow(
           step.params.applicationPhaseId,
@@ -594,12 +615,14 @@ export async function executeAssistantPlanStepAction(
 
       case "reschedule_session": {
         const sessionId = resolveOrThrow(step.params.sessionId, priorOutputs);
+        const current = await getSessionPreparationFor(
+          sessionId,
+          viewerOf(user),
+        );
+        if (!current) throw new UserError("Sessione non trovata");
         const result = await rescheduleSession(actor, {
           sessionId,
-          scheduledAt: step.params.scheduledAt,
-          durationMinutes: step.params.durationMinutes,
-          interviewerIds: step.params.interviewerIds,
-          meetingUrl: step.params.meetingUrl,
+          ...rescheduledWhen(current, step.params),
         });
 
         invalidateSessionChange(result);

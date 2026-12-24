@@ -32,6 +32,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useAgentStagedChanges } from "@/hooks/use-agent-staged-changes";
+import { savesByItself } from "@/lib/assistant/autosaved-pages";
 import {
   buildFollowUpPrompts,
   EMPTY_PAGE_CONTROLS,
@@ -594,6 +595,9 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
               ok: applied.length > 0,
               appliedCount: applied.length,
               applied,
+              ...(applied.length > 0 && savesByItself(window.location.pathname)
+                ? { savedInDraft: true }
+                : {}),
             });
             return;
           }
@@ -1227,7 +1231,10 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-medium text-foreground">
-                    Anteprima AI · {sessions.length}{" "}
+                    {savesByItself(pathname)
+                      ? "Compilato dall'AI, già nella bozza"
+                      : "Anteprima AI"}{" "}
+                    · {sessions.length}{" "}
                     {sessions.length === 1 ? "richiesta" : "richieste"} (
                     {staged.applied.length}{" "}
                     {staged.applied.length === 1 ? "campo" : "campi"} nell&apos;ultima)

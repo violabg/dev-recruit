@@ -1,4 +1,5 @@
 import type { AssistantUIMessage } from "@/lib/assistant/message-metadata";
+import { savesByItself } from "@/lib/assistant/autosaved-pages";
 
 export type PromptSuggestionMode = "send" | "draft";
 
@@ -54,6 +55,12 @@ export interface BuildFollowUpParams {
 
 const MAX_PROMPTS = 3;
 const MAX_FORM_TITLE_LENGTH = 80;
+/** On a candidate who sent another CV: accepts it in place of the current one */
+const NEW_RESUME_BUTTON = /^usa questo$/i;
+const newResumePrompt: PromptSuggestion = {
+  prompt: "È arrivato un nuovo CV: cosa devo fare?",
+  mode: "send",
+};
 const DESTRUCTIVE_LABEL_RE = /\b(elimina|rimuovi|cancella|scarta|annulla)\b/i;
 
 function sendPrompt(prompt: string): PromptSuggestion {
@@ -198,7 +205,7 @@ export function readPageControls(
       !submitLabel &&
       btn instanceof HTMLButtonElement &&
       !DESTRUCTIVE_LABEL_RE.test(label) &&
-      (btn.type === "submit" || /^salva bozza$/i.test(label))
+      btn.type === "submit"
     ) {
       submitLabel = label;
     }
@@ -361,7 +368,7 @@ export function getVerifiedQuickPrompts(
     if (controls.hasFormFields || !controlsLoaded) {
       prompts.push(
         draftPrompt(
-          "Compila il riscontro in anteprima: [note principali, punti di forza e aspetti da approfondire]",
+          "Compila la bozza del riscontro: [note principali, punti di forza e aspetti da approfondire]",
         ),
       );
     }
@@ -374,8 +381,8 @@ export function getVerifiedQuickPrompts(
       prompts.push(
         sendPrompt("Valuta le risposte dell'esercizio con AI"),
       );
-    } else if (hasButton(controls, /salva bozza/i)) {
-      prompts.push(sendPrompt("Salva il riscontro come bozza"));
+    } else {
+      prompts.push(sendPrompt("Cosa manca per inviare il riscontro?"));
     }
     return prompts.slice(0, MAX_PROMPTS);
   }
@@ -470,12 +477,17 @@ export function getVerifiedQuickPrompts(
     if (hasButton(controls, /genera sintesi ai del cv/i)) {
       prompts.push(sendPrompt("Genera la sintesi AI del CV"));
     } else {
-      prompts.push(sendPrompt("Cosa manca per avanzare questo candidato?"));
+      prompts.push(
+        sendPrompt("Qual è il prossimo passo per questa candidatura?"),
+      );
     }
+    if (hasButton(controls, NEW_RESUME_BUTTON)) prompts.push(newResumePrompt);
     if (hasButtonOrLink(controls, /pianifica sessione/i)) {
       prompts.push(sendPrompt("Apri la pianificazione della sessione"));
     } else if (hasLink(controls, { href: /\/decision$/ })) {
       prompts.push(sendPrompt("Apri la sezione Decisione"));
+    } else if (hasButton(controls, /^segna come avvisato$/i)) {
+      prompts.push(sendPrompt("Ho avvisato il candidato: segnalo come avvisato"));
     } else if (hasButton(controls, /^in selezione$/i)) {
       prompts.push(sendPrompt("Passa il candidato in selezione"));
     }
@@ -559,6 +571,12 @@ export function getVerifiedQuickPrompts(
   }
 
   if (pathname.includes("/positions/") && pathname.includes("/phases/")) {
+    // The page opens to read: its fields appear after "Modifica"
+    if (hasButton(controls, /^modifica$/i)) {
+      prompts.push(
+        draftPrompt("Modifica la preparazione di questa fase: [cosa cambiare]"),
+      );
+    }
     if (hasButton(controls, /proponi checklist e domande con ai/i)) {
       prompts.push(
         sendPrompt("Proponi checklist e domande con AI per questa fase"),
@@ -720,6 +738,7 @@ export function getVerifiedQuickPrompts(
     prompts.push(
       sendPrompt("Riassumi il profilo e le candidature di questo candidato"),
     );
+    if (hasButton(controls, NEW_RESUME_BUTTON)) prompts.push(newResumePrompt);
     if (hasButton(controls, /associa a una posizione/i)) {
       prompts.push(sendPrompt("Associa questo candidato a una posizione"));
     }
@@ -1210,12 +1229,21 @@ export function buildFollowUpPrompts({
 
   if (staged && !landedOnNewPage) {
     const stagedCandidates: PromptSuggestion[] = [];
+    const autosaved = savesByItself(pathname);
     if (pageControls.hasFormFields) {
       stagedCandidates.push(
-        sendPrompt("Rendi i testi compilati più sintetici in anteprima"),
+        sendPrompt(
+          autosaved
+            ? "Rendi i testi compilati più sintetici"
+            : "Rendi i testi compilati più sintetici in anteprima",
+        ),
       );
       stagedCandidates.push(
-        draftPrompt("Modifica l'anteprima: [cosa cambiare]"),
+        draftPrompt(
+          autosaved
+            ? "Modifica i testi compilati: [cosa cambiare]"
+            : "Modifica l'anteprima: [cosa cambiare]",
+        ),
       );
     }
     if (pageControls.submitLabel) {
@@ -1225,7 +1253,9 @@ export function buildFollowUpPrompts({
     }
     stagedCandidates.push(...getVerifiedQuickPrompts(pathname, pageControls));
     return {
-      heading: "Prossimi passi sull'anteprima",
+      heading: autosaved
+        ? "Prossimi passi sulla bozza"
+        : "Prossimi passi sull'anteprima",
       prompts: finalizePrompts(stagedCandidates, askedPrompts),
     };
   }
