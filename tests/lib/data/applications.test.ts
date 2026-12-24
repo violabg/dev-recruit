@@ -29,6 +29,34 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+/** One open application in its phases, on one position; nothing else to do */
+function onePhasedApplication({
+  applicationPhases,
+  positionPhases,
+}: {
+  applicationPhases: object[];
+  positionPhases: object[];
+}) {
+  prismaMock.application.findMany
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([
+      { positionId: "pos-1", stage: "in_phases", phases: applicationPhases },
+    ])
+    .mockResolvedValueOnce([]);
+  prismaMock.applicationPhase.findMany
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([]);
+  prismaMock.position.findMany.mockResolvedValue([
+    {
+      id: "pos-1",
+      title: "Backend",
+      ownerId: "user-owner",
+      phases: positionPhases,
+    },
+  ]);
+  prismaMock.phaseSession.findMany.mockResolvedValue([]);
+}
+
 describe("getActionCenterData", () => {
   it("builds the queues from the open work", async () => {
     // triage
@@ -234,28 +262,12 @@ describe("getActionCenterData", () => {
   });
 
   it("does not propose a phase whose previous one is stopped", async () => {
-    prismaMock.application.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([
-        {
-          positionId: "pos-1",
-          stage: "in_phases",
-          phases: [
+    onePhasedApplication({
+      applicationPhases: [
             { status: "stopped", positionPhase: { order: 0 } },
             { status: "pending", positionPhase: { order: 1 } },
           ],
-        },
-      ])
-      .mockResolvedValueOnce([]);
-    prismaMock.applicationPhase.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
-    prismaMock.position.findMany.mockResolvedValue([
-      {
-        id: "pos-1",
-        title: "Backend",
-        ownerId: "user-owner",
-        phases: [
+      positionPhases: [
           {
             id: "phase-1",
             name: "Conoscitivo",
@@ -269,9 +281,7 @@ describe("getActionCenterData", () => {
             preparation: { _count: { items: 0 } },
           },
         ],
-      },
-    ]);
-    prismaMock.phaseSession.findMany.mockResolvedValue([]).mockResolvedValue([]);
+    });
 
     const data = await getActionCenterData();
 
@@ -279,31 +289,15 @@ describe("getActionCenterData", () => {
   });
 
   it("keeps an unprepared phase when a candidate is already inside it", async () => {
-    prismaMock.application.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([
-        {
-          positionId: "pos-1",
-          stage: "in_phases",
-          phases: [
+    onePhasedApplication({
+      applicationPhases: [
             {
               positionPhaseId: "phase-1",
               status: "pending",
               positionPhase: { order: 1 },
             },
           ],
-        },
-      ])
-      .mockResolvedValueOnce([]);
-    prismaMock.applicationPhase.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
-    prismaMock.position.findMany.mockResolvedValue([
-      {
-        id: "pos-1",
-        title: "Backend",
-        ownerId: "user-owner",
-        phases: [
+      positionPhases: [
           {
             id: "phase-1",
             name: "Conoscitivo",
@@ -311,9 +305,7 @@ describe("getActionCenterData", () => {
             preparation: null,
           },
         ],
-      },
-    ]);
-    prismaMock.phaseSession.findMany.mockResolvedValue([]).mockResolvedValue([]);
+    });
 
     const data = await getActionCenterData();
 
@@ -329,31 +321,15 @@ describe("getActionCenterData", () => {
   });
 
   it("matches the next unprepared phase even with an order gap after deletion", async () => {
-    prismaMock.application.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([
-        {
-          positionId: "pos-1",
-          stage: "in_phases",
-          phases: [
+    onePhasedApplication({
+      applicationPhases: [
             {
               positionPhaseId: "phase-1",
               status: "session_planned",
               positionPhase: { order: 1 },
             },
           ],
-        },
-      ])
-      .mockResolvedValueOnce([]);
-    prismaMock.applicationPhase.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
-    prismaMock.position.findMany.mockResolvedValue([
-      {
-        id: "pos-1",
-        title: "Backend",
-        ownerId: "user-owner",
-        phases: [
+      positionPhases: [
           {
             id: "phase-1",
             name: "Conoscitivo",
@@ -367,9 +343,7 @@ describe("getActionCenterData", () => {
             preparation: null,
           },
         ],
-      },
-    ]);
-    prismaMock.phaseSession.findMany.mockResolvedValue([]).mockResolvedValue([]);
+    });
 
     const data = await getActionCenterData();
 

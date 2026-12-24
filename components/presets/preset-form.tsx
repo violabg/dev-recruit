@@ -118,36 +118,22 @@ export function PresetForm({ preset }: PresetFormProps) {
     form.reset(defaultValues);
   }, [defaultValues, form, pathname]);
 
-  const questionType = useWatch({ control: form.control, name: "questionType" });
+  const questionType = useWatch({
+    control: form.control,
+    name: "questionType",
+  });
 
   const onSubmit = (data: PresetFormValues) => {
-    const normalizedData: CreatePresetInput = {
-      ...data,
-      description: data.description?.trim() || undefined,
-      instructions: data.instructions?.trim() || undefined,
-      focusAreas:
-        data.focusAreas && data.focusAreas.length
-          ? data.focusAreas
-          : undefined,
-      distractorComplexity: data.distractorComplexity || undefined,
-      expectedResponseLength: data.expectedResponseLength || undefined,
-      evaluationCriteria:
-        data.evaluationCriteria && data.evaluationCriteria.length
-          ? data.evaluationCriteria
-          : undefined,
-      language: data.language?.trim() || undefined,
-      bugType: data.bugType || undefined,
-      codeComplexity: data.codeComplexity || undefined,
-    } as CreatePresetInput;
+    // The resolver has parsed the values: an emptied field is null or an empty list
+    const values = data as CreatePresetInput;
 
     run(
       () =>
         preset
-          ? updatePresetAction(preset.id!, normalizedData)
-          : createPresetAction(normalizedData),
+          ? updatePresetAction(preset.id, values)
+          : createPresetAction(values),
       {
-        onSuccess: ({ presetId }) =>
-          router.push(routes.preset(presetId)),
+        onSuccess: ({ presetId }) => router.push(routes.preset(presetId)),
       },
     );
   };

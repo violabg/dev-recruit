@@ -176,6 +176,23 @@ const UPDATED_AT = new Set(["user", "account", "phaseSession", "sessionFeedback"
 const isPlainObject = (value: unknown): value is Row =>
   typeof value === "object" && value !== null && !(value instanceof Date) && !Array.isArray(value);
 
+/**
+ * A deep copy of a stored value. A history copies every table at each step,
+ * so plain rows, lists and dates are copied by hand, which is far quicker
+ * than `structuredClone`; anything else still goes through it.
+ */
+function copyOf<T>(value: T): T;
+function copyOf(value: unknown): unknown {
+  if (typeof value === "function" || typeof value === "symbol") return structuredClone(value);
+  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) return value.map((item) => copyOf(item));
+  if (value instanceof Date) return new Date(value.getTime());
+  if (Object.getPrototypeOf(value) !== Object.prototype) return structuredClone(value);
+  const copy: Row = {};
+  for (const key in value) copy[key] = copyOf((value as Row)[key]);
+  return copy;
+}
+
 const same = (a: unknown, b: unknown) =>
   a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b;
 
@@ -564,7 +581,7 @@ export function createMemoryPrisma(): MemoryPrisma {
     };
   }
 
-  const snapshot = (): Tables => structuredClone(tables);
+  const snapshot = (): Tables => copyOf(tables);
 
   const client: Record<string, unknown> = new Proxy(
     {},
@@ -596,7 +613,7 @@ export function createMemoryPrisma(): MemoryPrisma {
       return tables;
     },
     load: (next) => {
-      tables = structuredClone(next);
+      tables = copyOf(next);
       stamps = 0;
       // Ids continue from the rows loaded, so a replayed history gets the same ids
       nextId =

@@ -84,6 +84,7 @@ import { deletePosition, updatePosition, updatePositionStatus } from "@/lib/serv
 import { createPreset, deletePreset, updatePreset } from "@/lib/services/presets";
 import { removeQuestionFromExercise } from "@/lib/services/questions";
 import { UserError } from "@/lib/services/user-error";
+import { createPresetSchema, updatePresetSchema } from "@/lib/schemas";
 
 const AUTHORITY =
   "Decision by Paolo Bernardini (GitHub violabg), 2026-12-13: for every phase preparation, require the current version and valid interviewers, replace only that phase's ordered content and defaults, and return the new version and position; for every position, validate the owner, preserve edits and transfers, lock engagement after the first application, require phases to open or reopen, and block deletion with applications; for every preset deletion, affect only the requested record; for every question removal, keep favorites and shared questions, clean up unused archives and return accurate flags. Decisions by Paolo Bernardini (GitHub violabg), 2026-12-24, closing the open decisions on these commands: a preset create or edit stores exactly the fields sent and returns the preset's id, a missing preset is refused, and a name already taken is refused with a clear message; an interviewer sent twice counts once; a question is removed only from an exercise that holds it";
@@ -227,7 +228,7 @@ const EDITS = [
   { title: "x", description: "" },
 ] as const;
 const PRESET_NAMES = ["react-hooks", "preset-p1", "preset-p2"] as const;
-/** The fields of a preset form: every one; the required ones; every optional one with another value */
+/** The fields of a preset form: every one; the required ones; some optional ones with another value; the optional ones emptied */
 const PRESET_FORMS = [
   {
     label: "React Hooks",
@@ -248,7 +249,26 @@ const PRESET_FORMS = [
   },
   { label: "Minimo", icon: "Code", questionType: "multiple_choice", tags: ["Base"], difficulty: 1 },
   { label: "Altro", icon: "Bug", questionType: "open_question", instructions: "Domande lunghe", includeComments: true, tags: ["Altro"], difficulty: 5 },
+  {
+    label: "Svuotato",
+    description: "",
+    icon: "Code",
+    questionType: "open_question",
+    instructions: "  ",
+    focusAreas: [],
+    distractorComplexity: "",
+    expectedResponseLength: "",
+    evaluationCriteria: [],
+    language: "",
+    bugType: "",
+    codeComplexity: "",
+    tags: ["Vuoto"],
+    difficulty: 2,
+  },
 ] as const;
+/** A form's fields as a preset stores them: an emptied text or choice is nothing */
+const storedForm = (b: number): PresetFields =>
+  Object.fromEntries(Object.entries(PRESET_FORMS[b % PRESET_FORMS.length]!).map(([key, value]) => [key, typeof value === "string" && value.trim() === "" ? null : value]));
 const STATUSES: Status[] = ["draft", "open", "closed"];
 
 type Step = { op: number; target: number; who: number; a: number; b: number; c: number };
@@ -351,7 +371,7 @@ const constructed = [
   },
   {
     name: "presets written",
-    enters: ["preset created", "preset name taken by a creation", "preset name taken by an edit", "preset keeping its name", "unknown preset edited", "preset edited by a non-admin"],
+    enters: ["preset created", "preset name taken by a creation", "preset name taken by an edit", "preset keeping its name", "unknown preset edited", "preset edited by a non-admin", "preset field emptied"],
     build: (): History => ({
       steps: [
         s("presetCreate", "new", "olga", 0, 0),
@@ -362,6 +382,7 @@ const constructed = [
         s("presetEdit", "p2", "ada", 2, 2),
         s("presetEdit", "missing", "ada", 0, 0),
         s("presetEdit", "p1", "olga", 1, 0),
+        s("presetEdit", "p1", "ada", 1, 3),
       ],
     }),
   },
@@ -524,7 +545,7 @@ function model(plan: Plan): Expected {
           break;
         }
         if (name !== "react-hooks") states.add("name freed by a deletion");
-        world.presets[`new-${step}`] = { ...EMPTY_PRESET, name, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! };
+        world.presets[`new-${step}`] = { ...EMPTY_PRESET, name, ...storedForm(c.b) };
         states.add("preset created");
         result = { id: `new-${step}` };
         break;
@@ -538,7 +559,9 @@ function model(plan: Plan): Expected {
         else if (Object.entries(world.presets).some(([id, p]) => id !== c.target && p.name === name)) refuse(PRESET_NAME_TAKEN, "preset name taken by an edit");
         if (errors.length > 0) break;
         states.add(stored!.name === name ? "preset keeping its name" : "preset edited");
-        Object.assign(stored!, { name, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! });
+        const sent = storedForm(c.b);
+        if (Object.entries(sent).some(([key, value]) => (value === null || (Array.isArray(value) && value.length === 0)) && JSON.stringify(stored![key]) !== JSON.stringify(value))) states.add("preset field emptied");
+        Object.assign(stored!, { name, ...sent });
         result = { id: c.target };
         break;
       }
@@ -681,10 +704,11 @@ async function run(c: Command): Promise<unknown> {
       return updatePositionStatus(actor, c.target, STATUSES[c.a % STATUSES.length]!);
     case "presetDelete":
       return deletePreset(actor, c.target);
+    // The preset actions parse the form with these schemas before the service runs
     case "presetCreate":
-      return createPreset(actor, structuredClone({ name: PRESET_NAMES[c.a % PRESET_NAMES.length]!, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! }) as unknown as Parameters<typeof createPreset>[1]);
+      return createPreset(actor, createPresetSchema.parse({ name: PRESET_NAMES[c.a % PRESET_NAMES.length]!, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! }));
     case "presetEdit":
-      return updatePreset(actor, c.target, structuredClone({ name: PRESET_NAMES[c.a % PRESET_NAMES.length]!, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! }) as unknown as Parameters<typeof updatePreset>[2]);
+      return updatePreset(actor, c.target, updatePresetSchema.parse({ name: PRESET_NAMES[c.a % PRESET_NAMES.length]!, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! }));
     case "remove":
       return removeQuestionFromExercise(actor, c.target, QUESTION_TARGETS[c.a % QUESTION_TARGETS.length]!);
   }
@@ -858,7 +882,7 @@ describe("setup commands", () => {
     ...common,
     law: {
       statement:
-        "For every accepted preset create or edit, it stores exactly the fields sent, an edit keeping the others, and returns the preset's id; a name another preset has is refused with \"Esiste già un preset con questo nome\"; a deletion removes only that preset; an edit or a deletion of a missing preset, or by anyone but an admin, is refused; a refused command changes nothing.",
+        "For every accepted preset create or edit, it stores exactly the fields sent, one sent empty being emptied and an edit keeping the others, and returns the preset's id; a name another preset has is refused with \"Esiste già un preset con questo nome\"; a deletion removes only that preset; an edit or a deletion of a missing preset, or by anyone but an admin, is refused; a refused command changes nothing.",
       authority: AUTHORITY,
       limits: "Two creations of the same name at the same instant are not generated.",
     },
@@ -875,6 +899,12 @@ describe("setup commands", () => {
         law: LAWS.preset,
         history: { constructed: "presets written" },
         corrupt: (trace) => editStep(trace, 0, (seen) => void (seen.world.presets["new-0"]!.bugType = null)),
+      },
+      {
+        name: "an emptied field keeping its old value",
+        law: LAWS.preset,
+        history: { constructed: "presets written" },
+        corrupt: (trace) => editStep(trace, 8, (seen) => void (seen.world.presets.p1!.instructions = "Chiedi di trovare il bug")),
       },
       {
         name: "a taken name accepted",
