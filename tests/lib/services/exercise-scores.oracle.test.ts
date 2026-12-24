@@ -227,6 +227,11 @@ const constructed = [
     build: (): History => ({ steps: [ask("ivo", 0, 3), ask("ivo", 0, 7), st("ivo", 0, 1)] }),
   },
   {
+    name: "sent after a refused scoring",
+    enters: ["scoring refused", "refused: feedback sent"],
+    build: (): History => ({ steps: [ask("ivo", 2, 3), st("ivo", 2, 0)] }),
+  },
+  {
     name: "scoring refused",
     enters: ["scoring refused"],
     build: (): History => ({ steps: [ask("olga", 0, 0), ask("luca", 0, 0), ask("ivo", 1, 0), ask("ivo", 2, 0), ask("ivo", 3, 0), ask("bina", 0, 0), ask("ada", 2, 0), ask("ivo", 6, 0)] }),
@@ -334,6 +339,8 @@ function model(plan: Plan): Expected {
     const refusal = !SESSIONS[id]?.attempt ? NO_ATTEMPT : closed(c)?.[0];
     if (refusal) {
       states.add("scoring refused");
+      // The feedback goes out on its own: a refused request does not stop it
+      if (c.sendAfter !== undefined) sent.add(feedbackId(id, c.actor));
       return { accepted: true, answers: c.asked.map(() => ({ success: false, error: refusal })), aiCalls: 0 };
     }
     const own = tables.feedbacks[feedbackId(id, c.actor)]!;
