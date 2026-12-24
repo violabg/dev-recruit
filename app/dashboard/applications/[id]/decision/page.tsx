@@ -111,6 +111,7 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
                         panelSize={session.interviewers.length}
                         viewerId={user.id}
                         engagementType={detail.position.engagementType}
+                        answers={session.exerciseAttempt?.answers}
                       />
                     </details>
                   ),

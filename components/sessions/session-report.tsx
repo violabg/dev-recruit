@@ -3,6 +3,7 @@ import {
   type SubmittedFeedback,
 } from "@/components/sessions/submitted-feedbacks";
 import { WorkSection } from "@/components/work-section";
+import { readableAnswers } from "@/lib/utils/exercise-answer";
 import type { SessionLiveView } from "@/lib/data/sessions";
 
 /**
@@ -33,6 +34,8 @@ export function SessionReport({
             exerciseOutcome: my.exerciseOutcome,
             practicalInfo: my.practicalInfo,
             exerciseScore: my.exerciseScore,
+            exerciseScores: my.exerciseScores,
+            exerciseProposals: my.exerciseProposals,
             items: my.items,
           },
         ]
@@ -58,6 +61,13 @@ export function SessionReport({
         panelSize={session.interviewers.length}
         engagementType={session.position.engagementType}
         viewerId={viewerId}
+        answers={readableAnswers(
+          (session.exerciseAttempt?.questions ?? []).map((question) => ({
+            ...question,
+            id: question.dbId,
+          })),
+          session.exerciseAttempt?.answers,
+        )}
       />
     </WorkSection>
   );

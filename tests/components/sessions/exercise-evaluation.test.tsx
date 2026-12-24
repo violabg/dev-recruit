@@ -20,7 +20,7 @@ vi.mock("@/lib/actions/evaluations", () => ({
   saveExerciseScoresAction: vi.fn(async () => ({ success: true })),
   evaluateExerciseAttemptAnswerAction: vi.fn(async () => ({
     success: true,
-    evaluation: {
+    proposal: {
       score: 6,
       strengths: ["Sintesi"],
       weaknesses: [],
@@ -32,7 +32,6 @@ vi.mock("@/lib/actions/evaluations", () => ({
 const attempt = {
   id: "attempt",
   status: "completed",
-  evaluation: null,
   codebaseStartedAt: null,
   questions: [
     {
@@ -67,7 +66,7 @@ const attempt = {
 
 describe("ExerciseEvaluation", () => {
   it("uses the same SDK scale for manual and AI scores and saves them by itself", async () => {
-    render(<ExerciseEvaluation sessionId="s1" attempt={attempt} ownScores={null} editable />);
+    render(<ExerciseEvaluation sessionId="s1" attempt={attempt} ownScores={null} ownProposals={null} editable />);
     const agent = createAgent();
     const [automatic, open, code] = screen.getAllByRole("radiogroup");
     expect(screen.getAllByRole("radiogroup")).toHaveLength(3);
@@ -109,9 +108,9 @@ describe("ExerciseEvaluation", () => {
         expect(saveExerciseScoresAction).toHaveBeenLastCalledWith({
           sessionId: "s1",
           scores: {
-            mc: { score: 10, strengths: [], weaknesses: [] },
-            open: { score: 7, strengths: ["Sintesi"], weaknesses: [] },
-            code: { score: 0, strengths: [], weaknesses: [] },
+            mc: { score: 10 },
+            open: { score: 7 },
+            code: { score: 0 },
           },
         }),
       { timeout: 2000 },
@@ -119,22 +118,13 @@ describe("ExerciseEvaluation", () => {
   });
 });
 
-it("renders the final scores as read-only once the own feedback is sent", async () => {
+it("renders the own points as read-only once the own feedback is sent", async () => {
   render(
     <ExerciseEvaluation
       sessionId="s1"
-      ownScores={null}
+      ownScores={{ open: { score: 8 } }} ownProposals={null}
       editable={false}
-      attempt={{
-        ...attempt,
-        evaluation: {
-          exerciseScore: 80,
-          evaluation: "Completata",
-          answerEvaluations: {
-            open: { score: 8, strengths: [], weaknesses: [] },
-          },
-        },
-      }}
+      attempt={attempt}
     />,
   );
   const open = screen.getByRole("radiogroup", {
@@ -159,11 +149,9 @@ it("starts from the own saved points and saves a change by itself", async () => 
     <ExerciseEvaluation
       sessionId="s1"
       editable
-      ownScores={{ open: { score: 4, strengths: [], weaknesses: ["Breve"] } }}
-      attempt={{
-        ...attempt,
-        evaluation: { exerciseScore: 80, evaluation: "Completata", answerEvaluations: null },
-      }}
+      ownScores={{ open: { score: 4 } }}
+      ownProposals={null}
+      attempt={attempt}
     />,
   );
   const open = screen.getByRole("radiogroup", { name: "Punti domanda 2: Spiega" });
@@ -174,10 +162,46 @@ it("starts from the own saved points and saves a change by itself", async () => 
     expect(saveExerciseScoresAction).toHaveBeenCalledWith({
       sessionId: "s1",
       scores: {
-        mc: { score: 10, strengths: [], weaknesses: [] },
-        open: { score: 9, strengths: [], weaknesses: ["Breve"] },
+        mc: { score: 10 },
+        open: { score: 9 },
       },
     }),
     { timeout: 2000 },
   );
+});
+
+it("scores every open answer with one click, keeps the given points and goes on after a failure", async () => {
+  vi.mocked(evaluateExerciseAttemptAnswerAction).mockClear();
+  vi.mocked(evaluateExerciseAttemptAnswerAction).mockResolvedValueOnce({
+    success: false,
+    error: "L'AI non risponde",
+  });
+  render(
+    <ExerciseEvaluation sessionId="s1" attempt={attempt} ownScores={null} ownProposals={null} editable />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Valuta tutte con AI" }));
+  await waitFor(() => expect(screen.getByText("Chiara")).toBeInTheDocument());
+  expect(vi.mocked(evaluateExerciseAttemptAnswerAction).mock.calls).toEqual([
+    ["attempt", "open"],
+    ["attempt", "code"],
+  ]);
+  expect(screen.getByRole("alert")).toHaveTextContent("L'AI non risponde");
+  const code = screen.getByRole("radiogroup", { name: "Punti domanda 3: Ordina" });
+  expect(within(code).getByRole("radio", { name: "6" })).toBeChecked();
+});
+
+it("shows the proposal beside the points that differ from it", () => {
+  render(
+    <ExerciseEvaluation
+      sessionId="s1"
+      attempt={attempt}
+      editable
+      ownScores={{ open: { score: 8 }, code: { score: 3 } }}
+      ownProposals={{ open: { score: 6, evaluation: "Manca un caso", strengths: [], weaknesses: ["Breve"] } }}
+    />,
+  );
+  expect(screen.getByText(/l'AI proponeva 6/)).toHaveTextContent("8/10");
+  expect(screen.getByText("Breve")).toBeInTheDocument();
+  // Nothing left without points
+  expect(screen.queryByRole("button", { name: "Valuta tutte con AI" })).not.toBeInTheDocument();
 });

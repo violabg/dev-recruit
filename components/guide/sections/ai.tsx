@@ -40,8 +40,8 @@ export function AiSection() {
           ],
           [
             "Svolgimento dell'esercizio",
-            "Valutazione delle risposte aperte e di codice (la fase Codebase è sempre manuale)",
-            "La corregge a mano e scrive l'esito nei riscontri",
+            "Punti da 0 a 10, commento, punti di forza e punti deboli per le risposte aperte, di codice e di scenario (la fase Codebase è sempre manuale)",
+            "Legge il commento, corregge i punti e scrive l'esito nei riscontri; chi decide vede punti e proposta affiancati",
           ],
           [
             "Note, motivi, domande e descrizione",
@@ -60,7 +60,9 @@ export function AiSection() {
         L&apos;AI <strong>non decide mai</strong>: triage, avanti o stop e
         decisione finale sono sempre del responsabile. Nell&apos;app ogni
         proposta passa da una conferma umana e le proposte non confermate non
-        compaiono nelle altre pagine.
+        compaiono nelle altre pagine. Fanno eccezione le proposte sui punti
+        dell&apos;esercizio: restano nel riscontro, firmate come AI, accanto ai
+        punti dati dall&apos;intervistatore.
       </GuideCallout>
     </GuideSection>
   );

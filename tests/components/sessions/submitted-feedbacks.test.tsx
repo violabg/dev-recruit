@@ -40,6 +40,8 @@ describe("SubmittedFeedbacks", () => {
   exerciseOutcome: null,
     practicalInfo: null,
     exerciseScore: null,
+    exerciseScores: null,
+    exerciseProposals: null,
     items: [
       { text: "Accessibilità", kind: "checklist", checked, note: null },
       { text: "Test", kind: "checklist", checked: false, note: null },
@@ -58,6 +60,31 @@ describe("SubmittedFeedbacks", () => {
     expect(screen.getAllByText("Non verificato")).toHaveLength(3);
     expect(screen.getByText("Da chiarire:")).toBeInTheDocument();
     expect(screen.getByText("(tu)")).toBeInTheDocument();
+  });
+
+  it("keeps each answer's detail closed, with the points beside the AI proposal", () => {
+    render(
+      <SubmittedFeedbacks
+        feedbacks={[
+          {
+            ...feedback("a", true),
+            exerciseScores: { q1: { score: 8 } },
+            exerciseProposals: {
+              q1: { score: 6, evaluation: "Manca un caso", strengths: ["Chiaro"], weaknesses: ["Breve"] },
+            },
+          },
+        ]}
+        panelSize={1}
+        answers={[{ id: "q1", question: "Spiega", answer: "Testo" }]}
+      />,
+    );
+
+    const detail = screen.getByText("1. Spiega").closest("details")!;
+    expect(detail.open).toBe(false);
+    expect(detail).toHaveTextContent("Risposta: Testo");
+    expect(detail).toHaveTextContent("Persona a · 8/10");
+    expect(detail).toHaveTextContent("Proposta dell'AI · 6/10");
+    expect(detail).toHaveTextContent("Manca un caso");
   });
 
   it("does not call anything a gap while a feedback is missing", () => {

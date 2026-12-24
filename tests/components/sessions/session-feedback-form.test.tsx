@@ -75,7 +75,7 @@ describe("SessionFeedbackForm", () => {
     const send = screen.getByRole("button", { name: "Invia" });
     expect(screen.getByText(/La decisione resta a Anna Conti/)).toBeInTheDocument();
     expect(
-      screen.getByText(/per inviare indica se andresti avanti e com’è andato/),
+      screen.getByText(/per inviare indica com’è andato l’esercizio e se andresti avanti/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Con dubbi" }));
     expect(

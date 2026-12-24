@@ -4,14 +4,18 @@ import { countRows } from "@/lib/db-query";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { uploadResumeToR2 } from "@/lib/services/r2-storage";
+import { insertEvaluationDemo } from "./evaluation-demo";
 import {
   HR_DEMO_DRAFT_PHASE_TECH_ID,
   HR_DEMO_DRAFT_POSITION_ID,
   HR_DEMO_DRAFT_TITLE,
+  HR_DEMO_EVALUATION_POSITION_ID,
   HR_DEMO_MAIN_POSITION_ID,
   HR_DEMO_MAIN_TITLE,
   HR_DEMO_SECONDARY_POSITION_ID,
   HR_DEMO_SECONDARY_TITLE,
+  NORA_APPLICATION_ID,
+  NORA_CANDIDATE_ID,
   SOFIA_APPLICATION_ID,
 } from "./scenario-info";
 import type { HrDemoHealth } from "./walkthrough";
@@ -27,10 +31,11 @@ export const HR_DEMO_POSITION_IDS = [
   HR_DEMO_MAIN_POSITION_ID,
   HR_DEMO_SECONDARY_POSITION_ID,
   HR_DEMO_DRAFT_POSITION_ID,
+  HR_DEMO_EVALUATION_POSITION_ID,
 ] as const;
 
 export const HR_DEMO_EXERCISE_ID = "hr-demo-orders";
-export const HR_DEMO_QUESTION_ID = "hr-demo-orders-q1";
+const HR_DEMO_QUESTION_ID = "hr-demo-orders-q1";
 
 export const HR_DEMO_SCENARIOS = [
   ["Sofia", "Riva", "triage"],
@@ -42,9 +47,12 @@ export const HR_DEMO_SCENARIOS = [
   ["Matteo", "Landi", "hired"],
 ] as const;
 
-export const HR_DEMO_CANDIDATE_IDS = HR_DEMO_SCENARIOS.map(
-  ([firstName]) => `hr-demo-${firstName.toLowerCase()}`,
-);
+export const HR_DEMO_CANDIDATE_IDS = [
+  ...HR_DEMO_SCENARIOS.map(
+    ([firstName]) => `hr-demo-${firstName.toLowerCase()}`,
+  ),
+  NORA_CANDIDATE_ID,
+];
 
 export type HrDemoResetSummary = {
   ownerId: string;
@@ -61,6 +69,7 @@ const EXPECTED_APPLICATION_IDS = [
     ([firstName]) => `hr-demo-app-${firstName.toLowerCase()}`,
   ),
   "hr-demo-app-alice-api",
+  NORA_APPLICATION_ID,
 ] as const;
 
 function makeRelativeDate(base: Date) {
@@ -108,6 +117,7 @@ const HR_DEMO_RESUMES = {
   "hr-demo-alice": "DevRecruit-CV-Alice-Serra-demo.pdf",
   "hr-demo-elisa": "DevRecruit-CV-Elisa-Fontana-demo.pdf",
   "hr-demo-matteo": "DevRecruit-CV-Matteo-Landi-demo.pdf",
+  [NORA_CANDIDATE_ID]: "DevRecruit-CV-Nora-Galli-demo.pdf",
 } as const;
 
 type HrDemoResumeUrls = Partial<Record<string, string>>;
@@ -483,6 +493,13 @@ async function insertHrDemoRecords(
     type: "technical",
     order: 2,
   });
+
+  await insertEvaluationDemo(
+    tx,
+    participants,
+    resumeUrls[NORA_CANDIDATE_ID] ?? null,
+    at,
+  );
 }
 
 /**
@@ -521,7 +538,82 @@ export async function seedHrDemoIfMissing(
 }
 
 /**
- * Scoped reset of the HR demo scenario. Removes only the two HR demo positions,
+ * Removes the given demo positions with everything under them, their
+ * candidates (by id, application or email pattern) that applied nowhere else
+ * and the questions only their exercises used.
+ */
+async function removeDemoRecords(
+  tx: DbTransaction,
+  positionIds: string[],
+  candidates: { ids: string[]; email: string },
+) {
+  const exerciseQuestions = await tx.orm.public.ExerciseQuestion.where((e) =>
+    e.exercise.some((e) => e.positionId.in(positionIds)),
+  )
+    .select("questionId")
+    .all();
+  const questionIds = [
+    ...new Set(exerciseQuestions.map((row) => row.questionId)),
+  ];
+  const candidateIds = (
+    await tx.orm.public.Candidate.where((c) =>
+      or(
+        c.id.in(candidates.ids),
+        c.applications.some((a) => a.positionId.in(positionIds)),
+        c.email.like(candidates.email),
+      ),
+    )
+      .where((c) => c.applications.none((a) => a.positionId.notIn(positionIds)))
+      .select("id")
+      .all()
+  ).map((c) => c.id);
+
+  await tx.orm.public.Evaluation.where((e) =>
+    e.positionId.in(positionIds),
+  ).deleteAndCount();
+  const removedPositions = await tx.orm.public.Position.where((p) =>
+    p.id.in(positionIds),
+  ).deleteAndCount();
+  const removedCandidates = candidateIds.length
+    ? await tx.orm.public.Candidate.where((c) =>
+        c.id.in(candidateIds),
+      ).deleteAndCount()
+    : 0;
+  if (questionIds.length > 0) {
+    await tx.orm.public.Question.where((q) => q.id.in(questionIds))
+      .where((q) => q.exerciseQuestions.none())
+      .deleteAndCount();
+  }
+  return { removedPositions, removedCandidates };
+}
+
+/**
+ * Resets only the chapter on the exercise and its AI scoring: the other demo
+ * positions and candidates keep the state of the demo in progress.
+ */
+export async function resetEvaluationDemo(
+  db: Database,
+  now: Date = new Date(),
+): Promise<void> {
+  const participants = await resolveDemoParticipants(db);
+  const positionIds = [HR_DEMO_EVALUATION_POSITION_ID];
+  const resumeUrls = await resolveDemoResumeUrls(db, {});
+  await db.transaction(async (tx) => {
+    await removeDemoRecords(tx, positionIds, {
+      ids: [NORA_CANDIDATE_ID],
+      email: "hr-demo.nora@example.com",
+    });
+    await insertEvaluationDemo(
+      tx,
+      participants,
+      resumeUrls[NORA_CANDIDATE_ID] ?? null,
+      makeRelativeDate(now),
+    );
+  });
+}
+
+/**
+ * Scoped reset of the HR demo scenario. Removes only the HR demo positions,
  * applications attached to them, demo-only candidates (including synthetic
  * submissions added during a demo), evaluations tied to the demo positions,
  * and unshared questions created for the demo exercises — never touching
@@ -540,49 +632,10 @@ export async function resetHrDemoScenario(
   const positionIds = [...HR_DEMO_POSITION_IDS];
 
   const counts = await db.transaction(async (tx) => {
-    const demoExerciseQuestions = await tx.orm.public.ExerciseQuestion.where(
-      (e) => e.exercise.some((e) => e.positionId.in(positionIds)),
-    )
-      .select("questionId")
-      .all();
-    const candidateQuestionIds = Array.from(
-      new Set([
-        HR_DEMO_QUESTION_ID,
-        ...demoExerciseQuestions.map((row) => row.questionId),
-      ]),
-    );
-
-    const scopedCandidates = await tx.orm.public.Candidate.where((c) =>
-      or(
-        c.id.in(HR_DEMO_CANDIDATE_IDS),
-        c.applications.some((a) => a.positionId.in(positionIds)),
-        c.email.like("hr-demo.%@example.com"),
-      ),
-    )
-      .where((c) => c.applications.none((a) => a.positionId.notIn(positionIds)))
-      .select("id")
-      .all();
-    const candidateIdsToDelete = scopedCandidates.map((c) => c.id);
-
-    await tx.orm.public.Evaluation.where((e) =>
-      e.positionId.in(positionIds),
-    ).deleteAndCount();
-
-    const deletedPositions = await tx.orm.public.Position.where((p) =>
-      p.id.in(positionIds),
-    ).deleteAndCount();
-
-    const deletedCandidates = candidateIdsToDelete.length
-      ? await tx.orm.public.Candidate.where((c) =>
-          c.id.in(candidateIdsToDelete),
-        ).deleteAndCount()
-      : 0;
-
-    if (candidateQuestionIds.length > 0) {
-      await tx.orm.public.Question.where((q) => q.id.in(candidateQuestionIds))
-        .where((q) => q.exerciseQuestions.none())
-        .deleteAndCount();
-    }
+    const removed = await removeDemoRecords(tx, positionIds, {
+      ids: HR_DEMO_CANDIDATE_IDS,
+      email: "hr-demo.%@example.com",
+    });
 
     await insertHrDemoRecords(
       tx,
@@ -591,17 +644,14 @@ export async function resetHrDemoScenario(
       options.now ?? new Date(),
     );
 
-    return {
-      removedPositions: deletedPositions,
-      removedCandidates: deletedCandidates,
-    };
+    return removed;
   });
 
   return {
     ownerId: participants.ownerId,
     positions: HR_DEMO_POSITION_IDS.length,
-    candidates: HR_DEMO_SCENARIOS.length,
-    applications: HR_DEMO_SCENARIOS.length + 1,
+    candidates: HR_DEMO_CANDIDATE_IDS.length,
+    applications: EXPECTED_APPLICATION_IDS.length,
     removedPositions: counts.removedPositions,
     removedCandidates: counts.removedCandidates,
     hasSofiaResume: Boolean(resumeUrls["hr-demo-sofia"]),
@@ -813,6 +863,16 @@ export async function inspectHrDemoState(
   const matteo = appById.get("hr-demo-app-matteo");
   if (matteo && matteo.stage !== "hired") {
     reasons.push("Lo stato concluso di Matteo Landi è stato modificato.");
+  }
+
+  const nora = appById.get(NORA_APPLICATION_ID);
+  if (
+    nora &&
+    nora.phases.flatMap((p) => p.sessions).some((s) => s.status !== "scheduled")
+  ) {
+    reasons.push(
+      "La sessione di Nora Galli (Cap. 5) è già stata avviata. Puoi ripristinare solo quel capitolo.",
+    );
   }
 
   // Marta is background data. Her appointment alone never requires a reset.

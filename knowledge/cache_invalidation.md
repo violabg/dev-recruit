@@ -25,7 +25,7 @@ Cache Components and Partial Prefetching are on; `"use cache"`, `cacheLife`, `ca
 - Build tags only with `CacheTags.*` (collections) and `entityTag.*` (one row) from the cache utils; no literal strings. Never rename an existing tag string.
 - A list (any read of many rows, counts and options included) tags the collection of every entity it reads, relations pulled through `include`/`select` included.
 - A detail (one row by id) tags the entity tag of every row it depends on and no collection, so a change to another row leaves it cached. An id known only from the row is tagged with a second `cacheTag` after the query. A collection is allowed only where the detail shows all of it, or labels without an id in the result (users to pick, reasons).
-- What each entity tag covers: `position` = the position, its phases, preparations and exercises, not its applications; `candidate` = the candidate and everything in their applications (phases, sessions, feedbacks, decision); `exerciseAttempt` and `evaluationExerciseAttempt` change also without the candidate, so a read that shows an attempt tags them.
+- What each entity tag covers: `position` = the position, its phases, preparations and exercises, not its applications; `candidate` = the candidate and everything in their applications (phases, sessions, feedbacks, decision); `exerciseAttempt` changes also without the candidate, so a read that shows an attempt tags it.
 - A read that finds no application, application phase or session tags its collection: the undo of a correction can bring the row back with the same id.
 - A missing tag means stale UI. `tests/lib/data/cache-tags.test.ts` states which details each change expires: a new detail read or plan is added there.
 

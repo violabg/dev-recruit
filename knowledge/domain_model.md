@@ -14,7 +14,7 @@ editable: true
 - `Application` = one `Candidate` for one `Position` (unique pair). It owns one `ApplicationPhase` per phase reached; each owns its `PhaseSession` rows, at most one active at a time (`assertNoActiveSession`, admin corrections and their undo included); cancelled and no-show sessions stay as history.
 - `PhaseSession` owns its panel, its personalized questions, one `SessionFeedback` per panel member and at most one `ExerciseAttempt`.
 - `Position.ownerId` is the responsible of the position; `createdBy` is the author only. No one owns an application. `PositionTransfer` records responsible transfers.
-- `Evaluation` is the CV triage summary (candidate + position), the only one the app writes. Rows linked to an exercise attempt are read-only data, never found by `candidateId`.
+- `Evaluation` is the CV triage summary (candidate + position), the only one the app writes. A row linked to an exercise attempt is written and shown nowhere; only the admin correction that deletes it knows it.
 - `Question` is shared across exercises; order lives on the `ExerciseQuestion` link.
 - `Reason` is an admin list cited by applications and phases. A cited reason is retired by deactivating it (a delete clears its citations); only active reasons are accepted for new triage, stop or rejection.
 - `AdminCorrection` records off-flow admin edits and deletions with before/after row snapshots, reason, undo link and `seenAt`.
@@ -38,7 +38,7 @@ editable: true
 - Read visibility (`applicationFor`, `sessionFor`, `seesColleagueFeedback`) is applied after cached reads:
   - An interviewer reads an application only when on the panel of one of its sessions, and only candidate name, CV and their own sessions — never email, stage, final decision, other phases, outcomes, reasons, triage note or practical info.
   - Another responsible reads the application without official practical info, and for the final decision sees outcome, date and author only (no reason, note or economic terms).
-  - On a session panel, colleagues' submitted feedback, exercise points and AI comments stay hidden until the viewer submits their own (who already sent is shown); off the panel, every Responsabile and admin read it as it arrives.
+  - On a session panel, colleagues' submitted feedback, exercise points and AI proposals stay hidden until the viewer submits their own (who already sent is shown); off the panel, every Responsabile and admin read it as it arrives.
 
 ## Users
 
@@ -99,7 +99,7 @@ editable: true
 - The token is the candidate's only credential, bound to one session and accepted only while that session is in progress. One exercise attempt per session: "Apri esercizio" reuses it.
 - An exercise is taken only live, during the session, through the exercise of the session's phase.
 - Expiry is derived, never stored: use the shared exercise-attempt helpers, never compute it by hand. Running out of time completes the attempt with the given answers.
-- AI scores one answer at a time and stores nothing: the interviewer keeps or corrects the points, saved in their own feedback with the exercise outcome.
+- AI scores one answer at a time, only for a panel member with an unsent feedback and a delivered exercise. The server stores the whole proposal (`exerciseProposals`: score, comment, strengths, weaknesses) in the caller's own feedback; it fills points only where missing and never changes given ones. A proposal arriving after the feedback is sent is dropped.
 
 ## Schema and data
 

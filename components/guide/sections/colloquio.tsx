@@ -142,13 +142,20 @@ export function ColloquioSection() {
                 trascrizione, e il link vale solo per quella sessione. Le
                 risposte a scelta multipla si correggono da sole; per le risposte
                 aperte e di codice, dopo la consegna, scegli un punteggio da 0 a 10
-                oppure usa <strong>Valuta con AI</strong> e controlla la proposta.
+                oppure usa <strong>Valuta tutte con AI</strong>: i risultati
+                compaiono uno alla volta, ognuno con punti, commento, punti di
+                forza e punti deboli. La proposta riempie i punti solo dove
+                mancano; se li correggi resta scritto quanto proponeva
+                l&apos;AI. Con il pulsante della singola risposta la valuti da
+                sola o ripeti la valutazione, senza cambiare i punti già dati.
                 Anche le risposte a scelta multipla mostrano la stessa scala,
                 in sola lettura. In <strong>Punteggio esercizio</strong>, durante
                 la call o nei riscontri, ogni intervistatore della sessione dà i
                 propri punti, che si salvano da soli e
-                restano modificabili fino all&apos;invio del suo riscontro. Punti
-                e commenti degli altri compaiono solo dopo aver inviato il
+                restano modificabili fino all&apos;invio del suo riscontro. Le
+                proposte dell&apos;AI si salvano nel riscontro di chi le ha
+                chieste, solo dopo la consegna dell&apos;esercizio e prima
+                dell&apos;invio. Punti e proposte degli altri compaiono solo dopo aver inviato il
                 proprio. Il totale in centesimi esclude
                 le domande senza risposta. Se l&apos;esercizio
                 include una domanda <strong>Codebase</strong> (repository Git o
@@ -178,10 +185,11 @@ export function ColloquioSection() {
                 Dopo la sessione ogni intervistatore usa{" "}
                 <strong>Scrivi i riscontri</strong> (che diventa{" "}
                 <strong>Vedi i riscontri</strong> dopo l&apos;invio):{" "}
-                rispondi ad <strong>Andresti avanti con questa persona?</strong>{" "}
-                (Sì · Con dubbi · No), con il perché se vuoi, e a{" "}
+                rivedi risposte e punti dell&apos;esercizio, rispondi a{" "}
                 <strong>Com&apos;è andato l&apos;esercizio?</strong> (Positivo ·
-                Parziale · Negativo · Non svolto), distinto dal punteggio. Sono
+                Parziale · Negativo · Non svolto), distinto dal punteggio, e ad{" "}
+                <strong>Andresti avanti con questa persona?</strong> (Sì · Con
+                dubbi · No), con il perché se vuoi. Sono
                 le uniche risposte obbligatorie.{" "}
                 <strong>I tuoi appunti</strong> riporta quello che hai scritto
                 durante la call, da rileggere o correggere con{" "}
@@ -196,7 +204,10 @@ export function ColloquioSection() {
                 <strong>Riscontri degli intervistatori</strong>: una colonna per
                 persona (una sotto l&apos;altra se lo spazio è poco), con i punti
                 dell&apos;esercizio di ciascuno e, se sono più di uno, la loro
-                media (solo informativa). Le voci senza spunta restano visibili come{" "}
+                media (solo informativa). In{" "}
+                <strong>Dettaglio dell&apos;esercizio</strong> ogni domanda si
+                apre su risposta del candidato, punti di ciascuno e proposta
+                dell&apos;AI. Le voci senza spunta restano visibili come{" "}
                 <strong>Non verificato</strong> o <strong>Non fatta</strong>;
                 quando tutti hanno inviato, <strong>Da chiarire</strong> conta
                 quelle che nessuno ha coperto e le evidenzia; prima

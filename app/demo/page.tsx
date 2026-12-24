@@ -68,6 +68,7 @@ function DemoCompanionSkeleton() {
           <Skeleton className="h-20 w-full rounded-xl" />
           <Skeleton className="h-20 w-full rounded-xl" />
           <Skeleton className="h-20 w-full rounded-xl" />
+          <Skeleton className="col-span-2 h-20 w-full rounded-xl" />
         </div>
         <Skeleton className="h-16 w-full rounded-xl" />
         <Skeleton className="h-64 w-full rounded-xl" />

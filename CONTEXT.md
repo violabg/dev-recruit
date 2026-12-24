@@ -50,7 +50,7 @@ This file describes **Fase 6** (`next-steps/FASE6_PLAN.md`): vocabulary and rule
 | Esercizio | `Exercise` | Esercizio / Esercizi; sidebar "Libreria" › Esercizi | Ordered set of questions of one phase (`Exercise.positionPhaseId`, unique), with an optional time limit. Reused only by copying it into a phase without one ("Copia un esercizio esistente"). "Quiz" and "Test" never name it |
 | Svolgimento dell'esercizio | `ExerciseAttempt` (`ExerciseAttemptStatus`) | Svolgimento dell'esercizio; Apri esercizio | One candidate's sitting of one exercise, opened by an interviewer during a `PhaseSession`; token valid only for that session; answers, scored by the interviewers in their feedback |
 | Valutazione del CV | `Evaluation` with `candidateId` + `positionId` | Sintesi del CV / Punteggio di idoneità | AI summary used as a triage help: fit score, strengths, weaknesses |
-| Valutazione dell'esercizio | `Evaluation` with `exerciseAttemptId` | Valutazione dell'esercizio | Read-only: the app writes none. The AI scores one answer at a time and stores nothing; the interviewer keeps or corrects the points in the feedback |
+| Proposta dell'AI | `SessionFeedback.exerciseProposals` | Proposta dell'AI | For each answer: score 0–10, comment, strengths, weaknesses. Asked by an interviewer, saved by the server in their own feedback; the interviewer keeps or corrects the points |
 | Question | `Question` (DB row); `FlexibleQuestion` / `SavedQuestion` / `Question` (schema types) | Domanda / Domande | A reusable question; in forms and AI output the DB id is carried as `dbId` |
 | Exercise question link | `ExerciseQuestion` | — | Exercise ↔ Question link with `order` |
 | Favorite question | `Question.isFavorite` | Preferite, Domande Preferite | Question kept for reuse; survives removal from its exercise |
@@ -60,7 +60,6 @@ This file describes **Fase 6** (`next-steps/FASE6_PLAN.md`): vocabulary and rule
 | Answer | `ExerciseAttempt.answers` | — | Stored per Question id |
 | Voice answer | `transcribeAudioAction` | — | Recorded audio transcribed to text; also for an interviewer's notes and feedback |
 | Fit score | `Evaluation.fitScore` | Punteggio di idoneità | AI fit judgement of the CV, stored 0–10 |
-| Dettaglio per risposta | `Evaluation.answerEvaluations` | — | For every evaluated question of an exercise attempt: score 0–10, strengths, weaknesses |
 | Agenda | `/dashboard/agenda`, `SECTIONS.agenda` | Agenda; Solo i miei | Scheduled and in-progress sessions, by day. An interviewer sees only their sessions; the responsible sees all, with the "Solo i miei" toggle. A presentation filter, never a permission |
 | Preset | `Preset` | Preset; sidebar "Libreria" › Preset; editor card "Smart Question Presets" | Saved recipe for generating one AI question of a given type |
 | Reference data | `ReferenceData` | Dati di riferimento; sidebar "Libreria" › Dati di riferimento | Editable pick lists (languages, frameworks, databases, tools, soft skills, contract types, experience levels) |
@@ -114,14 +113,14 @@ Reference data categories: `programmingLanguage` Linguaggi · `framework` Framew
 - **Esercizio vs Svolgimento.** The exercise (`Exercise`) is the template of one phase (time limit lives here); the sitting (`ExerciseAttempt`) is created by an interviewer for one `PhaseSession` and its token is valid only there.
 - **Esercizio vs test.** "Test" means only software tests (vitest, `tests/`); never the exercise.
 - **Candidato vs Candidatura.** The candidate is the person; the application is that person's candidacy for one position and carries the stage, the triage, the phases and the decision.
-- **Riscontri vs Valutazione.** "Riscontri" (`SessionFeedback`) are what an interviewer writes; "Valutazione" is only an AI `Evaluation` of a CV or an exercise. A feedback has the interviewer's opinion, which decides nothing, and no score per criterion.
+- **Riscontri vs Valutazione.** "Riscontri" (`SessionFeedback`) are what an interviewer writes; "Valutazione" is only the AI `Evaluation` of a CV; on an exercise the AI only proposes points. A feedback has the interviewer's opinion, which decides nothing, and no score per criterion.
 - **Motivo vs nota.** The reason (`Reason`) comes from the admin list and is required; the note is optional free text attached to the same discard, stop or rejection.
 - **Attore vs ruolo.** `User.actor` is the person's fixed role in the flow; `User.role` is the better-auth role and only follows it. The login is always required, and there is no permission system: exactly three checks exist (admin area by actor, feedback by the session's interviewers, decisions by the position's responsible). Any other filter by actor is presentation.
 - **Utente autenticato vs utente selezionato.** The signed-in user owns the session; under POC mode an administrator can act as the selected user. The selection never replaces the session, and the admin-only POC controls check the signed-in user.
 - **Preparazione della fase vs domande personalizzate.** The phase preparation (`PhasePreparation`) is shared by every candidate of the phase; personalized questions (`SessionPreparationItem`) belong to one candidate's session. Never put a CV-derived item in the phase preparation.
 - **Informazioni pratiche della candidatura vs dei riscontri.** `Application.practicalInfo` is the responsible's record; `SessionFeedback.practicalInfo` is what one interviewer heard. Nothing copies one into the other.
 - **Responsabile vs proprietario della candidatura.** The responsible belongs to the position; there is no recruiter in charge per application and no "Solo le mie" on applications.
-- **Valutazione del CV vs valutazione dell'esercizio.** Two rows of the same `Evaluation` table: the CV one (`candidateId` + `positionId`) is the triage summary; the exercise one (`exerciseAttemptId`) scores the answers of an exercise attempt.
+- **Valutazione del CV vs proposta dell'AI.** The CV one is an `Evaluation` row (`candidateId` + `positionId`), the triage summary; the proposal on an exercise's answers lives in the interviewer's own feedback. The app neither writes nor shows an `Evaluation` with `exerciseAttemptId`.
 - **Question `id` vs `dbId`.** `dbId` is the Question row id inside form/AI objects; `id` there is a client-only key.
 - **"Position"** always means the job opening, never an ordering (`ExerciseQuestion.order`, `PhasePreparationItem.order`).
 - **User vs Candidate.** Users are staff accounts; candidates never sign in and use only the public pages.

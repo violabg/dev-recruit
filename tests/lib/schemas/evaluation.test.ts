@@ -1,6 +1,4 @@
 import {
-  answerEvaluationsSchema,
-  answerEvaluationSchema,
   evaluationResultSchema,
   resumeEvaluationRequestSchema,
   resumeEvaluationResultSchema,
@@ -57,15 +55,5 @@ describe("resumeEvaluationRequestSchema", () => {
       }).success,
     ).toBe(true);
     expect(resumeEvaluationRequestSchema.safeParse({}).success).toBe(false);
-  });
-});
-
-describe("answerEvaluationsSchema", () => {
-  it("stores answer evaluations without text", () => {
-    const parsed = answerEvaluationsSchema.parse({
-      "question-1": { score: 5, strengths: ["A"], weaknesses: [] },
-    });
-    expect(parsed["question-1"].score).toBe(5);
-    expect(answerEvaluationSchema.safeParse({ score: 5 }).success).toBe(false);
   });
 });

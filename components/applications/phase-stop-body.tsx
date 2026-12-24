@@ -306,6 +306,7 @@ export function PhaseStopBody({
                   panelSize={session.interviewers.length}
                   viewerId={viewerId}
                   engagementType={engagementType}
+                  answers={session.exerciseAttempt?.answers}
                 />
               )}
             </li>

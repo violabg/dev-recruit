@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { requireSignedInAdmin } from "@/lib/auth-server";
+import { answerEvaluationDemo, evaluationDemoToken } from "@/lib/demo/evaluation-demo";
 import {
   inspectHrDemoState,
+  resetEvaluationDemo,
   resetHrDemoScenario,
   type HrDemoHealth,
   type HrDemoResetSummary,
@@ -12,6 +14,7 @@ import {
 import { isPocMode, POC_USER_COOKIE } from "@/lib/poc";
 import { db } from "@/lib/db";
 import type { ActionResult } from "@/lib/utils/action-result";
+import { invalidateExerciseAttemptCache } from "@/lib/utils/cache-utils";
 import { runAction, UserError } from "./run-action";
 
 const ALLOWED_DEMO_EMAILS = new Set([
@@ -65,6 +68,42 @@ export async function resetHrDemoAction(): Promise<
 
     const health = await inspectHrDemoState(db);
     return { ...summary, health };
+  });
+}
+
+/** Resets the chapter on the exercise and its AI scoring, and nothing else. */
+export async function resetEvaluationDemoAction(): Promise<
+  ActionResult<{ health: HrDemoHealth }>
+> {
+  return runAction("resetEvaluationDemoAction", async () => {
+    await requireSignedInAdmin();
+    assertPocMode();
+
+    await resetEvaluationDemo(db);
+    revalidatePath("/dashboard", "layout");
+    revalidatePath("/recruiting", "layout");
+
+    return { health: await inspectHrDemoState(db) };
+  });
+}
+
+/** The page the candidate of the chapter opens from the link in the chat. */
+export async function openDemoCandidatePageAction(): Promise<
+  ActionResult<{ path: string }>
+> {
+  return runAction("openDemoCandidatePageAction", async () => {
+    await requireSignedInAdmin();
+    assertPocMode();
+    return { path: `/recruiting/${await evaluationDemoToken(db)}` };
+  });
+}
+
+/** Answers and delivers the chapter's exercise in the candidate's place. */
+export async function answerDemoExerciseAction(): Promise<ActionResult> {
+  return runAction("answerDemoExerciseAction", async () => {
+    await requireSignedInAdmin();
+    assertPocMode();
+    invalidateExerciseAttemptCache(await answerEvaluationDemo(db));
   });
 }
 

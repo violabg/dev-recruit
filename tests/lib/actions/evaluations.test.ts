@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
   candidate: { findUnique: vi.fn(async () => ({ resumeUrl: "cv.pdf" })) },
@@ -11,14 +10,14 @@ vi.mock("@/lib/db", async () => ({
 }));
 
 const services = vi.hoisted(() => ({
-  assertAttemptConductor: vi.fn(),
-  evaluateExerciseAttemptAnswer: vi.fn(),
+  proposeAnswerScore: vi.fn(),
 }));
 vi.mock("@/lib/services/exercise-attempt-evaluation", () => services);
 
 const cache = vi.hoisted(() => ({
   invalidateEvaluationCache: vi.fn(),
   invalidateCandidateCache: vi.fn(),
+  invalidateFeedbackDraft: vi.fn(),
 }));
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
@@ -35,40 +34,23 @@ beforeEach(() => {
 });
 
 describe("evaluateExerciseAttemptAnswerAction", () => {
-  it("is refused off the session's panel, before any AI call", async () => {
-    services.assertAttemptConductor.mockRejectedValueOnce(
-      new UserError("Solo gli intervistatori della sessione o un amministratore possono farlo"),
-    );
-    expect(await evaluateExerciseAttemptAnswerAction("ass-1", "q1")).toEqual({
-      success: false,
-      error: "Solo gli intervistatori della sessione o un amministratore possono farlo",
-    });
-    expect(services.assertAttemptConductor).toHaveBeenCalledWith(
-      databaseOver(prismaMock),
-      expect.objectContaining({ userId: "user-1" }),
-      "ass-1",
-    );
-    expect(services.evaluateExerciseAttemptAnswer).not.toHaveBeenCalled();
-  });
-
   it("returns the score of one answer", async () => {
-    services.evaluateExerciseAttemptAnswer.mockResolvedValue({
-      score: 8,
-      strengths: [],
-      weaknesses: [],
-    });
+    const proposal = { score: 8, evaluation: "Buona", strengths: [], weaknesses: [] };
+    services.proposeAnswerScore.mockResolvedValue(proposal);
 
     const result = await evaluateExerciseAttemptAnswerAction("ass-1", "q1");
 
-    expect(result).toEqual({
-      success: true,
-      evaluation: { score: 8, strengths: [], weaknesses: [] },
-    });
-    expect(services.evaluateExerciseAttemptAnswer).toHaveBeenCalledWith("ass-1", "q1");
+    expect(result).toEqual({ success: true, proposal });
+    expect(services.proposeAnswerScore).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+      "ass-1",
+      "q1",
+    );
+    expect(cache.invalidateFeedbackDraft).toHaveBeenCalled();
   });
 
   it("returns the refusal of the service", async () => {
-    services.evaluateExerciseAttemptAnswer.mockRejectedValue(
+    services.proposeAnswerScore.mockRejectedValue(
       new UserError("Risposta non trovata"),
     );
     expect(await evaluateExerciseAttemptAnswerAction("ass-1", "q1")).toEqual({
@@ -80,7 +62,7 @@ describe("evaluateExerciseAttemptAnswerAction", () => {
   it("refuses an empty id before the service", async () => {
     const result = await evaluateExerciseAttemptAnswerAction("", "q1");
     expect(result.success).toBe(false);
-    expect(services.evaluateExerciseAttemptAnswer).not.toHaveBeenCalled();
+    expect(services.proposeAnswerScore).not.toHaveBeenCalled();
   });
 });
 

@@ -25,8 +25,12 @@ import {
   type SessionStatus,
   type AdvanceOpinion,
   type ExerciseOutcome,
+  parseScoring,
+  type AnswerPoints,
+  type AnswerProposals,
 } from "@/lib/schemas";
 import type { FollowUps } from "@/lib/data/follow-ups";
+import { readableAnswers, type ReadableAnswer } from "@/lib/utils/exercise-answer";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { canRecordFinalDecision } from "@/lib/utils/application-story";
 import {
@@ -226,12 +230,16 @@ export type StoryPhase = {
       practicalInfo: PracticalInfo | null;
       /** The interviewer's own 0-100 points of the exercise */
       exerciseScore: number | null;
+      exerciseScores: AnswerPoints | null;
+      /** The AI's proposals the interviewer asked for */
+      exerciseProposals: AnswerProposals | null;
       items: { text: string; kind: string; checked: boolean; note: string | null }[];
     }[];
     exerciseAttempt: {
       id: string;
       status: string;
-      exerciseScore: number | null;
+      /** What the candidate answered, the codebase part excluded */
+      answers: ReadableAnswer[];
     } | null;
   }[];
   isPrepared: boolean;
@@ -394,6 +402,8 @@ export async function getApplicationDetail(
                   "exerciseOutcome",
                   "practicalInfo",
                   "exerciseScore",
+                  "exerciseScores",
+                  "exerciseProposals",
                   "interviewerId",
                 )
                 .include("interviewer", (u) => u.select("name"))
@@ -405,8 +415,17 @@ export async function getApplicationDetail(
             )
             .include("exerciseAttempt", (e) =>
               e
-                .select("id", "status")
-                .include("evaluation", (e) => e.select("exerciseScore")),
+                .select("id", "status", "answers")
+                .include("exercise", (e) =>
+                  e.select("id").include("exerciseQuestions", (e) =>
+                    e
+                      .select("id")
+                      .include("question", (q) =>
+                        q.select("id", "type", "question", "options"),
+                      )
+                      .orderBy((e) => e.order.asc()),
+                  ),
+                ),
             )
             .orderBy((s) => s.scheduledAt.asc()),
         )
@@ -422,16 +441,14 @@ export async function getApplicationDetail(
 
   // The candidate covers the phases, the sessions and the feedbacks; the
   // exercise attempts change also from the public page, without the candidate
-  const attemptIds = application.phases.flatMap((phase) =>
-    phase.sessions.flatMap((session) =>
-      session.exerciseAttempt ? [session.exerciseAttempt.id] : [],
-    ),
+  const attempts = application.phases.flatMap((phase) =>
+    phase.sessions.flatMap((session) => session.exerciseAttempt ?? []),
   );
   cacheTag(
     entityTag.candidate(application.candidateId),
     entityTag.position(application.positionId),
-    ...attemptIds.map(entityTag.exerciseAttempt),
-    ...attemptIds.map(entityTag.evaluationExerciseAttempt),
+    ...attempts.map(({ id }) => entityTag.exerciseAttempt(id)),
+    ...attempts.map(({ exercise }) => entityTag.exercise(exercise.id)),
   );
 
   const resumeEvaluation = await db.orm.public.Evaluation.where({
@@ -498,6 +515,7 @@ export async function getApplicationDetail(
                 exerciseOutcome: feedback.exerciseOutcome,
                 practicalInfo: parsePracticalInfo(feedback.practicalInfo),
                 exerciseScore: feedback.exerciseScore,
+                ...parseScoring(feedback),
                 items: feedback.items,
               },
             ]
@@ -507,7 +525,12 @@ export async function getApplicationDetail(
         ? {
             id: session.exerciseAttempt.id,
             status: session.exerciseAttempt.status,
-            exerciseScore: session.exerciseAttempt.evaluation?.exerciseScore ?? null,
+            answers: readableAnswers(
+              session.exerciseAttempt.exercise.exerciseQuestions.map(
+                ({ question }) => question,
+              ),
+              session.exerciseAttempt.answers,
+            ),
           }
         : null,
     })),

@@ -40,7 +40,7 @@ import {
   submitSessionFeedbackAction,
 } from "@/lib/actions/session-feedback";
 import type { EngagementType } from "@/lib/db-types";
-import type { AnswerEvaluations } from "@/lib/schemas/evaluation";
+import type { AnswerPoints, AnswerProposals } from "@/lib/schemas/evaluation";
 import {
   ADVANCE_OPINION_VALUES,
   EXERCISE_OUTCOME_VALUES,
@@ -91,6 +91,7 @@ export function SessionFeedbackForm({
   hasExercise,
   attempt,
   exerciseScores,
+  exerciseProposals,
   engagementType,
   phaseName,
   candidateFirstName,
@@ -107,7 +108,9 @@ export function SessionFeedbackForm({
   hasExercise: boolean;
   attempt?: ScoringAttempt | null;
   /** The viewer's own saved points of the exercise */
-  exerciseScores?: AnswerEvaluations | null;
+  exerciseScores?: AnswerPoints | null;
+  /** The AI's proposals the viewer asked for */
+  exerciseProposals?: AnswerProposals | null;
   engagementType: EngagementType;
   phaseName: string;
   candidateFirstName: string;
@@ -182,8 +185,8 @@ export function SessionFeedbackForm({
 
   const values = useWatch({ control });
   const missing = [
-    !values.opinion && "se andresti avanti",
     hasExercise && !values.exerciseOutcome && "com’è andato l’esercizio",
+    !values.opinion && "se andresti avanti",
   ].filter(Boolean);
   const inProgress = sessionStatus === "in_progress";
 
@@ -303,6 +306,26 @@ export function SessionFeedbackForm({
         </StatusLine>
       )}
 
+      {attempt ? (
+        <ExerciseEvaluation
+          key={attempt.id}
+          sessionId={sessionId}
+          editable
+          attempt={attempt}
+          ownScores={exerciseScores ?? null}
+          ownProposals={exerciseProposals ?? null}
+          saveRef={scores}
+        >
+          {outcome}
+        </ExerciseEvaluation>
+      ) : (
+        hasExercise && (
+          <WorkSection title="Esercizio" tone="exercise">
+            {outcome}
+          </WorkSection>
+        )
+      )}
+
       <WorkSection
         title="Andresti avanti con questa persona?"
         tone="active"
@@ -334,25 +357,6 @@ export function SessionFeedbackForm({
           footer={noteActionsFooter}
         />
       </WorkSection>
-
-      {attempt ? (
-        <ExerciseEvaluation
-          key={attempt.id}
-          sessionId={sessionId}
-          editable
-          attempt={attempt}
-          ownScores={exerciseScores ?? null}
-          saveRef={scores}
-        >
-          {outcome}
-        </ExerciseEvaluation>
-      ) : (
-        hasExercise && (
-          <WorkSection title="Esercizio" tone="exercise">
-            {outcome}
-          </WorkSection>
-        )
-      )}
 
       {noteGroups.length > 0 && (
         <WorkSection

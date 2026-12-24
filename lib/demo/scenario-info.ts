@@ -11,3 +11,9 @@ export const MARTA_APPLICATION_ID = "hr-demo-app-marta";
 export const DIEGO_APPLICATION_ID = "hr-demo-app-diego";
 export const ALICE_APPLICATION_ID = "hr-demo-app-alice";
 export const ELISA_APPLICATION_ID = "hr-demo-app-elisa";
+/** Chapter 5 has a position, a candidate and an exercise of its own. */
+export const HR_DEMO_EVALUATION_POSITION_ID = "hr-demo-evaluation";
+export const HR_DEMO_EVALUATION_TITLE = "Full-stack Developer · Area clienti (Demo HR)";
+export const NORA_CANDIDATE_ID = "hr-demo-nora";
+export const NORA_APPLICATION_ID = "hr-demo-app-nora";
+export const NORA_SESSION_ID = "hr-demo-session-nora-0";

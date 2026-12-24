@@ -1,3 +1,4 @@
+import { AnswerProposal } from "@/components/sessions/answer-proposal";
 import {
   ADVANCE_OPINION_LABEL,
   ADVANCE_OPINION_TINT,
@@ -8,6 +9,7 @@ import {
   WORK_MODE_LABEL,
 } from "@/lib/presentation/session";
 import type { StoryPhase } from "@/lib/data/applications";
+import type { ReadableAnswer } from "@/lib/utils/exercise-answer";
 import type { EngagementType } from "@/lib/db-types";
 import { formatDayMonthTime } from "@/lib/utils/dates";
 import {
@@ -35,6 +37,7 @@ export function SubmittedFeedbacks({
   panelSize,
   engagementType,
   viewerId,
+  answers = [],
 }: {
   feedbacks: SubmittedFeedback[];
   /** How many interviewers the session has: tells when the report is complete */
@@ -42,6 +45,8 @@ export function SubmittedFeedbacks({
   engagementType?: EngagementType;
   /** The viewer, marked "tu" among the interviewers */
   viewerId?: string;
+  /** What the candidate answered in the exercise: opens each answer's points and AI proposals */
+  answers?: ReadableAnswer[];
 }) {
   if (feedbacks.length === 0) {
     return (
@@ -276,6 +281,61 @@ export function SubmittedFeedbacks({
           </tbody>
         )}
       </table>
+      {answers.length > 0 &&
+        feedbacks.some((f) => f.exerciseScores || f.exerciseProposals) && (
+          <ExerciseDetail answers={answers} feedbacks={feedbacks} names={names} />
+        )}
+    </div>
+  );
+}
+
+/** Each answer, closed until asked for: what the candidate wrote, then every interviewer's points with the AI's proposal beside them. */
+function ExerciseDetail({
+  answers,
+  feedbacks,
+  names,
+}: {
+  answers: ReadableAnswer[];
+  feedbacks: SubmittedFeedback[];
+  names: { name: string; you: boolean }[];
+}) {
+  return (
+    <div
+      data-demo-target="exercise-detail"
+      className="flex flex-col gap-2 border-t pt-4"
+    >
+      <h3 className="font-display font-semibold text-base text-heading">
+        Dettaglio dell&apos;esercizio
+      </h3>
+      {answers.map(({ id, question, answer }, index) => (
+        <details key={id} className="rounded-lg border p-3">
+          <summary className="cursor-pointer font-medium">
+            {index + 1}. {question}
+          </summary>
+          <div className="flex flex-col gap-4 pt-3">
+            <p className="whitespace-pre-wrap text-muted-foreground">
+              Risposta: {answer}
+            </p>
+            {feedbacks.map((feedback, column) => {
+              const score = feedback.exerciseScores?.[id]?.score;
+              const proposal = feedback.exerciseProposals?.[id];
+              return (
+                <div key={feedback.id} className="flex flex-col gap-2">
+                  <p>
+                    <strong className="text-heading">
+                      {names[column].name}
+                      {names[column].you && " (tu)"}
+                    </strong>
+                    {" · "}
+                    {score == null ? "Nessun punto" : `${score}/10`}
+                  </p>
+                  {proposal && <AnswerProposal proposal={proposal} />}
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      ))}
     </div>
   );
 }

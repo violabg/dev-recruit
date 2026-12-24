@@ -285,7 +285,8 @@ describe("getSessionLive", () => {
         notes: "Riscontro",
         exerciseOutcome: "positive",
         practicalInfo: null,
-        exerciseScores: { q1: { score: 7, strengths: [], weaknesses: [] } },
+        exerciseScores: { q1: { score: 7 } },
+        exerciseProposals: null,
         exerciseScore: 70,
         submittedAt: when,
         interviewer: { name: "Giulia Bianchi" },
@@ -312,7 +313,8 @@ describe("getSessionLive", () => {
         notes: "Riscontro",
         exerciseOutcome: "positive",
         practicalInfo: null,
-        exerciseScores: { q1: { score: 7, strengths: [], weaknesses: [] } },
+        exerciseScores: { q1: { score: 7 } },
+        exerciseProposals: null,
         exerciseScore: 70,
         items: [{ text: "Voce", kind: "checklist", checked: true, note: null }],
       },
@@ -389,7 +391,6 @@ describe("getSessionLive extra", () => {
       status: "in_progress",
       answers: { q1: 1 },
       exercise: { exerciseQuestions: [] },
-      evaluation: null,
     });
 
     const result = await getSessionLive("sess-1", INTERVIEWER);
@@ -399,7 +400,6 @@ describe("getSessionLive extra", () => {
       token: "token-1",
       status: "in_progress",
       answers: { q1: 1 },
-      evaluation: null,
     });
   });
 });

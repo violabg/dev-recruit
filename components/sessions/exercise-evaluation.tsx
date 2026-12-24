@@ -6,6 +6,7 @@ import {
   type Ref,
 } from "react";
 import { useRouter } from "next/navigation";
+import { AnswerProposal } from "@/components/sessions/answer-proposal";
 import { SaveStatus } from "@/components/sessions/save-status";
 import { useFeedbackAutosave } from "@/hooks/use-feedback-autosave";
 import { useAction } from "@/hooks/use-action";
@@ -14,10 +15,7 @@ import { ChoicePills } from "@/components/ui/choice-pills";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import type { SessionLiveView } from "@/lib/data/sessions";
-import {
-  answerEvaluationsSchema,
-  type AnswerEvaluations,
-} from "@/lib/schemas/evaluation";
+import type { AnswerPoints, AnswerProposals } from "@/lib/schemas/evaluation";
 import {
   Clock,
   Copy,
@@ -25,9 +23,10 @@ import {
   ExternalLink,
   FileArchive,
   GitBranch,
+  Loader2,
+  Sparkles,
 } from "lucide-react";
 import { answerToText } from "@/lib/utils/exercise-answer";
-import type { EvaluationResult } from "@/lib/schemas";
 import {
   evaluateExerciseAttemptAnswerAction,
   saveExerciseScoresAction,
@@ -60,6 +59,7 @@ export function ExerciseEvaluation({
   sessionId,
   attempt,
   ownScores,
+  ownProposals,
   editable,
   saveRef,
   children,
@@ -67,7 +67,9 @@ export function ExerciseEvaluation({
   sessionId: string;
   attempt: ScoringAttempt;
   /** The viewer's points saved in their own feedback */
-  ownScores: AnswerEvaluations | null;
+  ownScores: AnswerPoints | null;
+  /** The AI's proposals the viewer asked for */
+  ownProposals: AnswerProposals | null;
   /** Lets the page save the points before it leaves or sends the feedback */
   saveRef?: Ref<ScoresHandle>;
   /** The viewer's own feedback is a draft */
@@ -76,18 +78,18 @@ export function ExerciseEvaluation({
   children?: ReactNode;
 }) {
   const router = useRouter();
-  const { run, isPending } = useAction();
-  const [scores, setScores] = useState<Record<string, EvaluationResult>>(() =>
-    Object.fromEntries(
-      Object.entries(ownScores ?? {}).map(([id, value]) => [
-        id,
-        { ...value, evaluation: "" },
-      ]),
-    ),
+  const { run } = useAction();
+  const [scores, setScores] = useState<AnswerPoints>(ownScores ?? {});
+  const [proposals, setProposals] = useState<AnswerProposals>(
+    ownProposals ?? {},
   );
-  const stored = answerEvaluationsSchema.safeParse(
-    attempt.evaluation?.answerEvaluations,
-  ).data;
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  /** The answers the AI is scoring, one after the other */
+  const [scoring, setScoring] = useState<{
+    current: string;
+    done: number;
+    total: number;
+  } | null>(null);
   const { regularQuestions, codebaseQuestion } = splitExerciseQuestions(
     attempt.questions,
   );
@@ -106,12 +108,7 @@ export function ExerciseEvaluation({
       if (q.type === "multiple_choice") {
         const choice = resolveMultipleChoiceAnswer(q, answers?.[q.dbId]);
         if (choice?.isCorrect != null) {
-          all[q.dbId] = {
-            score: choice.isCorrect ? 10 : 0,
-            evaluation: choice.isCorrect ? "Corretta" : "Errata",
-            strengths: [],
-            weaknesses: [],
-          };
+          all[q.dbId] = { score: choice.isCorrect ? 10 : 0 };
         }
       } else if (own[q.dbId]) all[q.dbId] = own[q.dbId];
     }
@@ -121,17 +118,7 @@ export function ExerciseEvaluation({
 
   const { status, schedule, flush } = useFeedbackAutosave<typeof scores>(
     async (value) => {
-      const saved = await saveExerciseScoresAction({
-        sessionId,
-        scores: Object.fromEntries(
-          Object.entries(value).map(
-            ([id, { score, strengths, weaknesses }]) => [
-              id,
-              { score, strengths, weaknesses },
-            ],
-          ),
-        ),
-      });
+      const saved = await saveExerciseScoresAction({ sessionId, scores: value });
       if (!saved.success) throw new Error(saved.error);
     },
   );
@@ -143,17 +130,34 @@ export function ExerciseEvaluation({
     },
   }));
 
-  const updateScore = (id: string, value: EvaluationResult) => {
-    const next = { ...scores, [id]: value };
+  const updateScore = (id: string, score: number) => {
+    const next = { ...scores, [id]: { score } };
     setScores(next);
     schedule(resultsOf(next));
   };
 
-  const evaluate = (questionId: string) => {
-    run(() => evaluateExerciseAttemptAnswerAction(attempt.id, questionId), {
-      onSuccess: ({ evaluation }) => updateScore(questionId, evaluation),
-    });
+  /** Asks the AI for each answer in turn: a result shows as soon as it is ready, a failure stops nothing */
+  const evaluate = async (questionIds: string[]) => {
+    for (const [done, id] of questionIds.entries()) {
+      setScoring({ current: id, done, total: questionIds.length });
+      setFailed(({ [id]: _, ...others }) => others);
+      await run(() => evaluateExerciseAttemptAnswerAction(attempt.id, id), {
+        onSuccess: ({ proposal }) => {
+          setProposals((all) => ({ ...all, [id]: proposal }));
+          // As the server does: the proposal fills the points only where they are missing
+          setScores((own) =>
+            own[id] ? own : { ...own, [id]: { score: proposal.score } },
+          );
+        },
+        onError: (message) => setFailed((all) => ({ ...all, [id]: message })),
+      });
+    }
+    setScoring(null);
   };
+  /** What "Valuta tutte con AI" scores: the open and code answers still without points */
+  const toEvaluate = answeredQuestions.flatMap((q) =>
+    q.type !== "multiple_choice" && !scores[q.dbId] ? [q.dbId] : [],
+  );
 
   const covered = Object.keys(results).length;
   const ownTotal =
@@ -169,14 +173,10 @@ export function ExerciseEvaluation({
       title="Punteggio esercizio"
       tone="exercise"
       description={
-        attempt.evaluation && !canEvaluate ? (
-          <strong className="text-heading">
-            Totale · {attempt.evaluation.exerciseScore ?? "—"}/100
-          </strong>
-        ) : !editable ? (
+        !editable ? (
           "Risposte in sola lettura."
         ) : canEvaluate && answered > 0 ? (
-          "Le risposte a scelta multipla sono automatiche. Per le altre scegli da 0 a 10 punti o usa «Valuta con AI»."
+          "Le risposte a scelta multipla sono automatiche. Per le altre scegli da 0 a 10 punti o fatti proporre un voto dall’AI: resta tuo e lo puoi cambiare."
         ) : attempt.status === "completed" ? (
           "Nessuna risposta da valutare su scala numerica."
         ) : (
@@ -188,15 +188,38 @@ export function ExerciseEvaluation({
         <h3 className="font-display text-base font-semibold text-heading">
           Risposte
         </h3>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => router.refresh()}
-        >
-          Aggiorna risposte
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canEvaluate && (toEvaluate.length > 0 || scoring) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void evaluate(toEvaluate)}
+              disabled={scoring !== null}
+            >
+              {scoring ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="size-3.5" />
+              )}
+              Valuta tutte con AI
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.refresh()}
+          >
+            Aggiorna risposte
+          </Button>
+        </div>
       </div>
+      {scoring && (
+        <p className="text-muted-foreground" role="status">
+          L&apos;AI sta valutando: {scoring.done} di {scoring.total} pronte.
+        </p>
+      )}
 
       {canEvaluate && answered > 0 && (
         <p
@@ -226,13 +249,10 @@ export function ExerciseEvaluation({
                     ? String((answer as { code: unknown }).code)
                     : String(answer);
 
-            const result = results[question.dbId];
-            const score =
-              attempt.evaluation && !canEvaluate
-                ? (stored?.[question.dbId]?.score ??
-                  (isMultiple ? result?.score : undefined))
-                : result?.score;
+            const score = results[question.dbId]?.score;
             const answeredQuestion = answerToText(question, answer) !== null;
+            const proposal = proposals[question.dbId];
+            const evaluating = scoring?.current === question.dbId;
             const label = `Punti domanda ${index + 1}: ${question.question}`;
             return (
               <li
@@ -260,6 +280,10 @@ export function ExerciseEvaluation({
                       <strong>
                         {score == null ? "Da valutare" : `${score}/10`}
                         {isMultiple && " · Automatico"}
+                        {proposal &&
+                          score != null &&
+                          score !== proposal.score &&
+                          ` · l'AI proponeva ${proposal.score}`}
                       </strong>
                       {canEvaluate && !isMultiple && (
                         <Button
@@ -267,10 +291,19 @@ export function ExerciseEvaluation({
                           variant="outline"
                           size="sm"
                           aria-label={`Valuta con AI · domanda ${index + 1}`}
-                          onClick={() => evaluate(question.dbId)}
-                          disabled={isPending}
+                          onClick={() => void evaluate([question.dbId])}
+                          disabled={scoring !== null}
                         >
-                          Valuta con AI
+                          {evaluating && (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          )}
+                          {evaluating
+                            ? "Valutazione in corso"
+                            : failed[question.dbId]
+                              ? "Riprova"
+                              : proposal
+                                ? "Rivaluta con AI"
+                                : "Valuta con AI"}
                         </Button>
                       )}
                     </div>
@@ -278,19 +311,18 @@ export function ExerciseEvaluation({
                       label={label}
                       options={points}
                       value={score == null ? null : String(score)}
-                      disabled={isPending}
+                      disabled={evaluating}
                       readOnly={isMultiple || !canEvaluate}
                       onChange={(value) =>
-                        updateScore(question.dbId, {
-                          ...(result ?? {
-                            evaluation: "Valutazione manuale",
-                            strengths: [],
-                            weaknesses: [],
-                          }),
-                          score: Number(value),
-                        })
+                        updateScore(question.dbId, Number(value))
                       }
                     />
+                    {failed[question.dbId] && (
+                      <p className="text-destructive" role="alert">
+                        {failed[question.dbId]}
+                      </p>
+                    )}
+                    {proposal && <AnswerProposal proposal={proposal} />}
                   </div>
                 )}
               </li>
@@ -393,11 +425,6 @@ export function ExerciseEvaluation({
         </div>
       )}
 
-      {attempt.evaluation?.evaluation && (
-        <p className="whitespace-pre-wrap rounded-lg bg-muted p-3">
-          {attempt.evaluation.evaluation}
-        </p>
-      )}
       {canEvaluate && answered > 0 && (
         <SaveStatus
           status={status}

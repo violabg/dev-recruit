@@ -11,10 +11,7 @@ import {
 } from "../schemas";
 import { toActor } from "../services/actor";
 import { saveExerciseScores } from "../services/exercise-scores";
-import {
-  assertAttemptConductor,
-  evaluateExerciseAttemptAnswer,
-} from "../services/exercise-attempt-evaluation";
+import { proposeAnswerScore } from "../services/exercise-attempt-evaluation";
 import {
   invalidateCandidateCache,
   invalidateEvaluationCache,
@@ -23,8 +20,9 @@ import {
 import { runAction, UserError } from "./run-action";
 
 /**
- * Score one answer of an exercise attempt. The answer and the question are read on
- * the server; the client only names them.
+ * Asks the AI to score one answer of an exercise attempt and keeps the proposal
+ * in the user's own feedback. The answer and the question are read on the
+ * server; the client only names them.
  */
 export async function evaluateExerciseAttemptAnswerAction(
   exerciseAttemptId: string,
@@ -32,15 +30,14 @@ export async function evaluateExerciseAttemptAnswerAction(
 ) {
   return runAction("evaluateExerciseAttemptAnswerAction", async () => {
     const user = await requireUser();
-    const attemptId = baseSchemas.id.parse(exerciseAttemptId);
-    await assertAttemptConductor(db, toActor(user), attemptId);
-
-    const evaluation = await evaluateExerciseAttemptAnswer(
-      attemptId,
+    const proposal = await proposeAnswerScore(
+      toActor(user),
+      baseSchemas.id.parse(exerciseAttemptId),
       baseSchemas.id.parse(questionId),
     );
 
-    return { evaluation };
+    invalidateFeedbackDraft();
+    return { proposal };
   });
 }
 

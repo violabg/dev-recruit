@@ -134,7 +134,7 @@ export function SessionLiveSkeleton() {
   );
 }
 
-/** Mirrors the closing of one's own feedback: state, opinion, notes, practical facts. */
+/** Mirrors the closing of one's own feedback: state, exercise, opinion, notes. */
 export function SessionFeedbackSkeleton() {
   return (
     <div className="flex flex-col gap-6">
@@ -142,6 +142,13 @@ export function SessionFeedbackSkeleton() {
       <LegalReminder />
       <div className="flex flex-col gap-4">
         <StatusLineSkeleton />
+        <WorkSection
+          title={<Skeleton className="h-6 w-48" />}
+          tone="exercise"
+          description={<TextSkeleton className="w-72 max-w-full" />}
+        >
+          <Skeleton className="h-24 w-full rounded-lg" />
+        </WorkSection>
         <WorkSection
           title="Andresti avanti con questa persona?"
           tone="active"

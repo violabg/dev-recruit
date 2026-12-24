@@ -11,6 +11,10 @@ import {
   DRAFT_POSITION_PATH,
   DRAFT_TECH_PHASE,
   ELISA_APPLICATION,
+  NORA_APPLICATION,
+  NORA_SESSION,
+  NORA_SESSION_FEEDBACK,
+  NORA_SESSION_LIVE,
   SOFIA_APPLICATION,
   target,
   targetToken,
@@ -68,6 +72,8 @@ export type DemoActionItem = {
   text: string;
   /** Target token (without «») highlighted automatically when this action is active */
   highlight?: string;
+  /** Button of the guide that does this action in the candidate's place */
+  tool?: { kind: "candidatePage" | "candidateAnswers"; label: string };
 };
 
 /** Optional UI SDK auto-drive sequence triggered directly from /demo. */
@@ -115,6 +121,8 @@ export type DemoChapter = {
   summary: string;
   /** Show downloadable test CVs inside this chapter. */
   showDownloads?: boolean;
+  /** The chapter has data of its own and can be reset without the others. */
+  ownReset?: boolean;
   steps: DemoStep[];
 };
 
@@ -598,6 +606,145 @@ export const HR_DEMO_CHAPTERS: DemoChapter[] = [
           "Compare «Decisione registrata» con esito Assunzione; nella candidatura, «Candidato da avvisare» ricorda di scrivere a Elisa.",
         highlightText:
           "Dal CV iniziale al contratto finale tutto resta in un unico dossier, con doppia conferma prima di chiudere.",
+      },
+    ],
+  },
+  {
+    id: "evaluation",
+    badge: "Cap. 5",
+    title: "Esercizio e valutazione con AI",
+    shortTitle: "Esercizio e AI",
+    duration: "5 min",
+    rolesSummary: "Marco → Anna",
+    summary:
+      "Un esercizio con quattro tipi di domanda, risposte buone e meno buone, i punti proposti dall’AI e la vista del responsabile. Ha posizione e candidata proprie: si può presentare da solo.",
+    ownReset: true,
+    steps: [
+      {
+        id: "evaluation-open",
+        title: "Marco apre l’esercizio durante la sessione",
+        persona: DEMO_PERSONAS.marco,
+        href: NORA_SESSION,
+        matchPaths: [NORA_SESSION],
+        actionLabel: "Apri la sessione di Nora Galli",
+        roleCue:
+          "Sei Marco Rossi (Intervistatore): la prova tecnica di Nora Galli è pronta.",
+        context:
+          "L’esercizio si apre solo a sessione iniziata: il link vale per questa sessione e per questa candidata.",
+        actions: [
+          {
+            text: "Clicca «Inizia la sessione».",
+            highlight: targetToken("Inizia la sessione"),
+          },
+          {
+            text: "Clicca «Apri esercizio»: compare il link da incollare nella chat della call.",
+            highlight: targetToken("Apri esercizio"),
+          },
+          {
+            text: "Mostra che cosa vede Nora quando apre il link. Puoi cliccare «Inizia l’esercizio» e far vedere la prima domanda.",
+            tool: {
+              kind: "candidatePage",
+              label: "Apri la pagina della candidata",
+            },
+          },
+        ],
+        doneWhen: "La pagina dell’esercizio è aperta in un’altra scheda.",
+        highlightText:
+          "La candidata non ha bisogno di un account: apre il link e risponde, con il tempo che scorre.",
+      },
+      {
+        id: "evaluation-ai",
+        title: "Le risposte arrivano e l’AI propone i punti",
+        persona: DEMO_PERSONAS.marco,
+        href: NORA_SESSION_LIVE,
+        actionLabel: "Torna alla sessione di Marco",
+        roleCue:
+          "Sei ancora Marco Rossi: Nora consegna e tu guardi le risposte durante la call.",
+        context:
+          "Una domanda per tipo: scelta multipla, aperta, codice e scenario. Le prime due risposte sono buone, il codice contiene due errori e lo scenario è superficiale.",
+        actions: [
+          {
+            text: "Consegna l’esercizio al posto di Nora, con le risposte preparate. La sessione si aggiorna da sola.",
+            tool: {
+              kind: "candidateAnswers",
+              label: "Inserisci le risposte di Nora",
+            },
+          },
+          {
+            text: "Scorri a «Punteggio esercizio»: la scelta multipla ha già il suo punteggio. Clicca «Valuta tutte con AI» e guarda i risultati comparire uno alla volta (circa mezzo minuto a risposta: intanto leggi la prima).",
+            highlight: targetToken("Valuta tutte con AI"),
+          },
+          {
+            text: `Leggi il commento dell’AI con punti di forza e punti deboli, poi correggi ${target("i punti della domanda 4", "lastAnswerPoints")}: accanto resta scritto quanto proponeva l’AI.`,
+            highlight: targetToken("i punti della domanda 4", "lastAnswerPoints"),
+          },
+          {
+            text: "Clicca «Termina la sessione».",
+            highlight: targetToken("Termina la sessione"),
+          },
+          {
+            text: "Nella finestra di conferma clicca «Conferma».",
+            highlight: targetToken("Conferma"),
+          },
+        ],
+        doneWhen: "La sessione è conclusa e si aprono i Riscontri.",
+        highlightText:
+          "L’AI propone e spiega, i punti restano di chi intervista: una correzione non cancella la proposta.",
+      },
+      {
+        id: "evaluation-feedback",
+        title: "Marco invia il riscontro",
+        persona: DEMO_PERSONAS.marco,
+        href: NORA_SESSION_FEEDBACK,
+        actionLabel: "Apri i Riscontri di Marco",
+        roleCue: "Sei Marco Rossi: ritrovi punti e commenti, poi dai il tuo parere.",
+        context:
+          "Prima l’esercizio, poi il parere: chi scrive ha già davanti risposte, punti e commenti dell’AI.",
+        actions: [
+          {
+            text: "Scegli «Parziale» in «Com'è andato l'esercizio?».",
+            highlight: targetToken("Parziale"),
+          },
+          {
+            text: "Rispondi «Con dubbi» ad «Andresti avanti con questa persona?».",
+            highlight: targetToken("Con dubbi"),
+          },
+          {
+            text: "Clicca «Invia»: da qui punti e proposte non cambiano più.",
+            highlight: targetToken("Invia"),
+          },
+        ],
+        doneWhen: "Il riscontro di Marco è inviato e in sola lettura.",
+        highlightText:
+          "Il parere sulla persona è separato dal punteggio dell’esercizio: uno non decide l’altro.",
+      },
+      {
+        id: "evaluation-owner",
+        title: "Anna legge la valutazione e decide",
+        persona: DEMO_PERSONAS.anna,
+        href: NORA_APPLICATION,
+        actionLabel: "Apri Nora Galli come Anna",
+        roleCue:
+          "Cambio ruolo → Sei Anna Conti (Responsabile): il riscontro è arrivato, ora tocca a te.",
+        context:
+          "Anna vede l’esito e il punteggio nel riscontro. Il dettaglio delle risposte resta chiuso finché non serve.",
+        actions: [
+          {
+            text: `In ${target("Dettaglio dell'esercizio", "exerciseDetail")} apri la domanda 4: risposta di Nora, punti di Marco e proposta dell’AI.`,
+            highlight: targetToken("Dettaglio dell'esercizio", "exerciseDetail"),
+          },
+          {
+            text: `Clicca ${target("Avanti", "advance")}.`,
+            highlight: targetToken("Avanti", "advance"),
+          },
+          {
+            text: "Nella finestra di conferma clicca «Conferma Avanti».",
+            highlight: targetToken("Conferma Avanti"),
+          },
+        ],
+        doneWhen: "Nora passa all’Incontro finale.",
+        highlightText:
+          "Chi decide vede anche dove la persona e l’AI non erano d’accordo, e può chiedere il perché.",
       },
     ],
   },

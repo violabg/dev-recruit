@@ -190,8 +190,20 @@ function seed(h: History) {
       .map((a) => ({
         id: "e" + a.id,
         phaseSessionId: "s" + a.id,
+        exerciseId: "ex",
         status: a.session === "completed" ? "completed" : "pending",
+        answers: a.session === "completed" ? { choice: 1, code: { code: "sort()" }, repo: "done" } : null,
       })),
+    exercise: [{ id: "ex", title: "Exercise" }],
+    // Listed out of order: the page follows the exercise's own order
+    exerciseQuestion: ["repo", "code", "skipped", "choice"].map((questionId, i) => ({ id: "eq-" + questionId, exerciseId: "ex", questionId, order: 4 - i })),
+    question: Object.entries({ choice: "multiple_choice", skipped: "open_question", code: "code_snippet", repo: "codebase" }).map(([id, type]) => ({
+      id,
+      type,
+      question: "Question " + id,
+      options: id === "choice" ? ["GET", "POST"] : [],
+      keywords: [],
+    })),
     evaluation: [
       {
         id: "current",
@@ -209,7 +221,6 @@ function seed(h: History) {
         promptVersion: "old",
         createdAt: new Date(2),
       },
-      ...(h.task === "completed" ? [{ id: "score", exerciseAttemptId: "ea0", exerciseScore: 82 }] : []),
     ],
   });
 }
@@ -481,7 +492,13 @@ oracleProperty({
             {
               id: "ea0",
               status: a.session === "completed" ? "completed" : "pending",
-              exerciseScore: a.session === "completed" ? 82 : null,
+              answers:
+                a.session === "completed"
+                  ? [
+                      { id: "choice", question: "Question choice", answer: "POST" },
+                      { id: "code", question: "Question code", answer: "sort()" },
+                    ]
+                  : [],
             },
           ]
         : [],

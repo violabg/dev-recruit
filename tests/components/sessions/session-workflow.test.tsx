@@ -248,7 +248,6 @@ const scoredFeedback = (
       ],
       answers: { q: "Risposta" },
       status: "completed",
-      evaluation: null,
       codebaseStartedAt: null,
     }}
   />
@@ -263,7 +262,7 @@ it("saves the points just given before submitting", async () => {
   await waitFor(() => expect(submitSessionFeedbackAction).toHaveBeenCalledOnce());
   expect(saveExerciseScoresAction).toHaveBeenCalledWith({
     sessionId: "s",
-    scores: { q: { score: 7, strengths: [], weaknesses: [] } },
+    scores: { q: { score: 7 } },
   });
   expect(
     vi.mocked(saveExerciseScoresAction).mock.invocationCallOrder[0],

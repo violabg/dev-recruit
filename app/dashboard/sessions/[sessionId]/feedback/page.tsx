@@ -156,11 +156,11 @@ async function SessionFeedbackContent({ params }: Props) {
               questions: attempt.questions,
               answers: attempt.answers,
               status: attempt.status,
-              evaluation: attempt.evaluation,
               codebaseStartedAt: attempt.codebaseStartedAt,
             }
           }
           exerciseScores={my.exerciseScores}
+          exerciseProposals={my.exerciseProposals}
           engagementType={session.position.engagementType}
           phaseName={session.phase.name}
           candidateFirstName={session.candidate.firstName}

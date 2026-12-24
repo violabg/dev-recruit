@@ -35,30 +35,43 @@ export const resumeEvaluationRequestSchema = z.object({
   positionId: baseSchemas.id,
 });
 
-// Stored shape of Evaluation.answerEvaluations (keyed by Question id)
-export const answerEvaluationSchema = z.object({
-  score: baseSchemas.score,
-  strengths: z.array(z.string()),
-  weaknesses: z.array(z.string()),
+/** An interviewer's own points of the session's exercise, by question id */
+export const answerPointsSchema = z.record(
+  z.string(),
+  z.object({ score: baseSchemas.score }),
+);
+
+/** The AI's proposals an interviewer asked for, by question id */
+export const answerProposalsSchema = z.record(
+  z.string(),
+  evaluationResultSchema,
+);
+
+/** The points and the proposals as a feedback stores them; null when there are none */
+export const parseScoring = (stored: {
+  exerciseScores: unknown;
+  exerciseProposals: unknown;
+}): {
+  exerciseScores: AnswerPoints | null;
+  exerciseProposals: AnswerProposals | null;
+} => ({
+  exerciseScores: answerPointsSchema.safeParse(stored.exerciseScores).data ?? null,
+  exerciseProposals:
+    answerProposalsSchema.safeParse(stored.exerciseProposals).data ?? null,
 });
 
-/** An interviewer's own points of the session's exercise, by question id */
 export const saveExerciseScoresSchema = z.object({
   sessionId: baseSchemas.id,
-  scores: z.record(z.string(), answerEvaluationSchema),
+  scores: answerPointsSchema,
 });
-
-export const answerEvaluationsSchema = z.record(
-  z.string(),
-  answerEvaluationSchema,
-);
 
 // ====================
 // TYPE EXPORTS
 // ====================
 
 export type EvaluationResult = z.infer<typeof evaluationResultSchema>;
-export type AnswerEvaluations = z.infer<typeof answerEvaluationsSchema>;
+export type AnswerPoints = z.infer<typeof answerPointsSchema>;
+export type AnswerProposals = z.infer<typeof answerProposalsSchema>;
 export type ResumeEvaluationResult = z.infer<
   typeof resumeEvaluationResultSchema
 >;

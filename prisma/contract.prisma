@@ -568,9 +568,11 @@ namespace public {
     // The interviewer's opinion, required to submit; null on a draft and on feedback sent without one
     opinion         pg.enum(AdvanceOpinion)?
     exerciseOutcome pg.enum(ExerciseOutcome)?
-    // The interviewer's own score of each answer of the exercise ({ questionId: { score, strengths, weaknesses } }) and its 0-100 total
+    // The interviewer's own points of each answer of the exercise ({ questionId: { score } }) and their 0-100 total
     exerciseScores  Json(storage: jsonb)?
     exerciseScore   Int?
+    // The AI's proposal for each answer ({ questionId: { score, evaluation, strengths, weaknesses } }): written by the server alone
+    exerciseProposals Json(storage: jsonb)?
     practicalInfo   Json(storage: jsonb)?
     submittedAt     DateTime(storage: timestamp)?
     createdAt       DateTime(storage: timestamp)   @default(now()) @onCreate(now())

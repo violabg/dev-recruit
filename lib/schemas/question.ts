@@ -193,9 +193,7 @@ export type FlexibleQuestion = z.infer<typeof questionSchemas.flexible>;
 export type MultipleChoiceQuestion = z.infer<
   typeof multipleChoiceQuestionSchema
 >;
-export type OpenQuestion = z.infer<typeof openQuestionSchema>;
 export type CodeSnippetQuestion = z.infer<typeof codeSnippetQuestionSchema>;
-export type CodebaseQuestion = z.infer<typeof codebaseQuestionSchema>;
 
 // SavedQuestion is a FlexibleQuestion with required dbId (for questions loaded from DB)
 export type SavedQuestion = FlexibleQuestion & { dbId: string };

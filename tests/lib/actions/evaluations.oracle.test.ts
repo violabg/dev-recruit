@@ -1,10 +1,10 @@
 /**
  * This oracle owns who may run the AI scoring of an exercise: the server
- * action that scores an answer, `evaluateExerciseAttemptAnswerAction`, through
- * its permission check (`assertAttemptConductor`).
+ * action that scores an answer, `evaluateExerciseAttemptAnswerAction`, down to
+ * the service that asks the AI.
  *
  * ```ts
- * evaluateExerciseAttemptAnswerAction("att", "q1")     // → success, when the user is on the session's panel or an admin
+ * evaluateExerciseAttemptAnswerAction("att", "q1")     // → success, when the user is on the session's panel
  * evaluateExerciseAttemptAnswerAction("att", "q1")     // → refused, no AI call, nothing written, for anyone else
  * evaluateExerciseAttemptAnswerAction("missing", "q1") // → refused: "Esercizio non trovato"
  * ```
@@ -12,20 +12,21 @@
  * Why is the position's responsible refused? Being responsible is not being
  * on the panel: the AI scoring belongs to the people who ran the session,
  * and the responsible joins them only as an interviewer. The check lives in
- * the action, not in the service it calls, so an action that forgets it
- * runs the AI for anyone who can name an attempt.
+ * the service that calls the AI, so no caller can skip it. An administrator
+ * is no exception: the AI's proposal is kept in the feedback of who asks for
+ * it, and off the panel an administrator has none.
  *
  * The law, from decision 13 by Paolo Bernardini (GitHub violabg),
  * 2026-12-12 (next-steps/PERMISSIONS_DECISIONS.md: "AI evaluation available
- * to each" assigned interviewer), with the panel-or-admin rule of the
- * session's conductors: for every user and exercise attempt, the scoring is
- * accepted if and only if the user is on the panel of the attempt's session
- * or is an admin; an attempt that does not exist is refused with "Esercizio
+ * to each" assigned interviewer), and of 2026-12-24 (an administrator off
+ * the panel no longer scores): for every user and exercise attempt, the
+ * scoring is accepted if and only if the user is on the panel of the
+ * attempt's session; an attempt that does not exist is refused with "Esercizio
  * non trovato" whoever asks; a refused call writes nothing and calls no AI.
  *
- * How the oracle knows. Every case runs: five users (an admin, an
- * interviewer on both panels, one on none, two responsibles, each on the
- * panel of one position only) × two positions × an existing or missing
+ * How the oracle knows. Every case runs: five users (an admin on one
+ * panel, an interviewer on both, one on none, a responsible on her panel, one
+ * off it) × two positions × an existing or missing
  * attempt. The driver signs in the user, runs the real action on the
  * in-memory database (tests/mocks/memory-prisma.ts) with the AI call stubbed
  * and counted, and observes the action's result, the AI calls and whether
@@ -57,7 +58,7 @@ import { requireUser } from "@/lib/auth-server";
 import { CONDUCTOR_MESSAGE } from "@/lib/services/access";
 
 const AUTHORITY =
-  'Decision 13 by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: "AI evaluation available to each" assigned interviewer; the panel-or-admin rule of the session\'s conductors.';
+  'Decision 13 by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: "AI evaluation available to each" assigned interviewer. Decision by Paolo Bernardini (GitHub violabg), 2026-12-24: an administrator off the panel does not run the AI scoring.';
 
 const USERS = [
   { id: "ada", actor: "admin" },
@@ -68,9 +69,11 @@ const USERS = [
 ] as const;
 /** Each position: its responsible and its session's panel */
 const POSITIONS = [
-  { id: "pos1", ownerId: "olga", panel: ["ivo", "olga"] },
+  { id: "pos1", ownerId: "olga", panel: ["ivo", "olga", "ada"] },
   { id: "pos2", ownerId: "piero", panel: ["ivo"] },
 ] as const;
+
+const NOT_ON_PANEL = "Non partecipi a questa sessione";
 
 type History = { user: number; position: number; missing: boolean };
 
@@ -88,12 +91,12 @@ function model(history: History): Expected {
   const position = POSITIONS[history.position]!;
   const onPanel = (position.panel as readonly string[]).includes(user.id);
   const states = [
-    history.missing ? "missing attempt" : user.actor === "admin" ? "admin" : onPanel ? "on the panel" : "off the panel",
+    history.missing ? "missing attempt" : user.actor === "admin" ? (onPanel ? "admin on the panel" : "admin off the panel") : onPanel ? "on the panel" : "off the panel",
     ...(user.id === position.ownerId ? [onPanel ? "responsible on the panel" : "responsible off the panel"] : []),
   ];
   if (history.missing) return { accepted: false, error: "Esercizio non trovato", states };
-  if (user.actor === "admin" || onPanel) return { accepted: true, states };
-  return { accepted: false, error: CONDUCTOR_MESSAGE, states };
+  if (onPanel) return { accepted: true, states };
+  return { accepted: false, error: user.actor === "admin" ? NOT_ON_PANEL : CONDUCTOR_MESSAGE, states };
 }
 
 // ---------------------------------------------------------------- driver
@@ -118,6 +121,7 @@ function seed() {
     applicationPhase: rows.map((r) => r.applicationPhase),
     phaseSession: rows.map((r) => r.session),
     sessionInterviewer: POSITIONS.flatMap((p, i) => p.panel.map((userId) => ({ id: `si${i}-${userId}`, sessionId: `s${i}`, userId }))),
+    sessionFeedback: POSITIONS.flatMap((p, i) => p.panel.map((userId) => ({ id: `f${i}-${userId}`, sessionId: `s${i}`, interviewerId: userId, status: "draft", exerciseScores: null, exerciseScore: null, exerciseProposals: null, createdAt: at(10) }))),
     exercise: [{ id: "ex1", title: "Esercizio", positionId: null, positionPhaseId: null, createdBy: "ada", createdAt: at(0) }],
     question: [{ id: "q1", type: "open_question", question: "Spiega una closure", keywords: [], options: [], isFavorite: false, archiveUrl: null }],
     exerciseQuestion: [{ id: "eq1", exerciseId: "ex1", questionId: "q1", order: 0 }],
@@ -164,12 +168,12 @@ describe("who may run the AI scoring of an exercise", () => {
   oracleProperty({
     owns: [
       "lib/actions/evaluations.ts#evaluateExerciseAttemptAnswerAction",
-      "lib/services/exercise-attempt-evaluation.ts#assertAttemptConductor",
+      "lib/services/exercise-attempt-evaluation.ts#proposeAnswerScore",
     ],
     id: "evaluations/conductors",
     histories: {
       enumerated: histories,
-      states: ["admin", "on the panel", "off the panel", "missing attempt", "responsible on the panel", "responsible off the panel"],
+      states: ["admin on the panel", "admin off the panel", "on the panel", "off the panel", "missing attempt", "responsible on the panel", "responsible off the panel"],
     },
     label,
     model,
@@ -177,7 +181,7 @@ describe("who may run the AI scoring of an exercise", () => {
     driver,
     law: {
       statement:
-        "For every user and exercise attempt, scoring an answer with AI is accepted if and only if the user is on the panel of the attempt's session or is an admin (the position's responsible only when on the panel); a missing attempt is refused with 'Esercizio non trovato'; a refused call writes nothing and calls no AI.",
+        "For every user and exercise attempt, scoring an answer with AI is accepted if and only if the user is on the panel of the attempt's session (the position's responsible and an administrator only when on the panel); a missing attempt is refused with 'Esercizio non trovato'; a refused call writes nothing and calls no AI.",
       authority: AUTHORITY,
       limits: "The score an accepted call returns is not judged; banned or unverified users are the access oracle's.",
     },
@@ -188,6 +192,12 @@ describe("who may run the AI scoring of an exercise", () => {
         law: LAW,
         history: { enumerated: "piero on pos2" },
         corrupt: (trace) => editCall(trace, () => ({ success: true, aiCalled: true, changed: false })),
+      },
+      {
+        name: "an administrator scores off the panel",
+        law: LAW,
+        history: { enumerated: "ada on pos2" },
+        corrupt: (trace) => editCall(trace, () => ({ success: true, aiCalled: true, changed: true })),
       },
       {
         name: "a refusal after the AI ran",

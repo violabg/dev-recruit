@@ -39,6 +39,10 @@ function isPopupPickerTrigger(el: HTMLElement): boolean {
   );
 }
 
+/** The candidate's exercise page: the guide only refreshes it, the app window stays the one it drives. */
+const isCandidatePage = (pathname: string) =>
+  /^\/recruiting\/(?!positions\/)[^/]+$/.test(pathname);
+
 /**
  * Listens for navigation, refresh, and progressive auto-highlight commands
  * sent by the /demo companion window in POC mode. When a highlighted target
@@ -50,6 +54,7 @@ export function DemoBridgeListener() {
   const params = useSearchParams();
   const router = useRouter();
   const isGuide = pathname === "/demo";
+  const isCandidate = isCandidatePage(pathname);
   const pathnameRef = useRef(pathname);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const activeTargetRef = useRef<{
@@ -68,17 +73,30 @@ export function DemoBridgeListener() {
     stopWatcherRef.current?.();
     activeTargetRef.current = null;
     clearDemoHighlight();
-    if (isGuide) return;
+    if (isGuide || isCandidate) return;
     channelRef.current?.postMessage({
       type: "location",
       pathname,
       search: window.location.search,
       personaEmail: readPersonaEmail(),
     } satisfies DemoBridgeMessage);
-  }, [pathname, params, isGuide]);
+  }, [pathname, params, isGuide, isCandidate]);
 
   useEffect(() => {
-    if (isGuide) return;
+    if (!isCandidate) return;
+    const channel = createDemoBridgeChannel();
+    if (!channel) return;
+    channel.addEventListener(
+      "message",
+      (event: MessageEvent<DemoBridgeMessage>) => {
+        if (event.data?.type === "refresh") window.location.reload();
+      },
+    );
+    return () => channel.close();
+  }, [isCandidate]);
+
+  useEffect(() => {
+    if (isGuide || isCandidate) return;
     const channel = createDemoBridgeChannel();
     if (!channel) return;
     channelRef.current = channel;
@@ -423,7 +441,7 @@ export function DemoBridgeListener() {
         channelRef.current = null;
       }
     };
-  }, [router, isGuide]);
+  }, [router, isGuide, isCandidate]);
 
   return null;
 }

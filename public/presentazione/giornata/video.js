@@ -9,7 +9,7 @@ const q = (x, y, w, h, st = "") => `left:${x}px;top:${y}px;width:${w}px;height:$
 const copri = (x, y, w, h, c, t, d = .25) => `<div class="copri" style="${q(x, y, w, h, `background:${c}`)}" data-a="out:${t}:${d}"></div>`;
 const vela = (x, y, w, h, c, t, d, n) => `<div class="vela" style="${q(x, y, w, h, `background:${c}`)}" data-vela="${t}:${d}:${n}"></div>`;
 const fuoco = (x, y, w, h, a, z) => `<div class="fuoco" style="${q(x, y, w, h)}" data-a="in:${a}:.3;out:${z}:.3"></div>`;
-const vuoto = (x, y, w, h, testo, t) => `<div class="copri" style="${q(x, y, w, h, `box-sizing:border-box;background:#fff;border:1px solid #9aa19e;border-radius:9px;font:600 14px/${h - 2}px RedHat;text-align:center;color:#101010`)}" data-a="out:${t}:.1">${testo}</div>`;
+const vuoto = (x, y, w, h, testo, t) => `<div class="copri" style="${q(x, y, w, h, `box-sizing:border-box;background:#fff;border:1px solid #9aa19e;border-radius:6px;font:600 14px/${h - 2}px RedHat;text-align:center;color:#101010`)}" data-a="out:${t}:.1">${testo}</div>`;
 const strato = (img, da, dentro = "", rivela = "") => ({ img, da, dentro, rivela });
 const fatta = (x, y, t) => `<div class="fatta" style="left:${x - 10}px;top:${y - 10}px" data-a="pop:${t}:.3">${spunta}</div>`;
 const frase = (a, z, t, s = "") => h1(t, `up:${a}:.45;out:${z - .25}:.25`, 96, 880, 58) + (s ? `<div class="sotto" style="left:98px;top:962px" data-a="up:${a + .25}:.45;out:${z - .25}:.25">${s}</div>` : "");
@@ -66,15 +66,15 @@ const ATTI = [
   cur: [[s8 + .9, 560, 640, 1], [s8 + T.completa, 1265, 881, 1]],
   frasi: frase(s8 + .3, s8 + 4.6, "Sofia risolve un problema vero, in diretta.", "Apre il link e scrive il codice nel browser.") + frase(s8 + 4.6, s9, "Le risposte arrivano subito a chi la valuta.") },
 { chi: "marco", nome: "Marco", ruolo: "intervistatore", tinta: "blu", da: s9, a: sA,
-  strati: [strato("risc0", 0), strato("risc1", s9 + T.dieci, fuoco(316, 1205, 1080, 98, s9 + T.dieci + .1, s9 + T.positivo - .1)),
-    strato("risc2", s9 + T.positivo + .1, vuoto(312, 626, 334, 36, "Sì", s9 + T.si + .1) + vela(320, 712, 480, 26, "#fafcfb", s9 + T.si + .4, 1, 40))],
-  cam: [[0, 720, 420, 1440], [s9 + .4, 850, 1230, 1130], [s9 + T.positivo + .3, 850, 790, 1130], [s9 + 5.6, 850, 1430, 1130]], rett: [[0, ...PIENA]],
-  cur: [[s9 + T.ai, 1325, 1234, 1], [s9 + T.positivo, 441, 1456, 1], [s9 + T.si, 479, 644, 1], [s9 + T.invio, 1366, 1667, 1]],
+  strati: [strato("risc0", 0), strato("risc1", s9 + T.dieci, fuoco(316, 944, 1066, 236, s9 + T.dieci + .1, s9 + T.positivo - .1)),
+    strato("risc2", s9 + T.positivo + .1, vuoto(312, 1485, 334, 36, "Sì", s9 + T.si + .1) + vela(320, 1571, 480, 26, "#fafcfb", s9 + T.si + .4, 1, 40))],
+  cam: [[0, 720, 420, 1440], [s9 + .4, 850, 830, 1130], [s9 + T.dieci, 850, 1130, 1130], [s9 + T.positivo + .3, 850, 1535, 1130]], rett: [[0, ...PIENA]],
+  cur: [[s9 + T.ai, 1183, 640, 1], [s9 + T.positivo, 441, 1338, 1], [s9 + T.si, 479, 1503, 1], [s9 + T.invio, 1366, 1767, 1]],
   frasi: frase(s9 + .3, s9 + 3.8, "L’AI propone il punteggio.", "Marco lo conferma o lo corregge.") + frase(s9 + 3.8, sA, "Il giudizio, però, lo scrive lui.") },
 { chi: "luca", nome: "Luca", ruolo: "intervistatore", tinta: "petrolio", da: sA, a: sB,
-  strati: [strato("luca1", 0, vela(320, 712, 560, 26, "#fafcfb", sA + T.scrive, 1.8, 54)), strato("luca2", sA + T.sblocco - .2, copri(1024, 640, 372, 850, "#fff", sA + T.sblocco + .9, .5) + fuoco(1026, 646, 370, 242, sA + T.sblocco + 1.5, sB - .3))],
-  cam: [[0, 850, 790, 1130], [sA + 3.6, 850, 1430, 1130], [sA + T.sblocco - .5, 850, 640, 1160], [sA + T.sblocco + .7, 850, 790, 1160]], rett: [[0, ...PIENA]],
-  cur: [[sA + T.scrive, 700, 738, 1], [sA + T.invioLuca, 1366, 1667, 1]],
+  strati: [strato("luca1", 0, vela(320, 1571, 560, 26, "#fafcfb", sA + T.scrive, 1.8, 54)), strato("luca2", sA + T.sblocco - .2, copri(1024, 640, 372, 850, "#fff", sA + T.sblocco + .9, .5) + fuoco(1026, 646, 370, 242, sA + T.sblocco + 1.5, sB - .3))],
+  cam: [[0, 850, 1420, 1130], [sA + 3.6, 850, 1535, 1130], [sA + T.sblocco - .5, 850, 640, 1160], [sA + T.sblocco + .7, 850, 790, 1160]], rett: [[0, ...PIENA]],
+  cur: [[sA + T.scrive, 700, 1597, 1], [sA + T.invioLuca, 1366, 1767, 1]],
   frasi: frase(sA + .3, sA + T.sblocco - .1, "Luca scrive senza leggere quello di Marco.", "I riscontri degli altri restano nascosti finché non invia il suo.") + frase(sA + T.sblocco, sB, "Inviato. Ora si leggono entrambi.") },
 { chi: "anna", nome: "Anna", ruolo: "responsabile", tinta: "verde", da: sB, a: sD,
   strati: [strato("board2", 0), strato("board3", sB + T.gira + .2), strato("sofia3", sC - .1, fuoco(596, 706, 226, 240, sC + 1.3, sC + 2.8) + fuoco(826, 706, 232, 240, sC + 3, sC + 4.3)), strato("sofia4", sC + T.avanti + .4), strato("dec1", sC + T.decisione + .3), strato("dec2", sC + T.registra + .3), strato("sofia5", sC + T.conferma + .3, fuoco(286, 266, 804, 66, sC + 13.6, sD - .4))],

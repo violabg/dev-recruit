@@ -341,6 +341,7 @@ export function SessionLiveMode({
           sessionId={session.id}
           attempt={session.exerciseAttempt}
           ownScores={session.myFeedback?.exerciseScores ?? null}
+          ownProposals={session.myFeedback?.exerciseProposals ?? null}
           saveRef={scores}
           editable={editable}
         />

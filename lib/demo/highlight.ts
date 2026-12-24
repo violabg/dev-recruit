@@ -124,6 +124,8 @@ const DIRECT_SELECTOR_KEYS = new Set<string>([
   "exercisesCreateForPhase",
   "openBackend",
   "openIntegration",
+  "lastAnswerPoints",
+  "exerciseDetail",
 ]);
 
 function resolveElement(token: string): HTMLElement | null {

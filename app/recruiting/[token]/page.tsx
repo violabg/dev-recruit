@@ -1,6 +1,7 @@
 import { ExerciseAttemptClient } from "@/components/recruiting/exercise-attempt-client";
 import { getExerciseAttemptByToken } from "@/lib/data/exercise-attempts";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExerciseAttemptSkeleton } from "./fallbacks";
 
@@ -22,6 +23,7 @@ async function ExerciseAttemptContent({
 }: {
   params: Promise<{ token: string }>;
 }) {
+  await connection(); // The attempt changes while it is open: read it at request time only
   const exerciseAttemptParams = await params;
   const exerciseAttemptData = await getExerciseAttemptByToken(exerciseAttemptParams.token);
 

@@ -1,5 +1,6 @@
 export const DEMO_BRIDGE_CHANNEL = "devrecruit-demo-bridge";
 export const DEMO_APP_WINDOW_NAME = "devrecruit-demo-app";
+export const DEMO_CANDIDATE_WINDOW_NAME = "devrecruit-demo-candidate";
 export const DEMO_GUIDE_WINDOW_NAME = "devrecruit-demo-guide";
 
 export type DemoAutoDriveStep = {

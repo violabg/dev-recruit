@@ -9,7 +9,7 @@ editable: true
 
 Vercel AI Gateway first, Groq as fallback and for transcription. Model ids, retries, timeouts, temperatures and length caps are read from the AI layer.
 
-Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. The CV triage summary is stored by the server but never changes a stage or records an outcome. The score of an exercise answer is returned, not stored: the interviewer saves it in their own feedback.
+Every AI output is an aid; a person decides. A generation returns a proposal that only a person saves. The CV triage summary is stored by the server but never changes a stage or records an outcome. The proposal on an exercise answer is stored by the server in the feedback of the interviewer who asked for it, always shown as the AI's; the points stay the interviewer's.
 
 ## Entry points
 

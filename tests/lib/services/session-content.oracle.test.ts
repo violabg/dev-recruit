@@ -1,10 +1,10 @@
 /**
  * A shared phase and one interview have separate questions. The panel
- * gets them in order, even when the exercise has no codebase or no result.
+ * gets them in order, even when the exercise has no codebase or no answers.
  *
  * ```ts
  * getSessionPreparationFor("s", panel) // → shared items and personal questions
- * getSessionLive("s", panel) // → also the candidate's attempt; its evaluation once the member sent their feedback
+ * getSessionLive("s", panel) // → also the candidate's attempt with the answers
  * getSessionLive("s", outsider) // → null
  * ```
  *
@@ -72,12 +72,11 @@ const actors = [
   { actor: "owner", userId: "owner" },
   { actor: "admin", userId: "admin" },
 ] as const;
-const histories = ["scored", "legacy", "ordinary", "unstarted", "absent"].flatMap((kind) =>
-  actors.flatMap((viewer) => [false, true].map((sent) => ({ kind, viewer, sent }))),
+const histories = ["codebase opened", "codebase closed", "ordinary", "unstarted", "absent"].flatMap((kind) =>
+  actors.map((viewer) => ({ kind, viewer })),
 );
 type History = (typeof histories)[number];
-/** `sent`: the panel member already sent their feedback */
-function seed(kind: string, sent = false) {
+function seed(kind: string) {
   const exercise = kind !== "absent";
   const attempt = exercise && kind !== "unstarted";
   const rows = kind === "ordinary" ? [plain] : [plain, repo];
@@ -90,7 +89,7 @@ function seed(kind: string, sent = false) {
     applicationPhase: [{ id: "ap", applicationId: "a", positionPhaseId: "f", status: "session_planned" }],
     phaseSession: [{ id: "s", applicationPhaseId: "ap", status: "completed", scheduledAt: new Date(1) }],
     sessionInterviewer: [{ sessionId: "s", userId: "panel" }],
-    sessionFeedback: [{ id: "fb", sessionId: "s", interviewerId: "panel", status: sent ? "submitted" : "draft", submittedAt: sent ? new Date(2) : null }],
+    sessionFeedback: [{ id: "fb", sessionId: "s", interviewerId: "panel", status: "draft", submittedAt: null }],
     phasePreparation: [{ id: "pr", positionPhaseId: "f" }],
     phasePreparationItem: [
       ...questions.map((q) => ({ ...q, kind: "question" })),
@@ -114,22 +113,10 @@ function seed(kind: string, sent = false) {
             answers: kind === "ordinary" ? null : { q: "ok" },
             status: "completed",
             token: "example",
-            codebaseStartedAt: kind === "scored" ? new Date(42) : null,
+            codebaseStartedAt: kind === "codebase opened" ? new Date(42) : null,
           },
         ]
       : [],
-    evaluation:
-      kind === "scored" || kind === "legacy"
-        ? [
-            {
-              id: "ev",
-              exerciseAttemptId: "att",
-              exerciseScore: 70,
-              answerEvaluations: kind === "legacy" ? null : { q: { score: 7 } },
-              evaluation: "Good",
-            },
-          ]
-        : [],
   });
 }
 oracleProperty({
@@ -138,11 +125,11 @@ oracleProperty({
   owns: ["lib/data/sessions.ts#getSessionPreparationFor", "lib/data/sessions.ts#getSessionLive"],
   law: {
     statement:
-      "For every authorized session read preserve ordered checklist, shared and candidate-specific questions with origin, exercise and codebase details. Only live reads include the attempt, the answers and, when present, the evaluation, which a panel member reads only after sending their own feedback. Unauthorized viewers receive nothing.",
-    authority: "Paolo Bernardini (GitHub violabg), 2026-12-13, session read decision and SessionLiveView; 2026-12-23: the evaluation is hidden from a panel member until they send their feedback.",
+      "For every authorized session read preserve ordered checklist, shared and candidate-specific questions with origin, exercise and codebase details. Only live reads include the attempt and the answers. Unauthorized viewers receive nothing.",
+    authority: "Paolo Bernardini (GitHub violabg), 2026-12-13, session read decision and SessionLiveView; 2026-12-24: the old evaluation of a whole exercise is read no more.",
     limits: "One panel and one exercise. Feedback visibility has a separate oracle.",
   },
-  model({ kind, viewer, sent }: History) {
+  model({ kind, viewer }: History) {
     if (viewer.userId === "other") return [null, null];
     const simple = kind === "ordinary";
     const prep = {
@@ -168,17 +155,14 @@ oracleProperty({
             id: "att",
             token: "example",
             status: "completed",
-            codebaseStartedAt: kind === "scored" ? 42 : null,
+            codebaseStartedAt: kind === "codebase opened" ? 42 : null,
             answers: simple ? null : { q: "ok" },
             questions: (simple ? [plain] : [plain, repo]).map((q) => ({ ...optional, ...q })),
-            evaluation: simple || (viewer.userId === "panel" && !sent)
-              ? null
-              : { exerciseScore: 70, answerEvaluations: kind === "legacy" ? null : { q: { score: 7 } }, evaluation: "Good" },
           };
     return [prep, { ...prep, exerciseAttempt }];
   },
-  async driver({ kind, viewer, sent }: History, observe: (k: string, v: unknown) => void) {
-    seed(kind, sent);
+  async driver({ kind, viewer }: History, observe: (k: string, v: unknown) => void) {
+    seed(kind);
     try {
       const views = [await getSessionPreparationFor("s", viewer), await getSessionLive("s", viewer)];
       observe(
@@ -216,7 +200,7 @@ oracleProperty({
 });
 
 /** Every kind of exercise, and a session that does not exist */
-const reads = ["scored", "legacy", "ordinary", "unstarted", "absent"].flatMap((kind) =>
+const reads = ["codebase opened", "codebase closed", "ordinary", "unstarted", "absent"].flatMap((kind) =>
   ["s", "ghost"].map((session) => ({ kind, session })),
 );
 type CachedRead = (typeof reads)[number];

@@ -69,6 +69,7 @@ function makeCleanApplications(now: Date) {
     { id: "hr-demo-app-alice-api", stage: "triage", decision: null, phases: [] },
     { id: "hr-demo-app-elisa", stage: "in_phases", decision: null, phases: [] },
     { id: "hr-demo-app-matteo", stage: "hired", decision: "hired", phases: [] },
+    { id: "hr-demo-app-nora", stage: "in_phases", decision: null, phases: [] },
   ];
 }
 
@@ -76,6 +77,7 @@ function makeCleanPositions() {
   return [
     { id: "hr-demo-backend", status: "open", phases: [] },
     { id: "hr-demo-integration", status: "open", phases: [] },
+    { id: "hr-demo-evaluation", status: "open", phases: [] },
     {
       id: "hr-demo-frontend-draft",
       status: "draft",
@@ -226,6 +228,7 @@ describe("resetHrDemoScenario", () => {
         create: vi.fn().mockResolvedValue({}),
       },
       question: {
+        create: vi.fn().mockResolvedValue({}),
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
@@ -256,9 +259,9 @@ describe("resetHrDemoScenario", () => {
 
     expect(summary).toEqual({
       ownerId: "uid-anna.conti@example.com",
-      positions: 3,
-      candidates: 7,
-      applications: 8,
+      positions: 4,
+      candidates: 8,
+      applications: 9,
       removedPositions: 3,
       removedCandidates: 2,
       hasSofiaResume: true,

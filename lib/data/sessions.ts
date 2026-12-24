@@ -5,9 +5,10 @@ import { db } from "@/lib/db";
 import { containsPattern, countRows } from "@/lib/db-query";
 import type { EngagementType, PhaseType, JsonValue } from "@/lib/db-types";
 import {
-  answerEvaluationsSchema,
   practicalInfoSchema,
-  type AnswerEvaluations,
+  parseScoring,
+  type AnswerPoints,
+  type AnswerProposals,
   type PracticalInfo,
   type SavedQuestion,
   type SessionFeedbackStatus,
@@ -39,11 +40,6 @@ const parsePracticalInfo = (raw: JsonValue | null): PracticalInfo | null => {
   return parsed.success ? parsed.data : null;
 };
 
-/** An interviewer's own points of the exercise; null when none was saved */
-const parseAnswerEvaluations = (
-  raw: JsonValue | null,
-): AnswerEvaluations | null =>
-  answerEvaluationsSchema.safeParse(raw).data ?? null;
 
 export type SchedulingData = {
   applicationPhaseId: string;
@@ -367,7 +363,9 @@ export type SessionLiveView = SessionPreparationView & {
     exerciseOutcome: ExerciseOutcome | null;
     practicalInfo: PracticalInfo | null;
     /** The viewer's own points of the exercise, editable until sent */
-    exerciseScores: AnswerEvaluations | null;
+    exerciseScores: AnswerPoints | null;
+    /** The AI's proposals they asked for */
+    exerciseProposals: AnswerProposals | null;
     exerciseScore: number | null;
     items: {
       id: string;
@@ -387,11 +385,6 @@ export type SessionLiveView = SessionPreparationView & {
     codebaseStartedAt: Date | null;
     answers: JsonValue;
     questions: SavedQuestion[];
-    evaluation: {
-      exerciseScore: number | null;
-      answerEvaluations: JsonValue;
-      evaluation: string | null;
-    } | null;
   } | null;
   otherFeedbacks: {
     interviewerId: string;
@@ -401,7 +394,9 @@ export type SessionLiveView = SessionPreparationView & {
     opinion: AdvanceOpinion | null;
     exerciseOutcome: ExerciseOutcome | null;
     practicalInfo: PracticalInfo | null;
-    exerciseScores: AnswerEvaluations | null;
+    exerciseScores: AnswerPoints | null;
+    /** The AI's proposals they asked for */
+    exerciseProposals: AnswerProposals | null;
     exerciseScore: number | null;
     items: {
       text: string;
@@ -436,6 +431,7 @@ export async function getSessionLive(
         "practicalInfo",
         "exerciseScores",
         "exerciseScore",
+        "exerciseProposals",
       )
       .include("items", (s) =>
         s
@@ -452,9 +448,6 @@ export async function getSessionLive(
             e.include("question").orderBy((e) => e.order.asc()),
           ),
       )
-      .include("evaluation", (e) =>
-        e.select("exerciseScore", "answerEvaluations", "evaluation"),
-      )
       .first(),
   ]);
 
@@ -467,7 +460,7 @@ export async function getSessionLive(
         opinion: myFeedbackRow.opinion,
         exerciseOutcome: myFeedbackRow.exerciseOutcome,
         practicalInfo: parsePracticalInfo(myFeedbackRow.practicalInfo),
-        exerciseScores: parseAnswerEvaluations(myFeedbackRow.exerciseScores),
+        ...parseScoring(myFeedbackRow),
         exerciseScore: myFeedbackRow.exerciseScore,
         items: myFeedbackRow.items.map((item) => ({
           ...item,
@@ -496,6 +489,7 @@ export async function getSessionLive(
           "practicalInfo",
           "exerciseScores",
           "exerciseScore",
+          "exerciseProposals",
           "submittedAt",
         )
         .include("interviewer", (u) => u.select("name"))
@@ -524,14 +518,6 @@ export async function getSessionLive(
           questions: mapExerciseQuestionsToFlexible(
             exerciseAttemptRow.exercise.exerciseQuestions,
           ),
-          evaluation: seesColleagues && exerciseAttemptRow.evaluation
-            ? {
-                exerciseScore: exerciseAttemptRow.evaluation.exerciseScore,
-                answerEvaluations:
-                  exerciseAttemptRow.evaluation.answerEvaluations ?? null,
-                evaluation: exerciseAttemptRow.evaluation.evaluation,
-              }
-            : null,
         }
       : null,
     otherFeedbacks: others.flatMap((feedback) =>
@@ -546,7 +532,7 @@ export async function getSessionLive(
               opinion: feedback.opinion,
               exerciseOutcome: feedback.exerciseOutcome,
               practicalInfo: parsePracticalInfo(feedback.practicalInfo ?? null),
-              exerciseScores: parseAnswerEvaluations(feedback.exerciseScores),
+              ...parseScoring(feedback),
               exerciseScore: feedback.exerciseScore,
               items: feedback.items,
             },

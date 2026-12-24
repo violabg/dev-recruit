@@ -36,16 +36,6 @@ export enum ExerciseErrorCode {
   RATE_LIMITED = "RATE_LIMITED",
 }
 
-// Error context interface
-export interface ErrorContext {
-  operation?: string;
-  userId?: string;
-  positionId?: string;
-  exerciseId?: string;
-  questionType?: string;
-  [key: string]: any;
-}
-
 // Italian error messages for user-friendly display
 const USER_FRIENDLY_MESSAGES: Record<ExerciseErrorCode, string> = {
   [ExerciseErrorCode.INVALID_INPUT]:

@@ -21,13 +21,17 @@ import { createLocalStorage, createPreference } from "@ui-sdk/core";
 import { usePreference } from "@ui-sdk/react/preferences";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import {
+  answerDemoExerciseAction,
   checkHrDemoHealthAction,
+  openDemoCandidatePageAction,
+  resetEvaluationDemoAction,
   resetHrDemoAction,
   switchDemoPersonaAction,
 } from "@/lib/actions/demo";
 import {
   createDemoBridgeChannel,
   DEMO_APP_WINDOW_NAME,
+  DEMO_CANDIDATE_WINDOW_NAME,
   type DemoBridgeMessage,
 } from "@/lib/demo/bridge";
 import {
@@ -36,6 +40,7 @@ import {
   HR_DEMO_CHAPTERS,
   HR_DEMO_IRENE_DOCX_PUBLIC,
   HR_DEMO_SOFIA_PDF_PUBLIC,
+  type DemoActionItem,
   type DemoChapter,
   type DemoStep,
   type HrDemoHealth,
@@ -258,6 +263,7 @@ export function DemoCompanionClient({
   const [didAutoDriveStepId, setDidAutoDriveStepId] = useState<string | null>(
     null,
   );
+  const [runningTool, setRunningTool] = useState<string | null>(null);
   const pendingActRef = useRef<{
     id: string;
     stepId: string;
@@ -401,6 +407,20 @@ export function DemoCompanionClient({
     },
     [sendHighlight],
   );
+
+  /** Ticks an action and moves the guide to the next one of the step. */
+  const completeAction = useCallback((step: DemoStep, index: number) => {
+    explicitPinRef.current = null;
+    setCompletedActionsByStep((prev) => {
+      const done = prev[step.id] ?? [];
+      if (done.includes(index)) return prev;
+      const next = { ...prev, [step.id]: [...done, index] };
+      completedActionsByStepRef.current = next;
+      return next;
+    });
+    if (index + 1 < step.actions.length) setActiveActionIndex(index + 1);
+    else setPinnedHighlight(null);
+  }, []);
 
   useEffect(() => {
     const channel = createDemoBridgeChannel();
@@ -564,21 +584,7 @@ export function DemoCompanionClient({
         const currentIdx = activeActionIndexRef.current;
         const currentAction = step.actions[currentIdx];
         if (currentAction?.highlight === msg.label) {
-          explicitPinRef.current = null;
-          setCompletedActionsByStep((prev) => {
-            const done = prev[step.id] ?? [];
-            if (done.includes(currentIdx)) return prev;
-            const next = { ...prev, [step.id]: [...done, currentIdx] };
-            completedActionsByStepRef.current = next;
-            return next;
-          });
-          // Advance automatically to the next action item in this step!
-          const nextIdx = currentIdx + 1;
-          if (nextIdx < step.actions.length) {
-            setActiveActionIndex(nextIdx);
-          } else {
-            setPinnedHighlight(null);
-          }
+          completeAction(step, currentIdx);
         }
       }
     };
@@ -604,7 +610,7 @@ export function DemoCompanionClient({
         channelRef.current = null;
       }
     };
-  }, [triggerProgressiveHighlight]);
+  }, [triggerProgressiveHighlight, completeAction]);
 
   // Keep progressive highlight synced when activeStep / activeActionIndex / autoHighlight changes
   useEffect(() => {
@@ -849,6 +855,75 @@ export function DemoCompanionClient({
     }
   }, []);
 
+  /** Resets one chapter's data and progress: the other chapters go on. */
+  const handleResetChapter = async (chapter: DemoChapter) => {
+    isResettingRef.current = true;
+    setIsResetting(true);
+    try {
+      const result = await resetEvaluationDemoAction();
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      setHealth(result.health);
+      const stepIds = new Set(chapter.steps.map((step) => step.id));
+      setStoredSteps((prev) => prev.filter((id) => !stepIds.has(id)));
+      setCompletedActionsByStep((prev) => {
+        const next = Object.fromEntries(
+          Object.entries(prev).filter(([id]) => !stepIds.has(id)),
+        );
+        completedActionsByStepRef.current = next;
+        return next;
+      });
+      selectStep(chapter.steps[0]);
+      channelRef.current?.postMessage({
+        type: "refresh",
+      } satisfies DemoBridgeMessage);
+      toast.success("Capitolo ripristinato. Gli altri dati demo non cambiano.");
+    } finally {
+      isResettingRef.current = false;
+      setIsResetting(false);
+    }
+  };
+
+  /** Does what the candidate would do: shows their page or delivers the prepared answers. */
+  const runTool = async (
+    step: DemoStep,
+    index: number,
+    tool: NonNullable<DemoActionItem["tool"]>,
+  ) => {
+    setRunningTool(tool.kind);
+    try {
+      if (tool.kind === "candidatePage") {
+        const page = await openDemoCandidatePageAction();
+        if (!page.success) {
+          toast.error(page.error);
+          return;
+        }
+        const win = window.open(page.path, DEMO_CANDIDATE_WINDOW_NAME);
+        if (!win) {
+          toast.error("Consenti i popup e riprova ad aprire la pagina.");
+          return;
+        }
+        win.focus();
+      } else {
+        const answered = await answerDemoExerciseAction();
+        if (!answered.success) {
+          toast.error(answered.error);
+          return;
+        }
+        // The app and the candidate's page both show the delivered exercise
+        channelRef.current?.postMessage({
+          type: "refresh",
+        } satisfies DemoBridgeMessage);
+        toast.success("Risposte consegnate");
+      }
+      completeAction(step, index);
+    } finally {
+      setRunningTool(null);
+    }
+  };
+
   const toggleStepDone = (stepId: string) => {
     setStoredSteps((prev) =>
       prev.includes(stepId)
@@ -966,7 +1041,7 @@ export function DemoCompanionClient({
             <AlertDialogHeader>
               <AlertDialogTitle>Ripristinare i dati della demo?</AlertDialogTitle>
               <AlertDialogDescription>
-                Le tre posizioni Demo HR (inclusa la bozza Frontend Engineer), le
+                Le quattro posizioni Demo HR (inclusa la bozza Frontend Engineer), le
                 loro fasi e le candidature di esempio verranno riportate allo
                 stato iniziale. Il profilo attivo tornerà su Anna Conti. Gli
                 altri dati nel database non vengono toccati.
@@ -1112,7 +1187,7 @@ export function DemoCompanionClient({
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                     {health.state === "missing"
-                      ? "Carica o ripristina lo scenario per avere tutte e 3 le posizioni demo (inclusa la bozza del Cap. 1)."
+                      ? "Carica o ripristina lo scenario per avere tutte e 4 le posizioni demo (inclusa la bozza del Cap. 1)."
                       : "Ripristina prima di una nuova presentazione, oppure continua con i dati attuali."}
                   </p>
                   {health.reasons.length > 0 && (
@@ -1213,7 +1288,7 @@ export function DemoCompanionClient({
             </div>
           )}
 
-          {/* 4 Independent Chapter Selector Tabs */}
+          {/* Independent Chapter Selector Tabs */}
           <Tabs
             value={activeChapter.id}
             onValueChange={(nextId) => {
@@ -1239,7 +1314,7 @@ export function DemoCompanionClient({
                     key={chapter.id}
                     value={chapter.id}
                     className={cn(
-                      "flex h-auto flex-col items-stretch justify-start gap-1 rounded-xl border p-2.5 text-left whitespace-normal transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex h-auto flex-col items-stretch justify-start gap-1 last:odd:col-span-2 rounded-xl border p-2.5 text-left whitespace-normal transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
                         ? "border-primary bg-primary/8 ring-1 ring-primary/25 shadow-xs"
                         : "bg-card hover:bg-muted/50",
@@ -1296,6 +1371,23 @@ export function DemoCompanionClient({
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {activeChapter.summary}
               </p>
+              {activeChapter.ownReset && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  disabled={isResetting || navigatingStepId !== null}
+                  onClick={() => void handleResetChapter(activeChapter)}
+                >
+                  {isResetting ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="size-3.5" />
+                  )}
+                  Ripristina solo questo capitolo
+                </Button>
+              )}
             </div>
 
             {activeChapter.showDownloads && (
@@ -1606,6 +1698,29 @@ export function DemoCompanionClient({
                                 <div className={cn(actionDone && "line-through")}>
                                   <GuideText text={action.text} />
                                 </div>
+                                {action.tool && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    className="mt-1.5"
+                                    disabled={
+                                      runningTool !== null || isResetting
+                                    }
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      if (action.tool)
+                                        void runTool(step, idx, action.tool);
+                                    }}
+                                  >
+                                    {runningTool === action.tool.kind ? (
+                                      <Loader2 className="size-3.5 animate-spin" />
+                                    ) : (
+                                      <Play className="size-3.5" />
+                                    )}
+                                    {action.tool.label}
+                                  </Button>
+                                )}
                                 {isPinnedHere && (
                                   <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-warning">
                                     <Crosshair className="size-3" />
@@ -1705,7 +1820,7 @@ export function DemoCompanionClient({
                   Fine presentazione?
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Ripristina le 3 posizioni demo e azzera la checklist.
+                  Ripristina le 4 posizioni demo e azzera la checklist.
                 </p>
               </div>
               <Button

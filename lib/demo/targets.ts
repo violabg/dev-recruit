@@ -9,6 +9,8 @@ import {
   HR_DEMO_MAIN_POSITION_ID,
   HR_DEMO_SECONDARY_POSITION_ID,
   MARTA_APPLICATION_ID,
+  NORA_APPLICATION_ID,
+  NORA_SESSION_ID,
   SOFIA_APPLICATION_ID,
 } from "./scenario-info";
 
@@ -16,6 +18,10 @@ export const SOFIA_APPLICATION = routes.application(SOFIA_APPLICATION_ID);
 export const DIEGO_APPLICATION = routes.application(DIEGO_APPLICATION_ID);
 export const ALICE_APPLICATION = routes.application(ALICE_APPLICATION_ID);
 export const ELISA_APPLICATION = routes.application(ELISA_APPLICATION_ID);
+export const NORA_APPLICATION = routes.application(NORA_APPLICATION_ID);
+export const NORA_SESSION = routes.session(NORA_SESSION_ID);
+export const NORA_SESSION_LIVE = routes.sessionLive(NORA_SESSION_ID);
+export const NORA_SESSION_FEEDBACK = routes.sessionFeedback(NORA_SESSION_ID);
 export const DRAFT_POSITION_PATH = routes.position(
   HR_DEMO_DRAFT_POSITION_ID,
   "percorso",
@@ -63,6 +69,10 @@ export const DEMO_TARGETS = {
   applyBackend: `[data-apply-position="${HR_DEMO_MAIN_POSITION_ID}"]`,
   applyIntegration: `[data-apply-position="${HR_DEMO_SECONDARY_POSITION_ID}"]`,
   positions: '[aria-labelledby="positionIds-label"][role="toolbar"]',
+
+  // Chapter 5: exercise answers and AI scoring
+  lastAnswerPoints: '[role=radiogroup][aria-label^="Punti domanda 4"]',
+  exerciseDetail: '[data-demo-target="exercise-detail"]',
 
   // Action center counters & headings
   triageCount: summary("triage"),

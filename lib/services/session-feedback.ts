@@ -14,8 +14,6 @@ import type {
   ApplicationPhaseStatus,
   PracticalInfo,
   SaveSessionFeedbackInput,
-  SessionFeedbackStatus,
-  ExerciseOutcome,
 } from "@/lib/schemas";
 import type { Actor } from "./actor";
 import { refreshPhaseStatus } from "./application-phases";
@@ -27,23 +25,6 @@ import {
 } from "./sessions";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
-
-export type FeedbackDraft = {
-  id: string;
-  status: SessionFeedbackStatus;
-  notes: string | null;
-  exerciseOutcome: ExerciseOutcome | null;
-  practicalInfo: PracticalInfo | null;
-  items: {
-    id: string;
-    source: "phase" | "session";
-    kind: "checklist" | "question";
-    text: string;
-    order: number;
-    checked: boolean;
-    note: string | null;
-  }[];
-};
 
 /**
  * Creates one draft per panel member on start, with a snapshot of the phase

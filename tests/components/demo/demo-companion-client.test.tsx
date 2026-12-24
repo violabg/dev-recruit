@@ -7,7 +7,14 @@ const mockCheckHealth = vi.fn();
 const mockResetDemo = vi.fn();
 const mockSwitchPersona = vi.fn();
 
+const mockResetChapter = vi.fn();
+const mockCandidatePage = vi.fn();
+const mockAnswer = vi.fn();
+
 vi.mock("@/lib/actions/demo", () => ({
+  resetEvaluationDemoAction: () => mockResetChapter(),
+  openDemoCandidatePageAction: () => mockCandidatePage(),
+  answerDemoExerciseAction: () => mockAnswer(),
   checkHrDemoHealthAction: (...args: unknown[]) => mockCheckHealth(...args),
   resetHrDemoAction: (...args: unknown[]) => mockResetDemo(...args),
   switchDemoPersonaAction: (...args: unknown[]) => mockSwitchPersona(...args),
@@ -189,7 +196,7 @@ describe("DemoCompanionClient", () => {
     });
 
     // Jumping to Chapter 3 must NOT auto-tick Chapter 1 or Chapter 2 steps
-    expect(screen.getByText("0/13")).toBeInTheDocument();
+    expect(screen.getByText("0/17")).toBeInTheDocument();
 
     appPeer.close();
   });
@@ -322,7 +329,7 @@ describe("DemoCompanionClient", () => {
     });
     fireEvent.click(open);
     await waitFor(() => expect(open).toBeEnabled());
-    expect(screen.getByText("0/13")).toBeInTheDocument();
+    expect(screen.getByText("0/17")).toBeInTheDocument();
   });
 
   it("previews an inline label on hover and restores the active progressive highlight on mouse leave", async () => {
@@ -415,7 +422,7 @@ describe("DemoCompanionClient", () => {
         }),
       ).toBeInTheDocument();
     });
-    expect(screen.getByText("0/13")).toBeInTheDocument();
+    expect(screen.getByText("0/17")).toBeInTheDocument();
   });
 
   it("syncs personaEmail from location messages sent by the app window", async () => {
@@ -507,7 +514,7 @@ describe("DemoCompanionClient", () => {
         name: /2\. Preparare la fase con AI e collegare un esercizio/i,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("1/13")).toBeInTheDocument();
+    expect(screen.getByText("1/17")).toBeInTheDocument();
     appPeer.close();
   });
 
@@ -632,5 +639,63 @@ describe("DemoCompanionClient", () => {
       screen.getByRole("button", { name: "Attiva azione 2" }),
     ).toHaveAttribute("aria-pressed", "true");
     appPeer.close();
+  });
+
+  it("delivers the prepared answers, refreshes the app and moves to the next action in Chapter 5", async () => {
+    mockAnswer
+      .mockResolvedValueOnce({ success: false, error: "Prima apri" })
+      .mockResolvedValueOnce({ success: true });
+    const received: DemoBridgeMessage[] = [];
+    const appPeer = new FakeBroadcastChannel("devrecruit-demo-bridge");
+    appPeer.addEventListener("message", (event) =>
+      received.push(event.data as DemoBridgeMessage),
+    );
+    render(<DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />);
+    fireEvent.click(screen.getByRole("tab", { name: /Cap\. 5/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Le risposte arrivano/ }));
+
+    const deliver = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "Inserisci le risposte di Nora" }),
+      );
+    const current = (n: number) =>
+      screen
+        .getByRole("button", { name: `Attiva azione ${n}` })
+        .getAttribute("aria-pressed");
+    deliver();
+    await waitFor(() => expect(mockAnswer).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Inserisci le risposte di Nora" }),
+      ).toBeEnabled(),
+    );
+    expect(received).not.toContainEqual({ type: "refresh" });
+    expect(current(1)).toBe("true");
+
+    deliver();
+    await waitFor(() => expect(current(2)).toBe("true"));
+    expect(received).toContainEqual({ type: "refresh" });
+  });
+
+  it("resets only Chapter 5 and keeps the progress of the other chapters", async () => {
+    window.localStorage.setItem(
+      "dr-hr-demo-completed-steps-v2",
+      JSON.stringify(["setup-draft-path", "evaluation-open"]),
+    );
+    mockResetChapter.mockResolvedValue({
+      success: true,
+      health: { state: "clean", reasons: [] },
+    });
+    render(<DemoCompanionClient initialHealth={{ state: "clean", reasons: [] }} />);
+    fireEvent.click(screen.getByRole("tab", { name: /Cap\. 5/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ripristina solo questo capitolo" }),
+    );
+    await waitFor(() =>
+      expect(
+        window.localStorage.getItem("dr-hr-demo-completed-steps-v2"),
+      ).toBe(JSON.stringify(["setup-draft-path"])),
+    );
+    expect(mockResetDemo).not.toHaveBeenCalled();
   });
 });
