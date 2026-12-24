@@ -1,6 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { attachDatabasePool } from "@vercel/functions";
-import { Pool } from "pg";
+import { databasePool } from "./db-pool";
 import { PrismaClient } from "./prisma/client";
 
 const globalForPrisma = globalThis as unknown as {
@@ -9,15 +8,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 function createPrismaClient() {
-  // Neon recommends TCP (node-postgres) + a pool on Vercel Fluid compute:
-  // warm instances reuse connections instead of paying the handshake per request.
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-
-  // Lets Vercel close idle connections gracefully before an instance is
-  // suspended (no leaked connections). No-op outside Vercel.
-  attachDatabasePool(pool);
-
-  return new PrismaClient({ adapter: new PrismaPg(pool) });
+  return new PrismaClient({ adapter: new PrismaPg(databasePool) });
 }
 
 // Recreate the cached dev client after `prisma generate` swaps the generated class

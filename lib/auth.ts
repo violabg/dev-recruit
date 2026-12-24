@@ -1,8 +1,9 @@
+import { prismaAdapter } from "@prisma/orm-better-auth";
 import { betterAuth } from "better-auth";
-import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin } from "better-auth/plugins";
 import { BANNED_USER_MESSAGE } from "@/lib/utils/auth-errors";
 import { revalidateUserCache } from "@/lib/utils/cache-utils";
+import { db } from "./db";
 import prisma from "./prisma";
 import { authLogger } from "./services/logger";
 import {
@@ -182,10 +183,7 @@ export const auth = betterAuth({
     process.env.BETTER_AUTH_URL ||
     process.env.NEXT_PUBLIC_APP_URL ||
     "http://localhost:3000",
-  database: prismaAdapter(prisma, {
-    provider: "postgresql",
-    transaction: true,
-  }),
+  database: prismaAdapter(db, { transaction: true }),
   disabledPaths: [...USER_MANAGEMENT_DISABLED_PATHS],
   emailAndPassword: {
     enabled: false,
@@ -239,6 +237,20 @@ export const auth = betterAuth({
       lastName: { type: "string", required: false, input: false },
       jobTitle: { type: "string", required: false, input: false },
       department: { type: "string", required: false, input: false },
+      // The admin plugin declares these two optional, but their columns are
+      // not nullable and the adapter refuses that difference.
+      role: {
+        type: "string",
+        required: true,
+        defaultValue: "user",
+        input: false,
+      },
+      banned: {
+        type: "boolean",
+        required: true,
+        defaultValue: false,
+        input: false,
+      },
     },
     validateUserInfo: async ({ source }) => {
       if (
