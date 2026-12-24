@@ -23,7 +23,7 @@ export function AssistantStagedBar({
   onRevertAll: () => void;
 }) {
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-b bg-primary/5 px-4 py-3 text-xs">
+    <div className="flex shrink-0 flex-col gap-2 border-b bg-primary/5 px-4 py-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-medium text-foreground">
@@ -38,13 +38,13 @@ export function AssistantStagedBar({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="xs" variant="default" onClick={onKeep}>
+        <Button type="button" size="sm" variant="default" onClick={onKeep}>
           <Check className="size-3" />
           Mantieni
         </Button>
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="outline"
           data-demo-target="assistant-revert"
           onClick={onRevertLast}
@@ -53,7 +53,7 @@ export function AssistantStagedBar({
           {requests > 1 ? "Ripristina ultima" : "Ripristina"}
         </Button>
         {requests > 1 && (
-          <Button type="button" size="xs" variant="ghost" onClick={onRevertAll}>
+          <Button type="button" size="sm" variant="ghost" onClick={onRevertAll}>
             Ripristina tutte
           </Button>
         )}

@@ -40,7 +40,7 @@ export function AssistantToolStep({
       <CollapsibleTrigger
         disabled={!outcome}
         className={cn(
-          "flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-left text-[11px] transition-colors",
+          "flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-left text-xs transition-colors",
           failed
             ? "bg-destructive/10 text-destructive hover:bg-destructive/15"
             : "bg-secondary text-secondary-foreground hover:bg-secondary/80",
@@ -73,7 +73,7 @@ export function AssistantToolStep({
         <CollapsibleContent>
           <p
             className={cn(
-              "mt-1 border-l-2 pl-2 text-[11px] leading-relaxed",
+              "mt-1 border-l-2 pl-2 text-xs leading-relaxed",
               failed
                 ? "border-destructive/50 text-destructive"
                 : "text-muted-foreground",

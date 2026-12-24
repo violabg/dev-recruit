@@ -24,7 +24,7 @@ export function AssistantReasoning({
 
   return (
     <Collapsible open={open} onOpenChange={setUserOpen}>
-      <CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+      <CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
         {streaming ? (
           <Loader2 className="size-3 animate-spin" />
         ) : (
@@ -36,7 +36,7 @@ export function AssistantReasoning({
         />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap border-l-2 pl-2 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap border-l-2 pl-2 text-xs leading-relaxed text-muted-foreground">
           {text}
         </p>
       </CollapsibleContent>

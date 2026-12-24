@@ -69,7 +69,7 @@ function renderInline(text: string): ReactNode[] {
       nodes.push(
         <code
           key={key++}
-          className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]"
+          className="rounded bg-muted px-1 py-0.5 font-mono text-[13px]"
         >
           {token.slice(1, -1)}
         </code>,
@@ -150,7 +150,7 @@ export function AssistantMarkdown({ content }: { content: string }) {
           key={blockKey++}
           className="my-1.5 overflow-x-auto rounded-md border"
         >
-          <table className="w-full border-collapse text-[11px]">
+          <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="border-b bg-muted/50">
                 {headers.map((header, idx) => (

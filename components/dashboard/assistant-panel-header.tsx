@@ -33,7 +33,7 @@ export function AssistantPanelHeader({
       <div className="flex items-center gap-2 min-w-0">
         <Sparkles className="size-4 shrink-0 text-primary" />
         <div className="min-w-0">
-          <h2 className="font-heading text-sm font-semibold leading-none truncate">
+          <h2 className="font-heading text-base font-semibold leading-none truncate">
             Assistente DevRecruit
           </h2>
           <p className="mt-1 text-xs text-muted-foreground truncate">
@@ -63,11 +63,11 @@ export function AssistantPanelHeader({
               <p className="font-medium">
                 Annulla modifiche AI ({undoHint.text})
               </p>
-              <p className="text-[11px] opacity-85">
+              <p className="text-xs opacity-85">
                 Preserva le modifiche manuali fatte dopo.
               </p>
               {undoSummary.descriptions.length > 0 && (
-                <ul className="mt-1 space-y-0.5 text-[11px] opacity-90">
+                <ul className="mt-1 space-y-0.5 text-xs opacity-90">
                   {undoSummary.descriptions.map((desc, idx) => (
                     <li key={idx}>· {desc}</li>
                   ))}

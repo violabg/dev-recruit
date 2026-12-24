@@ -172,7 +172,7 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
 
   return (
     <div
-      className="flex flex-col gap-2.5 rounded-xl border bg-card p-3 text-xs text-foreground shadow-xs"
+      className="flex flex-col gap-2.5 rounded-xl border bg-card p-3 text-sm text-foreground shadow-xs"
       aria-label={`Piano operativo: ${plan.title}`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -185,12 +185,12 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
             <p className="font-semibold leading-snug text-foreground">
               {cleanDisplayText(plan.title)}
             </p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               {cleanDisplayText(plan.summary)}
             </p>
           </div>
         </div>
-        <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground tabular-nums">
+        <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground tabular-nums">
           {completedCount}/{plan.steps.length}
         </span>
       </div>
@@ -229,7 +229,7 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
                 </p>
 
                 {step.details && step.details.length > 0 && state.status !== "done" && (
-                  <ul className="mt-0.5 flex flex-col gap-0.5 text-[11px] text-muted-foreground">
+                  <ul className="mt-0.5 flex flex-col gap-0.5 text-xs text-muted-foreground">
                     {step.details.map((detail, detailIdx) => (
                       <li key={detailIdx}>· {cleanDisplayText(detail)}</li>
                     ))}
@@ -237,7 +237,7 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
                 )}
 
                 {step.warning && (
-                  <p className="mt-1 flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-400">
+                  <p className="mt-1 flex items-start gap-1 text-xs text-amber-700 dark:text-amber-400">
                     <AlertTriangle
                       aria-hidden="true"
                       className="mt-0.5 size-3 shrink-0"
@@ -247,7 +247,7 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
                 )}
 
                 {state.status === "done" && state.summary && (
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                     <span>{state.summary}</span>
                     {state.path && (
                       <Link
@@ -262,7 +262,7 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
                 )}
 
                 {state.status === "error" && state.error && (
-                  <p className="mt-0.5 text-[11px] text-destructive">
+                  <p className="mt-0.5 text-xs text-destructive">
                     {state.error}
                   </p>
                 )}
@@ -275,13 +275,13 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
         {allDone ? (
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
               Tutti i passaggi completati
             </span>
             {finalPath && (
               <Link
                 href={finalPath as Route}
-                className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
               >
                 Apri risultato
                 <ArrowUpRight className="size-3" aria-hidden="true" />
@@ -290,12 +290,12 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
           </div>
         ) : isRunning ? (
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Esecuzione in corso…
             </span>
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="outline"
               onClick={handleStop}
             >
@@ -307,7 +307,7 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="default"
               onClick={() => void executeSteps("all")}
             >
@@ -317,7 +317,7 @@ export function AssistantPlanCard({ plan }: { plan: AssistantPlan }) {
             {plan.steps.length > 1 && (
               <Button
                 type="button"
-                size="xs"
+                size="sm"
                 variant="outline"
                 onClick={() => void executeSteps("single")}
               >
