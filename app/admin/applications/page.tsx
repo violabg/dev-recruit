@@ -6,12 +6,9 @@ import {
   type AdminListSearchParams,
   defineAdminList,
 } from "@/components/admin/admin-list-page";
-import { getApplicationStagePresentation } from "@/lib/presentation/application-stage";
-import { cn } from "cn";
+import { ApplicationStageBadge } from "@/components/applications/application-stage-badge";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getFilteredApplications } from "@/lib/data/applications";
-
-const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
 const LIST = defineAdminList({
   title: "Candidature",
@@ -39,12 +36,9 @@ const LIST = defineAdminList({
     },
     {
       header: "Stato",
-      cell: (application) => {
-        const stage = getApplicationStagePresentation(application.stage);
-        return (
-          <span className={cn(BADGE_CLASS, stage.badge)}>{stage.label}</span>
-        );
-      },
+      cell: (application) => (
+        <ApplicationStageBadge stage={application.stage} />
+      ),
     },
   ],
   hrefFor: (application) => routes.admin.application(application.id),

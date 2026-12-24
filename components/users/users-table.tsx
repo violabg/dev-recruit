@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { routes } from "@/lib/routes";
 import { formatDate, formatDateTime, formatOptional } from "@/lib/utils/dates";
 import {
@@ -10,7 +11,6 @@ import {
 } from "@/components/ui/table";
 import { TableRowLink } from "@/components/ui/table-row-link";
 import type { UserActivity, UserListItem } from "@/lib/data/users";
-import { cn } from "cn";
 import {
   ACTOR_TYPE_LABEL,
   getUserStatusPresentation,
@@ -20,8 +20,6 @@ type UsersTableProps = {
   users: UserListItem[];
   activity: Record<string, UserActivity>;
 };
-
-const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
 export function UsersTable({ users, activity }: UsersTableProps) {
   return (
@@ -59,9 +57,7 @@ export function UsersTable({ users, activity }: UsersTableProps) {
                   {ACTOR_TYPE_LABEL[user.actor]}
                 </TableCell>
                 <TableCell>
-                  <span className={cn(BADGE_CLASS, status.className)}>
-                    {status.label}
-                  </span>
+                  <Badge className={status.className}>{status.label}</Badge>
                 </TableCell>
                 <TableCell>{formatDate(user.createdAt)}</TableCell>
                 <TableCell>

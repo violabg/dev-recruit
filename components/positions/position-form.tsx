@@ -512,17 +512,14 @@ export function PositionForm({
                   pubblicarla per aprire le candidature.
                 </p>
               )}
-              <Button type="submit" disabled={isPending} className="w-full">
-                {isPending ? (
-                  <>
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                    {isEditing ? "Salvataggio..." : "Creazione..."}
-                  </>
-                ) : isEditing ? (
-                  "Aggiorna posizione"
-                ) : (
-                  "Crea posizione"
-                )}
+              <Button type="submit" loading={isPending} className="w-full">
+                {isPending
+                  ? isEditing
+                    ? "Salvataggio..."
+                    : "Creazione..."
+                  : isEditing
+                    ? "Aggiorna posizione"
+                    : "Crea posizione"}
               </Button>
               <Button
                 type="button"
@@ -562,7 +559,7 @@ export function PositionForm({
             </Button>
             <Button
               type="button"
-              disabled={isPending}
+              loading={isPending}
               onClick={() => {
                 if (!pendingTransfer) return;
                 const values = pendingTransfer;
@@ -570,7 +567,6 @@ export function PositionForm({
                 submitPosition(values);
               }}
             >
-              {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
               Conferma trasferimento
             </Button>
           </DialogFooter>

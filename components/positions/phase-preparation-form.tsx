@@ -240,7 +240,11 @@ export function PhasePreparationForm({
   const renderStatus = () => {
     if (editing) {
       return (
-        <StatusLine tone="turn" lead="Stai modificando" actions={generateButton}>
+        <StatusLine
+          tone="turn"
+          lead="Stai modificando"
+          actions={generateButton}
+        >
           vale per tutti i candidati della fase ·{" "}
           <span className={ready ? "text-success" : "text-warning"}>
             {ready ? "Requisiti soddisfatti" : missing}
@@ -335,7 +339,9 @@ export function PhasePreparationForm({
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground">Nessuna voce: ne serve almeno una.</p>
+              <p className="text-muted-foreground">
+                Nessuna voce: ne serve almeno una.
+              </p>
             )}
           </WorkSection>
           <WorkSection
@@ -427,9 +433,8 @@ export function PhasePreparationForm({
         <Button
           type="submit"
           data-demo-target="phase-save-preparation"
-          disabled={isSaving}
+          loading={isSaving}
         >
-          {isSaving && <Loader2 className="size-4 animate-spin" />}
           {isSaving ? "Salvataggio..." : "Salva la preparazione"}
         </Button>
       </ActionBar>

@@ -32,7 +32,6 @@ import {
 } from "@/lib/schemas";
 import { DEFAULT_GENERATION_MODEL } from "@/lib/services/ai/models";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
@@ -174,9 +173,7 @@ export const AIQuestionGenerationDialog = ({
               control={form.control}
               name="difficulty"
               label={`Livello di Difficoltà: ${
-                difficulty
-                  ? getDifficultyLabel(difficulty)
-                  : "Medio"
+                difficulty ? getDifficultyLabel(difficulty) : "Medio"
               }`}
               min={1}
               max={5}
@@ -310,8 +307,7 @@ export const AIQuestionGenerationDialog = ({
             >
               Annulla
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+            <Button type="submit" loading={loading}>
               Genera Domanda
             </Button>
           </DialogFooter>

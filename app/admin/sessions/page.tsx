@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { routes } from "@/lib/routes";
 import { formatDateTime } from "@/lib/utils/dates";
 import { SECTIONS } from "@/components/dashboard/sections";
@@ -7,11 +8,8 @@ import {
   defineAdminList,
 } from "@/components/admin/admin-list-page";
 import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
-import { cn } from "cn";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getAdminSessions } from "@/lib/data/sessions";
-
-const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
 const LIST = defineAdminList({
   title: "Sessioni",
@@ -43,9 +41,7 @@ const LIST = defineAdminList({
       header: "Stato",
       cell: (session) => {
         const status = SESSION_STATUS_PRESENTATION[session.status];
-        return (
-          <span className={cn(BADGE_CLASS, status.badge)}>{status.label}</span>
-        );
+        return <Badge className={status.badge}>{status.label}</Badge>;
       },
     },
     {

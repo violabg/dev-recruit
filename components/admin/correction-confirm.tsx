@@ -14,7 +14,6 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/utils/action-result";
-import { Loader2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 /**
@@ -97,9 +96,9 @@ export function CorrectionConfirm({
             variant={destructive ? "destructive" : "default"}
             data-agent-confirm={`${title} — ${confirmLabel}`}
             onClick={confirm}
-            disabled={!reason.trim() || isPending}
+            loading={isPending}
+            disabled={!reason.trim()}
           >
-            {isPending && <Loader2 className="size-4 animate-spin" />}
             {confirmLabel}
           </Button>
         </DialogFooter>

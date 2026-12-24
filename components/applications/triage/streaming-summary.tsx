@@ -27,9 +27,8 @@ export function StreamingSummary({
   positionId: string;
   hasResume: boolean;
 }) {
-  const [streaming, setStreaming] = useState<Partial<ResumeEvaluationResult> | null>(
-    null,
-  );
+  const [streaming, setStreaming] =
+    useState<Partial<ResumeEvaluationResult> | null>(null);
   const [done, setDone] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -102,9 +101,8 @@ export function StreamingSummary({
         type="button"
         variant="outline"
         onClick={generate}
-        disabled={isPending}
+        loading={isPending}
       >
-        {isPending && <Loader2 className="mr-1 size-4 animate-spin" />}
         Genera sintesi AI del CV
       </Button>
     );

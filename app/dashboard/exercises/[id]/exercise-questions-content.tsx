@@ -1,9 +1,8 @@
 import {
-  BehavioralScenarioDisplay,
   CodebaseDisplay,
   CodeSnippetDisplay,
   MultipleChoiceDisplay,
-  OpenQuestionDisplay,
+  WrittenAnswerDisplay,
 } from "@/components/exercises/question-display";
 import { SaveFavoriteButton } from "@/components/exercises/save-favorite-button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,7 +44,9 @@ export async function ExerciseQuestionsContent({ params }: Props) {
                   {index + 1}.
                 </span>
                 <div className="flex flex-col flex-1 gap-2 min-w-0">
-                  <BlockLabel>{TYPE_LABEL[question.type] ?? question.type}</BlockLabel>
+                  <BlockLabel>
+                    {TYPE_LABEL[question.type] ?? question.type}
+                  </BlockLabel>
                   <p className="font-semibold text-foreground text-base leading-snug whitespace-pre-wrap">
                     {question.question}
                   </p>
@@ -58,7 +59,10 @@ export async function ExerciseQuestionsContent({ params }: Props) {
               )}
 
               {question.type === "open_question" && (
-                <OpenQuestionDisplay question={question} />
+                <WrittenAnswerDisplay
+                  question={question}
+                  keywordsLabel="Parole chiave"
+                />
               )}
 
               {question.type === "code_snippet" && (
@@ -66,13 +70,15 @@ export async function ExerciseQuestionsContent({ params }: Props) {
               )}
 
               {question.type === "behavioral_scenario" && (
-                <BehavioralScenarioDisplay question={question} />
+                <WrittenAnswerDisplay
+                  question={question}
+                  keywordsLabel="Temi di valutazione"
+                />
               )}
 
               {question.type === "codebase" && (
                 <CodebaseDisplay question={question} />
               )}
-
             </CardContent>
           </Card>
         );

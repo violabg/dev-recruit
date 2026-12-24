@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { routes } from "@/lib/routes";
 import { formatDate } from "@/lib/utils/dates";
 import { SECTIONS } from "@/components/dashboard/sections";
@@ -11,11 +12,8 @@ import {
   UNPREPARED_PHASE_LABEL,
 } from "@/lib/presentation/phase";
 import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
-import { cn } from "cn";
 import { getAllPositions } from "@/lib/data/positions";
 import { paginate } from "@/lib/data/pagination";
-
-const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
 const LIST = defineAdminList({
   title: "Posizioni",
@@ -64,9 +62,7 @@ const LIST = defineAdminList({
       header: "Stato",
       cell: (position) => {
         const status = getPositionStatusPresentation(position.status);
-        return (
-          <span className={cn(BADGE_CLASS, status.badge)}>{status.label}</span>
-        );
+        return <Badge className={status.badge}>{status.label}</Badge>;
       },
     },
     {

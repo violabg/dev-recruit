@@ -1,3 +1,4 @@
+import { PositionNotFound } from "@/components/positions/position-not-found";
 import { routes } from "@/lib/routes";
 import { cn } from "cn";
 import PageHeader from "@/components/page-header";
@@ -48,22 +49,7 @@ export async function PositionHeader({ params }: Props) {
   const { id } = await params;
   const position = await getPositionById(id);
 
-  if (!position) {
-    return (
-      <div className="flex flex-col justify-center items-center h-100">
-        <p className="font-medium text-lg">Posizione non trovata</p>
-        <Link
-          href={routes.positions()}
-          className={cn(
-            "mt-4",
-            buttonVariants({ variant: "outline", size: "sm" }),
-          )}
-        >
-          Vai alle posizioni
-        </Link>
-      </div>
-    );
-  }
+  if (!position) return <PositionNotFound />;
 
   const status = getPositionStatusPresentation(position.status);
   const phases = await getPositionPhases(id);
@@ -119,9 +105,7 @@ export async function PositionHeader({ params }: Props) {
 /** The responsible, "tu" when it is the viewer. */
 async function PositionResponsible({ owner }: { owner: PositionOwner }) {
   const { id } = await requireViewer();
-  return (
-    <ResponsibleLabel owner={owner} viewerId={id} className="text-sm" />
-  );
+  return <ResponsibleLabel owner={owner} viewerId={id} className="text-sm" />;
 }
 
 /** The actions on the position. An interviewer has none. */

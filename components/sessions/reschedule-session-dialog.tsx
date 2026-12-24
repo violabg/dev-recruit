@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOpen } from "@/components/ui/dialog-guard";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,10 +70,8 @@ export function RescheduleSessionDialog({
       onOpenChange={(nextOpen, details) => {
         if (
           !nextOpen &&
-          (isPending ||
-            (details.reason === "outside-press" && form.formState.isDirty))
+          keepOpen(details, { isPending, isDirty: form.formState.isDirty })
         ) {
-          details.cancel();
           return;
         }
         onOpenChange(nextOpen);

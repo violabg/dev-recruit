@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOpen } from "@/components/ui/dialog-guard";
 import { Button } from "@/components/ui/button";
 import { DeleteWithConfirm } from "@/components/ui/delete-with-confirm";
 import {
@@ -132,51 +133,53 @@ export function ReferenceDataTable({
                   }
                 >
                   {canManage && (
-                  <TableCell>
-                    <SortableHandle
-                      value={item.id}
-                      aria-label={`Riordina ${item.label}`}
-                      className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-moving:bg-accent data-moving:text-accent-foreground"
-                    >
-                      <GripVertical className="size-4" aria-hidden="true" />
-                    </SortableHandle>
-                  </TableCell>
+                    <TableCell>
+                      <SortableHandle
+                        value={item.id}
+                        aria-label={`Riordina ${item.label}`}
+                        className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-moving:bg-accent data-moving:text-accent-foreground"
+                      >
+                        <GripVertical className="size-4" aria-hidden="true" />
+                      </SortableHandle>
+                    </TableCell>
                   )}
                   <TableCell>{item.label}</TableCell>
                   {canManage && (
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <DialogTrigger
-                        controller={editor}
-                        payload={item}
-                        render={
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <DialogTrigger
+                          controller={editor}
+                          payload={item}
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Modifica ${item.label}`}
+                            />
+                          }
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                        </DialogTrigger>
+
+                        <DeleteWithConfirm
+                          deleteAction={() =>
+                            deleteReferenceDataAction(item.id)
+                          }
+                          label={`Elimina ${item.label}`}
+                          variant="ghost"
+                          size="sm"
+                          successMessage="Elemento eliminato"
+                        >
                           <Button
                             variant="ghost"
                             size="sm"
-                            aria-label={`Modifica ${item.label}`}
-                          />
-                        }
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                      </DialogTrigger>
-
-                      <DeleteWithConfirm
-                        deleteAction={() => deleteReferenceDataAction(item.id)}
-                        label={`Elimina ${item.label}`}
-                        variant="ghost"
-                        size="sm"
-                        successMessage="Elemento eliminato"
-                      >
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Elimina ${item.label}`}
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
-                      </DeleteWithConfirm>
-                    </div>
-                  </TableCell>
+                            aria-label={`Elimina ${item.label}`}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </DeleteWithConfirm>
+                      </div>
+                    </TableCell>
                   )}
                 </SortableItem>
               );
@@ -190,10 +193,8 @@ export function ReferenceDataTable({
         onOpenChange={(nextOpen, details) => {
           if (
             !nextOpen &&
-            details.reason === "outside-press" &&
-            editorDirtyRef.current
+            keepOpen(details, { isDirty: editorDirtyRef.current })
           ) {
-            details.cancel();
             return;
           }
           if (!nextOpen) {
