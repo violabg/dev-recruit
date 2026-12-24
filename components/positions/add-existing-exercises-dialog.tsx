@@ -1,18 +1,14 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import {
+  PickerDialog,
+  PickerFilters,
+  PickerFooter,
+  PickerSelect,
+} from "@/components/positions/picker-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox, CheckboxGroup } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -21,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { upsertExerciseAction } from "@/lib/actions/exercises";
 import type { ExercisePickerOption } from "@/lib/data/exercises";
 import type { QuestionType } from "@/lib/db-types";
@@ -35,14 +30,8 @@ import {
   type ExercisePickerFilters,
 } from "@/lib/utils/exercise-picker";
 import { getQuestionTypeLabel } from "@/lib/utils/exercise-form-utils";
-import { CopyPlus, Loader2, Search } from "lucide-react";
-import {
-  Suspense,
-  use,
-  useId,
-  useMemo,
-  useState,
-} from "react";
+import { CopyPlus } from "lucide-react";
+import { use, useId, useMemo, useState } from "react";
 
 /** Question types in enum order */
 const QUESTION_TYPES: QuestionType[] = [
@@ -53,7 +42,7 @@ const QUESTION_TYPES: QuestionType[] = [
   "codebase",
 ];
 
-const SORT_ITEMS = [
+const SORT_ITEMS: { value: ExercisePickerFilters["sort"]; label: string }[] = [
   { value: "newest", label: "Più recenti" },
   { value: "title", label: "Titolo A-Z" },
 ];
@@ -76,55 +65,30 @@ type AddExistingExercisesDialogProps = {
  * single exercise): filters, a single-select dropdown and the confirm button.
  * The copy is independent of the original.
  */
-export function AddExistingExercisesDialog({
-  positionPhaseId,
-  exercisesPromise,
-  positionExerciseTitles = [],
-}: AddExistingExercisesDialogProps) {
-  const [open, setOpen] = useState(false);
-
+export function AddExistingExercisesDialog(
+  props: AddExistingExercisesDialogProps,
+) {
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            data-demo-target="phase-copy-exercise"
-          />
-        }
-      >
-        <CopyPlus className="mr-1 size-4" />
-        Copia un esercizio esistente
-      </DialogTrigger>
-      <DialogContent className="flex flex-col sm:max-w-2xl max-h-[85vh] overflow-hidden">
-        <DialogHeader>
-          <DialogTitle>Copia un esercizio esistente</DialogTitle>
-          <DialogDescription>
-            Scegli l&apos;esercizio da copiare in questa fase: viene aggiunto come
-            copia indipendente dall&apos;originale.
-          </DialogDescription>
-        </DialogHeader>
-
-        <Suspense
-          fallback={
-            <div className="flex flex-col gap-2 py-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-          }
-        >
-          <AddExistingExercisesContent
-            positionPhaseId={positionPhaseId}
-            exercisesPromise={exercisesPromise}
-            positionExerciseTitles={positionExerciseTitles}
-            onClose={() => setOpen(false)}
-          />
-        </Suspense>
-      </DialogContent>
-    </Dialog>
+    <PickerDialog
+      trigger={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-demo-target="phase-copy-exercise"
+        />
+      }
+      triggerContent={
+        <>
+          <CopyPlus className="mr-1 size-4" />
+          Copia un esercizio esistente
+        </>
+      }
+      title="Copia un esercizio esistente"
+      description="Scegli l'esercizio da copiare in questa fase: viene aggiunto come copia indipendente dall'originale."
+    >
+      {(close) => <AddExistingExercisesContent {...props} onClose={close} />}
+    </PickerDialog>
   );
 }
 
@@ -138,18 +102,13 @@ function AddExistingExercisesContent({
   positionExerciseTitles = [],
   onClose,
 }: AddExistingExercisesContentProps) {
-  const all = use(exercisesPromise);
-  const options = useMemo(() => all, [all]);
+  const options = use(exercisesPromise);
   const { run, isPending } = useAction();
   const [filters, setFilters] = useState<ExercisePickerFilters>(
     DEFAULT_EXERCISE_PICKER_FILTERS,
   );
   const [selected, setSelected] = useState<string | null>(null);
   const ids = {
-    search: useId(),
-    position: useId(),
-    level: useId(),
-    sort: useId(),
     questionTypes: useId(),
     questionTypesHint: useId(),
     exercise: useId(),
@@ -176,7 +135,10 @@ function AddExistingExercisesContent({
     [options],
   );
 
-  const levelItems = useMemo(() => getExercisePickerLevelItems(options), [options]);
+  const levelItems = useMemo(
+    () => getExercisePickerLevelItems(options),
+    [options],
+  );
 
   const updateFilters = (patch: Partial<ExercisePickerFilters>) =>
     setFilters((current) => ({ ...current, ...patch }));
@@ -212,86 +174,31 @@ function AddExistingExercisesContent({
 
   return (
     <>
-      <div className="gap-3 grid grid-cols-1 sm:grid-cols-2 py-2">
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label htmlFor={ids.search}>Cerca</Label>
-          <div className="relative">
-            <Search className="top-1/2 left-3 absolute size-4 text-muted-foreground -translate-y-1/2" />
-            <Input
-              id={ids.search}
-              placeholder="Cerca per titolo..."
-              value={filters.search}
-              onChange={(event) => updateFilters({ search: event.target.value })}
-              className="pl-9"
-            />
-          </div>
-        </div>
+      <PickerFilters
+        search={filters.search}
+        onSearchChange={(search) => updateFilters({ search })}
+        placeholder="Cerca per titolo..."
+      >
+        <PickerSelect
+          label="Posizione"
+          items={positionItems}
+          value={filters.positionId}
+          onChange={(positionId) => updateFilters({ positionId })}
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label id={ids.position}>Posizione</Label>
-          <Select
-            items={positionItems}
-            value={filters.positionId}
-            onValueChange={(value) =>
-              updateFilters({ positionId: value ?? "all" })
-            }
-          >
-            <SelectTrigger className="w-full" aria-labelledby={ids.position}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {positionItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <PickerSelect
+          label="Livello"
+          items={levelItems}
+          value={filters.level}
+          onChange={(level) => updateFilters({ level })}
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label id={ids.level}>Livello</Label>
-          <Select
-            items={levelItems}
-            value={filters.level}
-            onValueChange={(value) => updateFilters({ level: value ?? "all" })}
-          >
-            <SelectTrigger className="w-full" aria-labelledby={ids.level}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {levelItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label id={ids.sort}>Ordina</Label>
-          <Select
-            items={SORT_ITEMS}
-            value={filters.sort}
-            onValueChange={(value) =>
-              updateFilters({
-                sort: (value ?? "newest") as ExercisePickerFilters["sort"],
-              })
-            }
-          >
-            <SelectTrigger className="w-full" aria-labelledby={ids.sort}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_ITEMS.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <PickerSelect
+          label="Ordina"
+          items={SORT_ITEMS}
+          value={filters.sort}
+          onChange={(sort) => updateFilters({ sort })}
+        />
 
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label id={ids.questionTypes}>Tipi di domanda</Label>
@@ -321,7 +228,7 @@ function AddExistingExercisesContent({
             Mostra gli esercizi che contengono tutti i tipi scelti
           </p>
         </div>
-      </div>
+      </PickerFilters>
 
       <div className="flex flex-col gap-1.5">
         <p className="text-muted-foreground text-sm" aria-live="polite">
@@ -354,19 +261,13 @@ function AddExistingExercisesContent({
         </Select>
       </div>
 
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          Annulla
-        </Button>
-        <Button
-          type="button"
-          onClick={handleSubmit}
-          disabled={!selected || isPending}
-        >
-          {isPending && <Loader2 className="mr-1 size-4 animate-spin" />}
-          Aggiungi
-        </Button>
-      </DialogFooter>
+      <PickerFooter
+        confirmLabel="Aggiungi"
+        onConfirm={handleSubmit}
+        onCancel={onClose}
+        isPending={isPending}
+        disabled={!selected}
+      />
     </>
   );
 }

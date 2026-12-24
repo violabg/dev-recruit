@@ -1,10 +1,9 @@
 import { routes } from "@/lib/routes";
 import { formatDate } from "@/lib/utils/dates";
 import { SECTIONS } from "@/components/dashboard/sections";
-import { AdminListTable } from "@/components/admin/admin-list-table";
 import {
-  AdminListFallback,
-  AdminListHeader,
+  AdminListPage,
+  type AdminListSearchParams,
   defineAdminList,
 } from "@/components/admin/admin-list-page";
 import {
@@ -13,22 +12,28 @@ import {
 } from "@/lib/presentation/phase";
 import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
 import { cn } from "cn";
-import { UrlPagination } from "@/components/ui/url-pagination";
-import { requireAdminPage } from "@/lib/auth-server";
 import { getAllPositions } from "@/lib/data/positions";
-import { connection } from "next/server";
-import { Suspense } from "react";
-import { paginate, parsePageParam } from "@/lib/data/pagination";
-
-type PositionsSearchParams = Promise<{ search?: string; page?: string }>;
+import { paginate } from "@/lib/data/pagination";
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
-const LIST = defineAdminList<Awaited<ReturnType<typeof getAllPositions>>[number]>({
+const LIST = defineAdminList({
   title: "Posizioni",
   description: "Correggi o elimina una posizione e il suo percorso.",
   section: SECTIONS.adminPositions,
   search: "Cerca per titolo",
+  load: async ({ search, page }) => {
+    const positions = await getAllPositions();
+    const { rows, ...pagination } = paginate(
+      search
+        ? positions.filter((position) =>
+            position.title.toLowerCase().includes(search.toLowerCase()),
+          )
+        : positions,
+      page,
+    );
+    return { rows, pagination };
+  },
   columns: [
     {
       header: "Titolo",
@@ -52,9 +57,7 @@ const LIST = defineAdminList<Awaited<ReturnType<typeof getAllPositions>>[number]
             ))}
           </div>
         ) : (
-          <span className="text-muted-foreground text-sm">
-            Nessuna fase
-          </span>
+          <span className="text-muted-foreground text-sm">Nessuna fase</span>
         ),
     },
     {
@@ -62,70 +65,26 @@ const LIST = defineAdminList<Awaited<ReturnType<typeof getAllPositions>>[number]
       cell: (position) => {
         const status = getPositionStatusPresentation(position.status);
         return (
-          <span className={cn(BADGE_CLASS, status.badge)}>
-            {status.label}
-          </span>
+          <span className={cn(BADGE_CLASS, status.badge)}>{status.label}</span>
         );
       },
     },
     {
       header: "Creata il",
-      cell: (position) =>
-        formatDate(position.createdAt),
+      cell: (position) => formatDate(position.createdAt),
     },
   ],
+  hrefFor: (position) => routes.admin.position(position.id),
+  labelFor: (position) => position.title,
+  emptyText: "Nessuna posizione trovata",
+  itemLabels: ["posizione", "posizioni"],
 });
 
-async function PositionsContent({
-  searchParams,
-}: {
-  searchParams: PositionsSearchParams;
-}) {
-  const params = await searchParams;
-  await connection();
-  await requireAdminPage();
-
-  const search = params.search?.trim();
-  const page = parsePageParam(params.page);
-
-  const positions = await getAllPositions();
-  const filtered = search
-    ? positions.filter((position) =>
-        position.title.toLowerCase().includes(search.toLowerCase()),
-      )
-    : positions;
-
-  const { rows, ...meta } = paginate(filtered, page);
-
-  return (
-    <div className="flex flex-col gap-6 w-full">
-      <AdminListHeader list={LIST} />
-      <div className="flex flex-col gap-6">
-        <AdminListTable
-          rows={rows}
-          hrefFor={(position) => routes.admin.position(position.id)}
-          labelFor={(position) => position.title}
-          emptyText="Nessuna posizione trovata"
-          columns={LIST.columns}
-        />
-        <UrlPagination
-          pagination={meta}
-          itemLabel="posizione"
-          itemLabelPlural="posizioni"
-        />
-      </div>
-    </div>
-  );
-}
-
+/** Administrators only: every position with its phases. */
 export default function AdminPositionsPage({
   searchParams,
 }: {
-  searchParams: PositionsSearchParams;
+  searchParams: AdminListSearchParams;
 }) {
-  return (
-    <Suspense fallback={<AdminListFallback list={LIST} />}>
-      <PositionsContent searchParams={searchParams} />
-    </Suspense>
-  );
+  return <AdminListPage list={LIST} searchParams={searchParams} />;
 }

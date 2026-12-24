@@ -1,22 +1,14 @@
 import { routes } from "@/lib/routes";
 import { formatDate } from "@/lib/utils/dates";
 import { SECTIONS } from "@/components/dashboard/sections";
-import { AdminListTable } from "@/components/admin/admin-list-table";
 import {
-  AdminListFallback,
-  AdminListHeader,
+  AdminListPage,
+  type AdminListSearchParams,
   defineAdminList,
 } from "@/components/admin/admin-list-page";
 import { DECISION_OUTCOME_LABEL } from "@/lib/presentation/decision";
-import { UrlPagination } from "@/components/ui/url-pagination";
-import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getDecidedApplications } from "@/lib/data/applications";
-import { connection } from "next/server";
-import { Suspense } from "react";
-import { parsePageParam } from "@/lib/data/pagination";
-
-type DecisionsSearchParams = Promise<{ search?: string; page?: string }>;
 
 function decisionLabel(value: string): string {
   return (
@@ -25,11 +17,19 @@ function decisionLabel(value: string): string {
   );
 }
 
-const LIST = defineAdminList<Awaited<ReturnType<typeof getDecidedApplications>>["applications"][number]>({
+const LIST = defineAdminList({
   title: "Decisioni",
   description: "Correggi o annulla un esito registrato.",
   section: SECTIONS.adminDecisions,
   search: "Cerca per candidato o posizione",
+  load: async ({ search, page }) => {
+    const { applications: rows, ...pagination } = await getDecidedApplications({
+      search,
+      page,
+      pageSize: DEFAULT_PAGE_SIZE,
+    });
+    return { rows, pagination };
+  },
   columns: [
     {
       header: "Candidato",
@@ -50,61 +50,20 @@ const LIST = defineAdminList<Awaited<ReturnType<typeof getDecidedApplications>>[
     {
       header: "Data",
       cell: (application) =>
-        application.decidedAt
-          ? formatDate(application.decidedAt)
-          : "—",
+        application.decidedAt ? formatDate(application.decidedAt) : "—",
     },
   ],
+  hrefFor: (application) => routes.admin.decision(application.id),
+  labelFor: (application) => application.candidateName,
+  emptyText: "Nessuna decisione registrata",
+  itemLabels: ["decisione", "decisioni"],
 });
 
 /** Administrators only: every application with a recorded decision. */
-async function DecisionsContent({
-  searchParams,
-}: {
-  searchParams: DecisionsSearchParams;
-}) {
-  const params = await searchParams;
-  await connection();
-  await requireAdminPage();
-
-  const search = params.search?.trim();
-  const page = parsePageParam(params.page);
-
-  const data = await getDecidedApplications({
-    search,
-    page,
-    pageSize: DEFAULT_PAGE_SIZE,
-  });
-
-  return (
-    <div className="flex flex-col gap-6 w-full">
-      <AdminListHeader list={LIST} />
-      <div className="flex flex-col gap-6">
-        <AdminListTable
-          rows={data.applications}
-          hrefFor={(application) => routes.admin.decision(application.id)}
-          labelFor={(application) => application.candidateName}
-          emptyText="Nessuna decisione registrata"
-          columns={LIST.columns}
-        />
-        <UrlPagination
-          pagination={data}
-          itemLabel="decisione"
-          itemLabelPlural="decisioni"
-        />
-      </div>
-    </div>
-  );
-}
-
 export default function AdminDecisionsPage({
   searchParams,
 }: {
-  searchParams: DecisionsSearchParams;
+  searchParams: AdminListSearchParams;
 }) {
-  return (
-    <Suspense fallback={<AdminListFallback list={LIST} />}>
-      <DecisionsContent searchParams={searchParams} />
-    </Suspense>
-  );
+  return <AdminListPage list={LIST} searchParams={searchParams} />;
 }

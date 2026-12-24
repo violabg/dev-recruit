@@ -17,7 +17,6 @@ import { CompleteSessionButton } from "@/components/sessions/complete-session-bu
 import { noteActionsFooter } from "@/components/notes/note-actions";
 import {
   ADVANCE_OPINION_LABEL,
-  compensationLabel,
   EXERCISE_OUTCOME_LABEL,
   groupSessionItems,
   phaseQuestionsLabel,
@@ -26,13 +25,10 @@ import {
   type SessionItemKind,
   type SessionItemSource,
 } from "@/lib/presentation/session";
+import { PracticalInfoFields } from "@/components/applications/practical-info-fields";
 import { Button } from "@/components/ui/button";
 import {
   CheckboxField,
-  DateField,
-  InputField,
-  NumberField,
-  SelectField,
   TextareaField,
 } from "@/components/ui/rhf-inputs";
 import {
@@ -445,39 +441,7 @@ export function SessionFeedbackForm({
       >
         {editingPractical && (
           <div className="grid gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
-            <NumberField
-              control={control}
-              name="practicalInfo.expectedCompensation"
-              label={compensationLabel(engagementType)}
-              min={0}
-            />
-            <InputField
-              control={control}
-              name="practicalInfo.noticePeriod"
-              label="Preavviso"
-            />
-            <DateField
-              control={control}
-              name="practicalInfo.availableFrom"
-              label="Disponibile dal"
-              emptyValue={undefined}
-            />
-            <SelectField
-              control={control}
-              name="practicalInfo.workMode"
-              label="Modalità"
-              placeholder="Scegli la modalità"
-              options={[
-                { value: "onsite", label: "Sede" },
-                { value: "hybrid", label: "Ibrido" },
-                { value: "remote", label: "Remoto" },
-              ]}
-            />
-            <InputField
-              control={control}
-              name="practicalInfo.location"
-              label="Luogo"
-            />
+            <PracticalInfoFields control={control} engagementType={engagementType} under="practicalInfo" />
           </div>
         )}
       </WorkSection>

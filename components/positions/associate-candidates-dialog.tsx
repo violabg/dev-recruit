@@ -6,6 +6,12 @@ import {
   APPLICATION_STAGE_PRESENTATION,
   getApplicationStagePresentation,
 } from "@/lib/presentation/application-stage";
+import {
+  PickerDialog,
+  PickerFilters,
+  PickerFooter,
+  PickerSelect,
+} from "@/components/positions/picker-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Combobox,
@@ -19,25 +25,7 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from "@/components/ui/combobox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { addCandidatesToPositionAction } from "@/lib/actions/applications";
 import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
@@ -50,29 +38,26 @@ import {
   type CandidatePickerFilters,
 } from "@/lib/utils/candidate-picker";
 import { cn } from "cn";
-import { Loader2, Search, UserPlus } from "lucide-react";
-import {
-  Suspense,
-  use,
-  useId,
-  useMemo,
-  useState,
-} from "react";
+import { UserPlus } from "lucide-react";
+import { use, useId, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast";
 
 const DISABLED_HINT = "Disponibile solo per posizioni aperte";
 
-const STAGES = Object.keys(APPLICATION_STAGE_PRESENTATION) as ApplicationStage[];
+const STAGES = Object.keys(
+  APPLICATION_STAGE_PRESENTATION,
+) as ApplicationStage[];
 
-const STAGE_ITEMS = [
-  { value: "all", label: "Tutte le fasi" },
-  ...STAGES.map((stage) => ({
-    value: stage,
-    label: getApplicationStagePresentation(stage).label,
-  })),
-];
+const STAGE_ITEMS: { value: CandidatePickerFilters["stage"]; label: string }[] =
+  [
+    { value: "all", label: "Tutte le fasi" },
+    ...STAGES.map((stage) => ({
+      value: stage,
+      label: getApplicationStagePresentation(stage).label,
+    })),
+  ];
 
-const SORT_ITEMS = [
+const SORT_ITEMS: { value: CandidatePickerFilters["sort"]; label: string }[] = [
   { value: "name", label: "Nome" },
   { value: "newest", label: "Più recenti" },
 ];
@@ -95,7 +80,6 @@ export function AssociateCandidatesDialog({
   positionItems,
   disabled = false,
 }: AssociateCandidatesDialogProps) {
-  const [open, setOpen] = useState(false);
   const hintId = useId();
 
   if (disabled) {
@@ -120,39 +104,26 @@ export function AssociateCandidatesDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={<Button type="button" variant="outline" size="sm" />}
-      >
-        <UserPlus className="mr-1 size-4" />
-        Associa candidati
-      </DialogTrigger>
-      <DialogContent className="flex flex-col sm:max-w-2xl max-h-[85vh] overflow-hidden">
-        <DialogHeader>
-          <DialogTitle>Associa candidati esistenti</DialogTitle>
-          <DialogDescription>
-            Scegli i candidati già presenti da aggiungere a questa posizione.
-          </DialogDescription>
-        </DialogHeader>
-
-        <Suspense
-          fallback={
-            <div className="flex flex-col gap-2 py-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-          }
-        >
-          <AssociateCandidatesContent
-            positionId={positionId}
-            candidatesPromise={candidatesPromise}
-            positionItems={positionItems}
-            onClose={() => setOpen(false)}
-          />
-        </Suspense>
-      </DialogContent>
-    </Dialog>
+    <PickerDialog
+      trigger={<Button type="button" variant="outline" size="sm" />}
+      triggerContent={
+        <>
+          <UserPlus className="mr-1 size-4" />
+          Associa candidati
+        </>
+      }
+      title="Associa candidati esistenti"
+      description="Scegli i candidati già presenti da aggiungere a questa posizione."
+    >
+      {(close) => (
+        <AssociateCandidatesContent
+          positionId={positionId}
+          candidatesPromise={candidatesPromise}
+          positionItems={positionItems}
+          onClose={close}
+        />
+      )}
+    </PickerDialog>
   );
 }
 
@@ -176,13 +147,7 @@ function AssociateCandidatesContent({
   );
   const [selected, setSelected] = useState<string[]>([]);
   const anchor = useComboboxAnchor();
-  const ids = {
-    search: useId(),
-    otherPosition: useId(),
-    stage: useId(),
-    hideDoNotContact: useId(),
-    sort: useId(),
-  };
+  const hideDoNotContactId = useId();
 
   const byId = useMemo(
     () => new Map(options.map((option) => [option.id, option])),
@@ -194,7 +159,10 @@ function AssociateCandidatesContent({
     [options, filters],
   );
 
-  const visibleIds = useMemo(() => visible.map((option) => option.id), [visible]);
+  const visibleIds = useMemo(
+    () => visible.map((option) => option.id),
+    [visible],
+  );
 
   const otherPositionItems = useMemo(
     () => [
@@ -207,7 +175,9 @@ function AssociateCandidatesContent({
   const isSelectable = (id: string) => {
     const option = byId.get(id);
     if (!option) return false;
-    return getCandidatePickerEligibility(option, positionId).status === "eligible";
+    return (
+      getCandidatePickerEligibility(option, positionId).status === "eligible"
+    );
   };
 
   const candidateName = (id: string) => {
@@ -230,7 +200,9 @@ function AssociateCandidatesContent({
           toast.success(
             result.created > 0
               ? `${result.created} ${
-                  result.created === 1 ? "candidato associato" : "candidati associati"
+                  result.created === 1
+                    ? "candidato associato"
+                    : "candidati associati"
                 }`
               : "Nessun nuovo candidato: erano già associati",
             { description: triageHandoffMessage(result.responsibles) },
@@ -244,106 +216,44 @@ function AssociateCandidatesContent({
 
   return (
     <>
-      <div className="gap-3 grid grid-cols-1 sm:grid-cols-2 py-2">
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label htmlFor={ids.search}>Cerca</Label>
-          <div className="relative">
-            <Search className="top-1/2 left-3 absolute size-4 text-muted-foreground -translate-y-1/2" />
-            <Input
-              id={ids.search}
-              placeholder="Cerca per nome o email..."
-              value={filters.search}
-              onChange={(event) => updateFilters({ search: event.target.value })}
-              className="pl-9"
-            />
-          </div>
-        </div>
+      <PickerFilters
+        search={filters.search}
+        onSearchChange={(search) => updateFilters({ search })}
+        placeholder="Cerca per nome o email..."
+      >
+        <PickerSelect
+          label="Altra posizione"
+          items={otherPositionItems}
+          value={filters.otherPositionId}
+          onChange={(otherPositionId) => updateFilters({ otherPositionId })}
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label id={ids.otherPosition}>Altra posizione</Label>
-          <Select
-            items={otherPositionItems}
-            value={filters.otherPositionId}
-            onValueChange={(value) =>
-              updateFilters({ otherPositionId: value ?? "all" })
-            }
-          >
-            <SelectTrigger
-              className="w-full"
-              aria-labelledby={ids.otherPosition}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {otherPositionItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <PickerSelect
+          label="Fase"
+          items={STAGE_ITEMS}
+          value={filters.stage}
+          onChange={(stage) => updateFilters({ stage })}
+        />
 
-        <div className="flex flex-col gap-1.5">
-          <Label id={ids.stage}>Fase</Label>
-          <Select
-            items={STAGE_ITEMS}
-            value={filters.stage}
-            onValueChange={(value) =>
-              updateFilters({
-                stage: (value ?? "all") as CandidatePickerFilters["stage"],
-              })
-            }
-          >
-            <SelectTrigger className="w-full" aria-labelledby={ids.stage}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {STAGE_ITEMS.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label id={ids.sort}>Ordina</Label>
-          <Select
-            items={SORT_ITEMS}
-            value={filters.sort}
-            onValueChange={(value) =>
-              updateFilters({
-                sort: (value ?? "name") as CandidatePickerFilters["sort"],
-              })
-            }
-          >
-            <SelectTrigger className="w-full" aria-labelledby={ids.sort}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_ITEMS.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <PickerSelect
+          label="Ordina"
+          items={SORT_ITEMS}
+          value={filters.sort}
+          onChange={(sort) => updateFilters({ sort })}
+        />
 
         <div className="flex items-center gap-2 sm:self-end sm:pb-2">
           <Switch
-            id={ids.hideDoNotContact}
+            id={hideDoNotContactId}
             checked={filters.hideDoNotContact}
             onCheckedChange={(checked) =>
               updateFilters({ hideDoNotContact: checked })
             }
             aria-label="Nascondi non contattabili"
           />
-          <Label htmlFor={ids.hideDoNotContact}>Nascondi non contattabili</Label>
+          <Label htmlFor={hideDoNotContactId}>Nascondi non contattabili</Label>
         </div>
-      </div>
+      </PickerFilters>
 
       <div className="flex flex-col gap-1.5">
         <p className="text-muted-foreground text-sm" aria-live="polite">
@@ -362,7 +272,11 @@ function AssociateCandidatesContent({
           <ComboboxChips ref={anchor} className="w-full">
             <ComboboxValue>
               {selected.map((id) => (
-                <ComboboxChip key={id} value={id} aria-label={candidateName(id)}>
+                <ComboboxChip
+                  key={id}
+                  value={id}
+                  aria-label={candidateName(id)}
+                >
                   {candidateName(id)}
                 </ComboboxChip>
               ))}
@@ -391,19 +305,13 @@ function AssociateCandidatesContent({
         </Combobox>
       </div>
 
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          Annulla
-        </Button>
-        <Button
-          type="button"
-          onClick={handleSubmit}
-          disabled={selected.length === 0 || isPending}
-        >
-          {isPending && <Loader2 className="mr-1 size-4 animate-spin" />}
-          Associa ({selected.length})
-        </Button>
-      </DialogFooter>
+      <PickerFooter
+        confirmLabel={`Associa (${selected.length})`}
+        onConfirm={handleSubmit}
+        onCancel={onClose}
+        isPending={isPending}
+        disabled={selected.length === 0}
+      />
     </>
   );
 }

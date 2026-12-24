@@ -1,16 +1,10 @@
 "use client";
 
 import { useAction } from "@/hooks/use-action";
+import { PracticalInfoFields } from "@/components/applications/practical-info-fields";
 import { Button } from "@/components/ui/button";
 import {
-  DateField,
-  InputField,
-  NumberField,
-  SelectField,
-} from "@/components/ui/rhf-inputs";
-import {
   WORK_MODE_LABEL,
-  compensationLabel,
 } from "@/lib/presentation/session";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -50,10 +44,6 @@ const valueText = (info: PracticalInfo, field: keyof PracticalInfo) =>
     : field === "expectedCompensation"
       ? `${info.expectedCompensation} €`
       : String(info[field]);
-
-const WORK_MODE_OPTIONS = (
-  ["onsite", "hybrid", "remote"] as const
-).map((value) => ({ value, label: WORK_MODE_LABEL[value] }));
 
 /**
  * Practical information of the application: the owner edits it seeing what
@@ -138,31 +128,7 @@ export function PracticalInfoEditor({
   return (
     <div className="flex flex-col gap-4">
       <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
-        <NumberField
-          control={form.control}
-          name="expectedCompensation"
-          label={compensationLabel(engagementType)}
-          min={0}
-        />
-        <InputField
-          control={form.control}
-          name="noticePeriod"
-          label="Preavviso"
-        />
-        <DateField
-          control={form.control}
-          name="availableFrom"
-          label="Disponibile dal"
-          emptyValue={undefined}
-        />
-        <SelectField
-          control={form.control}
-          name="workMode"
-          label="Modalità"
-          placeholder="Scegli la modalità"
-          options={WORK_MODE_OPTIONS}
-        />
-        <InputField control={form.control} name="location" label="Luogo" />
+        <PracticalInfoFields control={form.control} engagementType={engagementType} />
 
         {form.formState.isDirty && (
           <p className="bg-warning/10 px-3 py-2 rounded-md text-warning text-sm">

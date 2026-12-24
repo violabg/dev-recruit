@@ -1,10 +1,10 @@
 "use client";
 
-import { useAction } from "@/hooks/use-action";
-import { CorrectionReasonField } from "@/components/admin/correction-confirm";
+import {
+  AdminFormCard,
+  useCorrection,
+} from "@/components/admin/admin-form-card";
 import { DECISION_OUTCOME_OPTIONS } from "@/lib/presentation/decision";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   NumberField,
   SelectField,
@@ -16,8 +16,6 @@ import {
   type AdminDecisionFormData,
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
-import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
@@ -40,8 +38,7 @@ export function DecisionAdminForm({
   reasons: { id: string; label: string }[];
   contractTypes: string[];
 }) {
-  const { run, isPending } = useAction();
-  const [reason, setReason] = useState("");
+  const { correct, formProps } = useCorrection();
   const form = useForm<
     z.input<typeof adminDecisionFormSchema>,
     unknown,
@@ -62,113 +59,98 @@ export function DecisionAdminForm({
   const outcome = useWatch({ control: form.control, name: "decision" });
 
   const onSubmit = form.handleSubmit((values) => {
-    run(() => adminUpdateDecisionAction(decision.id, values, reason), {
-      success: "Decisione aggiornata", onSuccess: () => setReason(""),
-    });
+    correct(
+      (reason) => adminUpdateDecisionAction(decision.id, values, reason),
+      "Decisione aggiornata",
+    );
   });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Decisione</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <AdminFormCard title="Decisione" onSubmit={onSubmit} {...formProps}>
+      <SelectField
+        control={form.control}
+        name="decision"
+        label="Esito"
+        options={[
+          { value: "", label: "Nessuna decisione" },
+          ...DECISION_OUTCOME_OPTIONS,
+        ]}
+        onValueChange={(value) =>
+          form.setValue("decision", (value || null) as never, {
+            shouldDirty: true,
+          })
+        }
+      />
+      {outcome === "rejected" && (
+        <SelectField
+          control={form.control}
+          name="decisionReasonId"
+          label="Motivo"
+          options={[
+            { value: "", label: "Nessuno" },
+            ...reasons.map((reason) => ({
+              value: reason.id,
+              label: reason.label,
+            })),
+          ]}
+          onValueChange={(value) =>
+            form.setValue("decisionReasonId", value || null, {
+              shouldDirty: true,
+            })
+          }
+        />
+      )}
+      {outcome && (
+        <TextareaField
+          control={form.control}
+          name="decisionNote"
+          label="Nota"
+          maxLength={2000}
+        />
+      )}
+      {outcome === "hired" && (
+        <>
+          <NumberField
+            control={form.control}
+            name="decisionSalary"
+            label="RAL (€)"
+            min={0}
+            emptyValue={null}
+          />
           <SelectField
             control={form.control}
-            name="decision"
-            label="Esito"
+            name="decisionContractType"
+            label="Contratto"
             options={[
-              { value: "", label: "Nessuna decisione" },
-              ...DECISION_OUTCOME_OPTIONS,
+              { value: "", label: "Nessuno" },
+              ...contractTypes.map((type) => ({ value: type, label: type })),
             ]}
             onValueChange={(value) =>
-              form.setValue("decision", (value || null) as never, {
+              form.setValue("decisionContractType", value || null, {
                 shouldDirty: true,
               })
             }
           />
-          {outcome === "rejected" && (
-            <SelectField
-              control={form.control}
-              name="decisionReasonId"
-              label="Motivo"
-              options={[
-                { value: "", label: "Nessuno" },
-                ...reasons.map((reason) => ({
-                  value: reason.id,
-                  label: reason.label,
-                })),
-              ]}
-              onValueChange={(value) =>
-                form.setValue("decisionReasonId", value || null, {
-                  shouldDirty: true,
-                })
-              }
-            />
-          )}
-          {outcome && (
-            <TextareaField
-              control={form.control}
-              name="decisionNote"
-              label="Nota"
-              maxLength={2000}
-            />
-          )}
-          {outcome === "hired" && (
-            <>
-              <NumberField
-                control={form.control}
-                name="decisionSalary"
-                label="RAL (€)"
-                min={0}
-                emptyValue={null}
-              />
-              <SelectField
-                control={form.control}
-                name="decisionContractType"
-                label="Contratto"
-                options={[
-                  { value: "", label: "Nessuno" },
-                  ...contractTypes.map((type) => ({ value: type, label: type })),
-                ]}
-                onValueChange={(value) =>
-                  form.setValue("decisionContractType", value || null, {
-                    shouldDirty: true,
-                  })
-                }
-              />
-            </>
-          )}
-          {outcome === "engaged" && (
-            <>
-              <NumberField
-                control={form.control}
-                name="decisionDailyRate"
-                label="Tariffa giornaliera (€)"
-                min={0}
-                emptyValue={null}
-              />
-              <NumberField
-                control={form.control}
-                name="decisionDurationMonths"
-                label="Durata (mesi)"
-                min={1}
-                emptyValue={null}
-              />
-            </>
-          )}
-
-          <CorrectionReasonField value={reason} onChange={setReason} />
-
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isPending || !reason.trim()}>
-              {isPending && <Loader2 className="size-4 animate-spin" />}
-              Salva
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+        </>
+      )}
+      {outcome === "engaged" && (
+        <>
+          <NumberField
+            control={form.control}
+            name="decisionDailyRate"
+            label="Tariffa giornaliera (€)"
+            min={0}
+            emptyValue={null}
+          />
+          <NumberField
+            control={form.control}
+            name="decisionDurationMonths"
+            label="Durata (mesi)"
+            min={1}
+            emptyValue={null}
+          />
+        </>
+      )}
+    </AdminFormCard>
   );
 }

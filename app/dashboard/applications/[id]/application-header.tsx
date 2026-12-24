@@ -148,17 +148,12 @@ export async function ApplicationHeader({ params }: Props) {
           >
             Profilo candidato
           </Link>
-          {detail.stage === "rejected" && availablePositions.length > 0 && (
+          {detail.stage === "rejected" && (
             <AddToPositionDialog
               applicationId={detail.id}
               positions={availablePositions}
               doNotContact={detail.candidate.doNotContact}
               doNotContactNote={detail.candidate.doNotContactNote}
-              trigger={
-                <span className={buttonVariants({ variant: "outline", size: "sm" })}>
-                  Aggiungi a un&apos;altra posizione
-                </span>
-              }
             />
           )}
         </>

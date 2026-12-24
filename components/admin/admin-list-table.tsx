@@ -75,9 +75,7 @@ export function AdminListTable<T>({
                     {index === 0 && (
                       <TableRowLink
                         href={href}
-                        aria-label={
-                          labelFor ? `Apri ${labelFor(row)}` : "Apri"
-                        }
+                        aria-label={labelFor ? `Apri ${labelFor(row)}` : "Apri"}
                       />
                     )}
                     {column.cell(row)}
