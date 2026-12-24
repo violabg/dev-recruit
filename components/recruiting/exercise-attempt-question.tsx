@@ -20,6 +20,24 @@ import Editor from "@monaco-editor/react";
 import { useAppTheme } from "@/lib/preferences";
 import { useEffect, useState } from "react";
 
+const EDITOR_OPTIONS = {
+  minimap: { enabled: false },
+  fontSize: 14,
+  lineNumbers: "on",
+  roundedSelection: false,
+  scrollBeyondLastLine: false,
+  automaticLayout: true,
+  tabSize: 2,
+  wordWrap: "on",
+  folding: true,
+  contextmenu: true,
+  selectOnLineNumbers: true,
+  scrollbar: {
+    vertical: "visible",
+    horizontal: "visible",
+  },
+} as const;
+
 type QuestionAnswer = string | { code: string } | null;
 
 interface QuestionProps {
@@ -96,6 +114,14 @@ export function ExerciseAttemptQuestion({
     }
   }, [answer, code, question.type, onAnswerChange]);
 
+  const editorProps = {
+    language: question.language || "javascript",
+    theme: monacoTheme,
+    value: code,
+    onChange: (value: string | undefined) => setCode(value || ""),
+    options: EDITOR_OPTIONS,
+  };
+
   return (
     <Card key={questionNumber}>
       <CardHeader>
@@ -142,8 +168,8 @@ export function ExerciseAttemptQuestion({
           />
         )}
 
-        {question.type === "code_snippet" && (
-          question.codeSnippet ? (
+        {question.type === "code_snippet" &&
+          (question.codeSnippet ? (
             <Resizable
               orientation="vertical"
               className="h-[540px] rounded-md border"
@@ -156,33 +182,14 @@ export function ExerciseAttemptQuestion({
                 />
               </ResizablePanel>
               <ResizableHandle aria-label="Ridimensiona area codice e soluzione" />
-              <ResizablePanel defaultSize={58} minSize={30} className="flex flex-col p-3">
+              <ResizablePanel
+                defaultSize={58}
+                minSize={30}
+                className="flex flex-col p-3"
+              >
                 <h3 className="mb-2 font-medium text-sm">La tua soluzione:</h3>
                 <div className="min-h-0 flex-1 overflow-hidden rounded-md border">
-                  <Editor
-                    height="100%"
-                    language={question.language || "javascript"}
-                    theme={monacoTheme}
-                    value={code}
-                    onChange={(value) => setCode(value || "")}
-                    options={{
-                      minimap: { enabled: false },
-                      fontSize: 14,
-                      lineNumbers: "on",
-                      roundedSelection: false,
-                      scrollBeyondLastLine: false,
-                      automaticLayout: true,
-                      tabSize: 2,
-                      wordWrap: "on",
-                      folding: true,
-                      contextmenu: true,
-                      selectOnLineNumbers: true,
-                      scrollbar: {
-                        vertical: "visible",
-                        horizontal: "visible",
-                      },
-                    }}
-                  />
+                  <Editor {...editorProps} height="100%" />
                 </div>
               </ResizablePanel>
             </Resizable>
@@ -190,34 +197,10 @@ export function ExerciseAttemptQuestion({
             <div>
               <h3 className="mb-2 font-medium">La tua soluzione:</h3>
               <div className="border rounded-md overflow-hidden">
-                <Editor
-                  height="300px"
-                  language={question.language || "javascript"}
-                  theme={monacoTheme}
-                  value={code}
-                  onChange={(value) => setCode(value || "")}
-                  options={{
-                    minimap: { enabled: false },
-                    fontSize: 14,
-                    lineNumbers: "on",
-                    roundedSelection: false,
-                    scrollBeyondLastLine: false,
-                    automaticLayout: true,
-                    tabSize: 2,
-                    wordWrap: "on",
-                    folding: true,
-                    contextmenu: true,
-                    selectOnLineNumbers: true,
-                    scrollbar: {
-                      vertical: "visible",
-                      horizontal: "visible",
-                    },
-                  }}
-                />
+                <Editor {...editorProps} height="300px" />
               </div>
             </div>
-          )
-        )}
+          ))}
       </CardContent>
     </Card>
   );

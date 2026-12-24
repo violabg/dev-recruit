@@ -96,7 +96,7 @@ type Assignment = ReturnType<typeof assignments>[number];
 const active = (r: Assignment) => r.task === "live" || r.task === "scheduled";
 const preparation = (r: Assignment) => ["default", "prepared", "inactive"].includes(r.task);
 function seed(h: History) {
-  memoryPrisma.clearReads();
+  memoryPrisma.trackReads();
   const rows = assignments(h);
   const sessions = rows.filter((r) => active(r) || ["completed", "closed", "stopped"].includes(r.task));
   const defaults = rows.filter(preparation);

@@ -876,7 +876,7 @@ describe("user deletion oracle", () => {
     driver: async (h, observe) => {
       const mem = createMemoryPrisma();
       mem.load(buildSeed(h));
-      mem.clearReads();
+      mem.trackReads();
 
   const before = snapshotTables(mem.tables);
       const targetId = h.targetKind === "self" ? "actor-admin" : "target-user";

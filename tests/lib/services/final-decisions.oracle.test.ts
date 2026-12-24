@@ -408,7 +408,10 @@ describe("the final decision", () => {
   });
 
   oracleProperty({
-    owns: ["lib/services/application-decisions.ts#recordFinalDecision"],
+    owns: [
+      "lib/services/application-decisions.ts#recordFinalDecision",
+      "lib/services/reasons.ts#requireActiveReason",
+    ],
     id: "final-decisions/outcome",
     ...common,
     law: {

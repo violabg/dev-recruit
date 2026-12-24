@@ -12,6 +12,7 @@ import { deleteUnreferencedCodebaseArchives } from "./codebase-archive";
 import type { Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
 import { assertExerciseEditor } from "./access";
+import { UserError } from "./user-error";
 
 const NOT_FOUND_MESSAGE = "Domanda non trovata";
 
@@ -55,7 +56,10 @@ export async function removeQuestionFromExercise(
   const links = await db.orm.public.ExerciseQuestion.where({ questionId })
     .select("exerciseId")
     .all();
-  const linkedElsewhere = links.some((link) => link.exerciseId !== exerciseId);
+  if (!links.some((link) => link.exerciseId === exerciseId)) {
+    throw new UserError("La domanda non fa parte di questo esercizio");
+  }
+  const linkedElsewhere = links.length > 1;
   const canDelete = !question.isFavorite && !linkedElsewhere;
 
   if (canDelete) {

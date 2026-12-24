@@ -11,39 +11,31 @@ type CodeSnippetDisplayProps = {
 };
 
 export const CodeSnippetDisplay = ({ question }: CodeSnippetDisplayProps) => {
+  const blocks = [
+    { label: "Snippet di codice", code: question.codeSnippet },
+    { label: "Soluzione di esempio", code: question.sampleSolution },
+  ];
+
   return (
     <div className="flex flex-col gap-3">
-      {question.codeSnippet && (
-        <div className="flex flex-col gap-2">
-          <div className="flex justify-between items-center">
-            <BlockLabel>Snippet di codice</BlockLabel>
-            {question.language && (
-              <Badge variant="secondary" className="text-xs">
-                {question.language}
-              </Badge>
-            )}
-          </div>
-          <CodeHighlight
-            code={question.codeSnippet}
-            language={question.language || "javascript"}
-          />
-        </div>
-      )}
-      {question.sampleSolution && (
-        <div className="flex flex-col gap-2">
-          <div className="flex justify-between items-center">
-            <BlockLabel>Soluzione di esempio</BlockLabel>
-            {question.language && (
-              <Badge variant="secondary" className="text-xs">
-                {question.language}
-              </Badge>
-            )}
-          </div>
-          <CodeHighlight
-            code={question.sampleSolution}
-            language={question.language || "javascript"}
-          />
-        </div>
+      {blocks.map(
+        ({ label, code }) =>
+          code && (
+            <div key={label} className="flex flex-col gap-2">
+              <div className="flex justify-between items-center">
+                <BlockLabel>{label}</BlockLabel>
+                {question.language && (
+                  <Badge variant="secondary" className="text-xs">
+                    {question.language}
+                  </Badge>
+                )}
+              </div>
+              <CodeHighlight
+                code={code}
+                language={question.language || "javascript"}
+              />
+            </div>
+          ),
       )}
     </div>
   );

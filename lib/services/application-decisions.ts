@@ -19,6 +19,7 @@ import {
   toApplicationRef,
   type ApplicationRef,
 } from "./applications";
+import { requireActiveReason } from "./reasons";
 import { UserError } from "./user-error";
 
 export async function recordFinalDecision(
@@ -89,15 +90,7 @@ export async function recordFinalDecision(
         throw new UserError("Motivo non valido");
       }
 
-      const reason = await tx.orm.public.Reason.where({ id: input.reasonId })
-        .select("id", "isActive")
-        .first();
-
-      if (!reason || !reason.isActive) {
-        throw new UserError("Motivo non valido");
-      }
-
-      reasonId = reason.id;
+      reasonId = await requireActiveReason(tx, input.reasonId);
     }
 
     await tx.orm.public.Application.where({ id: application.id }).updateFirst({

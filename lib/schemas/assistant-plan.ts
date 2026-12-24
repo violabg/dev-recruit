@@ -356,14 +356,12 @@ export const createPresetStepSchema = z.object({
     questionType: baseSchemas.aiQuestionType,
     instructions: z.string().trim().max(1000).optional(),
     focusAreas: z.array(z.string().trim().min(1)).max(15).optional(),
-    distractorComplexity: z.enum(["simple", "moderate", "complex"]).optional(),
-    expectedResponseLength: z.enum(["short", "medium", "long"]).optional(),
+    distractorComplexity: baseSchemas.distractorComplexity.optional(),
+    expectedResponseLength: baseSchemas.expectedResponseLength.optional(),
     evaluationCriteria: z.array(z.string().trim().min(1)).max(15).optional(),
     language: z.string().trim().max(100).optional(),
-    bugType: z
-      .enum(["syntax", "logic", "performance", "security"])
-      .optional(),
-    codeComplexity: z.enum(["basic", "intermediate", "advanced"]).optional(),
+    bugType: baseSchemas.bugType.optional(),
+    codeComplexity: baseSchemas.codeComplexity.optional(),
     includeComments: z.boolean().optional(),
     tags: z.array(z.string().trim().min(1).max(50)).min(1, "Serve almeno un tag").max(20),
     difficulty: z.number().int().min(1).max(5).default(3),

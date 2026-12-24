@@ -88,7 +88,7 @@ const model = (h: History) => ({
 
 async function driver(h: History, observe: (checkpoint: string, value: unknown) => void) {
   seed(h);
-  memoryPrisma.clearReads();
+  memoryPrisma.trackReads();
   vi.mocked(requireUser).mockResolvedValue({ id: "panel", actor: "interviewer", role: "user" } as never);
   mocks.generate.mockReset().mockResolvedValue(marks);
   vi.mocked(updateTag).mockClear();

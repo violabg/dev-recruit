@@ -97,6 +97,10 @@ export const practicalInfoSchema = z.object({
 
 export type PracticalInfo = z.infer<typeof practicalInfoSchema>;
 
+/** Practical information as stored: null when missing or not readable */
+export const parsePracticalInfo = (stored: unknown): PracticalInfo | null =>
+  practicalInfoSchema.safeParse(stored).data ?? null;
+
 export const updatePracticalInfoSchema = z.object({
   applicationId: baseSchemas.id,
   practicalInfo: practicalInfoSchema,

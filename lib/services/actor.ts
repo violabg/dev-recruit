@@ -15,7 +15,7 @@ export interface Actor {
   readonly role: ActorRole;
 }
 
-const SESSION_EXPIRED_MESSAGE =
+export const SESSION_EXPIRED_MESSAGE =
   "Sessione scaduta. Accedi di nuovo per continuare.";
 
 /** Actor of a user row: any role other than 'admin' is 'user'. */

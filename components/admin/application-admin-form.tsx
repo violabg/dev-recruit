@@ -1,25 +1,18 @@
 "use client";
 
-import { useAction } from "@/hooks/use-action";
-import { APPLICATION_STAGE_PRESENTATION } from "@/lib/presentation/application-stage";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  DateField,
-  InputField,
-  NumberField,
-  SelectField,
-  TextareaField,
-} from "@/components/ui/rhf-inputs";
+  AdminFormCard,
+  useCorrection,
+} from "@/components/admin/admin-form-card";
+import { APPLICATION_STAGE_PRESENTATION } from "@/lib/presentation/application-stage";
+import { SelectField, TextareaField } from "@/components/ui/rhf-inputs";
 import {
   adminDeleteApplicationPhaseAction,
   adminUpdateApplicationAction,
   adminUpdateApplicationPhaseAction,
 } from "@/lib/actions/admin/entities";
-import {
-  CorrectionConfirm,
-  CorrectionReasonField,
-} from "@/components/admin/correction-confirm";
+import { PracticalInfoFields } from "@/components/applications/practical-info-fields";
+import { CorrectionConfirm } from "@/components/admin/correction-confirm";
 import type { EngagementType } from "@/lib/db-types";
 import {
   adminApplicationFormSchema,
@@ -30,8 +23,7 @@ import {
   type AdminApplicationPhaseFormData,
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -61,8 +53,7 @@ export function ApplicationAdminForm({
   reasons: { id: string; label: string }[];
   engagementType: EngagementType;
 }) {
-  const { run, isPending } = useAction();
-  const [reason, setReason] = useState("");
+  const { correct, formProps } = useCorrection();
   const form = useForm<
     z.input<typeof adminApplicationFormSchema>,
     unknown,
@@ -78,103 +69,54 @@ export function ApplicationAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    run(() => adminUpdateApplicationAction(application.id, values, reason), {
-      success: "Candidatura aggiornata", onSuccess: () => setReason(""),
-    });
+    correct(
+      (reason) => adminUpdateApplicationAction(application.id, values, reason),
+      "Candidatura aggiornata",
+    );
   });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Candidatura</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-          <SelectField
-            control={form.control}
-            name="stage"
-            label="Stato"
-            options={STAGE_OPTIONS}
-            required
-          />
-          <SelectField
-            control={form.control}
-            name="triageReasonId"
-            label="Motivo del triage"
-            options={[
-              { value: "", label: "Nessuno" },
-              ...reasons.map((reason) => ({
-                value: reason.id,
-                label: reason.label,
-              })),
-            ]}
-            onValueChange={(value) =>
-              form.setValue("triageReasonId", value || null, {
-                shouldDirty: true,
-              })
-            }
-          />
-          <TextareaField
-            control={form.control}
-            name="triageNote"
-            label="Nota del triage"
-            maxLength={2000}
-          />
+    <AdminFormCard title="Candidatura" onSubmit={onSubmit} {...formProps}>
+      <SelectField
+        control={form.control}
+        name="stage"
+        label="Stato"
+        options={STAGE_OPTIONS}
+        required
+      />
+      <SelectField
+        control={form.control}
+        name="triageReasonId"
+        label="Motivo del triage"
+        options={[
+          { value: "", label: "Nessuno" },
+          ...reasons.map((reason) => ({
+            value: reason.id,
+            label: reason.label,
+          })),
+        ]}
+        onValueChange={(value) =>
+          form.setValue("triageReasonId", value || null, {
+            shouldDirty: true,
+          })
+        }
+      />
+      <TextareaField
+        control={form.control}
+        name="triageNote"
+        label="Nota del triage"
+        maxLength={2000}
+      />
 
-          <fieldset className="flex flex-col gap-3">
-            <legend className="text-sm font-medium">
-              Informazioni pratiche
-            </legend>
-            <NumberField
-              control={form.control}
-              name="practicalInfo.expectedCompensation"
-              label={
-                engagementType === "external"
-                  ? "Tariffa giornaliera"
-                  : "RAL attesa"
-              }
-              min={0}
-            />
-            <InputField
-              control={form.control}
-              name="practicalInfo.noticePeriod"
-              label="Preavviso"
-            />
-            <DateField
-              control={form.control}
-              name="practicalInfo.availableFrom"
-              label="Disponibile dal"
-              emptyValue={undefined}
-            />
-            <SelectField
-              control={form.control}
-              name="practicalInfo.workMode"
-              label="Modalità"
-              placeholder="Scegli la modalità"
-              options={[
-                { value: "onsite", label: "Sede" },
-                { value: "hybrid", label: "Ibrido" },
-                { value: "remote", label: "Remoto" },
-              ]}
-            />
-            <InputField
-              control={form.control}
-              name="practicalInfo.location"
-              label="Luogo"
-            />
-          </fieldset>
-
-          <CorrectionReasonField value={reason} onChange={setReason} />
-
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isPending || !reason.trim()}>
-              {isPending && <Loader2 className="size-4 animate-spin" />}
-              Salva
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-medium">Informazioni pratiche</legend>
+        <PracticalInfoFields
+          control={form.control}
+          engagementType={engagementType}
+          under="practicalInfo"
+        />
+      </fieldset>
+    </AdminFormCard>
   );
 }
 
@@ -215,8 +157,7 @@ export function ApplicationPhaseAdminForm({
   reasons: { id: string; label: string }[];
   guidedActions?: ReactNode;
 }) {
-  const { run, isPending } = useAction();
-  const [reason, setReason] = useState("");
+  const { correct, formProps } = useCorrection();
   const form = useForm<
     z.input<typeof adminApplicationPhaseFormSchema>,
     unknown,
@@ -232,80 +173,24 @@ export function ApplicationPhaseAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    run(() => adminUpdateApplicationPhaseAction(phase.id, values, reason), {
-      success: "Fase aggiornata", onSuccess: () => setReason(""),
-    });
+    correct(
+      (reason) => adminUpdateApplicationPhaseAction(phase.id, values, reason),
+      "Fase aggiornata",
+    );
   });
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>
-          {phase.name ? `Fase: ${phase.name}` : "Fase della candidatura"}
-        </CardTitle>
-        {guidedActions && (
-          <div className="flex flex-wrap items-center gap-2">
-            {guidedActions}
-          </div>
-        )}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
-          <SelectField
-            control={form.control}
-            name="status"
-            label="Stato"
-            options={PHASE_STATUS_OPTIONS}
-            required
-          />
-          <SelectField
-            control={form.control}
-            name="outcome"
-            label="Esito"
-            options={[
-              { value: "", label: "Nessuno" },
-              { value: "advance", label: "Avanti" },
-              { value: "stop", label: "Stop" },
-            ]}
-            onValueChange={(value) =>
-              form.setValue("outcome", (value || null) as never, {
-                shouldDirty: true,
-              })
-            }
-          />
-          <SelectField
-            control={form.control}
-            name="reasonId"
-            label="Motivo"
-            options={[
-              { value: "", label: "Nessuno" },
-              ...reasons.map((reason) => ({
-                value: reason.id,
-                label: reason.label,
-              })),
-            ]}
-            onValueChange={(value) =>
-              form.setValue("reasonId", value || null, {
-                shouldDirty: true,
-              })
-            }
-          />
-          <TextareaField
-            control={form.control}
-            name="note"
-            label="Nota"
-            maxLength={2000}
-          />
-          <CorrectionReasonField value={reason} onChange={setReason} />
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isPending || !reason.trim()}>
-              {isPending && <Loader2 className="size-4 animate-spin" />}
-              Salva fase
-            </Button>
-          </div>
-        </form>
+    <AdminFormCard
+      title={phase.name ? `Fase: ${phase.name}` : "Fase della candidatura"}
+      onSubmit={onSubmit}
+      {...formProps}
+      submitLabel="Salva fase"
+      actions={guidedActions}
+      footer={
         <CorrectionConfirm
-          action={(reason) => adminDeleteApplicationPhaseAction(phase.id, reason)}
+          action={(reason) =>
+            adminDeleteApplicationPhaseAction(phase.id, reason)
+          }
           title="Eliminare la fase?"
           description="La fase esce dalla storia della candidatura."
           label="Elimina fase"
@@ -313,7 +198,53 @@ export function ApplicationPhaseAdminForm({
           destructive
           successMessage="Fase eliminata"
         />
-      </CardContent>
-    </Card>
+      }
+    >
+      <SelectField
+        control={form.control}
+        name="status"
+        label="Stato"
+        options={PHASE_STATUS_OPTIONS}
+        required
+      />
+      <SelectField
+        control={form.control}
+        name="outcome"
+        label="Esito"
+        options={[
+          { value: "", label: "Nessuno" },
+          { value: "advance", label: "Avanti" },
+          { value: "stop", label: "Stop" },
+        ]}
+        onValueChange={(value) =>
+          form.setValue("outcome", (value || null) as never, {
+            shouldDirty: true,
+          })
+        }
+      />
+      <SelectField
+        control={form.control}
+        name="reasonId"
+        label="Motivo"
+        options={[
+          { value: "", label: "Nessuno" },
+          ...reasons.map((reason) => ({
+            value: reason.id,
+            label: reason.label,
+          })),
+        ]}
+        onValueChange={(value) =>
+          form.setValue("reasonId", value || null, {
+            shouldDirty: true,
+          })
+        }
+      />
+      <TextareaField
+        control={form.control}
+        name="note"
+        label="Nota"
+        maxLength={2000}
+      />
+    </AdminFormCard>
   );
 }

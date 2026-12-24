@@ -11,7 +11,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { oauthErrorMessage } from "@/lib/utils/auth-errors";
 import { cn } from "cn";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useState, useTransition } from "react";
 
 type LoginFormProps = React.ComponentPropsWithoutRef<"div"> & {
@@ -73,10 +73,9 @@ export function LoginForm({
           <Button
             type="button"
             className="w-full"
-            disabled={isPending}
+            loading={isPending}
             onClick={handleMicrosoftLogin}
           >
-            {isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
             {isPending ? "Reindirizzamento..." : "Accedi con Microsoft"}
           </Button>
           <p className="text-muted-foreground text-xs text-center">

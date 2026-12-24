@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { PositionTransferRow } from "@/lib/data/history";
+import { formatDateTime } from "@/lib/utils/dates";
 import { ArrowRight } from "lucide-react";
 
 /** History of changes to a position's responsible, newest first. */
@@ -29,7 +30,7 @@ export function PositionTransferHistory({
               </span>
               <span className="text-muted-foreground text-xs">
                 da {transfer.authorName} ·{" "}
-                {transfer.createdAt.toLocaleString("it-IT")}
+                {formatDateTime(transfer.createdAt)}
               </span>
             </li>
           ))}

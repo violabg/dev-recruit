@@ -1,17 +1,19 @@
 "use client";
 
+import { AdminFormCard } from "@/components/admin/admin-form-card";
 import { routes } from "@/lib/routes";
 import { useAction } from "@/hooks/use-action";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InputField, NumberField, SwitchField } from "@/components/ui/rhf-inputs";
+import {
+  InputField,
+  NumberField,
+  SwitchField,
+} from "@/components/ui/rhf-inputs";
 import {
   createReasonAction,
   updateReasonAction,
 } from "@/lib/actions/admin/reasons";
 import { reasonFormSchema, type ReasonFormData } from "@/lib/schemas/reason";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 
@@ -43,51 +45,37 @@ export function ReasonForm({
 
     run(() => createReasonAction(values), {
       success: "Motivo creato",
-      onSuccess: ({ reasonId }) =>
-        router.push(routes.admin.reason(reasonId)),
+      onSuccess: ({ reasonId }) => router.push(routes.admin.reason(reasonId)),
     });
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Motivo</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="flex flex-col gap-4"
-          noValidate
-        >
-          <InputField
-            control={form.control}
-            name="label"
-            label="Motivo"
-            disabled={isPending}
-            required
-          />
-          <NumberField
-            control={form.control}
-            name="order"
-            label="Ordine"
-            min={0}
-            disabled={isPending}
-          />
-          <SwitchField
-            control={form.control}
-            name="isActive"
-            label="Attivo"
-            description="Un motivo non attivo non è offerto in un nuovo stop"
-            disabled={isPending}
-          />
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
-              {isPending && <Loader2 className="size-4 animate-spin" />}
-              Salva
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+    <AdminFormCard
+      title="Motivo"
+      onSubmit={form.handleSubmit(onSubmit)}
+      isPending={isPending}
+    >
+      <InputField
+        control={form.control}
+        name="label"
+        label="Motivo"
+        disabled={isPending}
+        required
+      />
+      <NumberField
+        control={form.control}
+        name="order"
+        label="Ordine"
+        min={0}
+        disabled={isPending}
+      />
+      <SwitchField
+        control={form.control}
+        name="isActive"
+        label="Attivo"
+        description="Un motivo non attivo non è offerto in un nuovo stop"
+        disabled={isPending}
+      />
+    </AdminFormCard>
   );
 }

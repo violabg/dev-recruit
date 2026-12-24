@@ -2,9 +2,10 @@
  * This oracle owns what the setup commands store and return: saving a
  * phase's preparation (`savePhasePreparation`), editing, deleting, opening
  * and closing a position (`updatePosition`, `deletePosition`,
- * `updatePositionStatus`), deleting a preset (`deletePreset`) and removing
- * a question from an exercise (`removeQuestionFromExercise`), checked on the
- * positions, preparations, exercises, questions and presets after each step.
+ * `updatePositionStatus`), creating, editing and deleting a preset
+ * (`createPreset`, `updatePreset`, `deletePreset`) and removing a question
+ * from an exercise (`removeQuestionFromExercise`), checked on the positions,
+ * preparations, exercises, questions and presets after each step.
  *
  * ```ts
  * savePhasePreparation(ivo, { positionPhaseId: "ppA1", version: 2, items, interviewerIds: ["ivo"] }) // → { version: 3, positionId: "posA" }: the items in the order sent
@@ -13,6 +14,8 @@
  * updatePositionStatus(olga, "posB", "open") // → refused: posB has no phase
  * removeQuestionFromExercise(olga, "exA", "q2") // → { wasDeleted: false, wasFavorite: false, wasLinkedElsewhere: true }: exL keeps q2
  * removeQuestionFromExercise(olga, "exA", "q1") // → { wasDeleted: true, … }; cleanup asked for q1's archive
+ * removeQuestionFromExercise(olga, "exA", "q4") // → refused: exA does not hold q4
+ * createPreset(olga, { name: "preset-p1", … }) // → refused: the name is taken
  * ```
  *
  * Why is Ivo refused when he adds Piero, but not when he rewrites the
@@ -42,6 +45,12 @@
  * from that exercise alone, and says which of the three it was. A refused
  * command changes nothing.
  *
+ * Decisions of 2026-12-24. An interviewer named twice in a preparation is
+ * one interviewer. A question is removed only from an exercise that holds
+ * it. A preset created or edited stores exactly the fields sent and returns
+ * its id; a name another preset has is refused, in a creation and in an
+ * edit; an edit of a missing preset is refused.
+ *
  * How the oracle knows. The model holds the world as plain records and
  * replays the commands; where two refusals apply, either message is
  * allowed. The driver runs the real services on the in-memory database
@@ -49,9 +58,8 @@
  * recorder, and reads the world back after each step.
  *
  * Limits: the permission rules are the access oracle's, and the transfer
- * record the history oracle's. A preparation's interviewer list never
- * repeats a user (the form sends a set). Creating and editing a preset are
- * not judged.
+ * record the history oracle's. Two creations of the same name at the same
+ * instant are not generated.
  */
 import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
@@ -73,12 +81,12 @@ vi.mock("@/lib/services/codebase-archive", () => ({
 
 import { savePhasePreparation } from "@/lib/services/phase-preparations";
 import { deletePosition, updatePosition, updatePositionStatus } from "@/lib/services/positions";
-import { deletePreset } from "@/lib/services/presets";
+import { createPreset, deletePreset, updatePreset } from "@/lib/services/presets";
 import { removeQuestionFromExercise } from "@/lib/services/questions";
 import { UserError } from "@/lib/services/user-error";
 
 const AUTHORITY =
-  "Decision by Paolo Bernardini (GitHub violabg), 2026-12-13: for every phase preparation, require the current version and valid interviewers, replace only that phase's ordered content and defaults, and return the new version and position; for every position, validate the owner, preserve edits and transfers, lock engagement after the first application, require phases to open or reopen, and block deletion with applications; for every preset deletion, affect only the requested record; for every question removal, keep favorites and shared questions, clean up unused archives and return accurate flags";
+  "Decision by Paolo Bernardini (GitHub violabg), 2026-12-13: for every phase preparation, require the current version and valid interviewers, replace only that phase's ordered content and defaults, and return the new version and position; for every position, validate the owner, preserve edits and transfers, lock engagement after the first application, require phases to open or reopen, and block deletion with applications; for every preset deletion, affect only the requested record; for every question removal, keep favorites and shared questions, clean up unused archives and return accurate flags. Decisions by Paolo Bernardini (GitHub violabg), 2026-12-24, closing the open decisions on these commands: a preset create or edit stores exactly the fields sent and returns the preset's id, a missing preset is refused, and a name already taken is refused with a clear message; an interviewer sent twice counts once; a question is removed only from an exercise that holds it";
 
 const ORGANIZER = "Solo il responsabile della posizione o un amministratore può farlo";
 const PREPARER = "Solo il responsabile, gli intervistatori predefiniti della fase o un amministratore possono prepararla";
@@ -94,8 +102,10 @@ const SHORT_TITLE = "Il titolo deve avere almeno 2 caratteri";
 const HAS_APPLICATIONS = "La posizione ha candidature: chiudila invece di eliminarla";
 const NO_PHASES = "Aggiungi almeno una fase al percorso per aprire la posizione";
 const PRESET_NOT_FOUND = "Preset non trovato";
+const PRESET_NAME_TAKEN = "Esiste già un preset con questo nome";
 const EXERCISE_NOT_FOUND = "Esercizio non trovato";
 const QUESTION_NOT_FOUND = "Domanda non trovata";
+const NOT_IN_EXERCISE = "La domanda non fa parte di questo esercizio";
 const STATUS_IN_SENTENCE = { draft: "in bozza", open: "aperta", closed: "chiusa" } as const;
 const STATUS_LABEL = { draft: "Bozza", open: "Aperta", closed: "Chiusa" } as const;
 type Status = keyof typeof STATUS_LABEL;
@@ -121,12 +131,14 @@ type Position = {
   contractType: string | null;
   applications: number;
 };
+/** A preset's columns; an empty one is null, or an empty list */
+type PresetFields = Record<string, unknown>;
 type World = {
   positions: Record<string, Position>;
   phases: Record<string, { positionId: string; prep: Prep | null }>;
   exercises: Record<string, { positionId: string; phaseId: string | null; questions: string[] }>;
   questions: Record<string, { favorite: boolean }>;
-  presets: string[];
+  presets: Record<string, PresetFields>;
 };
 
 const position = (status: Status, ownerId: string, engagementType: string, applications: number): Position => ({
@@ -141,6 +153,26 @@ const position = (status: Status, ownerId: string, engagementType: string, appli
   contractType: null,
   applications,
 });
+/** Every column a form can write, as a preset without it stores it */
+const EMPTY_PRESET: PresetFields = {
+  name: null,
+  label: null,
+  description: null,
+  icon: null,
+  questionType: null,
+  instructions: null,
+  focusAreas: [],
+  distractorComplexity: null,
+  expectedResponseLength: null,
+  evaluationCriteria: [],
+  language: null,
+  bugType: null,
+  codeComplexity: null,
+  includeComments: null,
+  tags: [],
+  difficulty: null,
+};
+const seededPreset = (id: string): PresetFields => ({ ...EMPTY_PRESET, name: `preset-${id}`, label: id, icon: "Code", questionType: "open_question", instructions: "Domande brevi", difficulty: 3 });
 /** posA is open with an application, posB a draft with no phase, posC closed with a phase, posD open after its last phase was removed */
 const SEED: World = {
   positions: { posA: position("open", "olga", "internal", 1), posB: position("draft", "olga", "internal", 0), posC: position("closed", "piero", "external", 0), posD: position("open", "olga", "internal", 0) },
@@ -161,14 +193,14 @@ const SEED: World = {
   },
   exercises: { exA: { positionId: "posA", phaseId: "ppA1", questions: ["q1", "q2", "q3"] }, exL: { positionId: "posB", phaseId: null, questions: ["q2", "q4"] } },
   questions: { q1: { favorite: false }, q2: { favorite: false }, q3: { favorite: true }, q4: { favorite: false } },
-  presets: ["p1", "p2"],
+  presets: { p1: seededPreset("p1"), p2: seededPreset("p2") },
 };
 const ARCHIVES: Record<string, string> = { q1: "https://files.example.com/a.zip" };
 const PHASE_ORDER: Record<string, number> = { ppA1: 1, ppA2: 2, ppC1: 1 };
 
 // ---------------------------------------------------------------- histories
 
-const OPS = ["prep", "edit", "delete", "status", "presetDelete", "remove"] as const;
+const OPS = ["prep", "edit", "delete", "status", "presetDelete", "remove", "presetCreate", "presetEdit"] as const;
 type Op = (typeof OPS)[number];
 const PHASE_TARGETS = ["ppA1", "ppA2", "ppC1", "missing"] as const;
 const POSITION_TARGETS = ["posA", "posB", "posC", "posD", "missing"] as const;
@@ -184,8 +216,8 @@ const ITEM_SETS: Item[][] = [
   [],
   [{ kind: "checklist", text: "no", origin: "manual" }],
 ];
-/** The panel sent: the stored one, a new one, a disabled user, nobody */
-const PANELS = ["keep", "ivo+piero", "bina", "none"] as const;
+/** The panel sent: the stored one, a new one, a disabled user, nobody, a new one with a user twice */
+const PANELS = ["keep", "ivo+piero", "bina", "none", "ivo+piero+ivo"] as const;
 const ENGAGEMENTS = [undefined, "internal", "external"] as const;
 const OWNERS = ["olga", "piero", "bina", "ivo"] as const;
 /** The edit form's fields: required ones only; every optional one; a title too short */
@@ -193,6 +225,29 @@ const EDITS = [
   { title: "  Backend  ", description: "  Nuova descrizione  " },
   { title: "Frontend", description: "", experienceLevel: "Senior", skills: ["TypeScript"], softSkills: ["Ascolto"], contractType: "  CDI  " },
   { title: "x", description: "" },
+] as const;
+const PRESET_NAMES = ["react-hooks", "preset-p1", "preset-p2"] as const;
+/** The fields of a preset form: every one; the required ones; every optional one with another value */
+const PRESET_FORMS = [
+  {
+    label: "React Hooks",
+    description: "Domande sugli hook",
+    icon: "Atom",
+    questionType: "code_snippet",
+    instructions: "Chiedi di trovare il bug",
+    focusAreas: ["useEffect"],
+    distractorComplexity: "complex",
+    expectedResponseLength: "long",
+    evaluationCriteria: ["Chiarezza", "Correttezza"],
+    language: "typescript",
+    bugType: "logic",
+    codeComplexity: "advanced",
+    includeComments: false,
+    tags: ["React", "Hooks"],
+    difficulty: 4,
+  },
+  { label: "Minimo", icon: "Code", questionType: "multiple_choice", tags: ["Base"], difficulty: 1 },
+  { label: "Altro", icon: "Bug", questionType: "open_question", instructions: "Domande lunghe", includeComments: true, tags: ["Altro"], difficulty: 5 },
 ] as const;
 const STATUSES: Status[] = ["draft", "open", "closed"];
 
@@ -208,6 +263,8 @@ const TARGETS: Record<Op, readonly string[]> = {
   status: POSITION_TARGETS,
   presetDelete: PRESET_TARGETS,
   remove: EXERCISE_TARGETS,
+  presetCreate: ["new"],
+  presetEdit: PRESET_TARGETS,
 };
 
 const stepArbitrary = fc.record({
@@ -216,7 +273,7 @@ const stepArbitrary = fc.record({
   who: fc.nat(ACTORS.length - 1),
   a: fc.nat(4),
   b: fc.nat(3),
-  c: fc.nat(3),
+  c: fc.nat(4),
 });
 
 const resolve = (history: History): Plan => ({
@@ -241,7 +298,7 @@ const s = (op: Op, target: string, who: string, a = 0, b = 0, c = 0): Step => ({
 const constructed = [
   {
     name: "a phase prepared",
-    enters: ["preparation saved", "first preparation", "panel kept by a default interviewer", "panel changed by a default interviewer", "stale version", "disabled interviewer", "short item", "items emptied", "panel emptied"],
+    enters: ["preparation saved", "first preparation", "panel kept by a default interviewer", "panel changed by a default interviewer", "stale version", "disabled interviewer", "short item", "items emptied", "panel emptied", "interviewer sent twice"],
     build: (): History => ({
       steps: [
         s("prep", "ppA1", "ivo", 0, 0, 0),
@@ -252,6 +309,7 @@ const constructed = [
         s("prep", "ppA2", "ada", 0, 1, 0),
         s("prep", "ppA1", "ada", 0, 2, 0),
         s("prep", "ppA1", "olga", 0, 1, 3),
+        s("prep", "ppA1", "olga", 0, 0, 4),
       ],
     }),
   },
@@ -286,6 +344,38 @@ const constructed = [
       ],
     }),
   },
+  {
+    name: "a question the exercise does not hold",
+    enters: ["question of another exercise", "question of no exercise"],
+    build: (): History => ({ steps: [s("remove", "exA", "olga", 3), s("remove", "exL", "olga", 0), s("remove", "exA", "olga", 2), s("remove", "exA", "olga", 2)] }),
+  },
+  {
+    name: "presets written",
+    enters: ["preset created", "preset name taken by a creation", "preset name taken by an edit", "preset keeping its name", "unknown preset edited", "preset edited by a non-admin"],
+    build: (): History => ({
+      steps: [
+        s("presetCreate", "new", "olga", 0, 0),
+        s("presetCreate", "new", "ivo", 0, 1),
+        s("presetCreate", "new", "ada", 1, 1),
+        s("presetEdit", "p1", "ada", 1, 0),
+        s("presetEdit", "p1", "ada", 2, 1),
+        s("presetEdit", "p2", "ada", 2, 2),
+        s("presetEdit", "missing", "ada", 0, 0),
+        s("presetEdit", "p1", "olga", 1, 0),
+      ],
+    }),
+  },
+  {
+    name: "a freed preset name",
+    enters: ["name freed by a deletion", "preset edited"],
+    build: (): History => ({
+      steps: [
+        s("presetDelete", "p2", "ada"),
+        s("presetEdit", "p1", "ada", 2, 2),
+        s("presetCreate", "new", "piero", 1, 1),
+      ],
+    }),
+  },
 ];
 
 const STATES = [...new Set(constructed.flatMap((c) => c.enters))];
@@ -308,6 +398,7 @@ const panelSent = (stored: readonly string[], c: Command): string[] => {
   const panel = PANELS[c.c % PANELS.length]!;
   if (panel === "keep") return [...stored];
   if (panel === "ivo+piero") return ["ivo", "piero"];
+  if (panel === "ivo+piero+ivo") return ["ivo", "piero", "ivo"];
   return panel === "bina" ? ["bina"] : [];
 };
 
@@ -317,7 +408,7 @@ function model(plan: Plan): Expected {
   const steps: Expected["steps"] = [];
   const organizes = (who: string, positionId: string) => who === "ada" || world.positions[positionId]?.ownerId === who;
 
-  for (const c of plan.commands) {
+  for (const [step, c] of plan.commands.entries()) {
     const errors: string[] = [];
     const cleanup: string[][] = [];
     let result: unknown;
@@ -336,7 +427,8 @@ function model(plan: Plan): Expected {
           break;
         }
         const stored = phase.prep?.interviewers ?? [];
-        const sent = panelSent(stored, c);
+        const asked = panelSent(stored, c);
+        const sent = [...new Set(asked)];
         const keeps = [...sent].sort().join() === [...stored].sort().join();
         // Keeping the panel is preparing; changing it is organizing
         const allowed = keeps ? organizes(c.who, phase.positionId) || stored.includes(c.who) : organizes(c.who, phase.positionId);
@@ -347,6 +439,7 @@ function model(plan: Plan): Expected {
         if (errors.length > 0) break;
         if (keeps && stored.includes(c.who)) states.add("panel kept by a default interviewer");
         states.add(phase.prep ? "preparation saved" : "first preparation");
+        if (sent.length < asked.length) states.add("interviewer sent twice");
         if (items.length === 0) states.add("items emptied");
         if (sent.length === 0 && stored.length > 0) states.add("panel emptied");
         phase.prep = { version: version + 1, items: items.map((i) => ({ ...i, text: i.text.trim() })), interviewers: [...sent].sort() };
@@ -417,10 +510,36 @@ function model(plan: Plan): Expected {
       // Preset deletion: an admin's, that preset only
       case "presetDelete": {
         if (c.who !== "ada") refuse(ADMIN_ONLY, "preset refused to a non-admin");
-        else if (!world.presets.includes(c.target)) refuse(PRESET_NOT_FOUND, "unknown preset");
+        else if (!world.presets[c.target]) refuse(PRESET_NOT_FOUND, "unknown preset");
         if (errors.length > 0) break;
-        world.presets = world.presets.filter((p) => p !== c.target);
+        delete world.presets[c.target];
         states.add("preset deleted");
+        break;
+      }
+      // Preset creation: open to everyone, the fields sent and nothing else, under a free name
+      case "presetCreate": {
+        const name = PRESET_NAMES[c.a % PRESET_NAMES.length]!;
+        if (Object.values(world.presets).some((p) => p.name === name)) {
+          refuse(PRESET_NAME_TAKEN, "preset name taken by a creation");
+          break;
+        }
+        if (name !== "react-hooks") states.add("name freed by a deletion");
+        world.presets[`new-${step}`] = { ...EMPTY_PRESET, name, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! };
+        states.add("preset created");
+        result = { id: `new-${step}` };
+        break;
+      }
+      // Preset edit: an admin's; the fields sent replace the stored ones, the others stay
+      case "presetEdit": {
+        const name = PRESET_NAMES[c.a % PRESET_NAMES.length]!;
+        const stored = world.presets[c.target];
+        if (c.who !== "ada") refuse(ADMIN_ONLY, "preset edited by a non-admin");
+        else if (!stored) refuse(PRESET_NOT_FOUND, "unknown preset edited");
+        else if (Object.entries(world.presets).some(([id, p]) => id !== c.target && p.name === name)) refuse(PRESET_NAME_TAKEN, "preset name taken by an edit");
+        if (errors.length > 0) break;
+        states.add(stored!.name === name ? "preset keeping its name" : "preset edited");
+        Object.assign(stored!, { name, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! });
+        result = { id: c.target };
         break;
       }
       // Question removal: deleted when no favourite and no other exercise holds it, else unlinked here only
@@ -435,6 +554,8 @@ function model(plan: Plan): Expected {
         const editor = organizes(c.who, exercise.positionId) || (phase?.prep?.interviewers.includes(c.who) ?? false);
         if (!editor) refuse(phase ? PREPARER : ORGANIZER);
         else if (!world.questions[question]) refuse(QUESTION_NOT_FOUND, "unknown question");
+        else if (!exercise.questions.includes(question))
+          refuse(NOT_IN_EXERCISE, Object.values(world.exercises).some((x) => x.questions.includes(question)) ? "question of another exercise" : "question of no exercise");
         if (errors.length > 0) break;
         const elsewhere = Object.entries(world.exercises).some(([id, x]) => id !== c.target && x.questions.includes(question));
         const favorite = world.questions[question]!.favorite;
@@ -477,11 +598,15 @@ function seed() {
     exercise: Object.entries(SEED.exercises).map(([id, x]) => ({ id, title: id, positionId: x.positionId, positionPhaseId: x.phaseId, timeLimit: null, createdBy: "olga", createdAt: new Date(BASE) })),
     question: Object.entries(SEED.questions).map(([id, q]) => ({ id, type: "open_question", question: id, keywords: [], options: [], isFavorite: q.favorite, archiveUrl: ARCHIVES[id] ?? null, createdBy: "olga" })),
     exerciseQuestion: Object.entries(SEED.exercises).flatMap(([id, x]) => x.questions.map((questionId, order) => ({ id: `eq-${id}-${questionId}`, exerciseId: id, questionId, order }))),
-    preset: SEED.presets.map((id) => ({ id, name: `preset-${id}`, label: id, icon: "Code", questionType: "open_question", tags: [], focusAreas: [], evaluationCriteria: [], difficulty: 3, isDefault: true })),
+    preset: Object.entries(SEED.presets).map(([id, fields]) => ({ id, ...structuredClone(fields), isDefault: true })),
   });
 }
 
 type StepObserved = { accepted: boolean; error?: string; crash?: boolean; result?: unknown; cleanup: string[][]; ordered: boolean; world: World };
+
+/** The presets created so far, by the step that created them */
+const created = new Map<string, string>();
+const presetName = (id: string) => created.get(id) ?? id;
 
 /** The world read back; `ordered` says every preparation's items have distinct increasing orders */
 function read(): { world: World; ordered: boolean } {
@@ -528,7 +653,7 @@ function read(): { world: World; ordered: boolean } {
       ]),
     ),
     questions: Object.fromEntries((db.question ?? []).map((q) => [q.id as string, { favorite: q.isFavorite as boolean }])),
-    presets: (db.preset ?? []).map((p) => p.id as string),
+    presets: Object.fromEntries((db.preset ?? []).map((p) => [presetName(p.id as string), Object.fromEntries(Object.entries(EMPTY_PRESET).map(([key, empty]) => [key, p[key] ?? empty]))])),
   };
   return { world, ordered };
 }
@@ -556,6 +681,10 @@ async function run(c: Command): Promise<unknown> {
       return updatePositionStatus(actor, c.target, STATUSES[c.a % STATUSES.length]!);
     case "presetDelete":
       return deletePreset(actor, c.target);
+    case "presetCreate":
+      return createPreset(actor, structuredClone({ name: PRESET_NAMES[c.a % PRESET_NAMES.length]!, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! }) as unknown as Parameters<typeof createPreset>[1]);
+    case "presetEdit":
+      return updatePreset(actor, c.target, structuredClone({ name: PRESET_NAMES[c.a % PRESET_NAMES.length]!, ...PRESET_FORMS[c.b % PRESET_FORMS.length]! }) as unknown as Parameters<typeof updatePreset>[2]);
     case "remove":
       return removeQuestionFromExercise(actor, c.target, QUESTION_TARGETS[c.a % QUESTION_TARGETS.length]!);
   }
@@ -566,11 +695,16 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
   vi.setSystemTime(BASE);
   try {
     seed();
+    created.clear();
     for (const [i, c] of plan.commands.entries()) {
       cleanups.length = 0;
       let outcome: Pick<StepObserved, "accepted" | "error" | "crash" | "result"> = { accepted: true };
+      const known = new Set((memoryPrisma.snapshot().preset ?? []).map((p) => p.id));
       try {
-        outcome = { accepted: true, result: await run(c) };
+        let result = await run(c);
+        for (const row of memoryPrisma.snapshot().preset ?? []) if (!known.has(row.id)) created.set(row.id as string, `new-${i}`);
+        if (c.op === "presetCreate") result = { ...(result as object), id: presetName((result as { id: string }).id) };
+        outcome = { accepted: true, result };
       } catch (error) {
         // A refused request reaches the user as the action layer shows it: a validation error by its first message
         const message = error instanceof ZodError ? error.issues[0]!.message : String((error as Error).message ?? error);
@@ -593,8 +727,8 @@ const VIEWS = {
   question: (w: World) => ({ questions: w.questions, links: Object.fromEntries(Object.entries(w.exercises).map(([id, x]) => [id, x.questions])) }),
 } as const;
 type LawKey = keyof typeof VIEWS;
-const LAWS: Record<LawKey, string> = { preparation: "preparation", position: "position", preset: "preset deletion", question: "question removal" };
-const OPS_OF: Record<LawKey, readonly Op[]> = { preparation: ["prep"], position: ["edit", "delete", "status"], preset: ["presetDelete"], question: ["remove"] };
+const LAWS: Record<LawKey, string> = { preparation: "preparation", position: "position", preset: "presets", question: "question removal" };
+const OPS_OF: Record<LawKey, readonly Op[]> = { preparation: ["prep"], position: ["edit", "delete", "status"], preset: ["presetCreate", "presetEdit", "presetDelete"], question: ["remove"] };
 
 /** The law's commands: acceptance, reason, result and cleanup; its part of the world after every step */
 function checkOf(key: LawKey) {
@@ -649,9 +783,9 @@ describe("setup commands", () => {
     ...common,
     law: {
       statement:
-        "For every save of a phase's preparation: the version sent must be the stored one and every interviewer an enabled user; a save that changes the default interviewers is the responsible's or an admin's; it replaces that phase's items, in the order sent, and its default interviewers, and returns the next version and the position; a refused save changes nothing.",
+        "For every save of a phase's preparation: the version sent must be the stored one and every interviewer an enabled user, one sent twice counting once; a save that changes the default interviewers is the responsible's or an admin's; it replaces that phase's items, in the order sent, and its default interviewers, and returns the next version and the position; a refused save changes nothing.",
       authority: AUTHORITY,
-      limits: "The interviewer list never repeats a user.",
+      limits: "Two saves of the same version at the same instant are not generated.",
     },
     check: checkOf("preparation"),
     calibrations: [
@@ -714,13 +848,19 @@ describe("setup commands", () => {
   });
 
   oracleProperty({
-    owns: ["lib/services/presets.ts#deletePreset"],
-    id: "setup-commands/preset-deletion",
+    owns: [
+      "lib/services/presets.ts#createPreset",
+      "lib/services/presets.ts#updatePreset",
+      "lib/services/presets.ts#deletePreset",
+      "lib/services/presets.ts#assertNameFree",
+    ],
+    id: "setup-commands/presets",
     ...common,
     law: {
-      statement: "For every preset deletion by an admin, only that preset goes; anyone else, or a preset that does not exist, is refused and nothing changes.",
+      statement:
+        "For every accepted preset create or edit, it stores exactly the fields sent, an edit keeping the others, and returns the preset's id; a name another preset has is refused with \"Esiste già un preset con questo nome\"; a deletion removes only that preset; an edit or a deletion of a missing preset, or by anyone but an admin, is refused; a refused command changes nothing.",
       authority: AUTHORITY,
-      limits: "Creating and editing a preset are not judged.",
+      limits: "Two creations of the same name at the same instant are not generated.",
     },
     check: checkOf("preset"),
     calibrations: [
@@ -728,7 +868,19 @@ describe("setup commands", () => {
         name: "every preset deleted",
         law: LAWS.preset,
         history: { constructed: "questions removed" },
-        corrupt: (trace) => editStep(trace, 7, (seen) => void (seen.world.presets = [])),
+        corrupt: (trace) => editStep(trace, 7, (seen) => void (seen.world.presets = {})),
+      },
+      {
+        name: "a field sent and not stored",
+        law: LAWS.preset,
+        history: { constructed: "presets written" },
+        corrupt: (trace) => editStep(trace, 0, (seen) => void (seen.world.presets["new-0"]!.bugType = null)),
+      },
+      {
+        name: "a taken name accepted",
+        law: LAWS.preset,
+        history: { constructed: "presets written" },
+        corrupt: (trace) => editStep(trace, 1, accept),
       },
     ],
   });
@@ -739,7 +891,7 @@ describe("setup commands", () => {
     ...common,
     law: {
       statement:
-        "For every question removed from an exercise: it is deleted only when it is no favourite and no other exercise holds it, asking for the cleanup of its archive; otherwise only this exercise's link goes; the result says whether it was deleted, a favourite, and held elsewhere.",
+        "For every question removed from an exercise: one the exercise does not hold is refused and stays; the others are deleted only when no favourite and no other exercise holds them, asking for the cleanup of their archive; otherwise only this exercise's link goes; the result says whether it was deleted, a favourite, and held elsewhere.",
       authority: AUTHORITY,
       limits: "One question carries an archive.",
     },
@@ -774,7 +926,10 @@ describe("reads of the setup commands", () => {
       "lib/services/positions.ts#updatePosition",
       "lib/services/positions.ts#deletePosition",
       "lib/services/positions.ts#updatePositionStatus",
+      "lib/services/presets.ts#createPreset",
+      "lib/services/presets.ts#updatePreset",
       "lib/services/presets.ts#deletePreset",
+      "lib/services/presets.ts#assertNameFree",
       "lib/services/questions.ts#removeQuestionFromExercise",
     ],
     ...projectedReads({ id: "setup-commands/projected-reads", histories, resolve, driver }),

@@ -5,6 +5,7 @@ import { containsPattern, countRows } from "@/lib/db-query";
 import type { FlexibleQuestion } from "../schemas";
 import type { QuestionType } from "../schemas/base";
 import { CacheTags, entityTag } from "../utils/cache-utils";
+import { toSavedQuestion } from "../utils/question-utils";
 import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
 /**
@@ -112,52 +113,6 @@ export async function getQuestionsPage(
   };
 }
 
-type QuestionRowForEditor = {
-  id: string;
-  type: string;
-  question: string;
-  keywords: readonly string[];
-  explanation: string | null;
-  options: readonly string[];
-  correctAnswer: number | null;
-  sampleAnswer: string | null;
-  codeSnippet: string | null;
-  sampleSolution: string | null;
-  language: string | null;
-  repositoryUrl: string | null;
-  archiveUrl: string | null;
-  archiveName: string | null;
-  archiveSize: number | null;
-  timeLimit: number | null;
-  isFavorite: boolean;
-};
-
-/**
- * Database row → question of the exercise editor: `dbId` is the row id and null
- * strings are absent values.
- */
-function toFlexibleQuestion(row: QuestionRowForEditor): FlexibleQuestion {
-  return {
-    dbId: row.id,
-    type: row.type as FlexibleQuestion["type"],
-    question: row.question,
-    keywords: [...row.keywords],
-    explanation: row.explanation || undefined,
-    options: [...row.options],
-    correctAnswer: row.correctAnswer ?? undefined,
-    sampleAnswer: row.sampleAnswer || undefined,
-    codeSnippet: row.codeSnippet || undefined,
-    sampleSolution: row.sampleSolution || undefined,
-    language: row.language || undefined,
-    repositoryUrl: row.repositoryUrl || undefined,
-    archiveUrl: row.archiveUrl || undefined,
-    archiveName: row.archiveName || undefined,
-    archiveSize: row.archiveSize ?? undefined,
-    timeLimit: row.timeLimit ?? undefined,
-    isFavorite: row.isFavorite,
-  };
-}
-
 /**
  * One question with the exercises that contain it, or null when missing.
  * Tagged questions and exercises: invalidated by their change helpers.
@@ -211,6 +166,6 @@ export async function getQuestionAdminDetail(
     exerciseCount: row.exerciseQuestions.length,
     createdAt: row.createdAt,
     exercises: row.exerciseQuestions.map((link) => link.exercise),
-    data: toFlexibleQuestion(row),
+    data: toSavedQuestion(row),
   };
 }

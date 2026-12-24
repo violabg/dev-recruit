@@ -27,6 +27,7 @@ import {
 } from "./applications";
 import { cancelSessionExercise } from "./session-exercises";
 import { findOrThrow } from "./find-or-throw";
+import { requireActiveReason } from "./reasons";
 import { UserError } from "./user-error";
 import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 
@@ -205,13 +206,7 @@ export async function stopApplication(
       throw new UserError("In triage usa Scarta");
     }
 
-    const reason = await tx.orm.public.Reason.where({ id: input.reasonId })
-      .select("id", "isActive")
-      .first();
-
-    if (!reason || !reason.isActive) {
-      throw new UserError("Motivo non valido");
-    }
+    const reasonId = await requireActiveReason(tx, input.reasonId);
 
     // The current phase: the last reached phase not advanced
     const reached = await tx.orm.public.ApplicationPhase.where({
@@ -236,7 +231,7 @@ export async function stopApplication(
       }).updateFirst({
         outcome: "stop",
         status: "stopped",
-        reasonId: reason.id,
+        reasonId,
         note: input.note ?? null,
         decidedBy: actor.userId,
         decidedAt: new Date(),

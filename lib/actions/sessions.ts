@@ -54,6 +54,7 @@ import {
   invalidateSessionChange,
   invalidateUserCache,
 } from "../utils/cache-utils";
+import { requireStaff } from "./require-staff";
 import { runAction, UserError } from "./run-action";
 
 /** Other sessions of the chosen interviewers at the planned time: a warning, never a refusal. */
@@ -61,9 +62,8 @@ export async function findInterviewerOverlapsAction(
   input: InterviewerOverlapsInput,
 ): Promise<ActionResult<{ overlaps: InterviewerOverlap[] }>> {
   return runAction("findInterviewerOverlapsAction", async () => {
-    const user = await requireUser();
     // Only who can hold a position plans its sessions
-    if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
+    await requireStaff();
     return {
       overlaps: await findInterviewerOverlaps(interviewerOverlapsSchema.parse(input)),
     };

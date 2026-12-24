@@ -6,12 +6,28 @@
  * import.
  */
 
-import { db } from "@/lib/db";
+import { db, type DbTransaction } from "@/lib/db";
 import type { ReasonFormData } from "@/lib/schemas/reason";
 import { UserError } from "./user-error";
 
 const DUPLICATE_LABEL_MESSAGE = "Esiste già un motivo con questo nome";
 const NOT_FOUND_MESSAGE = "Motivo non trovato";
+
+/** The reason a stop or a rejection cites: it must exist and be active. */
+export async function requireActiveReason(
+  tx: DbTransaction,
+  id: string,
+): Promise<string> {
+  const reason = await tx.orm.public.Reason.where({ id })
+    .select("id", "isActive")
+    .first();
+
+  if (!reason || !reason.isActive) {
+    throw new UserError("Motivo non valido");
+  }
+
+  return reason.id;
+}
 
 async function assertReasonExists(id: string): Promise<void> {
   const reason = await db.orm.public.Reason.where({ id }).select("id").first();

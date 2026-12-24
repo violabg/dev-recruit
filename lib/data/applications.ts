@@ -12,11 +12,10 @@ import type {
   EngagementType,
   PhaseType,
   PositionStatus,
-  JsonValue,
 } from "@/lib/db-types";
 import {
   decisionOutcomeSchema,
-  practicalInfoSchema,
+  parsePracticalInfo,
   type ApplicationPhaseStatus,
   type ApplicationStage,
   type DecisionOutcomeValue,
@@ -303,14 +302,6 @@ export type ApplicationDetail = {
   } | null;
 };
 
-const isPrepared = isPhasePrepared;
-
-const parsePracticalInfo = (raw: JsonValue | null): PracticalInfo | null => {
-  if (raw === null) return null;
-  const parsed = practicalInfoSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
-};
-
 /** Everything the application page shows. */
 export async function getApplicationDetail(
   id: string,
@@ -486,7 +477,7 @@ export async function getApplicationDetail(
     note: phase.note,
     decidedAt: phase.decidedAt,
     decidedByName: phase.decider?.name ?? null,
-    isPrepared: isPrepared(phase.positionPhase.preparation),
+    isPrepared: isPhasePrepared(phase.positionPhase.preparation),
     sessions: phase.sessions.map((session) => ({
       id: session.id,
       status: session.status,
@@ -567,7 +558,7 @@ export async function getApplicationDetail(
         name: phase.name,
         type: phase.type,
         order: phase.order,
-        isPrepared: isPrepared(phase.preparation),
+        isPrepared: isPhasePrepared(phase.preparation),
       })),
     decision:
       decision?.success

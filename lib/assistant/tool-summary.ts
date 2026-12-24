@@ -3,6 +3,8 @@
  * it returned, for the step badges of the in-app assistant.
  */
 
+import { formatDayMonth } from "@/lib/utils/dates";
+
 const MAX_TEXT = 140;
 
 const SESSION_STATUS_LABELS: Record<string, string> = {
@@ -68,7 +70,7 @@ function formatDay(value: unknown): string | undefined {
   if (!raw) return undefined;
   const date = new Date(raw);
   if (Number.isNaN(date.getTime())) return raw;
-  return date.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+  return formatDayMonth(date);
 }
 
 function plural(count: number, one: string, many: string): string {

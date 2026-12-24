@@ -17,14 +17,11 @@
 
 import type { DbExecutor } from "@/lib/db";
 import type { ActorType } from "@/lib/db-types";
-import type { Actor } from "./actor";
+import { SESSION_EXPIRED_MESSAGE, type Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
 type Db = DbExecutor;
-
-const SESSION_EXPIRED_MESSAGE =
-  "Sessione scaduta. Accedi di nuovo per continuare.";
 
 export const ORGANIZER_MESSAGE =
   "Solo il responsabile della posizione o un amministratore può farlo";

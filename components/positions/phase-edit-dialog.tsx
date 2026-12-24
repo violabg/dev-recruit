@@ -1,8 +1,9 @@
 "use client";
 
+import { keepOpen } from "@/components/ui/dialog-guard";
 import { useAction } from "@/hooks/use-action";
 import { CorrectionReasonField } from "@/components/admin/correction-confirm";
-import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
+import { PHASE_TYPE_OPTIONS } from "@/lib/presentation/phase";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,12 +23,6 @@ import type { ActionResult } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-
-const TYPE_OPTIONS = [
-  { value: "screening", label: PHASE_TYPE_LABEL.screening },
-  { value: "technical", label: PHASE_TYPE_LABEL.technical },
-  { value: "final", label: PHASE_TYPE_LABEL.final },
-];
 
 /**
  * Dialog that edits the name and type of a phase with the caller's action.
@@ -74,10 +69,8 @@ export function PhaseEditDialog({
       onOpenChange={(nextOpen, details) => {
         if (
           !nextOpen &&
-          (isPending ||
-            (details.reason === "outside-press" && form.formState.isDirty))
+          keepOpen(details, { isPending, isDirty: form.formState.isDirty })
         ) {
-          details.cancel();
           return;
         }
         setOpen(nextOpen);
@@ -111,7 +104,7 @@ export function PhaseEditDialog({
             triggerProps={{ disabled: isPending }}
             required
           >
-            {TYPE_OPTIONS.map((option) => (
+            {PHASE_TYPE_OPTIONS.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
               </SelectItem>

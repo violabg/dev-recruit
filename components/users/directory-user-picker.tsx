@@ -25,7 +25,12 @@ import {
   type DirectorySearchResult,
 } from "@/lib/utils/entra";
 import { cn } from "cn";
-import { useCallback, useMemo, useState } from "react";
+import {
+  useCallback,
+  useMemo,
+  useState,
+  type ComponentProps,
+} from "react";
 import type { FieldValues } from "react-hook-form";
 import {
   BaseController,
@@ -293,46 +298,72 @@ export function DirectoryUsersMultiPicker({
             />
           )}
         </ComboboxChips>
-        <ComboboxContent anchor={anchor}>
-          <ComboboxStatus>
-            {(state) => {
-              if (!isRemote) return null;
-              if (state.status === "error") {
-                return "Errore durante la ricerca in Spindox";
-              }
-              if (state.loading) return "Ricerca in Spindox…";
-              return `${state.count} ${state.count === 1 ? "risultato" : "risultati"} in Spindox`;
-            }}
-          </ComboboxStatus>
-          <ComboboxEmpty>
-            {(state) => {
-              if (state.loading || search.status === "error") return null;
-              if (!isRemote) {
-                return canSearchDirectory
-                  ? "Digita almeno 2 caratteri per cercare tra i dipendenti Spindox"
-                  : "Nessun utente trovato.";
-              }
-              return "Nessun dipendente trovato.";
-            }}
-          </ComboboxEmpty>
-          <ComboboxList>
-            {items.map((item) => (
-              <ComboboxItem
-                key={item.value}
-                value={item.value}
-                label={item.label}
-                disabled={item.disabled}
-              >
-                <EmployeeOptionContent item={item} />
-              </ComboboxItem>
-            ))}
-          </ComboboxList>
-        </ComboboxContent>
+        <DirectoryResults
+          anchor={anchor}
+          items={items}
+          isRemote={isRemote}
+          hasError={search.status === "error"}
+          idleText={
+            canSearchDirectory
+              ? "Digita almeno 2 caratteri per cercare tra i dipendenti Spindox"
+              : "Nessun utente trovato."
+          }
+        />
       </Combobox>
       {isRemote && search.status === "error" && (
         <DirectorySearchRetryAlert onRetry={() => search.reload()} />
       )}
     </div>
+  );
+}
+
+/** The list under a directory search: its status, its empty text, the people */
+function DirectoryResults({
+  anchor,
+  items,
+  isRemote,
+  hasError,
+  idleText,
+}: {
+  anchor?: ComponentProps<typeof ComboboxContent>["anchor"];
+  items: PickerItem[];
+  /** The text is long enough to search the directory */
+  isRemote: boolean;
+  hasError: boolean;
+  /** Empty list before a search */
+  idleText: string;
+}) {
+  return (
+    <ComboboxContent anchor={anchor}>
+      <ComboboxStatus>
+        {(state) => {
+          if (!isRemote) return null;
+          if (state.status === "error") {
+            return "Errore durante la ricerca in Spindox";
+          }
+          if (state.loading) return "Ricerca in Spindox…";
+          return `${state.count} ${state.count === 1 ? "risultato" : "risultati"} in Spindox`;
+        }}
+      </ComboboxStatus>
+      <ComboboxEmpty>
+        {(state) => {
+          if (state.loading || hasError) return null;
+          return isRemote ? "Nessun dipendente trovato." : idleText;
+        }}
+      </ComboboxEmpty>
+      <ComboboxList>
+        {items.map((item) => (
+          <ComboboxItem
+            key={item.value}
+            value={item.value}
+            label={item.label}
+            disabled={item.disabled}
+          >
+            <EmployeeOptionContent item={item} />
+          </ComboboxItem>
+        ))}
+      </ComboboxList>
+    </ComboboxContent>
   );
 }
 
@@ -487,39 +518,12 @@ export function DirectoryUserSinglePicker({
             showClear={!!value || query.length > 0}
           />
         </div>
-        <ComboboxContent>
-          <ComboboxStatus>
-            {(state) => {
-              if (!isRemote) return null;
-              if (state.status === "error") {
-                return "Errore durante la ricerca in Spindox";
-              }
-              if (state.loading) return "Ricerca in Spindox…";
-              return `${state.count} ${state.count === 1 ? "risultato" : "risultati"} in Spindox`;
-            }}
-          </ComboboxStatus>
-          <ComboboxEmpty>
-            {(state) => {
-              if (state.loading || search.status === "error") return null;
-              if (!isRemote) {
-                return "Digita almeno 2 caratteri per cercare tra i dipendenti Spindox";
-              }
-              return "Nessun dipendente trovato.";
-            }}
-          </ComboboxEmpty>
-          <ComboboxList>
-            {items.map((item) => (
-              <ComboboxItem
-                key={item.value}
-                value={item.value}
-                label={item.label}
-                disabled={item.disabled}
-              >
-                <EmployeeOptionContent item={item} />
-              </ComboboxItem>
-            ))}
-          </ComboboxList>
-        </ComboboxContent>
+        <DirectoryResults
+          items={items}
+          isRemote={isRemote}
+          hasError={search.status === "error"}
+          idleText="Digita almeno 2 caratteri per cercare tra i dipendenti Spindox"
+        />
       </Combobox>
       {isRemote && search.status === "error" && (
         <DirectorySearchRetryAlert onRetry={() => search.reload()} />

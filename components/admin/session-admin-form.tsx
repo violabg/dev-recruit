@@ -1,9 +1,9 @@
 "use client";
 
-import { useAction } from "@/hooks/use-action";
-import { CorrectionReasonField } from "@/components/admin/correction-confirm";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  AdminFormCard,
+  useCorrection,
+} from "@/components/admin/admin-form-card";
 import {
   DateTimeField,
   InputField,
@@ -11,15 +11,12 @@ import {
   SelectField,
 } from "@/components/ui/rhf-inputs";
 import { adminUpdateSessionAction } from "@/lib/actions/admin/entities";
-import {
-  SESSION_STATUS_PRESENTATION,
-} from "@/lib/presentation/session";
+import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import {
   adminSessionFormSchema,
   type AdminSessionFormData,
 } from "@/lib/schemas/admin";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import {
@@ -51,8 +48,7 @@ export function SessionAdminForm({
     status: AdminSessionFormData["status"];
   };
 }) {
-  const { run, isPending } = useAction();
-  const [reason, setReason] = useState("");
+  const { correct, formProps, isPending } = useCorrection();
   const form = useForm<FormInput, unknown, AdminSessionFormData>({
     resolver: withLocalScheduledAt(zodResolver(adminSessionFormSchema)),
     values: {
@@ -64,60 +60,55 @@ export function SessionAdminForm({
   });
 
   const onSubmit = form.handleSubmit((values) => {
-    run(
-      () =>
-        adminUpdateSessionAction(session.id, {
-          ...values,
-          meetingUrl: values.meetingUrl || null,
-        }, reason),
-      { success: "Sessione aggiornata", onSuccess: () => setReason(""), },
+    correct(
+      (reason) =>
+        adminUpdateSessionAction(
+          session.id,
+          {
+            ...values,
+            meetingUrl: values.meetingUrl || null,
+          },
+          reason,
+        ),
+      "Sessione aggiornata",
     );
   });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Dati della sessione</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-          <div className="grid grid-cols-1 gap-4 @3xl/page:grid-cols-[1fr_12rem]">
-            <DateTimeField
-              control={form.control}
-              name="scheduledAt"
-              required
-              disabled={isPending}
-            />
-            <NumberField
-              control={form.control}
-              name="durationMinutes"
-              label="Durata (minuti)"
-              min={10}
-              max={480}
-              step={5}
-              required
-            />
-          </div>
-          <InputField
-            control={form.control}
-            name="meetingUrl"
-            label="Link della riunione"
-          />
-          <SelectField
-            control={form.control}
-            name="status"
-            label="Stato"
-            options={STATUS_OPTIONS}
-            required
-          />
-          <CorrectionReasonField value={reason} onChange={setReason} />
-          <div className="flex justify-end">
-            <Button type="submit" loading={isPending} disabled={!reason.trim()}>
-              Salva
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+    <AdminFormCard
+      title="Dati della sessione"
+      onSubmit={onSubmit}
+      {...formProps}
+    >
+      <div className="grid grid-cols-1 gap-4 @3xl/page:grid-cols-[1fr_12rem]">
+        <DateTimeField
+          control={form.control}
+          name="scheduledAt"
+          required
+          disabled={isPending}
+        />
+        <NumberField
+          control={form.control}
+          name="durationMinutes"
+          label="Durata (minuti)"
+          min={10}
+          max={480}
+          step={5}
+          required
+        />
+      </div>
+      <InputField
+        control={form.control}
+        name="meetingUrl"
+        label="Link della riunione"
+      />
+      <SelectField
+        control={form.control}
+        name="status"
+        label="Stato"
+        options={STATUS_OPTIONS}
+        required
+      />
+    </AdminFormCard>
   );
 }

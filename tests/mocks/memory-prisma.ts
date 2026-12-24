@@ -154,6 +154,8 @@ const UNIQUE: Record<string, string[][]> = {
   applicationPhase: [["applicationId", "positionPhaseId"]],
   account: [["providerId", "accountId"]],
   user: [["email"]],
+  preset: [["name"]],
+  phasePreparationInterviewer: [["preparationId", "userId"]],
 };
 
 /** Column defaults a create fills in, as the schema declares them */
@@ -201,24 +203,32 @@ export type MemoryPrisma = {
   load: (tables: Tables) => void;
   snapshot: () => Tables;
   /**
-   * Every read the app's code (a file under lib/ or app/) made since the
-   * last `clearReads`, sorted: `file#function: model.method`, and
+   * Every read the app's code (a file under lib/ or app/) made since
+   * `trackReads`, sorted: `file#function: model.method`, and
    * `… > relation` for a relation it reads, each marked `whole` when it
    * fetched every column (no `select`) at least once — a write counts when
    * the code reads the whole row it returned — and `unbounded` when
    * it read a whole table at least once (a `where` that filters nothing,
    * and no `take`), and a relation read `everyRelated` when it fetched
    * every related row (the same, inside the relation). Reads by the test
-   * itself are left out.
+   * itself are left out. It throws when reads are not tracked, so a law on
+   * them never judges an empty list.
    */
   reads: () => Array<{ read: string; whole: boolean; unbounded: boolean; everyRelated: boolean }>;
-  clearReads: () => void;
+  /**
+   * Forgets the reads and notes the next ones, until `untrackReads`. Off by
+   * default: the caller of each query comes from a stack trace, which takes
+   * most of the time of a history.
+   */
+  trackReads: () => void;
+  untrackReads: () => void;
 };
 
 export function createMemoryPrisma(): MemoryPrisma {
   let tables: Tables = {};
   let nextId = 1;
   let stamps = 0;
+  let tracking = false;
   const reads = new Map<string, { whole: boolean; unbounded: boolean; everyRelated: boolean }>();
   const note = (read: string, whole: boolean, unbounded = false, everyRelated = false) => {
     const seen = reads.get(read);
@@ -450,8 +460,9 @@ export function createMemoryPrisma(): MemoryPrisma {
     assertUnique(model, row);
   }
 
-  /** The app's function that called the client, as `lib/x.ts#name`, from the stack */
+  /** The app's function that called the client, as `lib/x.ts#name`, from the stack; none while reads are not tracked */
   function callerOf(): string | undefined {
+    if (!tracking) return undefined;
     for (const line of new Error().stack?.split("\n") ?? []) {
       const frame = /at (?:async )?(?:[\w$]+\.)*([\w$]+) \(.*?\/((?:lib|app)\/[^:)]+)/.exec(line);
       if (frame) return `${frame[2]}#${frame[1]}`;
@@ -598,8 +609,17 @@ export function createMemoryPrisma(): MemoryPrisma {
         );
     },
     snapshot,
-    clearReads: () => reads.clear(),
-    reads: () => [...reads].map(([read, seen]) => ({ read, ...seen })).sort((a, b) => a.read.localeCompare(b.read)),
+    trackReads: () => {
+      reads.clear();
+      tracking = true;
+    },
+    untrackReads: () => {
+      tracking = false;
+    },
+    reads: () => {
+      if (!tracking) throw new Error("memory-prisma: reads are not tracked, call trackReads first");
+      return [...reads].map(([read, seen]) => ({ read, ...seen })).sort((a, b) => a.read.localeCompare(b.read));
+    },
   };
 }
 

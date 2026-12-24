@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,13 +41,9 @@ import {
 import type { UserDeletionSummary } from "@/lib/services/user-deletion";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { cn } from "cn";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-
-const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-medium";
 
 type UserAccessCardProps = {
   user: UserDetail;
@@ -100,9 +97,7 @@ export function UserAccessCard({
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Stato</span>
-            <span className={cn(BADGE_CLASS, status.className)}>
-              {status.label}
-            </span>
+            <Badge className={status.className}>{status.label}</Badge>
           </div>
           {user.banned && user.banReason && (
             <p className="text-muted-foreground text-sm">
@@ -144,10 +139,9 @@ export function UserAccessCard({
               type="button"
               variant="outline"
               data-agent-confirm={`Sbloccare l'utente ${user.name}?`}
-              disabled={isPending}
+              loading={isPending}
               onClick={handleUnban}
             >
-              {isPending && <Loader2 className="size-4 animate-spin" />}
               Sblocca utente
             </Button>
           ) : (
@@ -184,10 +178,14 @@ export function UserAccessCard({
         onOpenChange={setBanOpen}
         isPending={isPending}
         onSubmit={(values, reset) =>
-          run(() => banUserAction(user.id, values), "Utente bloccato", () => {
-            reset();
-            setBanOpen(false);
-          })
+          run(
+            () => banUserAction(user.id, values),
+            "Utente bloccato",
+            () => {
+              reset();
+              setBanOpen(false);
+            },
+          )
         }
       />
 
@@ -272,9 +270,8 @@ function BanUserDialog({
               variant="destructive"
               size="sm"
               data-agent-confirm="Bloccare l'utente e chiudere tutte le sue sessioni?"
-              disabled={isPending}
+              loading={isPending}
             >
-              {isPending && <Loader2 className="size-4 animate-spin" />}
               Conferma blocco
             </Button>
           </div>
@@ -324,9 +321,7 @@ function DeleteUserDialog({
   );
 
   const initialRecipientId = useMemo(() => {
-    if (
-      eligibleRecipients.some((entry) => entry.id === defaultRecipientId)
-    ) {
+    if (eligibleRecipients.some((entry) => entry.id === defaultRecipientId)) {
       return defaultRecipientId;
     }
     return eligibleRecipients[0]?.id ?? "";
@@ -505,10 +500,10 @@ function DeleteUserDialog({
                 variant="destructive"
                 size="sm"
                 data-agent-confirm={`Trasferire i dati ed eliminare definitivamente l'utente ${userName}?`}
-                disabled={isPending || !effectiveRecipientId}
+                loading={isPending}
+                disabled={!effectiveRecipientId}
                 onClick={() => onConfirm(effectiveRecipientId)}
               >
-                {isPending && <Loader2 className="size-4 animate-spin" />}
                 Trasferisci ed elimina
               </Button>
             </div>
@@ -529,10 +524,9 @@ function DeleteUserDialog({
               variant="destructive"
               size="sm"
               data-agent-confirm={`Eliminare definitivamente l'utente ${userName}?`}
-              disabled={isPending}
+              loading={isPending}
               onClick={() => onConfirm()}
             >
-              {isPending && <Loader2 className="size-4 animate-spin" />}
               Conferma eliminazione
             </Button>
           </div>

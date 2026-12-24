@@ -1,7 +1,11 @@
 "use client";
 
 import { generateNewQuestionAction } from "@/lib/actions/exercises";
-import { FlexibleQuestion, QuestionType } from "@/lib/schemas";
+import type {
+  FlexibleQuestion,
+  QuestionGenerationOptions,
+  QuestionType,
+} from "@/lib/schemas";
 import { GenerateQuestionParams } from "@/lib/services/ai-service";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import {
@@ -34,21 +38,6 @@ type UseAIGenerationProps = {
   setExpandedQuestions: (
     value: Set<string> | ((prev: Set<string>) => Set<string>),
   ) => void;
-};
-
-export type GenerationOptions = {
-  instructions?: string;
-  llmModel: string;
-  difficulty?: number;
-  // Type-specific options
-  focusAreas?: string[];
-  distractorComplexity?: "simple" | "moderate" | "complex";
-  expectedResponseLength?: "short" | "medium" | "long";
-  evaluationCriteria?: string[];
-  language?: string;
-  bugType?: "syntax" | "logic" | "performance" | "security";
-  codeComplexity?: "basic" | "intermediate" | "advanced";
-  includeComments?: boolean;
 };
 
 /**
@@ -89,7 +78,7 @@ export const useAIGeneration = ({
   /** Build the generation request for a question type and its options */
   const buildParams = (
     type: QuestionType,
-    options: GenerationOptions,
+    options: QuestionGenerationOptions,
   ): GenerateQuestionParams => {
     // The title is only required to save an exercise: generation must work on a new
     // exercise too, so fall back to the standard position-based title.
@@ -150,7 +139,7 @@ export const useAIGeneration = ({
   /** Generate a new question and add it at the top of the list */
   const handleGenerateQuestion = async (
     type: QuestionType,
-    options: GenerationOptions,
+    options: QuestionGenerationOptions,
   ) => {
     setAiLoading(true);
     setGeneratingQuestionType(type);
@@ -181,7 +170,7 @@ export const useAIGeneration = ({
   /** Replace the question being regenerated, keeping its database link */
   const handleRegenerateQuestion = async (
     type: QuestionType,
-    options: GenerationOptions,
+    options: QuestionGenerationOptions,
   ) => {
     if (regeneratingQuestionIndex === null) return;
 

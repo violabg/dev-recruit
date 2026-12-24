@@ -17,7 +17,8 @@ import {
   invalidateEvaluationCache,
   invalidateFeedbackDraft,
 } from "../utils/cache-utils";
-import { runAction, UserError } from "./run-action";
+import { requireStaff } from "./require-staff";
+import { runAction } from "./run-action";
 
 /**
  * Asks the AI to score one answer of an exercise attempt and keeps the proposal
@@ -49,8 +50,7 @@ export async function evaluateExerciseAttemptAnswerAction(
  */
 export async function syncResumeEvaluationAction(input: unknown) {
   return runAction("syncResumeEvaluationAction", async () => {
-    const user = await requireUser();
-    if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
+    await requireStaff();
     const { candidateId, positionId } =
       resumeEvaluationRequestSchema.parse(input);
 

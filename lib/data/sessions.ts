@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { containsPattern, countRows } from "@/lib/db-query";
 import type { EngagementType, PhaseType, JsonValue } from "@/lib/db-types";
 import {
-  practicalInfoSchema,
+  parsePracticalInfo,
   parseScoring,
   type AnswerPoints,
   type AnswerProposals,
@@ -33,13 +33,6 @@ import {
  * uncached because they show the current draft and the exercise of one session.
  * Never another interviewer's draft before their submission.
  */
-
-const parsePracticalInfo = (raw: JsonValue | null): PracticalInfo | null => {
-  if (raw === null) return null;
-  const parsed = practicalInfoSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
-};
-
 
 export type SchedulingData = {
   applicationPhaseId: string;
@@ -531,7 +524,7 @@ export async function getSessionLive(
               notes: feedback.notes,
               opinion: feedback.opinion,
               exerciseOutcome: feedback.exerciseOutcome,
-              practicalInfo: parsePracticalInfo(feedback.practicalInfo ?? null),
+              practicalInfo: parsePracticalInfo(feedback.practicalInfo),
               ...parseScoring(feedback),
               exerciseScore: feedback.exerciseScore,
               items: feedback.items,

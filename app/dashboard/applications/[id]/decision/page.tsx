@@ -189,23 +189,12 @@ async function DecisionContent({ params }: { params: DecisionParams }) {
               >
                 Vai alla posizione
               </Link>
-              {detail.decision.outcome === "rejected" &&
-                availablePositions.length > 0 && (
+              {detail.decision.outcome === "rejected" && (
                   <AddToPositionDialog
                     applicationId={detail.id}
                     positions={availablePositions}
                     doNotContact={detail.candidate.doNotContact}
                     doNotContactNote={detail.candidate.doNotContactNote}
-                    trigger={
-                      <span
-                        className={buttonVariants({
-                          variant: "outline",
-                          size: "sm",
-                        })}
-                      >
-                        Aggiungi a un&apos;altra posizione
-                      </span>
-                    }
                   />
                 )}
             </div>

@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
+import { SESSION_EXPIRED_MESSAGE } from "../services/actor";
 import { describeAIError } from "../services/ai/generate";
 import { AIGenerationError } from "../services/ai/types";
 import {
@@ -37,7 +38,7 @@ function toUserMessage(operation: string, error: unknown): string {
   }
 
   if (error instanceof Error && error.message === "UNAUTHENTICATED") {
-    return "Sessione scaduta. Accedi di nuovo per continuare.";
+    return SESSION_EXPIRED_MESSAGE;
   }
 
   // Same code on screen and in the log: it finds this entry from a report

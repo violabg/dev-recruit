@@ -160,9 +160,13 @@ export function projectedReads<THistory, TPlan>(base: {
     model: () => allowed,
     reached: (_plan: TPlan, trace: ReadonlyArray<Observation>) => (readsOf(trace).length > 0 ? ["reads made"] : []),
     driver: async (plan: TPlan, observe: (checkpoint: string, value: unknown) => void) => {
-      memoryPrisma.clearReads();
-      await base.driver(plan, () => {});
-      observe("reads", memoryPrisma.reads());
+      memoryPrisma.trackReads();
+      try {
+        await base.driver(plan, () => {});
+        observe("reads", memoryPrisma.reads());
+      } finally {
+        memoryPrisma.untrackReads();
+      }
     },
     law: {
       statement:

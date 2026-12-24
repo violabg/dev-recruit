@@ -33,10 +33,6 @@ const optionalEnum = <T extends string>(schema: z.ZodType<T, any, any>) =>
       .transform((value) => (value ? value : undefined)),
   );
 
-const distractorComplexitySchema = z.enum(["simple", "moderate", "complex"]);
-const expectedResponseLengthSchema = z.enum(["short", "medium", "long"]);
-const bugTypeSchema = z.enum(["syntax", "logic", "performance", "security"]);
-const codeComplexitySchema = z.enum(["basic", "intermediate", "advanced"]);
 
 // Preset schema for CRUD operations
 export const presetSchema = z.object({
@@ -48,12 +44,12 @@ export const presetSchema = z.object({
   questionType: baseSchemas.aiQuestionType,
   instructions: optionalTrimmedString(1000),
   focusAreas: optionalStringArray,
-  distractorComplexity: optionalEnum(distractorComplexitySchema),
-  expectedResponseLength: optionalEnum(expectedResponseLengthSchema),
+  distractorComplexity: optionalEnum(baseSchemas.distractorComplexity),
+  expectedResponseLength: optionalEnum(baseSchemas.expectedResponseLength),
   evaluationCriteria: optionalStringArray,
   language: optionalTrimmedString(100),
-  bugType: optionalEnum(bugTypeSchema),
-  codeComplexity: optionalEnum(codeComplexitySchema),
+  bugType: optionalEnum(baseSchemas.bugType),
+  codeComplexity: optionalEnum(baseSchemas.codeComplexity),
   includeComments: optionalBoolean,
   tags: z
     .array(z.string().min(1).max(50))

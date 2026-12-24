@@ -74,6 +74,11 @@ beforeEach(() => {
 });
 
 describe("createPresetAction", () => {
+  beforeEach(() => {
+    // No preset has the name yet
+    vi.mocked(prisma.preset.findUnique).mockResolvedValue(null);
+  });
+
   it("creates the preset and returns its id", async () => {
     const result = await createPresetAction(preset as any);
 

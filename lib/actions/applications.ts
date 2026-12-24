@@ -34,7 +34,8 @@ import {
   invalidateApplicationProgress,
   invalidateCandidateCache,
 } from "../utils/cache-utils";
-import { runAction, UserError } from "./run-action";
+import { requireStaff } from "./require-staff";
+import { runAction } from "./run-action";
 
 /** Triage: in selezione enters the first phase, scartato closes with a reason. */
 export async function triageApplicationAction(
@@ -60,8 +61,7 @@ export async function addApplicationToPositionAction(
   input: AddApplicationToPositionInput,
 ): Promise<ActionResult<{ applicationId: string; responsibles: string[] }>> {
   return runAction("addApplicationToPositionAction", async () => {
-    const user = await requireUser();
-    if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
+    const user = await requireStaff();
     const payload = addApplicationToPositionSchema.parse(input);
 
     const result = await addApplicationToPosition(toActor(user), payload);
@@ -86,8 +86,7 @@ export async function addCandidatesToPositionAction(
   ActionResult<{ created: number; skipped: number; responsibles: string[] }>
 > {
   return runAction("addCandidatesToPositionAction", async () => {
-    const user = await requireUser();
-    if (user.actor === "interviewer") throw new UserError("Accesso non disponibile");
+    const user = await requireStaff();
     const { positionId, candidateIds } =
       addCandidatesToPositionSchema.parse(input);
 

@@ -13,7 +13,6 @@ import {
   type ProvisionDirectoryUserFormData,
 } from "@/lib/schemas/user";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -105,9 +104,9 @@ export function AddDirectoryUserForm() {
               ? `Aggiungere ${selected.displayName} con ruolo ${ACTOR_TYPE_LABEL[selectedActor]}?`
               : "Aggiungere il dipendente selezionato?"
           }
-          disabled={isPending || !selected}
+          loading={isPending}
+          disabled={!selected}
         >
-          {isPending && <Loader2 className="size-4 animate-spin" />}
           {isPending ? "Salvataggio…" : "Aggiungi dipendente"}
         </Button>
       </div>
