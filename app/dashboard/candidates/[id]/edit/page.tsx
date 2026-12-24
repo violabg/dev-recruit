@@ -12,6 +12,7 @@ import {
   } from "@/components/ui/card";
 import { getCandidateWithDetails } from "@/lib/data/candidates";
 import { getOpenPositionsForSelect } from "@/lib/data/positions";
+import { resumePublicUrl } from "@/lib/services/r2-storage";
 import { sectionTrail } from "@/components/breadcrumbs";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -103,7 +104,8 @@ async function CandidateEditContent({ params }: CandidateEditPageProps) {
             ),
             doNotContact: candidate.doNotContact,
             doNotContactNote: candidate.doNotContactNote,
-            resumeUrl: candidate.resumeUrl,
+            resumeUrl:
+              candidate.resumeUrl && resumePublicUrl(candidate.resumeUrl),
           }}
         />
       </CardContent>

@@ -45,7 +45,7 @@ export async function CandidateDetailsContent({ params }: Props) {
         <Fact icon={FileText} label="Curriculum">
           {candidate.resumeUrl ? (
             <a
-              href={candidate.resumeUrl}
+              href={resumePublicUrl(candidate.resumeUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-primary hover:underline"
