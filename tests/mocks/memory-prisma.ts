@@ -9,9 +9,7 @@
  * field, `distinct`, nested `create` (to-many and to-one), `{ increment }`, `upsert`,
  * `createMany`, `@updatedAt` stamps, the compound unique keys listed in UNIQUE, and `$transaction`, which rolls back when its callback throws (the array
  * form runs its operations in order and keeps what they wrote). A delete cascades as the
- * schema's `onDelete: Cascade` relations do. Prisma's `DbNull`, `JsonNull` and
- * `AnyNull` write a plain null, as a read of the database returns it; a plain
- * null written to a Json column is refused, as Prisma refuses it.
+ * schema's `onDelete: Cascade` relations do.
  *
  * Only the models and relations declared in RELATIONS exist; a relation it
  * does not know is an error, never a silent empty answer.

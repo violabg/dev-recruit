@@ -7,6 +7,7 @@
  * createReferenceData(anna, { category: "framework", label: "ReactJS" })   // → { unconfirmed: { kind: "alias", label: "React" } }, nothing added
  * createReferenceData(anna, { …, label: "ReactJS" }, true)                  // → added
  * updateReferenceData(admin, "rd2", { label: "React" })                     // → refused: «React» è già nell'elenco
+ * reorderReferenceData(admin, ["rd2", "rd1", "gone"])                       // → refused: Elemento non trovato, and the order stays
  * ```
  *
  * The law, from decision 15 by Paolo Bernardini (GitHub violabg),
@@ -21,10 +22,16 @@
  * then adds it; any other label is added, without surrounding spaces;
  * renaming an item to a label equal to another item is refused, while any
  * other rename (its own label, another name, a close spelling) is saved,
- * without surrounding spaces; renaming a missing item is refused; a change
- * without a label (deactivating) is saved as it is; deleting removes the
- * item; reordering numbers the items in the given order; every
- * accepted write returns the category; a refused one changes nothing.
+ * without surrounding spaces; a change without a label (deactivating) is
+ * saved as it is; deleting removes the item; reordering numbers the items
+ * in the given order; every accepted write returns the category; a refused
+ * one changes nothing.
+ *
+ * Two admins can work on the same list, so a write can name an item that is
+ * gone. Decision by Paolo Bernardini (GitHub violabg), 2026-12-24: editing,
+ * deleting or reordering a reference item that does not exist is refused
+ * with "Elemento non trovato". A reorder is one write: with a missing item
+ * at its end, the items before it keep the order they had.
  *
  * How the oracle knows. The model keeps the lists as plain rows and knows
  * how each label of a small vocabulary stands to the others (written here,
@@ -50,7 +57,7 @@ vi.mock("@/lib/db", async () => ({
 import { createReferenceData, deleteReferenceData, reorderReferenceData, updateReferenceData } from "@/lib/services/reference-data";
 
 const AUTHORITY =
-  'Decision 15 by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: "everyone may add, with duplicate detection (case/punctuation equal → block; known alias → suggest existing; similar → warn and confirm; distinct like Java/JavaScript → allow). Edit, reorder, delete: admin only."';
+  'Decision by Paolo Bernardini (GitHub violabg), 2026-12-24: editing, deleting or reordering a reference item that does not exist is refused with "Elemento non trovato". Decision 15 by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: "everyone may add, with duplicate detection (case/punctuation equal → block; known alias → suggest existing; similar → warn and confirm; distinct like Java/JavaScript → allow). Edit, reorder, delete: admin only."';
 
 /** How each label stands: the same as (`same`), another name of (`thing`), close in spelling to (`near`) */
 const VOCABULARY: Record<string, { same: string; thing?: string; near?: string[] }> = {
@@ -77,7 +84,7 @@ const SEED = [
   { id: "rd3", category: "tool", label: "Svelte", order: 0 },
 ];
 
-/** A write: add (label, category, confirmed), rename, deactivate or delete the `target`-th item (one past the end: a missing one), reorder (rotate) a category */
+/** A write: add (label, category, confirmed), rename, deactivate or delete the `target`-th item (one past the end: a missing one), reorder (rotate) a category, with a missing item last when `target` is one past the end */
 type Write = { op: "add" | "rename" | "deactivate" | "delete" | "reorder"; label: number; category: number; confirmed: boolean; target: number };
 type History = { writes: Write[] };
 
@@ -109,7 +116,7 @@ const constructed = [
   },
   {
     name: "renames, deletes and order",
-    enters: ["rename to another item refused", "rename to own label saved", "rename to a close spelling saved", "missing item refused", "item deleted", "item deactivated", "list reordered", "added after a delete"],
+    enters: ["rename to another item refused", "rename to own label saved", "rename to a close spelling saved", "rename of a missing item refused", "item deleted", "item deactivated", "list reordered", "added after a delete"],
     build: (): History => ({
       writes: [
         w("rename", "React", "framework", false, 1),
@@ -140,6 +147,19 @@ constructed.push({
   }),
 });
 
+constructed.push({
+  name: "writes on an item that is gone",
+  enters: ["rename of a missing item refused", "delete of a missing item refused", "change of a missing item refused", "reorder with a missing item refused"],
+  build: (): History => ({
+    writes: [
+      w("rename", "Kotlin", "framework", false, 2),
+      w("delete", "Kotlin", "framework", false, 2),
+      w("deactivate", "Kotlin", "framework", false, 2),
+      w("reorder", "Kotlin", "framework", false, 2),
+    ],
+  }),
+});
+
 const histories = {
   arbitrary: fc.record({
     writes: fc.array(
@@ -160,6 +180,9 @@ const histories = {
 };
 
 // ---------------------------------------------------------------- model
+
+/** What a write on an item that is gone answers */
+const MISSING = "Elemento non trovato";
 
 type Row = { id: string; category: string; label: string; order: number; active: boolean };
 type Outcome = { returned?: unknown; error?: string };
@@ -216,15 +239,21 @@ function model(history: History): Expected {
       }
     } else if (write.op === "reorder") {
       const list = inOrder(rows, category);
-      const rotated = [...list.slice(1), ...list.slice(0, 1)];
-      rotated.forEach((row, order) => (row.order = order));
-      outcome = { returned: undefined };
-      if (list.length > 1) states.add("list reordered");
+      if (targetOf(rows, write)) {
+        const rotated = [...list.slice(1), ...list.slice(0, 1)];
+        rotated.forEach((row, order) => (row.order = order));
+        outcome = { returned: undefined };
+        if (list.length > 1) states.add("list reordered");
+      } else {
+        outcome = { error: MISSING };
+        // With one item or none the order could not show a write kept by mistake
+        if (list.length > 1) states.add("reorder with a missing item refused");
+      }
     } else {
       const target = targetOf(rows, write);
       if (!target) {
-        outcome = write.op === "rename" ? { error: "Elemento non trovato" } : { error: "missing" };
-        states.add("missing item refused");
+        outcome = { error: MISSING };
+        states.add(`${write.op === "deactivate" ? "change" : write.op} of a missing item refused`);
       } else if (write.op === "delete") {
         rows = rows.filter((r) => r !== target);
         outcome = { returned: category };
@@ -279,7 +308,8 @@ async function driver(history: History, observe: (checkpoint: string, value: unk
         outcome = { returned: await createReferenceData(ADMIN, { category, label: TYPED[write.label]!, isActive: true, order: 10 + index }, write.confirmed) };
       } else if (write.op === "reorder") {
         const list = inOrder(rows, category);
-        outcome = { returned: await reorderReferenceData(ADMIN, [...list.slice(1), ...list.slice(0, 1)].map((r) => r.id)) };
+        const rotated = [...list.slice(1), ...list.slice(0, 1)].map((r) => r.id);
+        outcome = { returned: await reorderReferenceData(ADMIN, targetOf(rows, write) ? rotated : [...rotated, "rd-missing"]) };
       } else {
         const id = targetOf(rows, write)?.id ?? "rd-missing";
         outcome = {
@@ -290,8 +320,7 @@ async function driver(history: History, observe: (checkpoint: string, value: unk
         };
       }
     } catch (error) {
-      // A missing row in a delete or deactivation is the database's refusal: only that it was refused matters
-      outcome = { error: write.op === "delete" || write.op === "deactivate" ? "missing" : String((error as Error).message ?? error) };
+      outcome = { error: String((error as Error).message ?? error) };
     }
     observe(`step ${index}`, { outcome, lists: listsOf(readRows()) } satisfies Step);
   }
@@ -325,7 +354,7 @@ describe("reference lists", () => {
     driver,
     law: {
       statement:
-        "For every sequence of writes, compared only within the category: adding a label equal to an item is refused naming it; another name or a close spelling of an item adds nothing and returns that item until confirmed; any other label is added trimmed; renaming to a label equal to another item is refused, any other rename is saved trimmed; renaming a missing item is refused; a change without a label is saved as it is; delete removes the item; reorder numbers the items in the given order; accepted writes return the category; refused ones change nothing.",
+        "For every sequence of writes, compared only within the category: adding a label equal to an item is refused naming it; another name or a close spelling of an item adds nothing and returns that item until confirmed; any other label is added trimmed; renaming to a label equal to another item is refused, any other rename is saved trimmed; editing, deleting or reordering a missing item is refused with «Elemento non trovato»; a change without a label is saved as it is; delete removes the item; reorder numbers the items in the given order; accepted writes return the category; refused ones change nothing.",
       authority: AUTHORITY,
       limits: "The vocabulary of this oracle; the first matching item is the one with the lowest order; who may write is the access oracle's.",
     },
@@ -350,6 +379,16 @@ describe("reference lists", () => {
           editStep(trace, 0, (seen) => {
             seen.outcome = { returned: "framework" };
             seen.lists.framework = ["React", "React"];
+            return seen;
+          }),
+      },
+      {
+        name: "a refused reorder that keeps the items it had already moved",
+        law: LAW,
+        history: { constructed: "writes on an item that is gone" },
+        corrupt: (trace) =>
+          editStep(trace, 3, (seen) => {
+            seen.lists.framework!.reverse();
             return seen;
           }),
       },
