@@ -14,7 +14,7 @@ editable: true
 - `Application` = one `Candidate` for one `Position` (unique pair). It owns one `ApplicationPhase` per phase reached; each owns its `PhaseSession` rows, at most one active at a time (`assertNoActiveSession`, admin corrections and their undo included); cancelled and no-show sessions stay as history.
 - `PhaseSession` owns its panel, its personalized questions, one `SessionFeedback` per panel member and at most one `ExerciseAttempt`.
 - `Position.ownerId` is the responsible of the position; `createdBy` is the author only. No one owns an application. `PositionTransfer` records responsible transfers.
-- `Evaluation` is the CV triage summary (candidate + position), the only one the app writes. A row linked to an exercise attempt is written and shown nowhere; only the admin correction that deletes it knows it.
+- `Evaluation` is the CV triage summary (candidate + position), the only one the app writes. A row linked to an exercise attempt is written, shown and corrected nowhere.
 - `Question` is shared across exercises; order lives on the `ExerciseQuestion` link.
 - `Reason` is an admin list cited by applications and phases. A cited reason is retired by deactivating it (a delete clears its citations); only active reasons are accepted for new triage, stop or rejection.
 - `AdminCorrection` records off-flow admin edits and deletions with before/after row snapshots, reason, undo link and `seenAt`.

@@ -806,52 +806,6 @@ export async function adminReopenFeedback(
   );
 }
 
-export const NOT_EXERCISE_MESSAGE = "Si riapre solo la valutazione di un esercizio";
-
-/**
- * Reopens the final evaluation of a session's exercise: the evaluation goes
- * (the history keeps it) and the panel can complete it again. Refused once
- * the phase is decided.
- */
-export async function adminReopenEvaluation(
-  client: AdminClient,
-  by: Correction,
-  evaluationId: string,
-): Promise<SessionRefs> {
-  const record = await startCorrection(client, by);
-  const { exerciseAttempt } = found(
-    await client.orm.public.Evaluation.where({ id: evaluationId })
-      .select("id")
-      .include("exerciseAttempt", (e) =>
-        e
-          .select("id")
-          .include("phaseSession", (s) =>
-            s
-              .select("id", "applicationPhaseId")
-              .include("applicationPhase", (p) => p.with(phaseOfSession)),
-          ),
-      )
-      .first(),
-  );
-  if (!exerciseAttempt) throw new UserError(NOT_EXERCISE_MESSAGE);
-  const session = exerciseAttempt.phaseSession;
-  const phaseStatus = session.applicationPhase.status;
-  if (phaseStatus === "advanced" || phaseStatus === "stopped") {
-    throw new UserError(PHASE_DECIDED_MESSAGE);
-  }
-  const refs = sessionRefsOf(session.id, session.applicationPhaseId, session.applicationPhase);
-
-  return record(
-    inApplication("reopen-evaluation", "evaluation", evaluationId, refs),
-    async () => {
-      await client.orm.public.Evaluation.where({
-        id: evaluationId,
-      }).deleteFirst();
-      return refs;
-    },
-  );
-}
-
 /**
  * Goes back to an advanced phase: the later phases go with their sessions and
  * feedback (the history keeps them), the phase is decided again.

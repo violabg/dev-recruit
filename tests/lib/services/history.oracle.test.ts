@@ -73,7 +73,6 @@ vi.mock("@/lib/db", async () => ({
 
 import {
   adminBackToPhase,
-  adminReopenEvaluation,
   adminDeleteApplication,
   adminDeleteApplicationPhase,
   adminDeleteCandidate,
@@ -216,7 +215,6 @@ const TARGETS = {
   applicationPhase: ["ap11", "ap12", "ap21", "ap31"],
   phaseSession: ["s11", "s12", "s21", "s31", "s12c"],
   sessionFeedback: ["f11", "f12a", "f12b", "f31"],
-  evaluation: ["ev12"],
 } as const;
 type TargetTable = keyof typeof TARGETS;
 
@@ -247,7 +245,6 @@ const KINDS = {
   undoDecision: { table: "application", action: "undo-decision" },
   reopenFeedback: { table: "sessionFeedback", action: "reopen-feedback" },
   backToPhase: { table: "applicationPhase", action: "back-to-phase" },
-  reopenEvaluation: { table: "evaluation", action: "reopen-evaluation" },
   undo: { table: null, action: "undo" },
 } as const satisfies Record<string, { table: TargetTable | null; action: string | null }>;
 type Kind = keyof typeof KINDS;
@@ -356,14 +353,9 @@ const constructed = [
     build: (): History => ({ steps: [s("updatePhase", 1, { variant: 1 }), s("updateSession", 1, { variant: 0 }), s("updateSession", 1, { variant: 2 }), s("updateSession", 0, { variant: 0 }), s("undo", 2)] }),
   },
   {
-    name: "an exercise evaluation reopened and undone",
-    enters: ["exercise evaluation reopened", "deleted rows restored by an undo"],
-    build: (): History => ({ steps: [s("reopenEvaluation", 0), s("undo", 0)] }),
-  },
-  {
-    name: "a reopened evaluation whose phase left the path",
+    name: "a deleted feedback whose phase left the path",
     enters: ["undo refused: container gone"],
-    build: (): History => ({ steps: [s("reopenEvaluation", 0), s("deletePositionPhase", 1), s("undo", 0)] }),
+    build: (): History => ({ steps: [s("deleteFeedback", 1), s("deletePositionPhase", 1), s("undo", 0)] }),
   },
   {
     name: "a deleted session whose exercise is gone",
@@ -585,8 +577,6 @@ function run(c: Command): Promise<unknown> {
       return adminReopenFeedback(db, by, c.target);
     case "backToPhase":
       return adminBackToPhase(db, by, c.target);
-    case "reopenEvaluation":
-      return adminReopenEvaluation(db, by, c.target);
     case "undo": {
       const entry = entriesOf(readDb())[c.entryIndex];
       return undoCorrection(db, by, entry ? String(entry.id) : "missing-entry");
@@ -739,7 +729,7 @@ function correctionRefusal(f: StepFacts, before: Db): string | undefined | null 
     const taken = Object.values(before.candidate ?? {}).some((c) => c.id !== f.target && c.email === email);
     if (taken) return DUPLICATE_EMAIL;
   }
-  if (["undoStop", "undoDecision", "reopenFeedback", "backToPhase", "reopenEvaluation"].includes(f.kind)) return null;
+  if (["undoStop", "undoDecision", "reopenFeedback", "backToPhase"].includes(f.kind)) return null;
   return undefined;
 }
 
@@ -957,8 +947,7 @@ function reached(plan: Plan, trace: ReadonlyArray<Observation>, expected: Expect
     if (entry.action === "delete" && entry.applicationId != null && Object.values(entry.before).reduce((n, rows) => n + Object.keys(rows ?? {}).length, 0) > 2) {
       states.add("deletion recorded with the rows it removed");
     }
-    if (["undoStop", "undoDecision", "reopenFeedback", "backToPhase", "reopenEvaluation"].includes(f.kind)) states.add("guided correction recorded");
-    if (f.kind === "reopenEvaluation") states.add("exercise evaluation reopened");
+    if (["undoStop", "undoDecision", "reopenFeedback", "backToPhase"].includes(f.kind)) states.add("guided correction recorded");
     if (f.kind === "undo") {
       states.add("correction undone");
       const undone = entriesOf(before)[f.entryIndex] as Entry;
@@ -1097,7 +1086,7 @@ describe("history of transfers and corrections", () => {
       {
         name: "undo accepted without the container",
         law: LAW_UNDO,
-        history: { constructed: "a reopened evaluation whose phase left the path" },
+        history: { constructed: "a deleted feedback whose phase left the path" },
         corrupt: (trace) => editStep(trace, 2, (seen) => ({ ...seen, accepted: true, error: undefined })),
       },
       {

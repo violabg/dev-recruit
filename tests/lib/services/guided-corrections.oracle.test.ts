@@ -13,7 +13,6 @@
  * adminReopenFeedback(db, by, "fD2a")  // → draft with no submission time; the phase waits for the feedback again
  * adminReopenFeedback(db, by, "fA1")   // → refused: "Annulla prima la decisione della fase"
  * adminBackToPhase(db, by, "apD1")     // → apD2 gone with its sessions and feedback; apD1 decided again
- * adminReopenEvaluation(db, by, "ev-sD2") // → the final evaluation of sD2's exercise gone; the panel completes it again
  * getCorrectionNotices("olga")         // → the corrections of Olga's applications she has not marked as seen
  * ```
  *
@@ -41,9 +40,7 @@
  * later phases with their sessions and feedback, clears that phase's outcome
  * as undoing a stop does, returns the application to "in fasi", and is
  * refused with "Annulla prima la decisione finale" while a final decision
- * stands; reopening the final evaluation of a session's exercise (decision
- * 13, "Admin may reopen a final evaluation") deletes it, is refused the same
- * way once the phase is decided, and is refused for an evaluation of a CV. The stage's date moves only when the stage changes, and an
+ * stands. The stage's date moves only when the stage changes, and an
  * accepted guided correction returns the ids the admin actions refresh
  * (application, candidate, position; for a feedback also its session, phase
  * and own id: decision of 2026-12-13 extending the refs law to every admin
@@ -61,8 +58,7 @@
  * user's notices after each step.
  *
  * Limits: corrections are made by an admin with a reason (the history oracle
- * judges the others); the exercise attempt is not judged, and of an
- * evaluation only whether it exists.
+ * judges the others); the exercise attempt is not judged.
  */
 import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
@@ -78,7 +74,6 @@ vi.mock("@/lib/db", async () => ({
 import { getCorrectionNotices } from "@/lib/data/history";
 import {
   adminBackToPhase,
-  adminReopenEvaluation,
   adminReopenFeedback,
   adminUndoFinalDecision,
   adminUndoPhaseStop,
@@ -88,14 +83,13 @@ import { markCorrectionSeen } from "@/lib/services/history";
 import { UserError } from "@/lib/services/user-error";
 
 const AUTHORITY =
-  "Decision by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md decision 17 (guided corrections keep application, phase, session and feedback consistent; notice to the responsible in Le mie azioni), laws S4 and S5 approved the same day with the answers: going back deletes the later phases; reopening the feedback of a decided phase is refused; the notice disappears with 'Visto'";
+  "Decision by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md decision 17 (guided corrections keep application, phase, session and feedback consistent; notice to the responsible in Le mie azioni), laws S4 and S5 approved the same day with the answers: going back deletes the later phases; reopening the feedback of a decided phase is refused; the notice disappears with 'Visto'. Decision by Paolo Bernardini (GitHub violabg), 2026-12-24: no correction reopens the old evaluation of an exercise";
 
 const NOT_FOUND = "Elemento non trovato";
 const NOT_STOPPED = "La fase non è stata fermata";
 const NO_DECISION = "La candidatura non ha una decisione finale";
 const NOT_SENT = "Il riscontro non è stato inviato";
 const PHASE_DECIDED = "Annulla prima la decisione della fase";
-const NOT_EXERCISE = "Si riapre solo la valutazione di un esercizio";
 const DECISION_STANDS = "Annulla prima la decisione finale";
 const NOT_ADVANCED = "La fase non è conclusa con Avanti";
 const CORRECTION_NOT_FOUND = "Correzione non trovata";
@@ -131,8 +125,7 @@ const CANDIDATES: Record<string, { firstName: string; lastName: string }> = {
 };
 
 type Feedback = { id: string; interviewer: string; status: "draft" | "submitted" };
-/** `evaluation`: the session's exercise has its final evaluation */
-type Session = { id: string; status: string; panel: string[]; feedback: Feedback[]; evaluation: boolean };
+type Session = { id: string; status: string; panel: string[]; feedback: Feedback[] };
 type Phase = { id: string; order: number; status: string; outcome: string | null; reasonId: string | null; note: string | null; decidedBy: string | null; decidedAt: number | null; sessions: Session[] };
 type Application = {
   id: string;
@@ -154,7 +147,7 @@ type Application = {
 
 const T0 = Date.UTC(2026, 11, 1, 9);
 const sent = (id: string, interviewer = "ivo"): Feedback => ({ id, interviewer, status: "submitted" });
-const session = (id: string, status: string, panel: string[], feedback: Feedback[], evaluation = false): Session => ({ id, status, panel, feedback, evaluation });
+const session = (id: string, status: string, panel: string[], feedback: Feedback[]): Session => ({ id, status, panel, feedback });
 const phase = (id: string, order: number, status: string, sessions: Session[], decision: Partial<Phase> = {}): Phase => ({
   id, order, status, outcome: null, reasonId: null, note: null, decidedBy: null, decidedAt: null, sessions, ...decision,
 });
@@ -177,7 +170,7 @@ const SEED: Application[] = ([
   // Stopped in its second phase, after a completed interview
   { id: "appA", positionId: "pos1", stage: "rejected", ...noDecision, phases: [
     phase("apA1", 1, "advanced", [session("sA1", "completed", ["ivo"], [sent("fA1")])], advanced),
-    phase("apA2", 2, "stopped", [session("sA2", "completed", ["ivo"], [sent("fA2")], true)], stopped),
+    phase("apA2", 2, "stopped", [session("sA2", "completed", ["ivo"], [sent("fA2")])], stopped),
   ] },
   // Stopped while its session was still planned: the session was cancelled
   { id: "appB", positionId: "pos1", stage: "rejected", ...noDecision, phases: [
@@ -191,7 +184,7 @@ const SEED: Application[] = ([
   // Second phase awaiting the decision, panel of two
   { id: "appD", positionId: "pos1", stage: "in_phases", ...noDecision, phases: [
     phase("apD1", 1, "advanced", [session("sD1", "completed", ["ivo"], [sent("fD1")])], advanced),
-    phase("apD2", 2, "awaiting_decision", [session("sD2", "completed", ["ivo", "olga"], [sent("fD2a"), sent("fD2b", "olga")], true)]),
+    phase("apD2", 2, "awaiting_decision", [session("sD2", "completed", ["ivo", "olga"], [sent("fD2a"), sent("fD2b", "olga")])]),
   ] },
   // First phase still waiting for one feedback
   { id: "appE", positionId: "pos2", stage: "in_phases", ...noDecision, phases: [
@@ -202,10 +195,6 @@ const SEED: Application[] = ([
 const PHASE_IDS = SEED.flatMap((a) => a.phases.map((p) => p.id));
 const APPLICATION_IDS = SEED.map((a) => a.id);
 const FEEDBACK_IDS = SEED.flatMap((a) => a.phases.flatMap((p) => p.sessions.flatMap((x) => x.feedback.map((f) => f.id))));
-/** Final evaluations: of a session's exercise (`ev-<session>`), and of a CV, outside any session */
-const CV_EVALUATION = "ev-cv";
-const EVALUATION_IDS = [...SEED.flatMap((a) => a.phases.flatMap((p) => p.sessions.filter((x) => x.evaluation).map((x) => `ev-${x.id}`))), CV_EVALUATION];
-
 function seed() {
   const phases = SEED.flatMap((a) => a.phases.map((p) => ({ a, p })));
   const sessions = phases.flatMap(({ p }) => p.sessions.map((x) => ({ p, x })));
@@ -226,12 +215,6 @@ function seed() {
     phaseSession: sessions.map(({ p, x }, i) => ({ id: x.id, applicationPhaseId: p.id, status: x.status, scheduledAt: new Date(T0 + i * 3_600_000), durationMinutes: 60, meetingUrl: null, sequence: 0, startedAt: null, endedAt: null, createdAt: new Date(T0) })),
     sessionInterviewer: sessions.flatMap(({ x }) => x.panel.map((userId) => ({ id: `${x.id}-${userId}`, sessionId: x.id, userId }))),
     sessionFeedback: sessions.flatMap(({ x }) => x.feedback.map((f) => ({ id: f.id, sessionId: x.id, interviewerId: f.interviewer, status: f.status, notes: null, exerciseOutcome: null, practicalInfo: null, submittedAt: f.status === "submitted" ? new Date(T0) : null, createdAt: new Date(T0) }))),
-    exercise: [{ id: "ex1", title: "Esercizio", positionId: "pos1", createdBy: "olga", createdAt: new Date(T0) }],
-    exerciseAttempt: sessions.filter(({ x }) => x.evaluation).map(({ x }) => ({ id: `at-${x.id}`, phaseSessionId: x.id, candidateId: "c-appA", exerciseId: "ex1", status: "completed", answers: null, token: `t-${x.id}`, createdAt: new Date(T0) })),
-    evaluation: [
-      ...sessions.filter(({ x }) => x.evaluation).map(({ x }) => ({ id: `ev-${x.id}`, title: "Esercizio", exerciseAttemptId: `at-${x.id}`, candidateId: null, positionId: null, evaluation: "Buono", strengths: [], weaknesses: [], exerciseScore: 70, answerEvaluations: null, createdBy: "ivo", createdAt: new Date(T0) })),
-      { id: CV_EVALUATION, title: "CV", exerciseAttemptId: null, candidateId: "c-appA", positionId: "pos1", evaluation: "Adatto", strengths: [], weaknesses: [], exerciseScore: null, answerEvaluations: null, createdBy: "olga", createdAt: new Date(T0) },
-    ],
     adminCorrection: [],
     positionTransfer: [],
   });
@@ -239,7 +222,7 @@ function seed() {
 
 // ---------------------------------------------------------------- histories
 
-const KINDS = ["undoStop", "undoDecision", "reopenFeedback", "backToPhase", "updatePosition", "markSeen", "reopenEvaluation"] as const;
+const KINDS = ["undoStop", "undoDecision", "reopenFeedback", "backToPhase", "updatePosition", "markSeen"] as const;
 type Kind = (typeof KINDS)[number];
 type Step = { kind: number; target: number; reader: number };
 type History = { steps: Step[] };
@@ -265,7 +248,7 @@ function resolve(history: History): Plan {
     history,
     commands: history.steps.map((step, i) => {
       const kind = KINDS[step.kind]!;
-      const ids = kind === "undoDecision" ? APPLICATION_IDS : kind === "reopenFeedback" ? FEEDBACK_IDS : kind === "updatePosition" ? POSITION_IDS : kind === "reopenEvaluation" ? EVALUATION_IDS : PHASE_IDS;
+      const ids = kind === "undoDecision" ? APPLICATION_IDS : kind === "reopenFeedback" ? FEEDBACK_IDS : kind === "updatePosition" ? POSITION_IDS : PHASE_IDS;
       return { kind, id: pick(ids, step.target), entryIndex: step.target, reader: MARKERS[step.reader]!, time: T0 + (i + 1) * 3_600_000 };
     }),
   };
@@ -302,12 +285,6 @@ const constructed = [
     build: (): History => ({ steps: [s("undoStop", phaseAt("apA2")), s("updatePosition", 0), s("undoStop", phaseAt("apB1")), s("undoDecision", 2), s("markSeen", 2, 1), s("markSeen", 2, 4), s("markSeen", 1, 0), s("markSeen", 2, 0), s("markSeen", 2, 0), s("markSeen", 7, 0)] }),
   },
 ];
-
-constructed.push({
-  name: "exercise evaluation reopened",
-  enters: ["exercise evaluation reopened", "reopen evaluation refused: phase decided", "reopen evaluation refused: not an exercise", "unknown id refused"],
-  build: (): History => ({ steps: [s("reopenEvaluation", EVALUATION_IDS.indexOf("ev-sD2")), s("reopenEvaluation", EVALUATION_IDS.indexOf("ev-sD2")), s("reopenEvaluation", EVALUATION_IDS.indexOf("ev-sA2")), s("reopenEvaluation", EVALUATION_IDS.indexOf(CV_EVALUATION))] }),
-});
 
 constructed.push({
   name: "another responsible's notice",
@@ -414,16 +391,6 @@ function model(plan: Plan): Expected {
         refs = refsOf(hit.a);
         return { applicationId: hit.a.id, positionId: hit.a.positionId, action: "back-to-phase", entity: "applicationPhase" };
       }
-      case "reopenEvaluation": {
-        if (c.id === CV_EVALUATION) return NOT_EXERCISE;
-        const hit = apps.flatMap((a) => a.phases.flatMap((p) => p.sessions.map((x) => ({ a, p, x })))).find(({ x }) => x.evaluation && `ev-${x.id}` === c.id);
-        if (!hit) return NOT_FOUND;
-        if (hit.p.status === "advanced" || hit.p.status === "stopped") return PHASE_DECIDED;
-        hit.x.evaluation = false;
-        states.add("exercise evaluation reopened");
-        refs = { ...refsOf(hit.a), sessionId: hit.x.id, applicationPhaseId: hit.p.id };
-        return { applicationId: hit.a.id, positionId: hit.a.positionId, action: "reopen-evaluation", entity: "evaluation" };
-      }
       case "updatePosition": {
         if (!(c.id in POSITIONS)) return NOT_FOUND;
         states.add("position correction has no notice");
@@ -440,7 +407,6 @@ function model(plan: Plan): Expected {
     [NO_DECISION]: "undo decision refused: no decision",
     [NOT_SENT]: "reopen refused: not sent",
     [PHASE_DECIDED]: "reopen refused: phase decided",
-    [NOT_EXERCISE]: "reopen evaluation refused: not an exercise",
     [DECISION_STANDS]: "back refused: final decision stands",
     [NOT_ADVANCED]: "back refused: phase not advanced",
     [CORRECTION_NOT_FOUND]: "mark of a missing entry refused",
@@ -467,7 +433,7 @@ function model(plan: Plan): Expected {
       if (typeof result === "string") error = result;
       else entries.push({ index: entries.length, ...result, createdAt: c.time, seenAt: null });
     }
-    if (error) states.add(c.kind === "reopenEvaluation" && error === PHASE_DECIDED ? "reopen evaluation refused: phase decided" : REFUSAL_STATE[error]!);
+    if (error) states.add(REFUSAL_STATE[error]!);
     const notices = Object.fromEntries(
       READERS.map((u) => [
         u,
@@ -537,7 +503,6 @@ function readApplications(): Application[] {
             id: String(x.id),
             status: String(x.status),
             panel: (t.sessionInterviewer ?? []).filter((i) => i.sessionId === x.id).map((i) => String(i.userId)),
-            evaluation: (t.evaluation ?? []).some((e) => e.exerciseAttemptId === `at-${String(x.id)}`),
             feedback: (t.sessionFeedback ?? [])
               .filter((f) => f.sessionId === x.id)
               .map((f) => ({ id: String(f.id), interviewer: String(f.interviewerId), status: f.status === "submitted" && f.submittedAt ? "submitted" : f.status === "draft" && !f.submittedAt ? "draft" : `${String(f.status)} with submittedAt=${String(f.submittedAt)}` }) as Feedback),
@@ -560,7 +525,6 @@ function run(c: Command): Promise<unknown> {
     case "undoDecision": return adminUndoFinalDecision(db, BY, c.id);
     case "reopenFeedback": return adminReopenFeedback(db, BY, c.id);
     case "backToPhase": return adminBackToPhase(db, BY, c.id);
-    case "reopenEvaluation": return adminReopenEvaluation(db, BY, c.id);
     case "updatePosition": {
       const pos = POSITIONS[c.id as PositionId];
       return adminUpdatePosition(db, BY, c.id, {
@@ -620,7 +584,7 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
 }
 
 /** The guided corrections, whose result names what they touched */
-const GUIDED = new Set<Kind>(["undoStop", "undoDecision", "reopenFeedback", "backToPhase", "reopenEvaluation"]);
+const GUIDED = new Set<Kind>(["undoStop", "undoDecision", "reopenFeedback", "backToPhase"]);
 
 // ---------------------------------------------------------------- checks
 
@@ -678,14 +642,13 @@ describe("guided corrections and their notices", () => {
       "lib/services/admin-corrections.ts#adminUndoFinalDecision",
       "lib/services/admin-corrections.ts#adminReopenFeedback",
       "lib/services/admin-corrections.ts#adminBackToPhase",
-      "lib/services/admin-corrections.ts#adminReopenEvaluation",
     ],
     id: "guided-corrections/consistent",
     law: {
       statement:
-        "For every guided correction by an admin: undoing a stop clears the phase's decision, gives it the status its sessions give and returns the application to 'in fasi'; undoing the final decision clears every decision field and returns the application to 'in fasi'; reopening a sent feedback of an undecided phase makes it a draft and gives the phase the status its sessions give; going back to an advanced phase deletes the later phases with their sessions and feedback, clears that phase's decision as undoing a stop does and returns the application to 'in fasi'; reopening the final evaluation of a session's exercise in an undecided phase deletes it, and is refused for an evaluation that is not of an exercise. The stage's date moves only when the stage changes. An accepted guided correction returns the ids of the application, its candidate and position (and, reopening a feedback or an evaluation, its session and phase; a feedback also its own id). An unknown id, nothing to undo, a decided phase (reopen) or a standing final decision (back) is refused with its message and changes nothing.",
+        "For every guided correction by an admin: undoing a stop clears the phase's decision, gives it the status its sessions give and returns the application to 'in fasi'; undoing the final decision clears every decision field and returns the application to 'in fasi'; reopening a sent feedback of an undecided phase makes it a draft and gives the phase the status its sessions give; going back to an advanced phase deletes the later phases with their sessions and feedback, clears that phase's decision as undoing a stop does and returns the application to 'in fasi'. The stage's date moves only when the stage changes. An accepted guided correction returns the ids of the application, its candidate and position (and, reopening a feedback, its session, phase and own id). An unknown id, nothing to undo, a decided phase (reopen) or a standing final decision (back) is refused with its message and changes nothing.",
       authority: AUTHORITY,
-      limits: "The exercise attempt is not judged, and of an evaluation only whether it exists; the correction's entry is judged by the history oracle.",
+      limits: "The exercise attempt is not judged; the correction's entry is judged by the history oracle.",
     },
     check: checkGuided,
     calibrations: [
@@ -740,7 +703,6 @@ describe("reads of guided-corrections", () => {
     owns: [
       "lib/data/history.ts#getCorrectionNotices",
       "lib/services/admin-corrections.ts#adminBackToPhase",
-      "lib/services/admin-corrections.ts#adminReopenEvaluation",
       "lib/services/admin-corrections.ts#adminReopenFeedback",
       "lib/services/admin-corrections.ts#adminUndoFinalDecision",
       "lib/services/admin-corrections.ts#adminUndoPhaseStop",

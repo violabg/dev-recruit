@@ -6,7 +6,6 @@ import { baseSchemas } from "@/lib/schemas/base";
 import { toActor } from "@/lib/services/actor";
 import {
   adminBackToPhase,
-  adminReopenEvaluation,
   adminReopenFeedback,
   adminUndoFinalDecision,
   adminUndoPhaseStop,
@@ -16,8 +15,6 @@ import type { ActionResult } from "@/lib/utils/action-result";
 import {
   invalidateApplicationProgress,
   invalidateCandidateCache,
-  invalidateEvaluationCache,
-  invalidateExerciseAttemptCache,
   invalidateExerciseCache,
   invalidateFeedbackChange,
   invalidatePositionCache,
@@ -67,22 +64,6 @@ export async function adminReopenFeedbackAction(
     const by = await correctionBy(reason);
     const id = baseSchemas.id.parse(feedbackId);
     const refs = await db.transaction((tx) => adminReopenFeedback(tx, by, id));
-    invalidateFeedbackChange(refs);
-  });
-}
-
-export async function adminReopenEvaluationAction(
-  evaluationId: string,
-  reason: string,
-): Promise<ActionResult> {
-  return runAction("adminReopenEvaluationAction", async () => {
-    const by = await correctionBy(reason);
-    const id = baseSchemas.id.parse(evaluationId);
-    const refs = await db.transaction((tx) =>
-      adminReopenEvaluation(tx, by, id),
-    );
-    invalidateEvaluationCache({ evaluationId: id });
-    invalidateExerciseAttemptCache();
     invalidateFeedbackChange(refs);
   });
 }

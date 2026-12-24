@@ -68,7 +68,6 @@ export const entityTag = {
   // The candidate and everything that happens in their applications
   candidate: (id: string) => `candidate-${id}`,
   exerciseAttempt: (id: string) => `exercise-attempt-${id}`,
-  evaluation: (id: string) => `evaluation-${id}`,
   evaluationCandidate: (candidateId: string) =>
     `evaluation-candidate-${candidateId}`,
   preset: (id: string) => `preset-${id}`,
@@ -408,14 +407,12 @@ export const invalidateExerciseAttemptCache = (
 ) => apply(exerciseAttemptPlan(options));
 
 type EvaluationChange = {
-  evaluationId?: string;
   candidateId?: string;
 };
 
 export function evaluationPlan(options: EvaluationChange = {}): InvalidationPlan {
   return plan(
     CacheTags.EVALUATIONS,
-    options.evaluationId && entityTag.evaluation(options.evaluationId),
     options.candidateId && entityTag.evaluationCandidate(options.candidateId),
   );
 }

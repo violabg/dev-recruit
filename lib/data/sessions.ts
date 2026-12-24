@@ -805,16 +805,11 @@ export async function getAdminSessionDetail(
   (AdminSessionListItem & {
     durationMinutes: number;
     meetingUrl: string | null;
-    /** The final evaluation of the session's exercise, when there is one */
-    evaluationId: string | null;
   }) | null
 > {
   const row = await db.orm.public.PhaseSession.where({ id })
     .with(adminSession)
     .select("id", "scheduledAt", "status", "durationMinutes", "meetingUrl")
-    .include("exerciseAttempt", (e) =>
-      e.select("id").include("evaluation", (e) => e.select("id")),
-    )
     .first();
 
   if (!row) return null;
@@ -823,7 +818,6 @@ export async function getAdminSessionDetail(
     ...toAdminSessionItem(row),
     durationMinutes: row.durationMinutes,
     meetingUrl: row.meetingUrl,
-    evaluationId: row.exerciseAttempt?.evaluation?.id ?? null,
   };
 }
 
