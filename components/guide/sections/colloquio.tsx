@@ -161,8 +161,9 @@ export function ColloquioSection() {
                 include una domanda <strong>Codebase</strong> (repository Git o
                 archivio ZIP), viene sempre presentata al termine delle altre
                 domande come seconda fase pratica con un proprio timer
-                indipendente, così il candidato clona o scarica il progetto sul
-                proprio computer; questa fase è esclusa dalla valutazione AI e
+                indipendente. Il link e le istruzioni arrivano al candidato solo
+                quando preme <strong>Inizia fase pratica</strong>: da lì clona o
+                scarica il progetto sul proprio computer. Questa fase è esclusa dalla valutazione AI e
                 si valuta a mano nei riscontri.{" "}
                 <strong>Termina la sessione</strong> si trova sia in Durante la
                 call (porta direttamente ai Riscontri) sia nella pagina della
