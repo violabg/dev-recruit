@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     reason: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
@@ -9,7 +9,7 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
-  },
+  }),
 }));
 
 vi.mock("@/lib/utils/cache-utils", () => ({
@@ -34,10 +34,14 @@ import {
   updateReasonAction,
 } from "@/lib/actions/admin/reasons";
 import { requireAdmin } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { UserError } from "@/lib/services/user-error";
 import { invalidateReasonCache } from "@/lib/utils/cache-utils";
 import { redirect } from "next/navigation";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const values = { label: "Fit/motivazione", order: 0, isActive: true };
 
@@ -77,7 +81,7 @@ describe("admin guard", () => {
 
 describe("createReasonAction", () => {
   it("creates the reason with the parsed values and expires its cache", async () => {
-    vi.mocked(prisma.reason.findFirst).mockResolvedValueOnce(null);
+    vi.mocked(prisma.reason.findUnique).mockResolvedValueOnce(null);
     vi.mocked(prisma.reason.create).mockResolvedValueOnce({
       id: "r-1",
     } as any);
@@ -92,7 +96,7 @@ describe("createReasonAction", () => {
   });
 
   it("refuses a duplicate label", async () => {
-    vi.mocked(prisma.reason.findFirst).mockResolvedValueOnce({
+    vi.mocked(prisma.reason.findUnique).mockResolvedValueOnce({
       id: "r-2",
     } as any);
 
@@ -113,7 +117,7 @@ describe("createReasonAction", () => {
       success: false,
       error: "Il motivo deve avere almeno 2 caratteri",
     });
-    expect(prisma.reason.findFirst).not.toHaveBeenCalled();
+    expect(prisma.reason.findUnique).not.toHaveBeenCalled();
   });
 
   it("returns the schema message for a negative order", async () => {

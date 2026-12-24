@@ -15,15 +15,15 @@ vi.mock("next/navigation", () => ({
   unstable_rethrow: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     positionPhase: {
       findUnique: vi.fn(),
       update: vi.fn(),
       create: vi.fn(),
       delete: vi.fn(),
     },
-  },
+  }),
 }));
 
 vi.mock("@/lib/services/phase-preparations", () => ({
@@ -49,7 +49,8 @@ import {
   savePhasePreparationAction,
 } from "@/lib/actions/phase-preparations";
 import { requireUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { generatePhasePreparation } from "@/lib/services/ai/phase-preparation";
 import { assertOrganizer } from "@/lib/services/access";
 import { resolveMicrosoftInterviewerRefs } from "@/lib/services/microsoft-directory";
@@ -59,6 +60,9 @@ import {
   invalidatePhasePreparationCache,
   invalidateUserCache,
 } from "@/lib/utils/cache-utils";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const values = {
   positionPhaseId: "phase-1",
@@ -131,11 +135,11 @@ describe("savePhasePreparationAction", () => {
       interviewerIds: ["u-provisioned"],
     });
     expect(assertOrganizer).toHaveBeenCalledWith(
-      prisma,
+      db,
       { userId: "user-123", role: "user" },
       "pos-1",
     );
-    expect(resolveMicrosoftInterviewerRefs).toHaveBeenCalledWith(prisma, [
+    expect(resolveMicrosoftInterviewerRefs).toHaveBeenCalledWith(db, [
       entraRef,
     ]);
     expect(invalidateUserCache).toHaveBeenCalled();

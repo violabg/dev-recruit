@@ -1,6 +1,6 @@
 import { fullName } from "@/lib/presentation/person";
 import type { CandidatePickerOption } from "@/lib/data/candidates";
-import type { ApplicationStage } from "@/lib/prisma/client";
+import type { ApplicationStage } from "@/lib/db-types";
 
 export type CandidatePickerEligibility =
   | { status: "eligible" }

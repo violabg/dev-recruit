@@ -6,7 +6,7 @@ import { getPhasePreparation } from "@/lib/data/phase-preparations";
 import { getPositionPhases } from "@/lib/data/position-phases";
 import { getPositionById } from "@/lib/data/positions";
 import { getSessionPreparationFor } from "@/lib/data/sessions";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { routes } from "@/lib/routes";
 import {
   executeAssistantPlanStepSchema,
@@ -174,8 +174,8 @@ export async function executeAssistantPlanStepAction(
           engagementType: step.params.engagementType ?? current.engagementType,
           experienceLevel:
             step.params.experienceLevel ?? current.experienceLevel ?? undefined,
-          skills: step.params.skills ?? current.skills,
-          softSkills: step.params.softSkills ?? current.softSkills,
+          skills: step.params.skills ?? [...current.skills],
+          softSkills: step.params.softSkills ?? [...current.softSkills],
           contractType:
             step.params.contractType ?? current.contractType ?? undefined,
         });
@@ -397,13 +397,12 @@ export async function executeAssistantPlanStepAction(
           null,
         );
 
-        const applications = await prisma.application.findMany({
-          where: {
-            candidateId: created.candidateId,
-            positionId: { in: positionIds },
-          },
-          select: { id: true, positionId: true },
-        });
+        const applications = await db.orm.public.Application.where({
+          candidateId: created.candidateId,
+        })
+          .where((a) => a.positionId.in(positionIds))
+          .select("id", "positionId")
+          .all();
 
         invalidateCandidateCache({ candidateId: created.candidateId });
 
@@ -472,7 +471,7 @@ export async function executeAssistantPlanStepAction(
         const candidateIds = step.params.candidateIds.map((ref) =>
           resolveOrThrow(ref, priorOutputs),
         );
-        const result = await prisma.$transaction(async (tx) => {
+        const result = await db.transaction(async (tx) => {
           await requireOpenPosition(tx, positionId);
           return addCandidatesToPosition(tx, {
             positionId,

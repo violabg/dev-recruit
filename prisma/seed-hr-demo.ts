@@ -1,19 +1,18 @@
 import "./load-env";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../lib/prisma/client";
+import { db } from "../lib/db";
+import { databasePool } from "../lib/db-pool";
 import {
   HR_DEMO_MAIN_POSITION_ID,
   seedHrDemoIfMissing,
 } from "../lib/demo/hr-demo-scenario";
 
-const db = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
-});
-
 async function main() {
   const [branch, pdf] = process.argv.slice(2);
-  const [target] = await db.$queryRaw<{ branch: string }[]>`
-    SELECT current_setting('neon.branch_id', true) AS branch`;
+  const [target] = await db.query(
+    db.raw.sql`SELECT current_setting('neon.branch_id', true) AS branch`
+      .returnsRow({ branch: "pg/text@1" })
+      .build(),
+  );
   if (!branch || target.branch !== branch || process.env.POC_MODE !== "true") {
     throw new Error("Verifica il ramo Neon e la modalità POC.");
   }
@@ -34,4 +33,4 @@ main()
     );
     process.exitCode = 1;
   })
-  .finally(() => db.$disconnect());
+  .finally(() => databasePool.end());

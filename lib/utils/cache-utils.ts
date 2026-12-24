@@ -88,7 +88,7 @@ export const entityTag = {
 
 /**
  * Collections whose rows are removed by an `onDelete: Cascade` when a parent
- * entity is deleted (see prisma/schema.prisma). Deleting the parent must also
+ * entity is deleted (see prisma/contract.prisma). Deleting the parent must also
  * expire every cached read of these collections, otherwise lists and counts
  * keep showing rows that no longer exist.
  */

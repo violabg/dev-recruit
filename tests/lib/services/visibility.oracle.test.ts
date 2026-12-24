@@ -65,8 +65,8 @@ import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import { getApplicationFor, getFinalDecisionFor } from "@/lib/data/applications";

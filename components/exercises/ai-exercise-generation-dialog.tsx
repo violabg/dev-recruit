@@ -17,7 +17,7 @@ type DialogPosition = {
   id: string;
   title: string;
   experienceLevel?: string;
-  skills: string[];
+  skills: readonly string[];
   description?: string | null;
 };
 

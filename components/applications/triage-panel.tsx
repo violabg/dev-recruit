@@ -19,8 +19,8 @@ import Link from "next/link";
 
 type ResumeEvaluation = {
   fitScore: number | null;
-  strengths: string[];
-  weaknesses: string[];
+  strengths: readonly string[];
+  weaknesses: readonly string[];
   evaluation: string | null;
 };
 

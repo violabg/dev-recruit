@@ -12,7 +12,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { CorrectionNotices } from "@/components/dashboard/correction-notices";
 import type { ActionCenterData } from "@/lib/data/applications";
 import type { CorrectionNotice } from "@/lib/data/history";
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 import { formatDate } from "@/lib/utils/dates";
 import { formatSessionDateTime } from "@/lib/utils/session-calendar";
 import {

@@ -4,7 +4,7 @@ import {
   ReferenceCategory,
   referenceCategoryLabels,
 } from "../constants/reference-categories";
-import prisma from "../prisma";
+import { db } from "@/lib/db";
 import { CacheTags, entityTag } from "../utils/cache-utils";
 
 /** Reference data the position fields choose from */
@@ -21,17 +21,10 @@ export const getReferenceDataByCategory = cache(
     cacheLife("hours");
     cacheTag(CacheTags.REFERENCE_DATA, entityTag.referenceCategory(category));
 
-    return await prisma.referenceData.findMany({
-      where: { category, isActive: true },
-      orderBy: { order: "asc" },
-      select: {
-        id: true,
-        label: true,
-        category: true,
-        order: true,
-        isActive: true,
-      },
-    });
+    return await db.orm.public.ReferenceData.where({ category, isActive: true })
+      .select("id", "label", "category", "order", "isActive")
+      .orderBy((r) => r.order.asc())
+      .all();
   }
 );
 

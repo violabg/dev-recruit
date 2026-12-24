@@ -1,7 +1,7 @@
 "use server";
 
 import { requireAdmin } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { baseSchemas } from "@/lib/schemas/base";
 import { toActor } from "@/lib/services/actor";
 import {
@@ -40,7 +40,7 @@ export async function adminUndoPhaseStopAction(
   return runAction("adminUndoPhaseStopAction", async () => {
     const by = await correctionBy(reason);
     const id = baseSchemas.id.parse(applicationPhaseId);
-    const refs = await prisma.$transaction((tx) => adminUndoPhaseStop(tx, by, id));
+    const refs = await db.transaction((tx) => adminUndoPhaseStop(tx, by, id));
     invalidateApplicationProgress({ ...refs, applicationPhaseId: id });
   });
 }
@@ -52,7 +52,9 @@ export async function adminUndoFinalDecisionAction(
   return runAction("adminUndoFinalDecisionAction", async () => {
     const by = await correctionBy(reason);
     const id = baseSchemas.id.parse(applicationId);
-    const refs = await prisma.$transaction((tx) => adminUndoFinalDecision(tx, by, id));
+    const refs = await db.transaction((tx) =>
+      adminUndoFinalDecision(tx, by, id),
+    );
     invalidateApplicationProgress(refs);
   });
 }
@@ -64,7 +66,7 @@ export async function adminReopenFeedbackAction(
   return runAction("adminReopenFeedbackAction", async () => {
     const by = await correctionBy(reason);
     const id = baseSchemas.id.parse(feedbackId);
-    const refs = await prisma.$transaction((tx) => adminReopenFeedback(tx, by, id));
+    const refs = await db.transaction((tx) => adminReopenFeedback(tx, by, id));
     invalidateFeedbackChange(refs);
   });
 }
@@ -76,7 +78,9 @@ export async function adminReopenEvaluationAction(
   return runAction("adminReopenEvaluationAction", async () => {
     const by = await correctionBy(reason);
     const id = baseSchemas.id.parse(evaluationId);
-    const refs = await prisma.$transaction((tx) => adminReopenEvaluation(tx, by, id));
+    const refs = await db.transaction((tx) =>
+      adminReopenEvaluation(tx, by, id),
+    );
     invalidateEvaluationCache({ evaluationId: id });
     invalidateExerciseAttemptCache();
     invalidateFeedbackChange(refs);
@@ -90,7 +94,7 @@ export async function adminBackToPhaseAction(
   return runAction("adminBackToPhaseAction", async () => {
     const by = await correctionBy(reason);
     const id = baseSchemas.id.parse(applicationPhaseId);
-    const refs = await prisma.$transaction((tx) => adminBackToPhase(tx, by, id));
+    const refs = await db.transaction((tx) => adminBackToPhase(tx, by, id));
     invalidateSessionChange({ ...refs, applicationPhaseId: id }, { deleted: true });
   });
 }
@@ -103,13 +107,14 @@ export async function undoCorrectionAction(
   return runAction("undoCorrectionAction", async () => {
     const by = await correctionBy(reason);
     const id = baseSchemas.id.parse(correctionId);
-    const target = await prisma.$transaction((tx) => undoCorrection(tx, by, id));
+    const target = await db.transaction((tx) => undoCorrection(tx, by, id));
 
     if (target.applicationId) {
-      const application = await prisma.application.findUnique({
-        where: { id: target.applicationId },
-        select: { candidateId: true },
-      });
+      const application = await db.orm.public.Application.where({
+        id: target.applicationId,
+      })
+        .select("candidateId")
+        .first();
       // The undo may remove or bring back the sessions of the application
       if (application) invalidateSessionChange(application, { deleted: true });
       else invalidateCandidateCache({ deleted: true });

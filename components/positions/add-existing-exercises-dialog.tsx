@@ -24,7 +24,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { upsertExerciseAction } from "@/lib/actions/exercises";
 import type { ExercisePickerOption } from "@/lib/data/exercises";
-import type { QuestionType } from "@/lib/prisma/client";
+import type { QuestionType } from "@/lib/db-types";
 import type { FlexibleQuestion, SaveExerciseInput } from "@/lib/schemas";
 import {
   DEFAULT_EXERCISE_PICKER_FILTERS,

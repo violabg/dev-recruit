@@ -9,7 +9,9 @@ const prismaMock = vi.hoisted(() => ({
   positionPhase: { findUnique: vi.fn() },
   $transaction: vi.fn(),
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const services = vi.hoisted(() => ({
   adminUpdatePosition: vi.fn(),

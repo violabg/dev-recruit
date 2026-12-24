@@ -54,7 +54,7 @@ type QuestionItemProps = {
   aiLoading: boolean;
   hasQuestionChanges: boolean;
   languageOptions?: React.ReactNode;
-  skillSuggestions?: string[];
+  skillSuggestions?: readonly string[];
 };
 
 export const QuestionItem = ({

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 import {
   HR_DEMO_CANDIDATE_IDS,
   HR_DEMO_POSITION_IDS,
@@ -137,14 +138,14 @@ function makeInspectDb(overrides?: {
 describe("inspectHrDemoState", () => {
   it("reports clean when all HR demo records match the initial state", async () => {
     const { db, now } = makeInspectDb();
-    const health = await inspectHrDemoState(db as never, now);
+    const health = await inspectHrDemoState(databaseOver(db), now);
     expect(health).toEqual({ state: "clean", reasons: [] });
   });
 
   it("keeps Sofia ready when only Marta’s example appointment has elapsed", async () => {
     const { db, now } = makeInspectDb();
     const later = new Date(now.getTime() + 30 * 86_400_000);
-    const health = await inspectHrDemoState(db as never, later);
+    const health = await inspectHrDemoState(databaseOver(db), later);
     expect(health.state).toBe("clean");
     expect(health.notice).toContain("Marta Neri");
   });
@@ -153,7 +154,7 @@ describe("inspectHrDemoState", () => {
     const { db, now } = makeInspectDb({
       positions: [{ id: "hr-demo-backend", status: "open" }],
     });
-    const health = await inspectHrDemoState(db as never, now);
+    const health = await inspectHrDemoState(databaseOver(db), now);
     expect(health.state).toBe("missing");
     expect(health.reasons.length).toBeGreaterThan(0);
   });
@@ -172,7 +173,7 @@ describe("inspectHrDemoState", () => {
     });
 
     const { db } = makeInspectDb({ applications: apps, evaluations: 1 });
-    const health = await inspectHrDemoState(db as never, now);
+    const health = await inspectHrDemoState(databaseOver(db), now);
 
     expect(health.state).toBe("dirty");
     expect(health.reasons).toEqual(
@@ -221,6 +222,9 @@ describe("resetHrDemoScenario", () => {
       phaseSession: {
         create: vi.fn().mockResolvedValue({}),
       },
+      sessionFeedback: {
+        create: vi.fn().mockResolvedValue({}),
+      },
       question: {
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
@@ -246,7 +250,7 @@ describe("resetHrDemoScenario", () => {
       $transaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
     };
 
-    const summary = await resetHrDemoScenario(db as never, {
+    const summary = await resetHrDemoScenario(databaseOver(db), {
       now: new Date("2026-12-12T10:00:00Z"),
     });
 
@@ -269,13 +273,9 @@ describe("resetHrDemoScenario", () => {
     expect(tx.candidate.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          AND: expect.arrayContaining([
-            {
-              applications: {
-                none: { positionId: { notIn: [...HR_DEMO_POSITION_IDS] } },
-              },
-            },
-          ]),
+          applications: {
+            none: { positionId: { notIn: [...HR_DEMO_POSITION_IDS] } },
+          },
         }),
       }),
     );

@@ -23,7 +23,7 @@ type QuestionsListProps = {
   aiLoading: boolean;
   hasQuestionChanges: (index: number) => boolean;
   languageOptions?: React.ReactNode;
-  skillSuggestions?: string[];
+  skillSuggestions?: readonly string[];
 };
 
 /**

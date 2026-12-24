@@ -10,21 +10,22 @@
  * invalidation. Domain only: no Next.js import.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import type { ReferenceDataFormData } from "@/lib/schemas/reference-data";
 import { assertActorEnabled, type Actor } from "./actor";
 import { UserError } from "./user-error";
 import { assertAdmin } from "./access";
 import { classifyLabel, type UnconfirmedLabel } from "../utils/reference-labels";
 
+const NOT_FOUND_MESSAGE = "Elemento non trovato";
 const duplicateMessage = (label: string) => `«${label}» è già nell'elenco`;
 
 async function labelsOf(category: string, exceptId?: string) {
-  const items = await prisma.referenceData.findMany({
-    where: { category, ...(exceptId ? { id: { not: exceptId } } : {}) },
-    orderBy: { order: "asc" },
-    select: { label: true },
-  });
+  const items = await db.orm.public.ReferenceData.where({ category })
+    .with((q) => exceptId && q.where((r) => r.id.neq(exceptId)))
+    .select("label")
+    .orderBy((r) => r.order.asc())
+    .all();
   return items.map((item) => item.label);
 }
 
@@ -37,7 +38,7 @@ export async function createReferenceData(
   data: ReferenceDataFormData,
   confirmed: boolean,
 ): Promise<{ category: string; unconfirmed?: UnconfirmedLabel }> {
-  await assertActorEnabled(prisma, actor);
+  await assertActorEnabled(db, actor);
   const label = data.label.trim();
   const match = classifyLabel(label, await labelsOf(data.category));
   if (match.kind === "duplicate") throw new UserError(duplicateMessage(match.label));
@@ -45,7 +46,7 @@ export async function createReferenceData(
     return { category: data.category, unconfirmed: { kind: match.kind, label: match.label } };
   }
 
-  await prisma.referenceData.create({ data: { ...data, label } });
+  await db.orm.public.ReferenceData.create({ ...data, label });
   return { category: data.category };
 }
 
@@ -54,33 +55,34 @@ export async function updateReferenceData(
   id: string,
   data: Partial<ReferenceDataFormData>,
 ) {
-  await assertAdmin(prisma, actor);
+  await assertAdmin(db, actor);
   if (data.label !== undefined) {
-    const current = await prisma.referenceData.findUnique({ where: { id }, select: { category: true } });
-    if (!current) throw new UserError("Elemento non trovato");
+    const current = await db.orm.public.ReferenceData.where({ id }).select("category").first();
+    if (!current) throw new UserError(NOT_FOUND_MESSAGE);
     const match = classifyLabel(data.label.trim(), await labelsOf(data.category ?? current.category, id));
     if (match.kind === "duplicate") throw new UserError(duplicateMessage(match.label));
   }
-  const item = await prisma.referenceData.update({
-    where: { id },
-    data: data.label === undefined ? data : { ...data, label: data.label.trim() },
-    select: { category: true },
-  });
+  const item = await db.orm.public.ReferenceData.where({ id })
+    .select("category")
+    .updateFirst(data.label === undefined ? data : { ...data, label: data.label.trim() });
+  if (!item) throw new UserError(NOT_FOUND_MESSAGE);
   return item.category;
 }
 
 export async function deleteReferenceData(actor: Actor, id: string) {
-  await assertAdmin(prisma, actor);
-  const item = await prisma.referenceData.delete({ where: { id }, select: { category: true } });
+  await assertAdmin(db, actor);
+  const item = await db.orm.public.ReferenceData.where({ id }).select("category").deleteFirst();
+  if (!item) throw new UserError(NOT_FOUND_MESSAGE);
   return item.category;
 }
 
 /** The items of a category in the given order */
 export async function reorderReferenceData(actor: Actor, itemIds: string[]) {
-  await assertAdmin(prisma, actor);
-  await prisma.$transaction(
-    itemIds.map((id, order) =>
-      prisma.referenceData.update({ where: { id }, data: { order } }),
-    ),
-  );
+  await assertAdmin(db, actor);
+  await db.transaction(async (tx) => {
+    for (const [order, id] of itemIds.entries()) {
+      const item = await tx.orm.public.ReferenceData.where({ id }).select("id").updateFirst({ order });
+      if (!item) throw new UserError(NOT_FOUND_MESSAGE);
+    }
+  });
 }

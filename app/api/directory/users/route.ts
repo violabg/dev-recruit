@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import {
   isMicrosoftDirectoryConfigured,
   searchDirectoryEmployees,
@@ -44,16 +44,13 @@ export async function GET(request: NextRequest) {
   try {
     const employees = await searchDirectoryEmployees(query, 20);
     const accounts = employees.length
-      ? await prisma.account.findMany({
-          where: {
-            providerId: "microsoft",
-            accountId: { in: employees.map((employee) => employee.oid) },
-          },
-          select: {
-            accountId: true,
-            user: { select: { id: true, actor: true, banned: true } },
-          },
-        })
+      ? await db.orm.public.Account.where({ providerId: "microsoft" })
+          .where((a) =>
+            a.accountId.in(employees.map((employee) => employee.oid)),
+          )
+          .select("accountId")
+          .include("user", (u) => u.select("id", "actor", "banned"))
+          .all()
       : [];
 
     const byOid = new Map(

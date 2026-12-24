@@ -1,6 +1,6 @@
 "use server";
 import { requireUser } from "../auth-server";
-import prisma from "../prisma";
+import { db } from "@/lib/db";
 import {
   phasePreparationFormSchema,
   type PhasePreparationFormData,
@@ -27,17 +27,18 @@ export async function savePhasePreparationAction(
     const payload = phasePreparationFormSchema.parse(values);
 
     if (payload.interviewerIds.some(isEntraRef)) {
-      const phase = await prisma.positionPhase.findUnique({
-        where: { id: payload.positionPhaseId },
-        select: { positionId: true },
-      });
+      const phase = await db.orm.public.PositionPhase.where({
+        id: payload.positionPhaseId,
+      })
+        .select("positionId")
+        .first();
       if (!phase) {
         throw new UserError("Fase non trovata");
       }
 
-      await assertOrganizer(prisma, toActor(user), phase.positionId);
+      await assertOrganizer(db, toActor(user), phase.positionId);
       const resolved = await resolveMicrosoftInterviewerRefs(
-        prisma,
+        db,
         payload.interviewerIds,
       );
       if (resolved.provisionedAny) {
@@ -61,22 +62,16 @@ export async function savePhasePreparationAction(
 export async function generatePhasePreparationAction(positionPhaseId: string) {
   return runAction("generatePhasePreparationAction", async () => {
     const user = await requireUser();
-    await assertPhasePreparer(prisma, toActor(user), positionPhaseId);
+    await assertPhasePreparer(db, toActor(user), positionPhaseId);
 
-    const phase = await prisma.positionPhase.findUnique({
-      where: { id: positionPhaseId },
-      select: {
-        positionId: true,
-        type: true,
-        position: {
-          select: {
-            title: true,
-            description: true,
-            engagementType: true,
-          },
-        },
-      },
-    });
+    const phase = await db.orm.public.PositionPhase.where({
+      id: positionPhaseId,
+    })
+      .select("positionId", "type")
+      .include("position", (p) =>
+        p.select("title", "description", "engagementType"),
+      )
+      .first();
 
     if (!phase) {
       throw new UserError("Fase non trovata");

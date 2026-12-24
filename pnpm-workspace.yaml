@@ -8,7 +8,6 @@ peerDependencyRules:
     eslint-plugin-jsx-a11y>eslint: "10"
     eslint-plugin-react>eslint: "10"
 allowBuilds:
-  '@prisma/engines': true
   esbuild: true
   prisma: true
   msw: false
@@ -61,3 +60,5 @@ minimumReleaseAgeExclude:
   - rolldown@1.6.0
   - use-debounce@10.1.3
   - vite@8.4.6
+patchedDependencies:
+  "@prisma/orm-family-sql": patches/@prisma__orm-family-sql.patch

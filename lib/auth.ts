@@ -4,7 +4,6 @@ import { admin } from "better-auth/plugins";
 import { BANNED_USER_MESSAGE } from "@/lib/utils/auth-errors";
 import { revalidateUserCache } from "@/lib/utils/cache-utils";
 import { db } from "./db";
-import prisma from "./prisma";
 import { authLogger } from "./services/logger";
 import {
   getDirectoryEmployeeByOid,
@@ -87,17 +86,9 @@ async function syncUserFromEntra(account: {
 }): Promise<void> {
   if (account.providerId !== "microsoft") return;
 
-  const current = await prisma.user.findUnique({
-    where: { id: account.userId },
-    select: {
-      name: true,
-      firstName: true,
-      lastName: true,
-      jobTitle: true,
-      department: true,
-      email: true,
-    },
-  });
+  const current = await db.orm.public.User.where({ id: account.userId })
+    .select("name", "firstName", "lastName", "jobTitle", "department", "email")
+    .first();
   if (!current) return;
 
   const claims = decodeIdTokenClaims(account.idToken);
@@ -139,10 +130,9 @@ async function syncUserFromEntra(account: {
       data.department = employee.department ?? null;
     }
     if (employee.email !== current.email) {
-      const owner = await prisma.user.findUnique({
-        where: { email: employee.email },
-        select: { id: true },
-      });
+      const owner = await db.orm.public.User.where({ email: employee.email })
+        .select("id")
+        .first();
       if (!owner || owner.id === account.userId) {
         data.email = employee.email;
       }
@@ -165,10 +155,7 @@ async function syncUserFromEntra(account: {
   }
 
   try {
-    await prisma.user.update({
-      where: { id: account.userId },
-      data,
-    });
+    await db.orm.public.User.where({ id: account.userId }).updateFirst(data);
     revalidateUserCache();
   } catch (error) {
     authLogger.error("Failed to sync user from Entra ID", {
@@ -353,7 +340,7 @@ export const auth = betterAuth({
     session: {
       create: {
         after: async (session) => {
-          await recordLastLogin(prisma, session);
+          await recordLastLogin(db, session);
         },
       },
     },

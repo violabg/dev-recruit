@@ -23,7 +23,7 @@ vi.mock("next/headers", () => ({
   headers: vi.fn(() => new Map()),
 }));
 
-// Mock Prisma client
+// Mock the database: what each query answers, one method for each kind
 const mockPrisma = {
   exercise: {
     findMany: vi.fn(),
@@ -135,9 +135,15 @@ const mockPrisma = {
   $transaction: vi.fn((fn) => fn(mockPrisma)),
 };
 
-vi.mock("@/lib/prisma", () => ({
-  default: mockPrisma,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("./mocks/memory-db")).databaseOver(mockPrisma),
 }));
+
+// The conditions of a query, as the mocked client reads them
+vi.mock(
+  "@prisma/orm-postgres/orm-client",
+  async () => (await import("./mocks/memory-db")).conditions,
+);
 
 // Mock auth-server
 vi.mock("@/lib/auth-server", () => ({

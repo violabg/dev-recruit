@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
-  candidate: { findUniqueOrThrow: vi.fn(async () => ({ resumeUrl: "cv.pdf" })) },
+  candidate: { findUnique: vi.fn(async () => ({ resumeUrl: "cv.pdf" })) },
   evaluation: { findFirst: vi.fn() },
   application: { findUnique: vi.fn() },
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const services = vi.hoisted(() => ({
   assertAttemptConductor: vi.fn(),
@@ -41,7 +44,7 @@ describe("evaluateExerciseAttemptAnswerAction", () => {
       error: "Solo gli intervistatori della sessione o un amministratore possono farlo",
     });
     expect(services.assertAttemptConductor).toHaveBeenCalledWith(
-      prismaMock,
+      databaseOver(prismaMock),
       expect.objectContaining({ userId: "user-1" }),
       "ass-1",
     );

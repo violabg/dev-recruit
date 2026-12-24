@@ -6,7 +6,7 @@
  * import.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import type { ReasonFormData } from "@/lib/schemas/reason";
 import { UserError } from "./user-error";
 
@@ -14,10 +14,7 @@ const DUPLICATE_LABEL_MESSAGE = "Esiste già un motivo con questo nome";
 const NOT_FOUND_MESSAGE = "Motivo non trovato";
 
 async function assertReasonExists(id: string): Promise<void> {
-  const reason = await prisma.reason.findUnique({
-    where: { id },
-    select: { id: true },
-  });
+  const reason = await db.orm.public.Reason.where({ id }).select("id").first();
 
   if (!reason) {
     throw new UserError(NOT_FOUND_MESSAGE);
@@ -25,10 +22,10 @@ async function assertReasonExists(id: string): Promise<void> {
 }
 
 async function assertLabelFree(label: string, exceptId?: string) {
-  const duplicate = await prisma.reason.findFirst({
-    where: { label, ...(exceptId ? { id: { not: exceptId } } : {}) },
-    select: { id: true },
-  });
+  const duplicate = await db.orm.public.Reason.where({ label })
+    .with((q) => exceptId && q.where((r) => r.id.neq(exceptId)))
+    .select("id")
+    .first();
 
   if (duplicate) {
     throw new UserError(DUPLICATE_LABEL_MESSAGE);
@@ -40,7 +37,7 @@ export async function createReason(
 ): Promise<{ reasonId: string }> {
   await assertLabelFree(data.label);
 
-  const reason = await prisma.reason.create({ data });
+  const reason = await db.orm.public.Reason.create(data);
   return { reasonId: reason.id };
 }
 
@@ -51,11 +48,11 @@ export async function updateReason(
   await assertReasonExists(id);
   await assertLabelFree(data.label, id);
 
-  await prisma.reason.update({ where: { id }, data });
+  await db.orm.public.Reason.where({ id }).updateFirst(data);
 }
 
 export async function deleteReason(id: string): Promise<void> {
   await assertReasonExists(id);
 
-  await prisma.reason.delete({ where: { id } });
+  await db.orm.public.Reason.where({ id }).deleteFirst();
 }

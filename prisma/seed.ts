@@ -1,12 +1,10 @@
-import { PrismaPg } from "@prisma/adapter-pg";
 import "./load-env";
 import { DEFAULT_PRESETS } from "../lib/constants/preset-defaults";
-import { PrismaClient, Prisma } from "../lib/prisma/client.js";
+import { db } from "../lib/db";
+import { databasePool } from "../lib/db-pool";
+import type { JsonValue } from "../lib/db-types";
 import { buildDisplayName } from "../lib/schemas/user";
 import { logger } from "../lib/services/logger";
-
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
-const prisma = new PrismaClient({ adapter });
 
 async function seedPresets() {
   try {
@@ -14,13 +12,15 @@ async function seedPresets() {
 
     // Upsert the default set by its unique name: presets created by users
     // survive a re-seed
-    const presets = await prisma.$transaction(
-      DEFAULT_PRESETS.map((preset) =>
-        prisma.preset.upsert({
-          where: { name: preset.name },
-          update: preset,
-          create: preset,
-        }),
+    const presets = await db.transaction((tx) =>
+      Promise.all(
+        DEFAULT_PRESETS.map((preset) =>
+          tx.orm.public.Preset.upsert({
+            create: preset,
+            update: preset,
+            conflictOn: ["name"],
+          }),
+        ),
       ),
     );
 
@@ -69,7 +69,9 @@ async function seedReferenceData() {
     // Items users added that the default list does not have: a default item
     // that repeats one of them (same, another name, close spelling) is skipped
     const added = (
-      await prisma.referenceData.findMany({ where: { category }, select: { label: true } })
+      await db.orm.public.ReferenceData.where({ category })
+        .select("label")
+        .all()
     )
       .map((item) => item.label)
       .filter((label) => !items.includes(label));
@@ -79,15 +81,15 @@ async function seedReferenceData() {
         console.log(`  skipped ${category} "${items[i]}": ${match.kind} of "${match.label}"`);
         continue;
       }
-      await prisma.referenceData.upsert({
-        where: { category_label: { category, label: items[i] } },
-        update: {},
+      await db.orm.public.ReferenceData.upsert({
         create: {
           category,
           label: items[i],
           order: i,
           isActive: true,
         },
+        update: {},
+        conflictOn: ["category", "label"],
       });
     }
   }
@@ -144,10 +146,10 @@ async function seedUsers() {
       emailVerified: true,
     };
 
-    await prisma.user.upsert({
-      where: { email: user.email },
-      update: data,
+    await db.orm.public.User.upsert({
       create: { email: user.email, ...data },
+      update: data,
+      conflictOn: ["email"],
     });
   }
 
@@ -169,10 +171,10 @@ async function seedReasons() {
   for (let order = 0; order < SEED_REASONS.length; order++) {
     const label = SEED_REASONS[order];
 
-    await prisma.reason.upsert({
-      where: { label },
-      update: { order, isActive: true },
+    await db.orm.public.Reason.upsert({
       create: { label, order, isActive: true },
+      update: { order, isActive: true },
+      conflictOn: ["label"],
     });
   }
 
@@ -207,26 +209,26 @@ const SEED_PATH_TEMPLATES = [
 
 async function seedPathTemplates() {
   for (const template of SEED_PATH_TEMPLATES) {
-    await prisma.$transaction(async (tx) => {
-      const row = await tx.pathTemplate.upsert({
-        where: { name: template.name },
-        update: { description: null },
+    await db.transaction(async (tx) => {
+      const row = await tx.orm.public.PathTemplate.upsert({
         create: { name: template.name, description: null },
+        update: { description: null },
+        conflictOn: ["name"],
       });
 
       // Phases are replaced: the template is the source of its own path
-      await tx.pathTemplatePhase.deleteMany({
-        where: { templateId: row.id },
-      });
+      await tx.orm.public.PathTemplatePhase.where({
+        templateId: row.id,
+      }).deleteAndCount();
 
-      await tx.pathTemplatePhase.createMany({
-        data: template.phases.map((phase, order) => ({
+      await tx.orm.public.PathTemplatePhase.createAndCount(
+        template.phases.map((phase, order) => ({
           templateId: row.id,
           name: phase.name,
           type: phase.type,
           order,
         })),
-      });
+      );
     });
   }
 
@@ -254,42 +256,31 @@ const SEED_POSITIONS = [
 ] as const;
 
 async function seedPositions() {
-  const owner = await prisma.user.findUnique({
-    where: { email: "anna.conti@example.com" },
-    select: { id: true },
-  });
+  const owner = await db.orm.public.User.where({
+    email: "anna.conti@example.com",
+  })
+    .select("id")
+    .first();
 
   if (!owner) {
     throw new Error("Demo users missing: seedUsers must run first");
   }
 
   for (const position of SEED_POSITIONS) {
-    const template = await prisma.pathTemplate.findUnique({
-      where: { name: position.templateName },
-      select: {
-        id: true,
-        phases: {
-          orderBy: { order: "asc" },
-          select: { name: true, type: true, order: true },
-        },
-      },
-    });
+    const template = await db.orm.public.PathTemplate.where({
+      name: position.templateName,
+    })
+      .select("id")
+      .include("phases", (p) =>
+        p.select("name", "type", "order").orderBy((p) => p.order.asc()),
+      )
+      .first();
 
     if (!template) {
       throw new Error(`Path template missing: ${position.templateName}`);
     }
 
-    await prisma.position.upsert({
-      where: { id: position.id },
-      update: {
-        title: position.title,
-        description: position.description,
-        status: "open",
-        engagementType: position.engagementType,
-        pathTemplateId: template.id,
-        ownerId: owner.id,
-        createdBy: owner.id,
-      },
+    await db.orm.public.Position.upsert({
       create: {
         id: position.id,
         title: position.title,
@@ -304,18 +295,28 @@ async function seedPositions() {
         ownerId: owner.id,
         createdBy: owner.id,
       },
+      update: {
+        title: position.title,
+        description: position.description,
+        status: "open",
+        engagementType: position.engagementType,
+        pathTemplateId: template.id,
+        ownerId: owner.id,
+        createdBy: owner.id,
+      },
+      conflictOn: ["id"],
     });
 
     // The unique key is positionId + order: a second run leaves them as they are
-    await prisma.positionPhase.createMany({
-      data: template.phases.map((phase) => ({
+    await db.orm.public.PositionPhase.createAndCount(
+      template.phases.map((phase) => ({
         positionId: position.id,
         name: phase.name,
         type: phase.type,
         order: phase.order,
       })),
-      skipDuplicates: true,
-    });
+      { onConflict: "skip" },
+    );
   }
 
   logger.info("Demo positions seeded", { count: SEED_POSITIONS.length });
@@ -338,10 +339,11 @@ const DEMO_USER_EMAILS = {
 type DemoUserKey = keyof typeof DEMO_USER_EMAILS;
 
 async function loadDemoUsers(): Promise<Record<DemoUserKey, string>> {
-  const rows = await prisma.user.findMany({
-    where: { email: { in: Object.values(DEMO_USER_EMAILS) } },
-    select: { id: true, email: true },
-  });
+  const rows = await db.orm.public.User.where((u) =>
+    u.email.in(Object.values(DEMO_USER_EMAILS)),
+  )
+    .select("id", "email")
+    .all();
   const byEmail = new Map(rows.map((row) => [row.email, row.id]));
   const ids = {} as Record<DemoUserKey, string>;
 
@@ -359,10 +361,9 @@ async function loadDemoUsers(): Promise<Record<DemoUserKey, string>> {
 /** Ids of the demo stop reasons, by label (seeded by seedReasons) */
 async function loadDemoReasons(): Promise<Map<string, string>> {
   const labels = ["Competenze tecniche", "Aspettative economiche"];
-  const rows = await prisma.reason.findMany({
-    where: { label: { in: labels } },
-    select: { id: true, label: true },
-  });
+  const rows = await db.orm.public.Reason.where((r) => r.label.in(labels))
+    .select("id", "label")
+    .all();
   const byLabel = new Map(rows.map((row) => [row.label, row.id]));
 
   for (const label of labels) {
@@ -375,11 +376,12 @@ async function loadDemoReasons(): Promise<Map<string, string>> {
 }
 
 /** Ids of the phases of a demo position, by name */
-async function loadDemoPhases(positionId: string): Promise<Map<string, string>> {
-  const rows = await prisma.positionPhase.findMany({
-    where: { positionId },
-    select: { id: true, name: true },
-  });
+async function loadDemoPhases(
+  positionId: string,
+): Promise<Map<string, string>> {
+  const rows = await db.orm.public.PositionPhase.where({ positionId })
+    .select("id", "name")
+    .all();
   return new Map(rows.map((row) => [row.name, row.id]));
 }
 
@@ -618,19 +620,15 @@ async function seedPhasePreparations() {
   for (const config of DEMO_PREPARATIONS) {
     const phase = phaseId(await loadDemoPhases(config.positionId), config.phaseName);
 
-    const preparation = await prisma.phasePreparation.upsert({
-      where: { positionPhaseId: phase },
-      update: { version: 1 },
+    const preparation = await db.orm.public.PhasePreparation.upsert({
       create: { positionPhaseId: phase, version: 1 },
+      update: { version: 1 },
+      conflictOn: ["positionPhaseId"],
     });
 
     for (const [index, item] of config.items.entries()) {
       const order = index + 1;
-      await prisma.phasePreparationItem.upsert({
-        where: {
-          preparationId_order: { preparationId: preparation.id, order },
-        },
-        update: { kind: item.kind, text: item.text, origin: "manual" },
+      await db.orm.public.PhasePreparationItem.upsert({
         create: {
           preparationId: preparation.id,
           kind: item.kind,
@@ -638,19 +636,16 @@ async function seedPhasePreparations() {
           origin: "manual",
           order,
         },
+        update: { kind: item.kind, text: item.text, origin: "manual" },
+        conflictOn: ["preparationId", "order"],
       });
     }
 
     for (const key of config.interviewers) {
-      await prisma.phasePreparationInterviewer.upsert({
-        where: {
-          preparationId_userId: {
-            preparationId: preparation.id,
-            userId: users[key],
-          },
-        },
-        update: {},
+      await db.orm.public.PhasePreparationInterviewer.upsert({
         create: { preparationId: preparation.id, userId: users[key] },
+        update: {},
+        conflictOn: ["preparationId", "userId"],
       });
     }
   }
@@ -661,15 +656,7 @@ async function seedPhasePreparations() {
     "Tecnico",
   );
 
-  await prisma.exercise.upsert({
-    where: { id: "exercise-demo-tecnico" },
-    update: {
-      title: "Esercizio tecnico backend",
-      positionId: DEMO_POSITION_INTERNAL,
-      positionPhaseId: tecnicoPhase,
-      timeLimit: 30,
-      createdBy: users.owner,
-    },
+  await db.orm.public.Exercise.upsert({
     create: {
       id: "exercise-demo-tecnico",
       title: "Esercizio tecnico backend",
@@ -678,24 +665,27 @@ async function seedPhasePreparations() {
       timeLimit: 30,
       createdBy: users.owner,
     },
+    update: {
+      title: "Esercizio tecnico backend",
+      positionId: DEMO_POSITION_INTERNAL,
+      positionPhaseId: tecnicoPhase,
+      timeLimit: 30,
+      createdBy: users.owner,
+    },
+    conflictOn: ["id"],
   });
 
   for (const question of DEMO_QUESTIONS) {
     const { id, order, ...fields } = question;
-    await prisma.question.upsert({
-      where: { id },
-      update: fields,
+    await db.orm.public.Question.upsert({
       create: { id, ...fields, createdBy: users.owner },
+      update: fields,
+      conflictOn: ["id"],
     });
-    await prisma.exerciseQuestion.upsert({
-      where: {
-        exerciseId_questionId: {
-          exerciseId: "exercise-demo-tecnico",
-          questionId: id,
-        },
-      },
-      update: { order },
+    await db.orm.public.ExerciseQuestion.upsert({
       create: { exerciseId: "exercise-demo-tecnico", questionId: id, order },
+      update: { order },
+      conflictOn: ["exerciseId", "questionId"],
     });
   }
 
@@ -764,10 +754,10 @@ async function seedCandidates() {
       createdBy: users.owner,
     };
 
-    await prisma.candidate.upsert({
-      where: { email: candidate.email },
-      update: data,
+    await db.orm.public.Candidate.upsert({
       create: { email: candidate.email, ...data },
+      update: data,
+      conflictOn: ["email"],
     });
   }
 
@@ -797,7 +787,7 @@ type UpsertDemoApplicationInput = {
   triageNote?: string | null;
   triagedBy?: string | null;
   triagedAt?: Date | null;
-  practicalInfo?: Prisma.InputJsonObject | null;
+  practicalInfo?: { readonly [key: string]: JsonValue } | null;
   decision?: "hired" | "engaged" | "rejected" | null;
   decisionReasonId?: string | null;
   decisionNote?: string | null;
@@ -810,10 +800,9 @@ type UpsertDemoApplicationInput = {
 };
 
 async function upsertDemoApplication(input: UpsertDemoApplicationInput) {
-  const candidate = await prisma.candidate.findUnique({
-    where: { email: input.email },
-    select: { id: true },
-  });
+  const candidate = await db.orm.public.Candidate.where({ email: input.email })
+    .select("id")
+    .first();
 
   if (!candidate) {
     throw new Error(`Demo candidate missing: ${input.email}`);
@@ -826,7 +815,7 @@ async function upsertDemoApplication(input: UpsertDemoApplicationInput) {
     triageNote: input.triageNote ?? null,
     triagedAt: input.triagedAt ?? (input.triagedBy ? new Date() : null),
     triagedBy: input.triagedBy ?? null,
-    practicalInfo: input.practicalInfo ?? Prisma.DbNull,
+    practicalInfo: input.practicalInfo ?? null,
     decision: input.decision ?? null,
     decisionReasonId: input.decisionReasonId ?? null,
     decisionNote: input.decisionNote ?? null,
@@ -838,20 +827,14 @@ async function upsertDemoApplication(input: UpsertDemoApplicationInput) {
     decidedAt: input.decidedAt ?? null,
   };
 
-  return prisma.application.upsert({
-    where: {
-      candidateId_positionId: {
-        candidateId: candidate.id,
-        positionId: input.positionId,
-      },
-    },
-    update: data,
+  return db.orm.public.Application.select("id").upsert({
     create: {
       candidateId: candidate.id,
       positionId: input.positionId,
       ...data,
     },
-    select: { id: true },
+    update: data,
+    conflictOn: ["candidateId", "positionId"],
   });
 }
 
@@ -878,20 +861,14 @@ async function upsertDemoPhase(input: UpsertDemoPhaseInput) {
     enteredAt: input.enteredAt ?? new Date(),
   };
 
-  return prisma.applicationPhase.upsert({
-    where: {
-      applicationId_positionPhaseId: {
-        applicationId: input.applicationId,
-        positionPhaseId: input.positionPhaseId,
-      },
-    },
-    update: data,
+  return db.orm.public.ApplicationPhase.select("id").upsert({
     create: {
       applicationId: input.applicationId,
       positionPhaseId: input.positionPhaseId,
       ...data,
     },
-    select: { id: true },
+    update: data,
+    conflictOn: ["applicationId", "positionPhaseId"],
   });
 }
 
@@ -920,18 +897,17 @@ async function upsertDemoSession(input: UpsertDemoSessionInput) {
     createdBy: input.createdBy,
   };
 
-  const session = await prisma.phaseSession.upsert({
-    where: { id: input.id },
-    update: data,
+  const session = await db.orm.public.PhaseSession.select("id").upsert({
     create: { id: input.id, ...data },
-    select: { id: true },
+    update: data,
+    conflictOn: ["id"],
   });
 
   for (const userId of input.interviewers) {
-    await prisma.sessionInterviewer.upsert({
-      where: { sessionId_userId: { sessionId: session.id, userId } },
-      update: {},
+    await db.orm.public.SessionInterviewer.upsert({
       create: { sessionId: session.id, userId },
+      update: {},
+      conflictOn: ["sessionId", "userId"],
     });
   }
 
@@ -950,12 +926,10 @@ async function upsertDemoSessionItem(input: {
     sourceRef: null,
   };
 
-  await prisma.sessionPreparationItem.upsert({
-    where: {
-      sessionId_order: { sessionId: input.sessionId, order: input.order },
-    },
-    update: data,
+  await db.orm.public.SessionPreparationItem.upsert({
     create: { sessionId: input.sessionId, order: input.order, ...data },
+    update: data,
+    conflictOn: ["sessionId", "order"],
   });
 }
 
@@ -976,7 +950,7 @@ async function upsertDemoFeedback(input: {
   status: "draft" | "submitted";
   notes?: string | null;
   exerciseOutcome?: "positive" | "partial" | "negative" | "not_taken" | null;
-  practicalInfo?: Prisma.InputJsonObject | null;
+  practicalInfo?: { readonly [key: string]: JsonValue } | null;
   submittedAt?: Date | null;
   items?: DemoFeedbackItem[];
 }) {
@@ -985,23 +959,23 @@ async function upsertDemoFeedback(input: {
     notes: input.notes ?? null,
     opinion: input.status === "submitted" ? ("yes" as const) : null,
     exerciseOutcome: input.exerciseOutcome ?? null,
-    practicalInfo: input.practicalInfo ?? Prisma.DbNull,
+    practicalInfo: input.practicalInfo ?? null,
     submittedAt: input.submittedAt ?? null,
   };
 
-  await prisma.sessionFeedback.upsert({
-    where: { id: input.id },
-    update: {
-      sessionId: input.sessionId,
-      interviewerId: input.interviewerId,
-      ...data,
-    },
+  await db.orm.public.SessionFeedback.upsert({
     create: {
       id: input.id,
       sessionId: input.sessionId,
       interviewerId: input.interviewerId,
       ...data,
     },
+    update: {
+      sessionId: input.sessionId,
+      interviewerId: input.interviewerId,
+      ...data,
+    },
+    conflictOn: ["id"],
   });
 
   for (const item of input.items ?? []) {
@@ -1015,10 +989,10 @@ async function upsertDemoFeedback(input: {
       note: item.note ?? null,
     };
 
-    await prisma.sessionFeedbackItem.upsert({
-      where: { id: item.id },
-      update: { feedbackId: input.id, ...itemData },
+    await db.orm.public.SessionFeedbackItem.upsert({
       create: { id: item.id, feedbackId: input.id, ...itemData },
+      update: { feedbackId: input.id, ...itemData },
+      conflictOn: ["id"],
     });
   }
 }
@@ -1155,15 +1129,14 @@ async function seedApplications() {
     origin: "cv",
   });
 
-  const preparazioneTecnico = await prisma.phasePreparation.findUnique({
-    where: { positionPhaseId: tecnicoInterno },
-    select: {
-      items: {
-        orderBy: { order: "asc" },
-        select: { id: true, kind: true, text: true, order: true },
-      },
-    },
-  });
+  const preparazioneTecnico = await db.orm.public.PhasePreparation.where({
+    positionPhaseId: tecnicoInterno,
+  })
+    .select("id")
+    .include("items", (p) =>
+      p.select("id", "kind", "text", "order").orderBy((p) => p.order.asc()),
+    )
+    .first();
   const tecnicoItems = preparazioneTecnico?.items ?? [];
 
   await upsertDemoFeedback({
@@ -1433,7 +1406,7 @@ async function main() {
     console.error("Error during seeding:", error);
     process.exit(1);
   } finally {
-    await prisma.$disconnect();
+    await databasePool.end();
   }
 }
 

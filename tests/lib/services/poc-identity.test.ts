@@ -1,8 +1,6 @@
-import {
-  POC_USER_SELECT,
-  resolvePocUser,
-} from "@/lib/services/poc-identity";
+import { POC_USER_FIELDS, resolvePocUser } from "@/lib/services/poc-identity";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const selected = {
   id: "u-1",
@@ -54,12 +52,16 @@ describe("resolvePocUser", () => {
     const findFirst = vi.fn();
     const db = client(findUnique, findFirst);
 
-    const result = await resolvePocUser(db as any, "u-1", adminFallback as any);
+    const result = await resolvePocUser(
+      databaseOver(db),
+      "u-1",
+      adminFallback as any,
+    );
 
     expect(result).toEqual(selected);
     expect(findUnique).toHaveBeenCalledWith({
       where: { id: "u-1" },
-      select: POC_USER_SELECT,
+      select: Object.fromEntries(POC_USER_FIELDS.map((field) => [field, true])),
     });
     expect(findFirst).not.toHaveBeenCalled();
   });
@@ -68,7 +70,11 @@ describe("resolvePocUser", () => {
     const findUnique = vi.fn();
     const db = client(findUnique);
 
-    const result = await resolvePocUser(db as any, "u-1", ownerFallback as any);
+    const result = await resolvePocUser(
+      databaseOver(db),
+      "u-1",
+      ownerFallback as any,
+    );
 
     expect(result).toEqual(ownerFallback);
     expect(findUnique).not.toHaveBeenCalled();
@@ -79,7 +85,7 @@ describe("resolvePocUser", () => {
     const db = client(findUnique);
 
     const result = await resolvePocUser(
-      db as any,
+      databaseOver(db),
       "u-1",
       interviewerFallback as any,
     );
@@ -95,7 +101,11 @@ describe("resolvePocUser", () => {
     const findFirst = vi.fn();
     const db = client(findUnique, findFirst);
 
-    const result = await resolvePocUser(db as any, "u-1", adminFallback as any);
+    const result = await resolvePocUser(
+      databaseOver(db),
+      "u-1",
+      adminFallback as any,
+    );
 
     expect(result).toEqual(adminFallback);
     expect(findFirst).not.toHaveBeenCalled();
@@ -106,7 +116,7 @@ describe("resolvePocUser", () => {
     const db = client(findUnique);
 
     const result = await resolvePocUser(
-      db as any,
+      databaseOver(db),
       "missing",
       adminFallback as any,
     );
@@ -119,7 +129,7 @@ describe("resolvePocUser", () => {
     const db = client(findUnique);
 
     const result = await resolvePocUser(
-      db as any,
+      databaseOver(db),
       undefined,
       adminFallback as any,
     );
@@ -128,16 +138,16 @@ describe("resolvePocUser", () => {
     expect(findUnique).not.toHaveBeenCalled();
   });
 
-  it("exports the select of the acting user", () => {
-    expect(POC_USER_SELECT).toEqual({
-      id: true,
-      name: true,
-      email: true,
-      actor: true,
-      role: true,
-      banned: true,
-      emailVerified: true,
-      image: true,
-    });
+  it("exports the fields of the acting user", () => {
+    expect(POC_USER_FIELDS).toEqual([
+      "id",
+      "name",
+      "email",
+      "actor",
+      "role",
+      "banned",
+      "emailVerified",
+      "image",
+    ]);
   });
 });

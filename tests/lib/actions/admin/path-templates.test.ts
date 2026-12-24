@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const tx = {};
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     pathTemplate: { findUnique: vi.fn(), delete: vi.fn() },
     $transaction: vi.fn((callback: (client: unknown) => unknown) =>
       callback(tx),
     ),
-  },
+  }),
 }));
 
 vi.mock("@/lib/services/path-templates", async (importOriginal) => ({
@@ -38,11 +38,15 @@ import {
   updatePathTemplateAction,
 } from "@/lib/actions/admin/path-templates";
 import { requireAdmin } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { databaseOver, delegatesOf } from "@/tests/mocks/memory-db";
 import { savePathTemplate } from "@/lib/services/path-templates";
 import { UserError } from "@/lib/services/user-error";
 import { invalidatePathTemplateCache } from "@/lib/utils/cache-utils";
 import { redirect } from "next/navigation";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const values = {
   name: "Standard dev",
@@ -96,7 +100,11 @@ describe("createPathTemplateAction", () => {
     const result = await createPathTemplateAction(values);
 
     expect(result).toEqual({ success: true, templateId: "t-1" });
-    expect(savePathTemplate).toHaveBeenCalledWith(tx, null, values);
+    expect(savePathTemplate).toHaveBeenCalledWith(
+      databaseOver(tx),
+      null,
+      values,
+    );
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(invalidatePathTemplateCache).toHaveBeenCalledWith("t-1");
   });
@@ -145,7 +153,11 @@ describe("updatePathTemplateAction", () => {
     const result = await updatePathTemplateAction("t-1", values);
 
     expect(result).toEqual({ success: true });
-    expect(savePathTemplate).toHaveBeenCalledWith(tx, "t-1", values);
+    expect(savePathTemplate).toHaveBeenCalledWith(
+      databaseOver(tx),
+      "t-1",
+      values,
+    );
     expect(invalidatePathTemplateCache).toHaveBeenCalledWith("t-1");
   });
 

@@ -37,21 +37,21 @@ import {
   requireViewer,
 } from "@/lib/auth-server";
 import { auth } from "@/lib/auth";
-import prisma from "@/lib/prisma";
-import {
-  POC_USER_SELECT,
-  resolvePocUser,
-} from "@/lib/services/poc-identity";
+import { db as database } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
+import { POC_USER_FIELDS, resolvePocUser } from "@/lib/services/poc-identity";
 import { UserError } from "@/lib/services/user-error";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
+
 const getSession = vi.mocked(auth.api.getSession);
 const resolveUser = vi.mocked(resolvePocUser);
-const db = prisma as any;
+/** What the mocked queries answer, and what they were asked */
+const db = delegatesOf(database);
 
 const EXPECTED_SELECT = {
-  ...POC_USER_SELECT,
+  ...Object.fromEntries(POC_USER_FIELDS.map((field) => [field, true])),
   accounts: {
     where: { providerId: "microsoft" },
     select: { id: true },
@@ -178,7 +178,7 @@ describe("getCurrentUser with the POC flag on", () => {
     expect(
       vi.mocked(cookies).mock.results[0]?.value.get,
     ).toHaveBeenCalledWith("dr-poc-user");
-    expect(resolveUser).toHaveBeenCalledWith(prisma, "u-2", adminRow);
+    expect(resolveUser).toHaveBeenCalledWith(database, "u-2", adminRow);
   });
 
   it("ignores the POC cookie for a signed-in interviewer", async () => {

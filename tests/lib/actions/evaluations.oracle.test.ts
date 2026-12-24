@@ -39,8 +39,8 @@ import type { Observation, Verdict } from "@tanstack/oracles";
 import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 /** The AI: one stub score, every call counted */

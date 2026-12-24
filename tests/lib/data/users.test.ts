@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     user: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn() },
     session: { findMany: vi.fn(), groupBy: vi.fn() },
-  },
+  }),
 }));
 
 vi.mock("@/lib/services/user-deletion", () => ({
@@ -20,11 +20,14 @@ import {
   getUsersActivity,
   getUsersPage,
 } from "@/lib/data/users";
-import prisma from "@/lib/prisma";
+import { db as database } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { readUserDeletionSummary } from "@/lib/services/user-deletion";
 import { cacheLife, cacheTag } from "next/cache";
 
-const db = prisma as any;
+
+/** What the mocked queries answer, and what they were asked */
+const db = delegatesOf(database);
 
 const now = new Date("2026-11-17T09:00:00.000Z");
 
@@ -123,7 +126,7 @@ describe("getUsersPage", () => {
 
     const result = await getUsersPage();
 
-    expect(db.user.count).toHaveBeenCalledWith({ where: {} });
+    expect(db.user.count).toHaveBeenCalledWith({});
     expect(result).toMatchObject({
       totalCount: 0,
       currentPage: 1,
@@ -152,7 +155,7 @@ describe("getUsersPage", () => {
     await getUsersPage({ actor: "all" });
 
     expect(db.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: {} }),
+      expect.not.objectContaining({ where: expect.anything() }),
     );
   });
 });
@@ -283,7 +286,7 @@ describe("getUserDeletionSummary", () => {
     vi.mocked(readUserDeletionSummary).mockResolvedValueOnce(summary);
 
     await expect(getUserDeletionSummary("u-1")).resolves.toEqual(summary);
-    expect(readUserDeletionSummary).toHaveBeenCalledWith(prisma, "u-1");
+    expect(readUserDeletionSummary).toHaveBeenCalledWith(database, "u-1");
     expect(cacheLife).not.toHaveBeenCalled();
   });
 });

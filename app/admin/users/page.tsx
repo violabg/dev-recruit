@@ -10,7 +10,7 @@ import { UrlSearchBar } from "@/components/url-filters";
 import { requireAdminPage } from "@/lib/auth-server";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { getUsersActivity, getUsersPage } from "@/lib/data/users";
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 import { sectionTrail } from "@/components/breadcrumbs";
 import { Plus } from "lucide-react";
 import Link from "next/link";

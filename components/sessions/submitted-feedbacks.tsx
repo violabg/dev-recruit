@@ -8,7 +8,7 @@ import {
   WORK_MODE_LABEL,
 } from "@/lib/presentation/session";
 import type { StoryPhase } from "@/lib/data/applications";
-import type { EngagementType } from "@/lib/prisma/client";
+import type { EngagementType } from "@/lib/db-types";
 import { formatDayMonthTime } from "@/lib/utils/dates";
 import {
   buildFeedbackReport,

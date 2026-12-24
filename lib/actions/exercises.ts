@@ -1,6 +1,6 @@
 "use server";
 import { requireUser } from "../auth-server";
-import prisma from "../prisma";
+import { db } from "@/lib/db";
 import {
   baseSchemas,
   generateQuestionParamsSchema,
@@ -33,16 +33,9 @@ export async function generateNewExerciseAction(input: GenerateExerciseInput) {
     await requireUser();
     const { positionId, ...config } = generateExerciseSchema.parse(input);
 
-    const position = await prisma.position.findUnique({
-      where: { id: positionId },
-      select: {
-        id: true,
-        title: true,
-        experienceLevel: true,
-        skills: true,
-        description: true,
-      },
-    });
+    const position = await db.orm.public.Position.where({ id: positionId })
+      .select("id", "title", "experienceLevel", "skills", "description")
+      .first();
 
     if (!position) {
       throw new ExerciseSystemError(

@@ -1,5 +1,6 @@
 import { referenceCategories } from "@/lib/constants/reference-categories";
 import { z } from "zod";
+import { baseSchemas } from "./base";
 
 export const referenceDataFormSchema = z.object({
   category: z.enum(referenceCategories, {
@@ -18,12 +19,12 @@ export const createReferenceDataSchema = referenceDataFormSchema.extend({
 export const updateReferenceDataFormSchema = referenceDataFormSchema
   .partial()
   .extend({
-    id: z.string().cuid(),
+    id: baseSchemas.id,
   });
 
 export const reorderReferenceDataSchema = z.object({
   category: z.enum(referenceCategories),
-  itemIds: z.array(z.string().cuid()),
+  itemIds: z.array(baseSchemas.id),
 });
 
 export type ReferenceDataFormData = z.infer<typeof referenceDataFormSchema>;

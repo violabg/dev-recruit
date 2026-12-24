@@ -6,8 +6,7 @@
  * phases. Domain only: no Next.js import.
  */
 
-import prisma from "@/lib/prisma";
-import type { Prisma } from "@/lib/prisma/client";
+import { db, type DbTransaction } from "@/lib/db";
 import type { PathTemplateFormData } from "@/lib/schemas/path-template";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
@@ -17,14 +16,14 @@ import { UserError } from "./user-error";
  * ones, in the order they arrive. The name is unique across templates.
  */
 export async function savePathTemplate(
-  tx: Prisma.TransactionClient,
+  tx: DbTransaction,
   id: string | null,
   data: PathTemplateFormData
 ): Promise<{ templateId: string }> {
-  const duplicate = await tx.pathTemplate.findFirst({
-    where: { name: data.name, ...(id ? { id: { not: id } } : {}) },
-    select: { id: true },
-  });
+  const duplicate = await tx.orm.public.PathTemplate.where({ name: data.name })
+    .with((q) => id && q.where((p) => p.id.neq(id)))
+    .select("id")
+    .first();
 
   if (duplicate) {
     throw new UserError("Esiste già un modello con questo nome");
@@ -33,35 +32,33 @@ export async function savePathTemplate(
   let templateId: string;
 
   if (id) {
-    await findOrThrow(
-      tx.pathTemplate.findUnique({
-        where: { id },
-        select: { id: true },
-      }),
+    const updated = await findOrThrow(
+      tx.orm.public.PathTemplate.where({ id })
+        .select("id")
+        .updateFirst({
+          name: data.name,
+          description: data.description ?? null,
+        }),
       "Modello non trovato",
     );
-
-    const updated = await tx.pathTemplate.update({
-      where: { id },
-      data: { name: data.name, description: data.description ?? null },
-    });
     templateId = updated.id;
   } else {
-    const created = await tx.pathTemplate.create({
-      data: { name: data.name, description: data.description ?? null },
+    const created = await tx.orm.public.PathTemplate.create({
+      name: data.name,
+      description: data.description ?? null,
     });
     templateId = created.id;
   }
 
-  await tx.pathTemplatePhase.deleteMany({ where: { templateId } });
-  await tx.pathTemplatePhase.createMany({
-    data: data.phases.map((phase, order) => ({
+  await tx.orm.public.PathTemplatePhase.where({ templateId }).deleteAndCount();
+  await tx.orm.public.PathTemplatePhase.createAndCount(
+    data.phases.map((phase, order) => ({
       templateId,
       name: phase.name,
       type: phase.type,
       order,
     })),
-  });
+  );
 
   return { templateId };
 }
@@ -69,8 +66,8 @@ export async function savePathTemplate(
 /** Deletes a template with its phases (the relation cascades). */
 export async function deletePathTemplate(id: string) {
   await findOrThrow(
-    prisma.pathTemplate.findUnique({ where: { id }, select: { id: true } }),
+    db.orm.public.PathTemplate.where({ id }).select("id").first(),
     "Modello non trovato",
   );
-  await prisma.pathTemplate.delete({ where: { id } });
+  await db.orm.public.PathTemplate.where({ id }).deleteFirst();
 }

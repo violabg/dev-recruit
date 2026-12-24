@@ -24,7 +24,7 @@ import { SelectItem } from "@/components/ui/select";
 import { createPositionAction, updatePositionAction } from "@/lib/actions/positions";
 import type { PathTemplateRow } from "@/lib/data/path-templates";
 import type { UserOption } from "@/lib/data/users";
-import { Position } from "@/lib/prisma/client";
+import type { Position } from "@/lib/db-types";
 import {
   positionCreateSchema,
   positionEditSchema,
@@ -135,8 +135,8 @@ export function PositionForm({
             ownerId: position.ownerId,
             engagementType: position.engagementType,
             experienceLevel: position.experienceLevel,
-            skills: position.skills || [],
-            softSkills: position.softSkills || [],
+            skills: [...position.skills],
+            softSkills: [...position.softSkills],
             contractType: position.contractType || "",
           }
         : {

@@ -34,7 +34,7 @@ export async function getThingDetail(id: string) {
   "use cache";
   cacheLife("hours");
   cacheTag(entityTag.thing(id));
-  const row = await prisma.thing.findUnique({ where: { id }, include: { owner: true } });
+  const row = await db.orm.public.Thing.where({ id }).include("owner").first();
   if (row) cacheTag(entityTag.owner(row.ownerId));
   return row;
 }

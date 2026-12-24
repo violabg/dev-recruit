@@ -1,14 +1,13 @@
-import {
-  isPhasePrepared,
-  preparationReadinessSelect,
-} from "@/lib/utils/phase-readiness";
-import prisma from "@/lib/prisma";
+import { isPhasePrepared } from "@/lib/utils/phase-readiness";
+import { db } from "@/lib/db";
+import { containsPattern, countRows } from "@/lib/db-query";
 import { logger } from "@/lib/services/logger";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
-import { Position, Prisma } from "../prisma/client";
+import type { Position } from "@/lib/db-types";
 import type { PositionStatus } from "../schemas";
+import { preparationReadiness } from "./phase-readiness";
 import type { PositionPhaseRow } from "./position-phases";
 import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
@@ -16,10 +15,6 @@ import { toPaging, pageMeta, type PageMeta } from "./pagination";
 export type PositionWithOwner = Position & {
   owner: { id: string; name: string };
 };
-
-const ownerSelect = {
-  owner: { select: { id: true, name: true } },
-} satisfies Prisma.PositionInclude;
 
 export type PositionListItem = PositionWithOwner & {
   applicationsCount: number;
@@ -51,41 +46,27 @@ export const getPositions = async (params?: {
   const filter = search?.trim();
   const paging = toPaging(page, pageSize);
 
-  const where: Prisma.PositionWhereInput = {};
-
-  if (filter) {
-    where.title = {
-      contains: filter,
-      mode: "insensitive",
-    };
-  }
-
-  if (status !== "all") {
-    where.status = status;
-  }
-
-  if (ownerId) {
-    where.ownerId = ownerId;
-  }
+  const matching = db.orm.public.Position.with(
+    (q) => filter && q.where((p) => p.title.ilike(containsPattern(filter))),
+  )
+    .with((q) => status !== "all" && q.where({ status }))
+    .with((q) => ownerId && q.where({ ownerId }));
 
   const [rawPositions, totalCount] = await Promise.all([
-    prisma.position.findMany({
-      where,
-      include: {
-        ...ownerSelect,
-        _count: { select: { applications: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      skip: paging.skip,
-      take: paging.take,
-    }),
-    prisma.position.count({ where }),
+    matching
+      .include("owner", (u) => u.select("id", "name"))
+      .include("applications", (a) => a.count())
+      .orderBy((p) => p.createdAt.desc())
+      .offset(paging.skip)
+      .limit(paging.take)
+      .all(),
+    countRows(matching),
   ]);
 
   const positions: PositionListItem[] = rawPositions.map(
-    ({ _count, ...position }) => ({
+    ({ applications, ...position }) => ({
       ...position,
-      applicationsCount: _count.applications,
+      applicationsCount: applications,
     }),
   );
 
@@ -100,12 +81,9 @@ export const getPositionById = cache(
     "use cache";
     cacheLife("hours");
     cacheTag(entityTag.position(positionId));
-    return prisma.position.findFirst({
-      where: {
-        id: positionId,
-      },
-      include: ownerSelect,
-    });
+    return db.orm.public.Position.where({ id: positionId })
+      .include("owner", (u) => u.select("id", "name"))
+      .first();
   }
 );
 
@@ -130,22 +108,14 @@ export const getAllPositions = async (): Promise<PositionWithPhases[]> => {
     CacheTags.PHASE_PREPARATIONS,
   );
 
-  const positions = await prisma.position.findMany({
-    orderBy: { createdAt: "desc" },
-    include: {
-      phases: {
-        orderBy: { order: "asc" },
-        select: {
-          id: true,
-          positionId: true,
-          name: true,
-          type: true,
-          order: true,
-          preparation: preparationReadinessSelect,
-        },
-      },
-    },
-  });
+  const positions = await db.orm.public.Position.include("phases", (p) =>
+    p
+      .select("id", "positionId", "name", "type", "order")
+      .include("preparation", (p) => p.with(preparationReadiness))
+      .orderBy((p) => p.order.asc()),
+  )
+    .orderBy((p) => p.createdAt.desc())
+    .all();
 
   return positions.map((position) => {
     cacheTag(entityTag.position(position.id));
@@ -175,27 +145,27 @@ export const getOpenPositionsForSelect = cache(async () => {
   cacheLife("hours");
   cacheTag(CacheTags.POSITIONS);
 
-  return prisma.position.findMany({
-    where: { status: "open" },
-    select: { id: true, title: true },
-    orderBy: { title: "asc" },
-  });
+  return db.orm.public.Position.where({ status: "open" })
+    .select("id", "title")
+    .orderBy((p) => p.title.asc())
+    .all();
 });
 
 /** The fields of a position a visitor sees on the public apply pages. */
-const publicPositionSelect = {
-  id: true,
-  title: true,
-  description: true,
-  experienceLevel: true,
-  contractType: true,
-  skills: true,
-  softSkills: true,
-} satisfies Prisma.PositionSelect;
+const PUBLIC_POSITION_FIELDS = [
+  "id",
+  "title",
+  "description",
+  "experienceLevel",
+  "contractType",
+  "skills",
+  "softSkills",
+] as const;
 
-export type PublicPosition = Prisma.PositionGetPayload<{
-  select: typeof publicPositionSelect;
-}>;
+export type PublicPosition = Pick<
+  Position,
+  (typeof PUBLIC_POSITION_FIELDS)[number]
+>;
 
 /**
  * Open positions with their public details, for the apply page
@@ -207,11 +177,10 @@ export const getOpenPositionsForApply = cache(
     cacheLife("hours");
     cacheTag(CacheTags.POSITIONS);
 
-    return prisma.position.findMany({
-      where: { status: "open" },
-      select: publicPositionSelect,
-      orderBy: { title: "asc" },
-    });
+    return db.orm.public.Position.where({ status: "open" })
+      .select(...PUBLIC_POSITION_FIELDS)
+      .orderBy((p) => p.title.asc())
+      .all();
   },
 );
 
@@ -228,10 +197,9 @@ export const getPublicPositionById = cache(
     cacheLife("hours");
     cacheTag(entityTag.position(positionId));
 
-    return prisma.position.findUnique({
-      where: { id: positionId },
-      select: { ...publicPositionSelect, status: true },
-    });
+    return db.orm.public.Position.where({ id: positionId })
+      .select(...PUBLIC_POSITION_FIELDS, "status")
+      .first();
   },
 );
 
@@ -245,10 +213,9 @@ export const getPositionItemsForSelect = cache(async () => {
   cacheLife("hours");
   cacheTag(CacheTags.POSITIONS);
 
-  const positions = await prisma.position.findMany({
-    select: { id: true, title: true },
-    orderBy: { title: "asc" },
-  });
+  const positions = await db.orm.public.Position.select("id", "title")
+    .orderBy((p) => p.title.asc())
+    .all();
 
   return positions.map((position) => ({
     value: position.id,
@@ -264,10 +231,8 @@ export const getPositionLevelsForSelect = cache(async () => {
   cacheLife("hours");
   cacheTag(CacheTags.POSITIONS);
   try {
-    const positions = await prisma.position.findMany({
-      where: {},
-      select: { experienceLevel: true },
-    });
+    const positions =
+      await db.orm.public.Position.select("experienceLevel").all();
 
     const uniqueLevels = Array.from(
       new Set(

@@ -33,7 +33,7 @@ import {
   waitingApplicationIds,
 } from "@/lib/data/applications";
 
-vi.mock("@/lib/prisma", async () => ({ default: (await import("../../mocks/memory-prisma")).memoryPrisma.client }));
+vi.mock("@/lib/db", async () => ({ db: (await import("../../mocks/memory-prisma")).memoryPrisma.db }));
 const authority =
   "Decision by Paolo Bernardini (GitHub violabg), 2026-12-13. Queue rules in tests/lib/data/applications.test.ts and the admin read contracts in lib/data/applications.ts.";
 const people = ["anna", "bruno", "carla", "dario"];

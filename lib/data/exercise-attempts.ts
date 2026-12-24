@@ -1,5 +1,5 @@
-import prisma from "@/lib/prisma";
-import type { Prisma } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
+import type { JsonValue } from "@/lib/db-types";
 import type { ExerciseAttemptStatus, SavedQuestion } from "@/lib/schemas";
 import { mapExerciseQuestionsToFlexible } from "@/lib/utils/question-utils";
 
@@ -13,7 +13,7 @@ export type ExerciseAttemptByTokenResult = {
   status: ExerciseAttemptStatus;
   startedAt: Date | null;
   codebaseStartedAt: Date | null;
-  answers: Prisma.JsonValue;
+  answers: JsonValue;
   sessionLive: boolean;
   exercise: {
     title: string;
@@ -26,28 +26,18 @@ export type ExerciseAttemptByTokenResult = {
 export const getExerciseAttemptByToken = async (
   token: string,
 ): Promise<ExerciseAttemptByTokenResult | null> => {
-  const exerciseAttempt = await prisma.exerciseAttempt.findUnique({
-    where: { token },
-    select: {
-      id: true,
-      status: true,
-      startedAt: true,
-      codebaseStartedAt: true,
-      answers: true,
-      phaseSession: { select: { status: true } },
-      candidate: { select: { firstName: true } },
-      exercise: {
-        select: {
-          title: true,
-          timeLimit: true,
-          exerciseQuestions: {
-            orderBy: { order: "asc" },
-            include: { question: true },
-          },
-        },
-      },
-    },
-  });
+  const exerciseAttempt = await db.orm.public.ExerciseAttempt.where({ token })
+    .select("id", "status", "startedAt", "codebaseStartedAt", "answers")
+    .include("phaseSession", (s) => s.select("status"))
+    .include("candidate", (c) => c.select("firstName"))
+    .include("exercise", (e) =>
+      e
+        .select("title", "timeLimit")
+        .include("exerciseQuestions", (e) =>
+          e.include("question").orderBy((e) => e.order.asc()),
+        ),
+    )
+    .first();
 
   if (!exerciseAttempt) return null;
 

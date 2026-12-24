@@ -59,7 +59,8 @@ import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
 import fc from "fast-check";
 import { describe } from "vitest";
-import type { ActorType, PrismaClient } from "@/lib/prisma/client";
+import type { Database } from "@/lib/db";
+import type { ActorType } from "@/lib/db-types";
 import {
   ensureDirectoryUser,
   parseEntraRef,
@@ -67,11 +68,12 @@ import {
   type DirectoryEmployee,
 } from "@/lib/services/directory-provisioning";
 import {
-  POC_USER_SELECT,
+  POC_USER_FIELDS,
   resolvePocUser,
   type PocUser,
 } from "@/lib/services/poc-identity";
 import { UserError } from "@/lib/services/user-error";
+import { databaseOver, delegatesOf } from "../../mocks/memory-db";
 import { createMemoryPrisma } from "../../mocks/memory-prisma";
 
 const AUTHORITY =
@@ -272,7 +274,7 @@ async function insertCompetingWinner(
   );
   if (alreadyLinked) return;
 
-  const winner = mem.client as unknown as PrismaClient;
+  const winner = delegatesOf(mem.db);
   const created = await winner.user.create({
     data: {
       name: employee.displayName,
@@ -301,7 +303,7 @@ async function insertCompetingEmailOwner(
   mem: ReturnType<typeof createMemoryPrisma>,
   employee: DirectoryEmployee,
 ) {
-  const winner = mem.client as unknown as PrismaClient;
+  const winner = delegatesOf(mem.db);
   await winner.user.create({
     data: {
       name: "Other Local",
@@ -327,7 +329,7 @@ function wrapDbWithRace(
     };
     onInjected?: (snapshot: Record<string, Record<string, unknown>[]>) => void;
   },
-): PrismaClient {
+): Database {
   let fired = false;
   let txAttempt = 0;
   const counters = options?.counters;
@@ -405,7 +407,7 @@ function wrapDbWithRace(
               options?.onInjected?.(mem.snapshot());
               markSkipRollback();
               throw Object.assign(new Error("unique violation"), {
-                code: "P2002",
+                sqlState: "23505",
               });
             }
             return (target.create as (...a: unknown[]) => Promise<unknown>)(
@@ -417,7 +419,7 @@ function wrapDbWithRace(
       },
     });
 
-  return new Proxy(baseClient, {
+  return databaseOver(new Proxy(baseClient, {
     get(target, prop) {
       if (prop === "user") {
         return wrapUserDelegate(target.user as Record<string, unknown>, null);
@@ -444,13 +446,13 @@ function wrapDbWithRace(
             }
             if (race === "persistent-p2002") {
               throw Object.assign(new Error("unique violation"), {
-                code: "P2002",
+                sqlState: "23505",
               });
             }
             if (race === "p2002-then-raw-error") {
               if (txAttempt === 1) {
                 throw Object.assign(new Error("unique violation"), {
-                  code: "P2002",
+                  sqlState: "23505",
                 });
               }
               throw SENTINEL_RAW_ERROR;
@@ -460,7 +462,7 @@ function wrapDbWithRace(
               options?.onInjected?.(mem.snapshot());
               skipRollback = true;
               throw Object.assign(new Error("unique violation"), {
-                code: "P2002",
+                sqlState: "23505",
               });
             }
             if (
@@ -494,7 +496,7 @@ function wrapDbWithRace(
               options?.onInjected?.(mem.snapshot());
               skipRollback = true;
               throw Object.assign(new Error("unique violation"), {
-                code: "P2002",
+                sqlState: "23505",
               });
             }
             const wrappedTx = new Proxy(target, {
@@ -531,7 +533,7 @@ function wrapDbWithRace(
       }
       return target[prop as string];
     },
-  }) as unknown as PrismaClient;
+  }));
 }
 
 // ---------------------------------------------------------------- Law 1
@@ -875,7 +877,7 @@ describe("entra identity oracle", () => {
         "For every valid Entra oid of an active Member employee, ensureDirectoryUser creates at most one User (actor 'interviewer', role 'user', emailVerified true) and one Account(providerId 'microsoft', accountId oid), and repeated calls return the same userId without overwriting actor, role or banned.",
       authority: AUTHORITY,
       limits:
-        "Uses an in-memory EmployeeLookup stub and tests/mocks/memory-prisma.ts; concurrent races are modeled deterministically via lookup-time, pre-transaction, intervening-commit, and forced P2002 before or after user creation.",
+        "Uses an in-memory EmployeeLookup stub and tests/mocks/memory-prisma.ts; concurrent races are modeled deterministically via lookup-time, pre-transaction, intervening-commit, and forced unique-key (23505) before or after user creation.",
     },
     histories: {
       arbitrary: oidHistoryArb,
@@ -1410,7 +1412,7 @@ describe("entra identity oracle", () => {
         "For every active Member employee whose lowercase email already belongs to a User not linked to that Microsoft oid, ensureDirectoryUser refuses with a UserError and writes nothing.",
       authority: AUTHORITY,
       limits:
-        "Covers direct email collision, P2002 email collision before user creation, and P2002 email collision after user creation rolling back the losing transaction.",
+        "Covers direct email collision, unique-key (23505) email collision before user creation, and unique-key (23505) email collision after user creation rolling back the losing transaction.",
     },
     histories: {
       arbitrary: takeoverArb,
@@ -2503,7 +2505,7 @@ describe("entra identity oracle", () => {
       return {
         user: resolvedUser,
         findUniqueCalls: shouldQuery ? 1 : 0,
-        lastSelect: shouldQuery ? POC_USER_SELECT : null,
+        lastSelect: shouldQuery ? Object.fromEntries(POC_USER_FIELDS.map((field) => [field, true])) : null,
         states,
       };
     },
@@ -2519,7 +2521,7 @@ describe("entra identity oracle", () => {
       let lastSelect: Record<string, boolean> | null = null;
 
       const baseUser = (mem.client as unknown as { user: Record<string, unknown> }).user;
-      const client = {
+      const client = databaseOver({
         user: {
           findUnique: async (args: { select?: Record<string, boolean> }) => {
             findUniqueCalls++;
@@ -2527,7 +2529,7 @@ describe("entra identity oracle", () => {
             return (baseUser.findUnique as (a: unknown) => Promise<unknown>)(args);
           },
         },
-      } as unknown as PrismaClient;
+      });
 
       try {
         const resolved = await resolvePocUser(client, cookieId, fallback);

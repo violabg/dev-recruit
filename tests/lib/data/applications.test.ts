@@ -8,7 +8,9 @@ const prismaMock = vi.hoisted(() => ({
   positionPhase: { findMany: vi.fn() },
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 import {
   getActionCenterData,

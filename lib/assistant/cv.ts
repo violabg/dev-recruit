@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { MAX_RESUME_CHARS } from "@/lib/services/ai/evaluation-prompts";
 import { redactBirthDate, sanitizeInput } from "@/lib/services/ai/sanitize";
 import { logger } from "@/lib/services/logger";
@@ -19,10 +19,9 @@ export function wrapCv(text: string): string {
 export async function loadCandidateCvText(
   candidateId: string,
 ): Promise<string | null> {
-  const candidate = await prisma.candidate.findUnique({
-    where: { id: candidateId },
-    select: { resumeUrl: true },
-  });
+  const candidate = await db.orm.public.Candidate.where({ id: candidateId })
+    .select("resumeUrl")
+    .first();
   if (!candidate?.resumeUrl || !resumeSupport(candidate.resumeUrl).usable)
     return null;
 

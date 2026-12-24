@@ -20,7 +20,7 @@ import {
   CorrectionConfirm,
   CorrectionReasonField,
 } from "@/components/admin/correction-confirm";
-import type { EngagementType } from "@/lib/prisma/client";
+import type { EngagementType } from "@/lib/db-types";
 import {
   adminApplicationFormSchema,
   type AdminApplicationFormData,

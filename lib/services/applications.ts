@@ -8,8 +8,8 @@
  * for expected failures; the callers invalidate the cache.
  */
 
-import prisma from "@/lib/prisma";
-import type { Prisma, PrismaClient } from "@/lib/prisma/client";
+import { db, type DbExecutor, type DbTransaction } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import {
   practicalInfoSchema,
   type AddApplicationToPositionInput,
@@ -27,7 +27,7 @@ import { assertOrganizer } from "./access";
 
 export const APPLICATION_NOT_FOUND_MESSAGE = "Candidatura non trovata";
 
-export type DbClient = PrismaClient | Prisma.TransactionClient;
+export type DbClient = DbExecutor;
 
 export type ApplicationRef = {
   applicationId: string;
@@ -45,10 +45,9 @@ export async function assertPositionOwner(
   userId: string,
 ): Promise<void> {
   const position = await findOrThrow(
-    client.position.findUnique({
-      where: { id: positionId },
-      select: { ownerId: true },
-    }),
+    client.orm.public.Position.where({ id: positionId })
+      .select("ownerId")
+      .first(),
     "Posizione non trovata",
   );
 
@@ -71,10 +70,9 @@ export const toApplicationRef = (row: {
 /** An application with its stage, or "Candidatura non trovata" */
 export function findApplicationOrThrow(client: DbClient, applicationId: string) {
   return findOrThrow(
-    client.application.findUnique({
-      where: { id: applicationId },
-      select: { id: true, candidateId: true, positionId: true, stage: true },
-    }),
+    client.orm.public.Application.where({ id: applicationId })
+      .select("id", "candidateId", "positionId", "stage")
+      .first(),
     APPLICATION_NOT_FOUND_MESSAGE,
   );
 }
@@ -106,7 +104,7 @@ export async function triageApplication(
     applicationPhaseId: string | null;
   }
 > {
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const application = await loadOwnedApplication(
       tx,
       input.applicationId,
@@ -120,11 +118,12 @@ export async function triageApplication(
 
     if (input.outcome === "in_selection") {
       const firstPhase = await findOrThrow(
-        tx.positionPhase.findFirst({
-          where: { positionId: application.positionId },
-          orderBy: { order: "asc" },
-          select: { id: true },
-        }),
+        tx.orm.public.PositionPhase.where({
+          positionId: application.positionId,
+        })
+          .select("id")
+          .orderBy((p) => p.order.asc())
+          .first(),
         "La posizione non ha fasi: aggiungine una",
       );
 
@@ -134,39 +133,34 @@ export async function triageApplication(
         firstPhase.id,
       );
 
-      await tx.application.update({
-        where: { id: application.id },
-        data: {
+      await tx.orm.public.Application.where({ id: application.id }).updateFirst(
+        {
           stage: "in_phases",
           stageChangedAt: new Date(),
           triagedAt: new Date(),
           triagedBy: actor.userId,
           triageNote: input.note ?? null,
         },
-      });
+      );
 
       return { ...ref, stage: "in_phases", applicationPhaseId };
     }
 
-    const reason = await tx.reason.findUnique({
-      where: { id: input.reasonId },
-      select: { id: true, isActive: true },
-    });
+    const reason = await tx.orm.public.Reason.where({ id: input.reasonId })
+      .select("id", "isActive")
+      .first();
 
     if (!reason || !reason.isActive) {
       throw new UserError("Motivo non valido");
     }
 
-    await tx.application.update({
-      where: { id: application.id },
-      data: {
-        stage: "rejected",
-        stageChangedAt: new Date(),
-        triageReasonId: reason.id,
-        triageNote: input.note ?? null,
-        triagedAt: new Date(),
-        triagedBy: actor.userId,
-      },
+    await tx.orm.public.Application.where({ id: application.id }).updateFirst({
+      stage: "rejected",
+      stageChangedAt: new Date(),
+      triageReasonId: reason.id,
+      triageNote: input.note ?? null,
+      triagedAt: new Date(),
+      triagedBy: actor.userId,
     });
 
     return { ...ref, stage: "rejected", applicationPhaseId: null };
@@ -184,12 +178,15 @@ export async function addApplicationToPosition(
 ): Promise<ApplicationRef> {
   void actor;
 
-  const source = await findApplicationOrThrow(prisma, input.applicationId);
+  const source = await findApplicationOrThrow(db, input.applicationId);
 
   if (source.stage !== "rejected") {
-    const stopped = await prisma.applicationPhase.count({
-      where: { applicationId: source.id, status: "stopped" },
-    });
+    const stopped = await countRows(
+      db.orm.public.ApplicationPhase.where({
+        applicationId: source.id,
+        status: "stopped",
+      }),
+    );
     if (stopped === 0) {
       throw new UserError(
         "Si può aggiungere a un'altra posizione solo da una candidatura fermata o scartata",
@@ -197,36 +194,29 @@ export async function addApplicationToPosition(
     }
   }
 
-  const target = await prisma.position.findUnique({
-    where: { id: input.positionId },
-    select: { id: true, status: true },
-  });
+  const target = await db.orm.public.Position.where({ id: input.positionId })
+    .select("id", "status")
+    .first();
 
   if (!target || target.status === "closed") {
     throw new UserError("Posizione non disponibile");
   }
 
-  const existing = await prisma.application.findUnique({
-    where: {
-      candidateId_positionId: {
-        candidateId: source.candidateId,
-        positionId: target.id,
-      },
-    },
-    select: { id: true },
-  });
+  const existing = await db.orm.public.Application.where({
+    candidateId: source.candidateId,
+    positionId: target.id,
+  })
+    .select("id")
+    .first();
 
   if (existing) {
     throw new UserError("Questa persona ha già una candidatura per la posizione");
   }
 
-  const created = await prisma.application.create({
-    data: {
-      candidateId: source.candidateId,
-      positionId: target.id,
-      stage: "triage",
-    },
-    select: { id: true },
+  const created = await db.orm.public.Application.select("id").create({
+    candidateId: source.candidateId,
+    positionId: target.id,
+    stage: "triage",
   });
 
   return {
@@ -248,26 +238,20 @@ export type AddCandidatesToPositionResult = {
  * refusal changes nothing.
  */
 export async function addCandidatesToPosition(
-  tx: Prisma.TransactionClient,
+  tx: DbTransaction,
   input: { positionId: string; candidateIds: string[] },
 ): Promise<AddCandidatesToPositionResult> {
   const ids = [...new Set(input.candidateIds)];
 
   await findOrThrow(
-    tx.position.findUnique({
-      where: { id: input.positionId },
-      select: { id: true },
-    }),
+    tx.orm.public.Position.where({ id: input.positionId }).select("id").first(),
     "Posizione non trovata",
   );
 
-  const candidates = await tx.candidate.findMany({
-    where: { id: { in: ids } },
-    select: {
-      id: true,
-      applications: { select: { positionId: true } },
-    },
-  });
+  const candidates = await tx.orm.public.Candidate.where((c) => c.id.in(ids))
+    .select("id")
+    .include("applications", (a) => a.select("positionId"))
+    .all();
 
   if (candidates.length !== ids.length) {
     throw new UserError("Uno o più candidati selezionati non esistono");
@@ -288,13 +272,10 @@ export async function addCandidatesToPosition(
       continue;
     }
 
-    const created = await tx.application.create({
-      data: {
-        candidateId,
-        positionId: input.positionId,
-        stage: "triage",
-      },
-      select: { id: true },
+    const created = await tx.orm.public.Application.select("id").create({
+      candidateId,
+      positionId: input.positionId,
+      stage: "triage",
     });
 
     result.created.push({
@@ -314,12 +295,11 @@ export async function updateApplicationPracticalInfo(
 ): Promise<ApplicationRef> {
   const practicalInfo = practicalInfoSchema.parse(input.practicalInfo);
 
-  const application = await findApplicationOrThrow(prisma, input.applicationId);
-  await assertOrganizer(prisma, actor, application.positionId);
+  const application = await findApplicationOrThrow(db, input.applicationId);
+  await assertOrganizer(db, actor, application.positionId);
 
-  await prisma.application.update({
-    where: { id: application.id },
-    data: { practicalInfo },
+  await db.orm.public.Application.where({ id: application.id }).updateFirst({
+    practicalInfo,
   });
 
   return toApplicationRef(application);
@@ -340,23 +320,25 @@ export async function importPracticalInfoValue(
   input: { applicationId: string; feedbackId: string; field: keyof PracticalInfo },
 ): Promise<ApplicationRef> {
   const application = await findOrThrow(
-    db.application.findUnique({
-      where: { id: input.applicationId },
-      select: { id: true, candidateId: true, positionId: true, practicalInfo: true },
-    }),
+    db.orm.public.Application.where({ id: input.applicationId })
+      .select("id", "candidateId", "positionId", "practicalInfo")
+      .first(),
     APPLICATION_NOT_FOUND_MESSAGE,
   );
   await assertOrganizer(db, actor, application.positionId);
 
   const feedback = await findOrThrow(
-    db.sessionFeedback.findFirst({
-      where: {
-        id: input.feedbackId,
-        status: "submitted",
-        session: { applicationPhase: { applicationId: application.id } },
-      },
-      select: { practicalInfo: true },
-    }),
+    db.orm.public.SessionFeedback.where({
+      id: input.feedbackId,
+      status: "submitted",
+    })
+      .where((s) =>
+        s.session.some((s) =>
+          s.applicationPhase.some({ applicationId: application.id }),
+        ),
+      )
+      .select("practicalInfo")
+      .first(),
     IMPORT_NOT_FOUND_MESSAGE,
   );
   const value = (feedback.practicalInfo as PracticalInfo | null)?.[input.field];
@@ -364,13 +346,10 @@ export async function importPracticalInfoValue(
     throw new UserError(IMPORT_NO_VALUE_MESSAGE);
   }
 
-  await db.application.update({
-    where: { id: application.id },
-    data: {
-      practicalInfo: {
-        ...(application.practicalInfo as PracticalInfo | null),
-        [input.field]: value,
-      },
+  await db.orm.public.Application.where({ id: application.id }).updateFirst({
+    practicalInfo: {
+      ...(application.practicalInfo as PracticalInfo | null),
+      [input.field]: value,
     },
   });
   return toApplicationRef(application);
@@ -392,10 +371,13 @@ export async function otherResponsibleNames(
 ): Promise<string[]> {
   if (positionIds.length === 0) return [];
 
-  const positions = await client.position.findMany({
-    where: { id: { in: positionIds }, ownerId: { not: userId } },
-    select: { owner: { select: { name: true } } },
-  });
+  const positions = await client.orm.public.Position.where((p) =>
+    p.id.in(positionIds),
+  )
+    .where((p) => p.ownerId.neq(userId))
+    .select("id")
+    .include("owner", (u) => u.select("name"))
+    .all();
 
   return [...new Set(positions.map((position) => position.owner.name))];
 }

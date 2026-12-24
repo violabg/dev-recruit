@@ -144,9 +144,9 @@ Reference data categories: `programmingLanguage` Linguaggi · `framework` Framew
 | `lib/utils/` | `action-result.ts`, `cache-utils.ts` (invalidation plans), `dates.ts` (every displayed date format), `exercise-attempt-utils.ts`, `application-stage.ts`, `application-story.ts`, `question-utils.ts`, `question-prompt-helpers.ts`, `exercise-form-utils.tsx`, `exercise-picker.ts`, `preset-icons.ts`, `token.ts`, `session-status.ts`, `entra.ts` (`entra:<oid>` refs), `auth-errors.ts` (sign-in error messages) |
 | `lib/presentation/` | Presentation modules: labels, options and badge tints of every state (stage, phase, position status, session, decision, actor, action queues), `fullName` |
 | `lib/routes.ts` | Every page URL (`routes.*`), typed as `Route`; links, redirects, breadcrumbs, revalidation and assistant links build on it |
-| `lib/` root | `auth.ts`, `auth-server.ts` (`getCurrentUser`, `getSignedInUser`, `requireUser`, `requireAdmin`, `requireSignedInAdmin`, `requireAdminPage`), `poc.ts` (`isPocMode`, `POC_USER_COOKIE`), `prisma.ts`, `utils.ts` (`getInitials`), `zod-config.ts`, `constants/` |
-| `lib/prisma/` | Generated Prisma client — do not edit |
-| `prisma/` | `schema.prisma`, `migrations/` (baseline `0_init` and the procedure `README.md`), `seed.ts`, `load-env.ts`, `make-admin.ts` (`pnpm user:make-admin`) and `link-entra-user.ts` (`pnpm user:link-entra`) |
+| `lib/` root | `auth.ts`, `auth-server.ts` (`getCurrentUser`, `getSignedInUser`, `requireUser`, `requireAdmin`, `requireSignedInAdmin`, `requireAdminPage`), `poc.ts` (`isPocMode`, `POC_USER_COOKIE`), `db.ts` (the client `db`), `db-pool.ts`, `db-query.ts` (`countRows`, `containsPattern`), `db-types.ts` (row and enum types), `utils.ts` (`getInitials`), `zod-config.ts`, `constants/` |
+| `lib/prisma/` | Generated Prisma contract and types — do not edit |
+| `prisma/` | `contract.prisma` (the schema), `migrations/` (baseline and the procedure `README.md`), `seed.ts`, `load-env.ts`, `make-admin.ts` (`pnpm user:make-admin`) and `link-entra-user.ts` (`pnpm user:link-entra`) |
 | `components/ui/`, `components/ui/rhf-inputs/` | UI primitives and react-hook-form field wrappers |
 | `components/dashboard/` | Shell shared by working and admin area (`app-shell.tsx`, sidebar, breadcrumbs, `sections.ts` with `NAV_BY_ACTOR`, `user-selector.tsx`, action center) |
 | `components/admin/` | Admin-area lists (`defineAdminList`, `AdminListHeader`, `AdminListFallback`, `AdminListTable`) and forms |

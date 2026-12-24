@@ -3,7 +3,7 @@
 import { currentResumeFilter } from "../services/resume-version";
 
 import { requireUser } from "../auth-server";
-import prisma from "../prisma";
+import { db } from "@/lib/db";
 import {
   baseSchemas,
   resumeEvaluationRequestSchema,
@@ -33,7 +33,7 @@ export async function evaluateExerciseAttemptAnswerAction(
   return runAction("evaluateExerciseAttemptAnswerAction", async () => {
     const user = await requireUser();
     const attemptId = baseSchemas.id.parse(exerciseAttemptId);
-    await assertAttemptConductor(prisma, toActor(user), attemptId);
+    await assertAttemptConductor(db, toActor(user), attemptId);
 
     const evaluation = await evaluateExerciseAttemptAnswer(
       attemptId,
@@ -57,20 +57,17 @@ export async function syncResumeEvaluationAction(input: unknown) {
     const { candidateId, positionId } =
       resumeEvaluationRequestSchema.parse(input);
 
-    const candidate = await prisma.candidate.findUniqueOrThrow({
-      where: { id: candidateId },
-      select: { resumeUrl: true },
-    });
-    const evaluation = await prisma.evaluation.findFirst({
-      where: { candidateId, positionId, exerciseAttemptId: null, ...currentResumeFilter(candidate.resumeUrl) },
-      select: {
-        id: true,
-        fitScore: true,
-        strengths: true,
-        weaknesses: true,
-        evaluation: true,
-      },
-    });
+    const candidate = await db.orm.public.Candidate.where({ id: candidateId })
+      .select("resumeUrl")
+      .firstOrThrow();
+    const evaluation = await db.orm.public.Evaluation.where({
+      candidateId,
+      positionId,
+      exerciseAttemptId: null,
+    })
+      .where(currentResumeFilter(candidate.resumeUrl))
+      .select("id", "fitScore", "strengths", "weaknesses", "evaluation")
+      .first();
 
     invalidateEvaluationCache({ candidateId });
     invalidateCandidateCache({ candidateId });
@@ -88,7 +85,7 @@ export async function saveExerciseScoresAction(input: unknown) {
     const user = await requireUser();
     const payload = saveExerciseScoresSchema.parse(input);
 
-    await prisma.$transaction((tx) =>
+    await db.transaction((tx) =>
       saveExerciseScores(tx, toActor(user), payload),
     );
 

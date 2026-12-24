@@ -4,7 +4,7 @@ import { routes } from "@/lib/routes";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "../auth-server";
-import prisma from "../prisma";
+import { db } from "@/lib/db";
 import {
   findInterviewerOverlaps,
   type InterviewerOverlap,
@@ -80,17 +80,19 @@ export async function scheduleSessionAction(
     const actor = toActor(user);
 
     if (payload.interviewerIds.some(isEntraRef)) {
-      const appPhase = await prisma.applicationPhase.findUnique({
-        where: { id: payload.applicationPhaseId },
-        select: { application: { select: { positionId: true } } },
-      });
+      const appPhase = await db.orm.public.ApplicationPhase.where({
+        id: payload.applicationPhaseId,
+      })
+        .select("id")
+        .include("application", (a) => a.select("positionId"))
+        .first();
       if (!appPhase) {
         throw new UserError("Fase della candidatura non trovata");
       }
 
-      await assertOrganizer(prisma, actor, appPhase.application.positionId);
+      await assertOrganizer(db, actor, appPhase.application.positionId);
       const resolved = await resolveMicrosoftInterviewerRefs(
-        prisma,
+        db,
         payload.interviewerIds,
       );
       if (resolved.provisionedAny) {
@@ -117,10 +119,10 @@ export async function rescheduleSessionAction(
     const actor = toActor(user);
 
     if (payload.interviewerIds.some(isEntraRef)) {
-      const session = await loadSession(prisma, payload.sessionId);
-      await assertOrganizer(prisma, actor, session.positionId);
+      const session = await loadSession(db, payload.sessionId);
+      await assertOrganizer(db, actor, session.positionId);
       const resolved = await resolveMicrosoftInterviewerRefs(
-        prisma,
+        db,
         payload.interviewerIds,
       );
       if (resolved.provisionedAny) {
@@ -197,18 +199,19 @@ export async function generateSessionQuestionsAction(
       sessionId: input.sessionId,
     });
 
-    const session = await loadSession(prisma, sessionId);
-    await assertSessionMember(prisma, toActor(user), session);
+    const session = await loadSession(db, sessionId);
+    await assertSessionMember(db, toActor(user), session);
     assertSessionStatus(
       session,
       ["scheduled"],
       "Le domande personalizzate si modificano solo prima della sessione",
     );
 
-    const candidate = await prisma.candidate.findUnique({
-      where: { id: session.candidateId },
-      select: { resumeUrl: true },
-    });
+    const candidate = await db.orm.public.Candidate.where({
+      id: session.candidateId,
+    })
+      .select("resumeUrl")
+      .first();
 
     const support = resumeSupport(candidate?.resumeUrl);
     if (!support.usable) throw new UserError(support.reason);
@@ -224,19 +227,16 @@ export async function generateSessionQuestionsAction(
     if (resumeText.trim().length < 50) throw new UserError(CV_NO_TEXT_REASON);
 
     const [phase, preparation] = await Promise.all([
-      prisma.positionPhase.findUnique({
-        where: { id: session.positionPhaseId },
-        select: { name: true, type: true, position: { select: { title: true, skills: true, description: true } } },
-      }),
-      prisma.phasePreparation.findUnique({
-        where: { positionPhaseId: session.positionPhaseId },
-        select: {
-          items: {
-            orderBy: { order: "asc" },
-            select: { text: true },
-          },
-        },
-      }),
+      db.orm.public.PositionPhase.where({ id: session.positionPhaseId })
+        .select("name", "type")
+        .include("position", (p) => p.select("title", "skills", "description"))
+        .first(),
+      db.orm.public.PhasePreparation.where({
+        positionPhaseId: session.positionPhaseId,
+      })
+        .select("id")
+        .include("items", (p) => p.select("text").orderBy((p) => p.order.asc()))
+        .first(),
     ]);
 
     if (!phase) {

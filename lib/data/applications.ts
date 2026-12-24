@@ -2,18 +2,18 @@ import { currentResumeFilter } from "@/lib/services/resume-version";
 import type { Route } from "next";
 import { routes } from "@/lib/routes";
 import { fullName } from "@/lib/presentation/person";
-import {
-  isPhasePrepared,
-  preparationReadinessSelect,
-} from "@/lib/utils/phase-readiness";
-import prisma from "@/lib/prisma";
-import { Prisma } from "@/lib/prisma/client";
+import { isPhasePrepared } from "@/lib/utils/phase-readiness";
+import { preparationReadiness } from "./phase-readiness";
+import { and, or, type CollectionRowOf } from "@prisma/orm-postgres/orm-client";
+import { db } from "@/lib/db";
+import { containsPattern, countRows } from "@/lib/db-query";
 import type {
   ActorType,
   EngagementType,
   PhaseType,
   PositionStatus,
-} from "@/lib/prisma/client";
+  JsonValue,
+} from "@/lib/db-types";
 import {
   decisionOutcomeSchema,
   practicalInfoSchema,
@@ -72,19 +72,17 @@ export type ApplicationCard = {
 };
 
 /** Sessions of a phase as the next turn reads them, most recent first. */
-const turnSessionsSelect = {
-  orderBy: { scheduledAt: "desc" },
-  select: {
-    status: true,
-    interviewers: {
-      select: { userId: true, user: { select: { name: true } } },
-    },
-    feedbacks: {
-      where: { status: "submitted" },
-      select: { interviewerId: true },
-    },
-  },
-} satisfies Prisma.ApplicationPhase$sessionsArgs;
+const turnSessions = db.orm.public.PhaseSession.fragment((s) =>
+  s
+    .select("status")
+    .include("interviewers", (i) =>
+      i.select("userId").include("user", (u) => u.select("name")),
+    )
+    .include("feedbacks", (f) =>
+      f.where({ status: "submitted" }).select("interviewerId"),
+    )
+    .orderBy((s) => s.scheduledAt.desc()),
+);
 
 function toTurnSession(session: {
   status: SessionStatus;
@@ -129,35 +127,30 @@ export async function getApplicationsByPosition(
     entityTag.position(positionId),
   );
 
-  const applications = await prisma.application.findMany({
-    where: { positionId },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      candidateId: true,
-      decision: true,
-      stage: true,
-      createdAt: true,
-      candidate: {
-        select: { firstName: true, lastName: true, doNotContact: true },
-      },
-      position: {
-        select: {
-          owner: { select: { id: true, name: true } },
-          phases: { orderBy: { order: "desc" }, take: 1, select: { id: true } },
-        },
-      },
-      phases: {
-        orderBy: { positionPhase: { order: "desc" } },
-        select: {
-          id: true,
-          positionPhaseId: true,
-          status: true,
-          sessions: turnSessionsSelect,
-        },
-      },
-    },
-  });
+  const applications = await db.orm.public.Application.where({ positionId })
+    .select("id", "candidateId", "decision", "stage", "createdAt")
+    .include("candidate", (c) =>
+      c.select("firstName", "lastName", "doNotContact"),
+    )
+    .include("position", (p) =>
+      p
+        .select("id")
+        .include("owner", (u) => u.select("id", "name"))
+        .include("phases", (p) =>
+          p
+            .select("id")
+            .orderBy((p) => p.order.desc())
+            .limit(1),
+        ),
+    )
+    .include("phases", (p) =>
+      p
+        .select("id", "positionPhaseId", "status")
+        .include("sessions", (s) => s.with(turnSessions))
+        .orderBy((p) => p.positionPhase.order.desc()),
+    )
+    .orderBy((a) => a.createdAt.desc())
+    .all();
 
   return applications.map((application) => {
     const pending = application.phases.find(
@@ -276,8 +269,8 @@ export type ApplicationDetail = {
   resumeEvaluation: {
     id: string;
     fitScore: number | null;
-    strengths: string[];
-    weaknesses: string[];
+    strengths: readonly string[];
+    weaknesses: readonly string[];
     evaluation: string | null;
   } | null;
   practicalInfo: PracticalInfo | null;
@@ -304,7 +297,7 @@ export type ApplicationDetail = {
 
 const isPrepared = isPhasePrepared;
 
-const parsePracticalInfo = (raw: Prisma.JsonValue | null): PracticalInfo | null => {
+const parsePracticalInfo = (raw: JsonValue | null): PracticalInfo | null => {
   if (raw === null) return null;
   const parsed = practicalInfoSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
@@ -319,129 +312,107 @@ export async function getApplicationDetail(
   // The labels of every reason it shows
   cacheTag(CacheTags.REASONS);
 
-  const application = await prisma.application.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      stage: true,
-      stageChangedAt: true,
-      createdAt: true,
-      decision: true,
-      decisionReasonId: true,
-      decisionNote: true,
-      decisionSalary: true,
-      decisionContractType: true,
-      decisionDailyRate: true,
-      decisionDurationMonths: true,
-      decidedAt: true,
-      practicalInfo: true,
-      triageReasonId: true,
-      triageNote: true,
-      triagedAt: true,
-      candidateId: true,
-      positionId: true,
-      candidate: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          resumeUrl: true,
-          doNotContact: true,
-          doNotContactNote: true,
-        },
-      },
-      position: {
-        select: {
-          id: true,
-          title: true,
-          engagementType: true,
-          ownerId: true,
-          status: true,
-          owner: { select: { name: true } },
-          phases: {
-            orderBy: { order: "asc" },
-            select: {
-              id: true,
-              name: true,
-              type: true,
-              order: true,
-              preparation: preparationReadinessSelect,
-            },
-          },
-        },
-      },
-      triageReason: { select: { label: true } },
-      triager: { select: { name: true } },
-      decisionReason: { select: { label: true } },
-      decider: { select: { name: true } },
-      phases: {
-        orderBy: { positionPhase: { order: "asc" } },
-        select: {
-          id: true,
-          positionPhaseId: true,
-          status: true,
-          outcome: true,
-          reasonId: true,
-          note: true,
-          decidedAt: true,
-          decider: { select: { name: true } },
-          reason: { select: { label: true } },
-          positionPhase: {
-            select: {
-              id: true,
-              name: true,
-              type: true,
-              order: true,
-              preparation: preparationReadinessSelect,
-            },
-          },
-          sessions: {
-            orderBy: { scheduledAt: "asc" },
-            select: {
-              id: true,
-              status: true,
-              scheduledAt: true,
-              meetingUrl: true,
-              interviewers: {
-                select: { userId: true, user: { select: { name: true } } },
-              },
-              feedbacks: {
-                where: { status: "submitted" },
-                select: {
-                  id: true,
-                  submittedAt: true,
-                  notes: true,
-                  opinion: true,
-                  exerciseOutcome: true,
-                  practicalInfo: true,
-                  exerciseScore: true,
-                  interviewerId: true,
-                  interviewer: { select: { name: true } },
-                  items: {
-                    orderBy: { order: "asc" },
-                    select: {
-                      text: true,
-                      kind: true,
-                      checked: true,
-                      note: true,
-                    },
-                  },
-                },
-              },
-              exerciseAttempt: {
-                select: {
-                  id: true,
-                  status: true,
-                  evaluation: { select: { exerciseScore: true } },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
+  const application = await db.orm.public.Application.where({ id })
+    .select(
+      "id",
+      "stage",
+      "stageChangedAt",
+      "createdAt",
+      "decision",
+      "decisionReasonId",
+      "decisionNote",
+      "decisionSalary",
+      "decisionContractType",
+      "decisionDailyRate",
+      "decisionDurationMonths",
+      "decidedAt",
+      "practicalInfo",
+      "triageReasonId",
+      "triageNote",
+      "triagedAt",
+      "candidateId",
+      "positionId",
+    )
+    .include("candidate", (c) =>
+      c.select(
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "resumeUrl",
+        "doNotContact",
+        "doNotContactNote",
+      ),
+    )
+    .include("position", (p) =>
+      p
+        .select("id", "title", "engagementType", "ownerId", "status")
+        .include("owner", (u) => u.select("name"))
+        .include("phases", (p) =>
+          p
+            .select("id", "name", "type", "order")
+            .include("preparation", (p) => p.with(preparationReadiness))
+            .orderBy((p) => p.order.asc()),
+        ),
+    )
+    .include("triageReason", (r) => r.select("label"))
+    .include("triager", (u) => u.select("name"))
+    .include("decisionReason", (r) => r.select("label"))
+    .include("decider", (u) => u.select("name"))
+    .include("phases", (p) =>
+      p
+        .select(
+          "id",
+          "positionPhaseId",
+          "status",
+          "outcome",
+          "reasonId",
+          "note",
+          "decidedAt",
+        )
+        .include("decider", (u) => u.select("name"))
+        .include("reason", (r) => r.select("label"))
+        .include("positionPhase", (p) =>
+          p
+            .select("id", "name", "type", "order")
+            .include("preparation", (p) => p.with(preparationReadiness)),
+        )
+        .include("sessions", (s) =>
+          s
+            .select("id", "status", "scheduledAt", "meetingUrl")
+            .include("interviewers", (s) =>
+              s.select("userId").include("user", (u) => u.select("name")),
+            )
+            .include("feedbacks", (s) =>
+              s
+                .where({ status: "submitted" })
+                .select(
+                  "id",
+                  "submittedAt",
+                  "notes",
+                  "opinion",
+                  "exerciseOutcome",
+                  "practicalInfo",
+                  "exerciseScore",
+                  "interviewerId",
+                )
+                .include("interviewer", (u) => u.select("name"))
+                .include("items", (s) =>
+                  s
+                    .select("text", "kind", "checked", "note")
+                    .orderBy((s) => s.order.asc()),
+                ),
+            )
+            .include("exerciseAttempt", (e) =>
+              e
+                .select("id", "status")
+                .include("evaluation", (e) => e.select("exerciseScore")),
+            )
+            .orderBy((s) => s.scheduledAt.asc()),
+        )
+        .orderBy((p) => p.positionPhase.order.asc()),
+    )
+    .first();
 
   if (!application) {
     // The undo of a correction can bring it back
@@ -463,22 +434,19 @@ export async function getApplicationDetail(
     ...attemptIds.map(entityTag.evaluationExerciseAttempt),
   );
 
-  const resumeEvaluation = await prisma.evaluation.findFirst({
-    orderBy: { createdAt: "desc" },
-    where: {
-      ...(application.stage === "triage" ? currentResumeFilter(application.candidate.resumeUrl) : {}),
-      candidateId: application.candidateId,
-      positionId: application.positionId,
-      exerciseAttemptId: null,
-    },
-    select: {
-      id: true,
-      fitScore: true,
-      strengths: true,
-      weaknesses: true,
-      evaluation: true,
-    },
-  });
+  const resumeEvaluation = await db.orm.public.Evaluation.where({
+    candidateId: application.candidateId,
+    positionId: application.positionId,
+    exerciseAttemptId: null,
+  })
+    .with(
+      (q) =>
+        application.stage === "triage" &&
+        q.where(currentResumeFilter(application.candidate.resumeUrl)),
+    )
+    .select("id", "fitScore", "strengths", "weaknesses", "evaluation")
+    .orderBy((e) => e.createdAt.desc())
+    .first();
 
   const reachedPhaseIds = new Set(
     application.phases.map((phase) => phase.positionPhaseId),
@@ -675,45 +643,38 @@ export async function getFilteredApplications(
   const paging = toPaging(page, pageSize);
   const searchTerm = search.trim();
 
-  const where: Prisma.ApplicationWhereInput = {};
-
-  if (stage !== "all") {
-    where.stage = stage;
-  }
-
-  if (positionId !== "all") {
-    where.positionId = positionId;
-  }
-
-  if (searchTerm) {
-    where.candidate = {
-      OR: [
-        { firstName: { contains: searchTerm, mode: "insensitive" } },
-        { lastName: { contains: searchTerm, mode: "insensitive" } },
-        { email: { contains: searchTerm, mode: "insensitive" } },
-      ],
-    };
-  }
+  const matching = db.orm.public.Application.with(
+    (q) => stage !== "all" && q.where({ stage }),
+  )
+    .with((q) => positionId !== "all" && q.where({ positionId }))
+    .with(
+      (q) =>
+        searchTerm &&
+        q.where((a) =>
+          a.candidate.some((c) =>
+            or(
+              c.firstName.ilike(containsPattern(searchTerm)),
+              c.lastName.ilike(containsPattern(searchTerm)),
+              c.email.ilike(containsPattern(searchTerm)),
+            ),
+          ),
+        ),
+    );
 
   const [applications, totalCount] = await Promise.all([
-    prisma.application.findMany({
-      where,
-      orderBy: { stageChangedAt: "desc" },
-      skip: paging.skip,
-      take: paging.take,
-      select: {
-        id: true,
-        stage: true,
-        stageChangedAt: true,
-        candidate: {
-          select: { id: true, firstName: true, lastName: true, email: true },
-        },
-        position: {
-          select: { id: true, title: true, owner: { select: { name: true } } },
-        },
-      },
-    }),
-    prisma.application.count({ where }),
+    matching
+      .select("id", "stage", "stageChangedAt")
+      .include("candidate", (c) =>
+        c.select("id", "firstName", "lastName", "email"),
+      )
+      .include("position", (p) =>
+        p.select("id", "title").include("owner", (u) => u.select("name")),
+      )
+      .orderBy((a) => a.stageChangedAt.desc())
+      .offset(paging.skip)
+      .limit(paging.take)
+      .all(),
+    countRows(matching),
   ]);
 
   return {
@@ -850,162 +811,124 @@ export async function getActionCenterData(): Promise<ActionCenterData> {
     sessions,
     completedSessions,
   ] = await Promise.all([
-    prisma.application.findMany({
-      where: { stage: "triage" },
-      orderBy: { createdAt: "asc" },
-      select: {
-        id: true,
-        positionId: true,
-        createdAt: true,
-        candidate: { select: { firstName: true, lastName: true } },
-        position: { select: { ownerId: true, title: true } },
-      },
-    }),
-    prisma.applicationPhase.findMany({
-      where: { status: "awaiting_decision", application: { stage: "in_phases" } },
-      select: {
-        id: true,
-        application: {
-          select: {
-            id: true,
-            positionId: true,
-            candidate: { select: { firstName: true, lastName: true } },
-            position: { select: { ownerId: true, title: true } },
-          },
-        },
-        positionPhase: { select: { name: true } },
-      },
-    }),
-    prisma.applicationPhase.findMany({
-      where: {
-        status: "pending",
-        application: { stage: "in_phases" },
-        sessions: {
-          none: { status: { in: ["scheduled", "in_progress"] } },
-        },
-      },
-      select: {
-        id: true,
-        application: {
-          select: {
-            id: true,
-            positionId: true,
-            candidate: { select: { firstName: true, lastName: true } },
-            position: { select: { ownerId: true, title: true } },
-          },
-        },
-        positionPhase: {
-          select: {
-            name: true,
-            preparation: preparationReadinessSelect,
-          },
-        },
-      },
-    }),
-    prisma.position.findMany({
-      where: { status: { not: "closed" } },
-      orderBy: { title: "asc" },
-      select: {
-        id: true,
-        title: true,
-        ownerId: true,
-        phases: {
-          orderBy: { order: "asc" },
-          select: {
-            id: true,
-            name: true,
-            order: true,
-            preparation: preparationReadinessSelect,
-          },
-        },
-      },
-    }),
-    prisma.application.findMany({
-      where: { stage: { notIn: [...CLOSED_STAGES] } },
-      select: {
-        positionId: true,
-        stage: true,
-        phases: {
-          select: {
-            status: true,
-            positionPhase: { select: { order: true } },
-          },
-        },
-      },
-    }),
-    prisma.application.findMany({
-      where: { stage: "in_phases", decision: null },
-      select: {
-        id: true,
-        positionId: true,
-        candidate: { select: { firstName: true, lastName: true } },
-        position: {
-          select: {
-            ownerId: true,
-            title: true,
-            phases: { orderBy: { order: "desc" }, take: 1, select: { id: true } },
-          },
-        },
-        phases: { select: { positionPhaseId: true, status: true } },
-      },
-    }),
-    prisma.phaseSession.findMany({
-      where: {
-        status: { in: ["scheduled", "in_progress"] },
-        // A decided phase has no session to hold, even one an admin set back
-        applicationPhase: {
-          status: { notIn: ["advanced", "stopped"] },
-          application: { stage: { notIn: [...CLOSED_STAGES] } },
-        },
-      },
-      orderBy: { scheduledAt: "asc" },
-      select: {
-        id: true,
-        status: true,
-        scheduledAt: true,
-        interviewers: { select: { userId: true } },
-        applicationPhase: {
-          select: {
-            applicationId: true,
-            positionPhase: { select: { name: true } },
-            application: {
-              select: {
-                candidate: { select: { firstName: true, lastName: true } },
-                position: { select: { title: true } },
-              },
-            },
-          },
-        },
-      },
-    }),
-    prisma.phaseSession.findMany({
-      where: {
-        status: { in: ["in_progress", "completed"] },
-        applicationPhase: {
-          status: { notIn: ["advanced", "stopped"] },
-          application: { stage: { notIn: [...CLOSED_STAGES] } },
-        },
-      },
-      orderBy: { scheduledAt: "asc" },
-      select: {
-        id: true,
-        scheduledAt: true,
-        interviewers: { select: { userId: true } },
-        feedbacks: { select: { interviewerId: true, status: true } },
-        applicationPhase: {
-          select: {
-            applicationId: true,
-            positionPhase: { select: { name: true } },
-            application: {
-              select: {
-                candidate: { select: { firstName: true, lastName: true } },
-                position: { select: { title: true } },
-              },
-            },
-          },
-        },
-      },
-    }),
+    db.orm.public.Application.where({ stage: "triage" })
+      .select("id", "positionId", "createdAt")
+      .include("candidate", (c) => c.select("firstName", "lastName"))
+      .include("position", (p) => p.select("ownerId", "title"))
+      .orderBy((a) => a.createdAt.asc())
+      .all(),
+    db.orm.public.ApplicationPhase.where({ status: "awaiting_decision" })
+      .where((p) => p.application.some({ stage: "in_phases" }))
+      .select("id")
+      .include("application", (a) =>
+        a
+          .select("id", "positionId")
+          .include("candidate", (c) => c.select("firstName", "lastName"))
+          .include("position", (p) => p.select("ownerId", "title")),
+      )
+      .include("positionPhase", (p) => p.select("name"))
+      .all(),
+    db.orm.public.ApplicationPhase.where({ status: "pending" })
+      .where((p) => p.application.some({ stage: "in_phases" }))
+      .where((p) =>
+        p.sessions.none((s) => s.status.in(["scheduled", "in_progress"])),
+      )
+      .select("id")
+      .include("application", (a) =>
+        a
+          .select("id", "positionId")
+          .include("candidate", (c) => c.select("firstName", "lastName"))
+          .include("position", (p) => p.select("ownerId", "title")),
+      )
+      .include("positionPhase", (p) =>
+        p
+          .select("name")
+          .include("preparation", (p) => p.with(preparationReadiness)),
+      )
+      .all(),
+    db.orm.public.Position.where((p) => p.status.neq("closed"))
+      .select("id", "title", "ownerId")
+      .include("phases", (p) =>
+        p
+          .select("id", "name", "order")
+          .include("preparation", (p) => p.with(preparationReadiness))
+          .orderBy((p) => p.order.asc()),
+      )
+      .orderBy((p) => p.title.asc())
+      .all(),
+    db.orm.public.Application.where((a) => a.stage.notIn([...CLOSED_STAGES]))
+      .select("positionId", "stage")
+      .include("phases", (p) =>
+        p.select("status").include("positionPhase", (p) => p.select("order")),
+      )
+      .all(),
+    db.orm.public.Application.where({ stage: "in_phases", decision: null })
+      .select("id", "positionId")
+      .include("candidate", (c) => c.select("firstName", "lastName"))
+      .include("position", (p) =>
+        p.select("ownerId", "title").include("phases", (p) =>
+          p
+            .select("id")
+            .orderBy((p) => p.order.desc())
+            .limit(1),
+        ),
+      )
+      .include("phases", (p) => p.select("positionPhaseId", "status"))
+      .all(),
+    // A decided phase has no session to hold, even one an admin set back
+    db.orm.public.PhaseSession.where((s) =>
+      s.status.in(["scheduled", "in_progress"]),
+    )
+      .where((s) =>
+        s.applicationPhase.some((p) =>
+          and(
+            p.status.notIn(["advanced", "stopped"]),
+            p.application.some((a) => a.stage.notIn([...CLOSED_STAGES])),
+          ),
+        ),
+      )
+      .select("id", "status", "scheduledAt")
+      .include("interviewers", (s) => s.select("userId"))
+      .include("applicationPhase", (p) =>
+        p
+          .select("applicationId")
+          .include("positionPhase", (p) => p.select("name"))
+          .include("application", (a) =>
+            a
+              .select("id")
+              .include("candidate", (c) => c.select("firstName", "lastName"))
+              .include("position", (p) => p.select("title")),
+          ),
+      )
+      .orderBy((s) => s.scheduledAt.asc())
+      .all(),
+    db.orm.public.PhaseSession.where((s) =>
+      s.status.in(["in_progress", "completed"]),
+    )
+      .where((s) =>
+        s.applicationPhase.some((p) =>
+          and(
+            p.status.notIn(["advanced", "stopped"]),
+            p.application.some((a) => a.stage.notIn([...CLOSED_STAGES])),
+          ),
+        ),
+      )
+      .select("id", "scheduledAt")
+      .include("interviewers", (s) => s.select("userId"))
+      .include("feedbacks", (s) => s.select("interviewerId", "status"))
+      .include("applicationPhase", (p) =>
+        p
+          .select("applicationId")
+          .include("positionPhase", (p) => p.select("name"))
+          .include("application", (a) =>
+            a
+              .select("id")
+              .include("candidate", (c) => c.select("firstName", "lastName"))
+              .include("position", (p) => p.select("title")),
+          ),
+      )
+      .orderBy((s) => s.scheduledAt.asc())
+      .all(),
   ]);
 
   // Phase order is unique within a position. A gap in the numbering
@@ -1122,18 +1045,14 @@ export interface ActionCenterForUser {
 export async function getInterviewerPhasesToPrepare(
   userId: string,
 ): Promise<ActionCenterData["phasesToPrepare"]> {
-  const phases = await prisma.positionPhase.findMany({
-    where: {
-      position: { status: { not: "closed" } },
-      preparation: { interviewers: { some: { userId } } },
-    },
-    select: {
-      id: true,
-      name: true,
-      position: { select: { id: true, title: true, ownerId: true } },
-      preparation: preparationReadinessSelect,
-    },
-  });
+  const phases = await db.orm.public.PositionPhase.where((p) =>
+    p.position.some((p) => p.status.neq("closed")),
+  )
+    .where((p) => p.preparation.some((p) => p.interviewers.some({ userId })))
+    .select("id", "name")
+    .include("position", (p) => p.select("id", "title", "ownerId"))
+    .include("preparation", (p) => p.with(preparationReadiness))
+    .all();
 
   return phases
     .filter((phase) => !isPhasePrepared(phase.preparation))
@@ -1156,41 +1075,38 @@ export async function getOwnerWaitingForFeedback(
   ownerId: string,
 ): Promise<NonNullable<ActionCenterData["waitingForFeedback"]>> {
   const sessions =
-    (await prisma.phaseSession.findMany({
-      where: {
-        status: "completed",
-        applicationPhase: {
-          status: { notIn: ["advanced", "stopped"] },
-          application: {
-            stage: { notIn: [...CLOSED_STAGES] },
-            position: { ownerId },
-          },
-        },
-      },
-      orderBy: { scheduledAt: "asc" },
-      select: {
-        id: true,
-        scheduledAt: true,
-        endedAt: true,
-        interviewers: {
-          select: { userId: true, user: { select: { name: true } } },
-        },
-        feedbacks: { select: { interviewerId: true, status: true } },
-        applicationPhase: {
-          select: {
-            applicationId: true,
-            positionPhase: { select: { name: true } },
-            application: {
-              select: {
-                positionId: true,
-                candidate: { select: { firstName: true, lastName: true } },
-                position: { select: { ownerId: true, title: true } },
-              },
-            },
-          },
-        },
-      },
-    })) ?? [];
+    (await db.orm.public.PhaseSession.where({ status: "completed" })
+      .where((s) =>
+        s.applicationPhase.some((p) =>
+          and(
+            p.status.notIn(["advanced", "stopped"]),
+            p.application.some((a) =>
+              and(
+                a.stage.notIn([...CLOSED_STAGES]),
+                a.position.some({ ownerId }),
+              ),
+            ),
+          ),
+        ),
+      )
+      .select("id", "scheduledAt", "endedAt")
+      .include("interviewers", (s) =>
+        s.select("userId").include("user", (u) => u.select("name")),
+      )
+      .include("feedbacks", (s) => s.select("interviewerId", "status"))
+      .include("applicationPhase", (p) =>
+        p
+          .select("applicationId")
+          .include("positionPhase", (p) => p.select("name"))
+          .include("application", (a) =>
+            a
+              .select("positionId")
+              .include("candidate", (c) => c.select("firstName", "lastName"))
+              .include("position", (p) => p.select("ownerId", "title")),
+          ),
+      )
+      .orderBy((s) => s.scheduledAt.asc())
+      .all()) ?? [];
 
   return sessions.flatMap((session) => {
     const submitted = new Set(
@@ -1316,10 +1232,9 @@ export async function getCandidateApplicationPositionIds(
   cacheLife("hours");
   cacheTag(entityTag.candidate(candidateId));
 
-  const rows = await prisma.application.findMany({
-    where: { candidateId },
-    select: { positionId: true },
-  });
+  const rows = await db.orm.public.Application.where({ candidateId })
+    .select("positionId")
+    .all();
 
   return rows.map((row) => row.positionId);
 }
@@ -1330,11 +1245,10 @@ export async function getRecentApplicationIds(limit = 100): Promise<string[]> {
   cacheLife("hours");
   cacheTag(CacheTags.CANDIDATES);
 
-  const applications = await prisma.application.findMany({
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    select: { id: true },
-  });
+  const applications = await db.orm.public.Application.select("id")
+    .orderBy((a) => a.createdAt.desc())
+    .limit(limit)
+    .all();
 
   return applications.map((application) => application.id);
 }
@@ -1352,23 +1266,17 @@ export type DecidedApplicationItem = {
   decidedByName: string | null;
 };
 
-const decidedApplicationSelect = {
-  id: true,
-  decision: true,
-  decidedAt: true,
-  candidate: { select: { firstName: true, lastName: true } },
-  position: { select: { title: true } },
-  decider: { select: { name: true } },
-} as const;
+const decidedApplication = db.orm.public.Application.fragment((a) =>
+  a
+    .select("id", "decision", "decidedAt")
+    .include("candidate", (c) => c.select("firstName", "lastName"))
+    .include("position", (p) => p.select("title"))
+    .include("decider", (u) => u.select("name")),
+);
 
-type DecidedApplicationRow = {
-  id: string;
-  decision: string | null;
-  decidedAt: Date | null;
-  candidate: { firstName: string; lastName: string };
-  position: { title: string };
-  decider: { name: string } | null;
-};
+type DecidedApplicationRow = CollectionRowOf<
+  ReturnType<typeof decidedApplication>
+>;
 
 function toDecidedApplicationItem(
   row: DecidedApplicationRow,
@@ -1404,31 +1312,32 @@ export async function getDecidedApplications(params?: {
   const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
-  const where: Prisma.ApplicationWhereInput = { decision: { not: null } };
-
-  if (searchTerm) {
-    where.OR = [
-      {
-        candidate: {
-          OR: [
-            { firstName: { contains: searchTerm, mode: "insensitive" } },
-            { lastName: { contains: searchTerm, mode: "insensitive" } },
-          ],
-        },
-      },
-      { position: { title: { contains: searchTerm, mode: "insensitive" } } },
-    ];
-  }
+  const matching = db.orm.public.Application.where((a) =>
+    a.decision.isNotNull(),
+  ).with(
+    (q) =>
+      searchTerm &&
+      q.where((a) =>
+        or(
+          a.candidate.some((c) =>
+            or(
+              c.firstName.ilike(containsPattern(searchTerm)),
+              c.lastName.ilike(containsPattern(searchTerm)),
+            ),
+          ),
+          a.position.some((p) => p.title.ilike(containsPattern(searchTerm))),
+        ),
+      ),
+  );
 
   const [rows, totalCount] = await Promise.all([
-    prisma.application.findMany({
-      where,
-      orderBy: { decidedAt: "desc" },
-      skip: paging.skip,
-      take: paging.take,
-      select: decidedApplicationSelect,
-    }),
-    prisma.application.count({ where }),
+    matching
+      .with(decidedApplication)
+      .orderBy((a) => a.decidedAt.desc())
+      .offset(paging.skip)
+      .limit(paging.take)
+      .all(),
+    countRows(matching),
   ]);
 
   return {
@@ -1460,18 +1369,20 @@ export async function getAdminDecisionDetail(
   cacheLife("hours");
   cacheTag(CacheTags.CANDIDATES, CacheTags.POSITIONS);
 
-  const row = await prisma.application.findUnique({
-    where: { id: applicationId },
-    select: {
-      ...decidedApplicationSelect,
-      decisionReasonId: true,
-      decisionNote: true,
-      decisionSalary: true,
-      decisionContractType: true,
-      decisionDailyRate: true,
-      decisionDurationMonths: true,
-    },
-  });
+  const row = await db.orm.public.Application.where({ id: applicationId })
+    .with(decidedApplication)
+    .select(
+      "id",
+      "decision",
+      "decidedAt",
+      "decisionReasonId",
+      "decisionNote",
+      "decisionSalary",
+      "decisionContractType",
+      "decisionDailyRate",
+      "decisionDurationMonths",
+    )
+    .first();
 
   if (!row || row.decision === null) return null;
 

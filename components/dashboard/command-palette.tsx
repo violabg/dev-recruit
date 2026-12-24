@@ -28,7 +28,7 @@ import {
 } from "@ui-sdk/react/command";
 import { useAsyncOptions } from "@ui-sdk/react/async-options";
 import { shortcuts, useShortcutHint } from "@ui-sdk/react/shortcuts";
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 import { routes } from "@/lib/routes";
 import {
   ArrowLeft,

@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getIdentity, isAdmin } from "@/lib/auth-server";
 import { inspectHrDemoState } from "@/lib/demo/hr-demo-scenario";
 import { isPocMode } from "@/lib/poc";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -33,7 +33,7 @@ async function DemoCompanionContent() {
     notFound();
   }
 
-  const initialHealth = await inspectHrDemoState(prisma);
+  const initialHealth = await inspectHrDemoState(db);
 
   return (
     <DemoCompanionClient

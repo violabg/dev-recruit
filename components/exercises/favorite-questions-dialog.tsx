@@ -51,9 +51,9 @@ const convertToFlexibleQuestion = (
     dbId: question.id, // Database ID for linking
     type: question.type as QuestionType,
     question: question.question,
-    keywords: question.keywords,
+    keywords: [...question.keywords],
     explanation: question.explanation ?? undefined,
-    options: question.options.length > 0 ? question.options : undefined,
+    options: question.options.length > 0 ? [...question.options] : undefined,
     correctAnswer: question.correctAnswer ?? undefined,
     sampleAnswer: question.sampleAnswer ?? undefined,
     codeSnippet: question.codeSnippet ?? undefined,

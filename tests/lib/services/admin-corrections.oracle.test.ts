@@ -63,8 +63,8 @@ import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import {
@@ -391,7 +391,7 @@ function readRows(): Rows {
   };
 }
 
-const admin = memoryPrisma.client as unknown as Parameters<typeof adminDeleteSession>[0];
+const admin = memoryPrisma.db;
 /** Every correction is an admin's, with a reason (judged by history.oracle.test.ts) */
 const CORRECTION = { actor: { userId: ADMIN, role: "admin" as const }, reason: "Correzione" };
 

@@ -5,7 +5,7 @@
  * status and the permissions required for the operation.
  */
 
-import type { Prisma, PrismaClient } from "@/lib/prisma/client";
+import type { DbExecutor } from "@/lib/db";
 import { UserError } from "./user-error";
 
 export type ActorRole = "user" | "admin";
@@ -28,13 +28,12 @@ export function toActor(user: { id: string; role?: string | null }): Actor {
  * role: any enabled user may run a selection-data operation.
  */
 export async function assertActorEnabled(
-  db: Prisma.TransactionClient | PrismaClient,
+  db: DbExecutor,
   actor: Actor,
 ): Promise<void> {
-  const user = await db.user.findUnique({
-    where: { id: actor.userId },
-    select: { emailVerified: true, banned: true },
-  });
+  const user = await db.orm.public.User.where({ id: actor.userId })
+    .select("emailVerified", "banned")
+    .first();
 
   if (!user || !user.emailVerified || user.banned) {
     throw new UserError(SESSION_EXPIRED_MESSAGE);

@@ -12,7 +12,7 @@ import {
   TextareaField,
 } from "@/components/ui/rhf-inputs";
 import { recordApplicationDecisionAction } from "@/lib/actions/application-decisions";
-import type { EngagementType } from "@/lib/prisma/client";
+import type { EngagementType } from "@/lib/db-types";
 import {
   recordApplicationDecisionSchema,
   type RecordApplicationDecisionInput,

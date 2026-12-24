@@ -103,8 +103,8 @@ editable: true
 
 ## Schema and data
 
-- Prisma Migrate only: every schema change is a versioned migration committed with its code. NEVER `prisma db push`. A rename is `ALTER TABLE … RENAME` (constraints and indexes renamed too, so `migrate diff` stays empty); a backfill is SQL in the same migration. Table names are plural snake_case through `@@map`. A migration never removes users.
-- The seed and `pnpm db:reset` are for development and demo databases only: the seed resets its own demo rows and upserts the default presets by name, never deleting presets users created. A new entity extends the seed with demo rows.
+- The schema is `prisma/contract.prisma`; every change is a versioned migration committed with its code (`prisma/migrations/README.md`). NEVER `prisma db update`. A rename is `ALTER TABLE … RENAME` (constraints and indexes renamed too, so `pnpm db:verify` passes); a backfill is SQL in the same migration. Table names are plural snake_case through `@@map`. A migration never removes users.
+- The seed is for development and demo databases only: the seed resets its own demo rows and upserts the default presets by name, never deleting presets users created. A new entity extends the seed with demo rows.
 - One Neon database with `production` and `development` branches; `.env.local` wins over `.env`.
 - One R2 bucket holds CVs and codebase question ZIP archives of both environments. Deleting a candidate, replacing a CV or removing an unreferenced archive deletes the file (a failed delete is logged, never blocks). On a `development` branch copied from production this deletes production files.
 

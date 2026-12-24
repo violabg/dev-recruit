@@ -45,9 +45,8 @@ dist/
 .turbo/
 .eslintcache
 
-# generated prisma client (regenerate with: pnpm db:generate)
+# generated prisma contract (regenerate with: pnpm db:generate)
 lib/prisma/
-lib/prisma8/
 .devtools
 
 !.env.example

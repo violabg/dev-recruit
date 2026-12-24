@@ -15,6 +15,7 @@ import {
 } from "@/lib/services/users";
 import { UserError } from "@/lib/services/user-error";
 import { describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 function countClient(count = vi.fn()) {
   return { user: { count } };
@@ -46,7 +47,7 @@ describe("assertKeepsActiveAdmin", () => {
     const client = countClient();
 
     await expect(
-      assertKeepsActiveAdmin(client, {
+      assertKeepsActiveAdmin(databaseOver(client), {
         id: "u-1",
         actor: "interviewer",
         banned: false,
@@ -60,7 +61,11 @@ describe("assertKeepsActiveAdmin", () => {
     const client = countClient();
 
     await expect(
-      assertKeepsActiveAdmin(client, { id: "u-1", actor: "admin", banned: true })
+      assertKeepsActiveAdmin(databaseOver(client), {
+        id: "u-1",
+        actor: "admin",
+        banned: true,
+      }),
     ).resolves.toBeUndefined();
 
     expect(client.user.count).not.toHaveBeenCalled();
@@ -70,7 +75,11 @@ describe("assertKeepsActiveAdmin", () => {
     const client = countClient(vi.fn().mockResolvedValue(1));
 
     await expect(
-      assertKeepsActiveAdmin(client, { id: "u-1", actor: "admin", banned: false })
+      assertKeepsActiveAdmin(databaseOver(client), {
+        id: "u-1",
+        actor: "admin",
+        banned: false,
+      }),
     ).rejects.toThrow("Deve restare almeno un amministratore attivo");
 
     expect(client.user.count).toHaveBeenCalledWith({
@@ -82,7 +91,7 @@ describe("assertKeepsActiveAdmin", () => {
     const client = countClient(vi.fn().mockResolvedValue(2));
 
     await expect(
-      assertKeepsActiveAdmin(client, {
+      assertKeepsActiveAdmin(databaseOver(client), {
         id: "u-1",
         actor: "admin",
         banned: null,
@@ -148,7 +157,7 @@ describe("recordLastLogin", () => {
   it("writes the session creation time", async () => {
     const client = loginClient();
 
-    await recordLastLogin(client, { userId: "u-1", createdAt });
+    await recordLastLogin(databaseOver(client), { userId: "u-1", createdAt });
 
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },
@@ -160,7 +169,11 @@ describe("recordLastLogin", () => {
     const client = loginClient();
     const now = new Date("2026-11-17T10:00:00.000Z");
 
-    await recordLastLogin(client, { userId: "u-1", createdAt: null }, now);
+    await recordLastLogin(
+      databaseOver(client),
+      { userId: "u-1", createdAt: null },
+      now,
+    );
 
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },
@@ -172,7 +185,7 @@ describe("recordLastLogin", () => {
     const client = loginClient(vi.fn().mockRejectedValue(new Error("db down")));
 
     await expect(
-      recordLastLogin(client, { userId: "u-1", createdAt })
+      recordLastLogin(databaseOver(client), { userId: "u-1", createdAt }),
     ).resolves.toBeUndefined();
   });
 });
@@ -188,11 +201,13 @@ describe("makeAdmin", () => {
       })
     );
 
-    await expect(makeAdmin(client, "anna@x.it")).resolves.toEqual({
-      status: "promoted",
-      userId: "u-1",
-      email: "anna@x.it",
-    });
+    await expect(makeAdmin(databaseOver(client), "anna@x.it")).resolves.toEqual(
+      {
+        status: "promoted",
+        userId: "u-1",
+        email: "anna@x.it",
+      },
+    );
 
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },
@@ -217,7 +232,9 @@ describe("makeAdmin", () => {
       })
     );
 
-    await expect(makeAdmin(client, "anna@x.it")).resolves.toMatchObject({
+    await expect(
+      makeAdmin(databaseOver(client), "anna@x.it"),
+    ).resolves.toMatchObject({
       status: "already-admin",
     });
 
@@ -234,13 +251,15 @@ describe("makeAdmin", () => {
       })
     );
 
-    await makeAdmin(client, " Anna@X.it ");
+    await makeAdmin(databaseOver(client), " Anna@X.it ");
 
     expect(client.user.findUnique).toHaveBeenCalledWith({
       where: { email: "anna@x.it" },
       select: { id: true, actor: true, banned: true, emailVerified: true },
     });
-    await expect(makeAdmin(client, " Anna@X.it ")).resolves.toMatchObject({
+    await expect(
+      makeAdmin(databaseOver(client), " Anna@X.it "),
+    ).resolves.toMatchObject({
       email: "anna@x.it",
     });
   });
@@ -248,7 +267,7 @@ describe("makeAdmin", () => {
   it("refuses an email with no account and never creates one", async () => {
     const client = makeAdminClient(vi.fn().mockResolvedValue(null));
 
-    await expect(makeAdmin(client, "anna@x.it")).rejects.toThrow(
+    await expect(makeAdmin(databaseOver(client), "anna@x.it")).rejects.toThrow(
       "Nessun utente con email anna@x.it"
     );
 
@@ -258,7 +277,7 @@ describe("makeAdmin", () => {
   it("refuses an empty email", async () => {
     const client = makeAdminClient();
 
-    await expect(makeAdmin(client, "   ")).rejects.toThrow(
+    await expect(makeAdmin(databaseOver(client), "   ")).rejects.toThrow(
       "Indica l'email dell'utente"
     );
 
@@ -274,7 +293,7 @@ describe("setUserActor", () => {
   it("writes the admin actor with the admin role", async () => {
     const client = actorClient();
 
-    await setUserActor(client as any, "u-1", "admin");
+    await setUserActor(databaseOver(client), "u-1", "admin");
 
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },
@@ -285,7 +304,7 @@ describe("setUserActor", () => {
   it("writes any other actor with the plain user role", async () => {
     const client = actorClient();
 
-    await setUserActor(client as any, "u-1", "owner");
+    await setUserActor(databaseOver(client), "u-1", "owner");
 
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },
@@ -296,7 +315,7 @@ describe("setUserActor", () => {
   it("keeps the role in step for an interviewer", async () => {
     const client = actorClient();
 
-    await setUserActor(client as any, "u-1", "interviewer");
+    await setUserActor(databaseOver(client), "u-1", "interviewer");
 
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },
@@ -313,7 +332,7 @@ describe("banUser", () => {
   it("writes the permanent ban and ends the sessions of the user", async () => {
     const client = banClient();
 
-    await banUser(client as any, "u-1", "abuso");
+    await banUser(databaseOver(client), "u-1", "abuso");
 
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },
@@ -327,7 +346,7 @@ describe("banUser", () => {
   it("touches only the targeted user", async () => {
     const client = banClient();
 
-    await banUser(client as any, "u-1", "abuso");
+    await banUser(databaseOver(client), "u-1", "abuso");
 
     expect(client.user.update).toHaveBeenCalledTimes(1);
     expect(client.user.update).toHaveBeenCalledWith(
@@ -341,7 +360,7 @@ describe("unbanUser", () => {
     const update = vi.fn();
     const client = { user: { update }, session: { deleteMany: vi.fn() } };
 
-    await unbanUser(client as any, "u-1");
+    await unbanUser(databaseOver(client), "u-1");
 
     expect(client.user.update).toHaveBeenCalledWith({
       where: { id: "u-1" },

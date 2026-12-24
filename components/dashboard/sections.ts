@@ -1,6 +1,6 @@
 import { routes } from "@/lib/routes";
 import type { Route } from "next";
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 import {
   Briefcase,
   CalendarClock,

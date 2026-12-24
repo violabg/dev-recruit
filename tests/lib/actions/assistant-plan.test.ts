@@ -97,11 +97,15 @@ vi.mock("@/lib/utils/cache-utils", () => ({
 }));
 
 import { executeAssistantPlanStepAction } from "@/lib/actions/assistant-plan";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import {
   assistantPlanSchema,
   resolvePlanReference,
 } from "@/lib/schemas/assistant-plan";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const ownerUser = {
   id: "user-owner",
@@ -120,7 +124,7 @@ const interviewerUser = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireUser.mockResolvedValue(ownerUser);
-  vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
+  vi.mocked(prisma.$transaction).mockImplementation(async (callback: unknown) =>
     (callback as (tx: unknown) => Promise<unknown>)(prisma),
   );
 });
@@ -433,7 +437,7 @@ describe("executeAssistantPlanStepAction", () => {
     expect(result.success).toBe(true);
     if (!result.success) return;
 
-    expect(mocks.requireOpenPosition).toHaveBeenCalledWith(prisma, "pos-1");
+    expect(mocks.requireOpenPosition).toHaveBeenCalledWith(db, "pos-1");
     expect(mocks.invalidateCandidateCache).toHaveBeenCalledWith({
       candidateId: "cand-1",
     });

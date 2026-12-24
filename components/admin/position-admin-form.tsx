@@ -19,7 +19,7 @@ import {
   adminPositionFormSchema,
   type AdminPositionFormData,
 } from "@/lib/schemas/admin";
-import type { PositionStatus } from "@/lib/prisma/client";
+import type { PositionStatus } from "@/lib/db-types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -45,8 +45,8 @@ export function PositionAdminForm({
     engagementType: "internal" | "external";
     ownerId: string;
     experienceLevel: string;
-    skills: string[];
-    softSkills: string[];
+    skills: readonly string[];
+    softSkills: readonly string[];
     contractType: string | null;
     pathTemplateName: string | null;
   };
@@ -64,8 +64,8 @@ export function PositionAdminForm({
       engagementType: position.engagementType,
       status: position.status,
       experienceLevel: position.experienceLevel,
-      skills: position.skills,
-      softSkills: position.softSkills,
+      skills: [...position.skills],
+      softSkills: [...position.softSkills],
       contractType: position.contractType ?? "",
     },
   });

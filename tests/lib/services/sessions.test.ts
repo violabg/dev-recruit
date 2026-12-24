@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
   phaseSession: {
@@ -32,7 +33,9 @@ vi.mock("@/lib/services/access", () => ({
   assertConductor: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const refreshPhaseStatus = vi.hoisted(() => vi.fn());
 const createFeedbackDrafts = vi.hoisted(() => vi.fn());
@@ -57,7 +60,7 @@ import {
 } from "@/lib/services/sessions";
 
 type Tx = typeof prismaMock;
-const asTx = (tx: Tx) => tx as never;
+const asTx = (tx: Tx) => databaseOver(tx);
 const actor = { userId: "user-1", role: "user" as const };
 
 const sessionRow = (overrides: Record<string, unknown> = {}) => ({
@@ -288,7 +291,10 @@ describe("scheduleSession", () => {
       },
       select: { id: true },
     });
-    expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(
+      databaseOver(prismaMock),
+      "ap-1",
+    );
     expect(result).toMatchObject({
       applicationId: "app-1",
       sessionId: "sess-new",
@@ -342,7 +348,6 @@ describe("scheduleSession", () => {
         where: {
           applicationPhase: { applicationId: "app-1" },
           status: { not: "cancelled" },
-          id: { not: undefined },
         },
         select: {
           status: true,
@@ -476,8 +481,14 @@ describe("cancelSession and markSessionNoShow", () => {
       where: { id: "sess-1" },
       data: { status: "cancelled" },
     });
-    expect(cancelSessionExercise).toHaveBeenCalledWith(prismaMock, "sess-1");
-    expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
+    expect(cancelSessionExercise).toHaveBeenCalledWith(
+      databaseOver(prismaMock),
+      "sess-1",
+    );
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(
+      databaseOver(prismaMock),
+      "ap-1",
+    );
   });
 
   it("marks the no show", async () => {
@@ -509,7 +520,10 @@ describe("startSession", () => {
       where: { id: "sess-1" },
       data: { status: "in_progress", startedAt: expect.any(Date) },
     });
-    expect(createFeedbackDrafts).toHaveBeenCalledWith(prismaMock, "sess-1");
+    expect(createFeedbackDrafts).toHaveBeenCalledWith(
+      databaseOver(prismaMock),
+      "sess-1",
+    );
   });
 });
 
@@ -536,7 +550,10 @@ describe("completeSession", () => {
       where: { id: "ass-1" },
       data: { status: "completed", completedAt: expect.any(Date) },
     });
-    expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(
+      databaseOver(prismaMock),
+      "ap-1",
+    );
     expect(result.exerciseAttemptId).toBe("ass-1");
   });
 

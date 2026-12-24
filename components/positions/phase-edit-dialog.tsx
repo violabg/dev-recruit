@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { InputField, SelectField } from "@/components/ui/rhf-inputs";
 import { SelectItem } from "@/components/ui/select";
-import type { PhaseType } from "@/lib/prisma/client";
+import type { PhaseType } from "@/lib/db-types";
 import {
   positionPhaseFormSchema,
   type PositionPhaseFormData,

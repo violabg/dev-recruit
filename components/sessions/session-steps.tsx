@@ -1,6 +1,6 @@
 import { routes } from "@/lib/routes";
 import { StationTrack, type Station, type StationState } from "@/components/flow";
-import type { SessionStatus } from "@/lib/prisma/client";
+import type { SessionStatus } from "@/lib/db-types";
 
 const STEP_STATES: Record<SessionStatus, [StationState, StationState, StationState]> = {
   scheduled: ["current", "todo", "todo"],

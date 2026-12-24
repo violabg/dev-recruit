@@ -7,6 +7,7 @@ import {
   presetSchema,
   updatePresetSchema,
 } from "@/lib/schemas/preset";
+import { reorderReferenceDataSchema } from "@/lib/schemas/reference-data";
 import { describe, expect, it } from "vitest";
 
 describe("presetSchema", () => {
@@ -25,6 +26,15 @@ describe("presetSchema", () => {
     it("should accept valid preset with required fields", () => {
       const result = presetSchema.safeParse(validPreset);
       expect(result.success).toBe(true);
+    });
+
+    it("should accept the ids of every generation, whatever their first letter", () => {
+      for (const id of ["cmy1do7si000djiq9qv3z44a7", "y7mau1f694qmdt3z43eehqgy"]) {
+        expect(presetSchema.safeParse({ ...validPreset, id }).success).toBe(true);
+        expect(
+          reorderReferenceDataSchema.safeParse({ category: "programmingLanguage", itemIds: [id] }).success,
+        ).toBe(true);
+      }
     });
 
     it("should accept preset with all optional fields", () => {

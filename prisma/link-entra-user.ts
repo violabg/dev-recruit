@@ -1,6 +1,6 @@
 import "./load-env";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../lib/prisma/client.js";
+import { db } from "../lib/db";
+import { databasePool } from "../lib/db-pool";
 import { logger } from "../lib/services/logger";
 import {
   getDirectoryEmployeeByEmail,
@@ -38,9 +38,6 @@ async function main() {
   // Host only: never log credentials from the connection string
   logger.warn("Database di destinazione", { host: new URL(databaseUrl).host });
 
-  const adapter = new PrismaPg({ connectionString: databaseUrl });
-  const prisma = new PrismaClient({ adapter });
-
   try {
     const employee = await getDirectoryEmployeeByEmail(normalizedEmail);
     if (!employee) {
@@ -49,16 +46,13 @@ async function main() {
       );
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const localUser = await tx.user.findUnique({
-        where: { email: normalizedEmail },
-        select: {
-          id: true,
-          email: true,
-          actor: true,
-          accounts: { select: { id: true, providerId: true, accountId: true } },
-        },
-      });
+    const result = await db.transaction(async (tx) => {
+      const localUser = await tx.orm.public.User.where({
+        email: normalizedEmail,
+      })
+        .select("id", "email", "actor")
+        .include("accounts", (a) => a.select("id", "providerId", "accountId"))
+        .first();
       if (!localUser) {
         throw new Error(`Nessun utente locale con email ${normalizedEmail}`);
       }
@@ -82,47 +76,41 @@ async function main() {
         );
       }
 
-      const oidOwner = await tx.account.findUnique({
-        where: {
-          providerId_accountId: {
-            providerId: "microsoft",
-            accountId: employee.oid,
-          },
-        },
-        select: { userId: true },
-      });
+      const oidOwner = await tx.orm.public.Account.where({
+        providerId: "microsoft",
+        accountId: employee.oid,
+      })
+        .select("userId")
+        .first();
       if (oidOwner && oidOwner.userId !== localUser.id) {
         throw new Error(
           `L'oid Microsoft ${employee.oid} è già collegato a un altro utente (${oidOwner.userId})`,
         );
       }
 
-      const deletedAccounts = await tx.account.deleteMany({
-        where: { userId: localUser.id, providerId: { not: "microsoft" } },
-      });
-      const deletedSessions = await tx.session.deleteMany({
-        where: { userId: localUser.id },
+      const deletedAccounts = await tx.orm.public.Account.where({
+        userId: localUser.id,
+      })
+        .where((a) => a.providerId.neq("microsoft"))
+        .deleteAndCount();
+      const deletedSessions = await tx.orm.public.Session.where({
+        userId: localUser.id,
+      }).deleteAndCount();
+
+      await tx.orm.public.Account.create({
+        providerId: "microsoft",
+        accountId: employee.oid,
+        userId: localUser.id,
       });
 
-      await tx.account.create({
-        data: {
-          providerId: "microsoft",
-          accountId: employee.oid,
-          userId: localUser.id,
-        },
-      });
-
-      await tx.user.update({
-        where: { id: localUser.id },
-        data: {
-          name: employee.displayName,
-          firstName: employee.firstName,
-          lastName: employee.lastName,
-          jobTitle: employee.jobTitle,
-          department: employee.department,
-          email: employee.email,
-          emailVerified: true,
-        },
+      await tx.orm.public.User.where({ id: localUser.id }).updateFirst({
+        name: employee.displayName,
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        jobTitle: employee.jobTitle,
+        department: employee.department,
+        email: employee.email,
+        emailVerified: true,
       });
 
       return {
@@ -130,8 +118,8 @@ async function main() {
         userId: localUser.id,
         email: employee.email,
         actor: localUser.actor,
-        removedLegacyAccounts: deletedAccounts.count,
-        removedSessions: deletedSessions.count,
+        removedLegacyAccounts: deletedAccounts,
+        removedSessions: deletedSessions,
       };
     });
 
@@ -143,7 +131,7 @@ async function main() {
     });
     process.exitCode = 1;
   } finally {
-    await prisma.$disconnect();
+    await databasePool.end();
   }
 }
 

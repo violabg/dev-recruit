@@ -17,6 +17,9 @@
  * does not know is an error, never a silent empty answer.
  */
 
+import type { Database } from "@/lib/db";
+import { databaseOver, NoRowError } from "./memory-db";
+
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
 
@@ -170,24 +173,6 @@ const DEFAULTS: Record<string, () => Row> = {
 /** Models with an `@updatedAt` column: every write stamps it, as Prisma does */
 const UPDATED_AT = new Set(["user", "account", "phaseSession", "sessionFeedback", "question", "evaluation", "preset", "referenceData", "reason", "phasePreparation"]);
 
-/** Json columns of the models above: Prisma refuses a plain null there and takes `Prisma.DbNull` */
-const JSON_COLUMNS: Record<string, string[]> = {
-  application: ["practicalInfo"],
-  sessionFeedback: ["practicalInfo", "exerciseScores"],
-  exerciseAttempt: ["answers"],
-  evaluation: ["answerEvaluations"],
-  adminCorrection: ["before", "after"],
-};
-
-/** Prisma's null sentinels for Json columns: the database stores them as null */
-const NULL_SENTINELS = new Set(["DbNull", "JsonNull", "AnyNull"]);
-function stored(model: string, key: string, value: unknown): unknown {
-  if (value === null && JSON_COLUMNS[model]?.includes(key)) {
-    throw new Error(`memory-prisma: ${model}.${key} is a Json column: write Prisma.DbNull, not null`);
-  }
-  return typeof value === "object" && value !== null && NULL_SENTINELS.has(value.constructor?.name ?? "") ? null : value;
-}
-
 const isPlainObject = (value: unknown): value is Row =>
   typeof value === "object" && value !== null && !(value instanceof Date) && !Array.isArray(value);
 
@@ -209,7 +194,10 @@ class FieldRef {
 }
 
 export type MemoryPrisma = {
+  /** The tables as delegates: `client.position.findMany({ where })` */
   client: Record<string, unknown>;
+  /** The app's `db` over the tables */
+  db: Database;
   tables: Tables;
   /** Replaces every table; the client keeps answering from the new rows */
   load: (tables: Tables) => void;
@@ -407,12 +395,14 @@ export function createMemoryPrisma(): MemoryPrisma {
     return list;
   }
 
-  /** Throws as Prisma does (P2002) when the row repeats a unique key of another row */
+  /** Throws as the database does (23505) when the row repeats a unique key of another row */
   function assertUnique(model: string, row: Row) {
     for (const keys of UNIQUE[model] ?? []) {
       if (keys.some((key) => row[key] == null)) continue;
       if (rows(model).some((other) => other !== row && keys.every((key) => same(other[key], row[key])))) {
-        throw Object.assign(new Error(`memory-prisma: unique constraint failed on ${model} (${keys.join(", ")})`), { code: "P2002" });
+        throw Object.assign(new Error(`memory-prisma: unique constraint failed on ${model} (${keys.join(", ")})`), {
+          sqlState: "23505",
+        });
       }
     }
   }
@@ -435,7 +425,7 @@ export function createMemoryPrisma(): MemoryPrisma {
         nested.push([relation, value.create]);
         continue;
       }
-      if (value !== undefined) row[key] = stored(model, key, value);
+      if (value !== undefined) row[key] = value;
     }
     assertUnique(model, row);
     rows(model).push(row);
@@ -456,7 +446,7 @@ export function createMemoryPrisma(): MemoryPrisma {
       } else if (isPlainObject(value) && "set" in value) {
         row[key] = value.set;
       } else {
-        row[key] = stored(model, key, value);
+        row[key] = value;
       }
     }
     assertUnique(model, row);
@@ -531,7 +521,7 @@ export function createMemoryPrisma(): MemoryPrisma {
       },
       update: async (args: Row) => {
         const row = find(model, { where: args.where })[0];
-        if (!row) throw new Error(`memory-prisma: ${model}.update found no row`);
+        if (!row) throw new NoRowError(`memory-prisma: ${model}.update found no row`);
         write(model, row, args.data as Row);
         return returned(model, "update", args, project(model, row, args.select as Row | undefined, args.include as Row | undefined));
       },
@@ -553,7 +543,7 @@ export function createMemoryPrisma(): MemoryPrisma {
       },
       delete: async (args: Row) => {
         const row = find(model, { where: args.where })[0];
-        if (!row) throw new Error(`memory-prisma: ${model}.delete found no row`);
+        if (!row) throw new NoRowError(`memory-prisma: ${model}.delete found no row`);
         remove(model, [row]);
         return returned(model, "delete", args, project(model, row, args.select as Row | undefined));
       },
@@ -592,6 +582,7 @@ export function createMemoryPrisma(): MemoryPrisma {
 
   return {
     client,
+    db: databaseOver(client),
     get tables() {
       return tables;
     },
@@ -614,5 +605,5 @@ export function createMemoryPrisma(): MemoryPrisma {
   };
 }
 
-/** One shared instance: a test mocks "@/lib/prisma" with its client and loads rows into it */
+/** One shared instance: a test mocks "@/lib/db" with its `db` and loads rows into it */
 export const memoryPrisma = createMemoryPrisma();

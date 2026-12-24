@@ -11,7 +11,9 @@ const tx = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: tx }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(tx),
+}));
 
 import { recordFinalDecision } from "@/lib/services/application-decisions";
 

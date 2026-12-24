@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@/lib/prisma/client";
+import type { Database, DbExecutor, DbTransaction } from "@/lib/db";
 import { UserError } from "@/lib/services/user-error";
 import {
   ENTRA_ID_PREFIX,
@@ -21,7 +21,7 @@ export {
 export type EmployeeLookup = (oid: string) => Promise<DirectoryEmployee | null>;
 
 type ProvisionResult = { userId: string; created: boolean; banned: boolean };
-type DbReader = Prisma.TransactionClient | PrismaClient;
+type DbReader = DbExecutor;
 
 const INVALID_OID_MESSAGE = "Utente Spindox non valido";
 const EMPLOYEE_NOT_FOUND_MESSAGE = "Dipendente Spindox non trovato o non attivo";
@@ -35,8 +35,8 @@ function isUniqueConstraintError(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "P2002"
+    "sqlState" in error &&
+    error.sqlState === "23505"
   );
 }
 
@@ -44,10 +44,13 @@ async function findMicrosoftAccount(
   db: DbReader,
   accountId: string,
 ): Promise<ProvisionResult | undefined> {
-  const existing = await db.account.findUnique({
-    where: { providerId_accountId: { providerId: "microsoft", accountId } },
-    select: { userId: true, user: { select: { banned: true } } },
-  });
+  const existing = await db.orm.public.Account.where({
+    providerId: "microsoft",
+    accountId,
+  })
+    .select("userId")
+    .include("user", (u) => u.select("banned"))
+    .first();
   if (!existing) return;
   return {
     userId: existing.userId,
@@ -69,50 +72,44 @@ async function lookupVerifiedEmployee(
 
 /** Creates the user of an employee whose Microsoft account is not linked yet. */
 async function createEmployeeInTx(
-  tx: Prisma.TransactionClient,
+  tx: DbTransaction,
   accountId: string,
   employee: DirectoryEmployee,
 ): Promise<ProvisionResult> {
   // Never attach a directory oid to an existing unlinked local email.
   const email = employee.email.trim().toLowerCase();
-  const emailOwner = await tx.user.findUnique({
-    where: { email },
-    select: { id: true },
-  });
+  const emailOwner = await tx.orm.public.User.where({ email })
+    .select("id")
+    .first();
   if (emailOwner) {
     const linkedAfter = await findMicrosoftAccount(tx, accountId);
     if (linkedAfter) return linkedAfter;
     throw new UserError(UNLINKED_EMAIL_MESSAGE);
   }
 
-  const createdUser = await tx.user.create({
-    data: {
-      name: employee.displayName,
-      firstName: employee.firstName,
-      lastName: employee.lastName,
-      email,
-      emailVerified: true,
-      actor: "interviewer",
-      role: "user",
-      jobTitle: employee.jobTitle,
-      department: employee.department,
-    },
-    select: { id: true },
+  const createdUser = await tx.orm.public.User.select("id").create({
+    name: employee.displayName,
+    firstName: employee.firstName,
+    lastName: employee.lastName,
+    email,
+    emailVerified: true,
+    actor: "interviewer",
+    role: "user",
+    jobTitle: employee.jobTitle,
+    department: employee.department,
   });
 
-  await tx.account.create({
-    data: {
-      providerId: "microsoft",
-      accountId,
-      userId: createdUser.id,
-    },
+  await tx.orm.public.Account.create({
+    providerId: "microsoft",
+    accountId,
+    userId: createdUser.id,
   });
 
   return { userId: createdUser.id, created: true, banned: false };
 }
 
 export async function ensureDirectoryUser(
-  db: PrismaClient,
+  db: Database,
   oid: string,
   lookupEmployee: EmployeeLookup,
 ): Promise<ProvisionResult> {
@@ -127,7 +124,7 @@ export async function ensureDirectoryUser(
   if (existing) return existing;
 
   try {
-    return await db.$transaction(
+    return await db.transaction(
       async (tx) =>
         (await findMicrosoftAccount(tx, normalizedOid)) ??
         (await createEmployeeInTx(tx, normalizedOid, employee)),
@@ -145,7 +142,7 @@ export async function ensureDirectoryUser(
 }
 
 export async function resolveInterviewerRefs(
-  db: PrismaClient,
+  db: Database,
   refs: string[],
   lookupEmployee: EmployeeLookup,
 ): Promise<{ ids: string[]; provisionedAny: boolean }> {
@@ -181,7 +178,7 @@ export async function resolveInterviewerRefs(
   let provisionedAny = false;
   if (pendingOids.length > 0) {
     const runBatch = () =>
-      db.$transaction(async (tx) => {
+      db.transaction(async (tx) => {
         // A blocked interviewer is the reason to give, whatever else is wrong
         const pending: Array<[string, ProvisionResult | undefined]> = [];
         for (const oid of pendingOids) {

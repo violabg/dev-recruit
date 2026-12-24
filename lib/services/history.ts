@@ -16,16 +16,17 @@
  * undone.
  */
 
+import { all } from "@prisma/orm-postgres/orm-client";
+import type { DbExecutor } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import { isDeepStrictEqual } from "node:util";
-import { Prisma } from "@/lib/prisma/client";
-import type { PrismaClient } from "@/lib/prisma/client";
 import { assertAdmin } from "./access";
 import { assertNoActiveSession, isActiveSessionStatus } from "./active-session";
 import { assertActorEnabled, type Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
-type Db = PrismaClient | Prisma.TransactionClient;
+type Db = DbExecutor;
 
 export const REASON_MESSAGE = "Indica il motivo della correzione";
 export const CORRECTION_NOT_FOUND_MESSAGE = "Correzione non trovata";
@@ -80,14 +81,6 @@ const CONTAINERS: ReadonlyArray<[Table, string, Table]> = [
   ...APPLICATION_CHILDREN,
 ];
 
-/** Json columns: a null there is written back as the database null */
-const JSON_COLUMNS: Partial<Record<Table, readonly string[]>> = {
-  application: ["practicalInfo"],
-  sessionFeedback: ["practicalInfo", "exerciseScores"],
-  exerciseAttempt: ["answers"],
-  evaluation: ["answerEvaluations"],
-};
-
 /** Set by the database on every write: never a value a correction chose */
 const AUTOMATIC_COLUMNS = new Set(["updatedAt"]);
 
@@ -114,14 +107,23 @@ export type Target = {
   applicationId?: string | null;
 };
 
-type Delegate = {
-  findMany(args: object): Promise<Record<string, unknown>[]>;
-  create(args: object): Promise<unknown>;
-  update(args: object): Promise<unknown>;
-  deleteMany(args: object): Promise<unknown>;
+/** The queries every table answers, whatever its columns */
+type TableQuery = {
+  where(
+    filter: (row: Record<string, { in(values: string[]): unknown }>) => unknown,
+  ): TableQuery;
+  select(column: "id"): TableQuery;
+  all(): PromiseLike<Record<string, unknown>[]>;
+  create(data: Record<string, unknown>): Promise<unknown>;
+  updateFirst(data: Record<string, unknown>): Promise<unknown>;
+  deleteAndCount(): Promise<number>;
 };
-const table = (db: Db, name: Table) =>
-  (db as unknown as Record<Table, Delegate>)[name];
+const table = (db: Db, name: Table) => {
+  const models = db.orm.public as unknown as Record<string, TableQuery>;
+  return models[`${name[0]!.toUpperCase()}${name.slice(1)}`]!;
+};
+const rowsIn = (db: Db, name: Table, key: string, ids: string[]) =>
+  table(db, name).where((row) => row[key]!.in(ids));
 
 // ====================
 // VALUES
@@ -131,18 +133,14 @@ const table = (db: Db, name: Table) =>
 const encode = (value: unknown): Value =>
   value instanceof Date ? { $date: value.toISOString() } : ((value ?? null) as Value);
 
-function decode(name: Table, row: Row): Record<string, unknown> {
-  const json = JSON_COLUMNS[name] ?? [];
-  return Object.fromEntries(
-    Object.entries(row).map(([key, value]) => {
-      if (value === null) return [key, json.includes(key) ? Prisma.DbNull : null];
-      if (typeof value === "object" && "$date" in value) {
-        return [key, new Date(String(value.$date))];
-      }
-      return [key, value];
-    }),
+const decode = (row: Row): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(row).map(([key, value]) =>
+      value !== null && typeof value === "object" && "$date" in value
+        ? [key, new Date(String(value.$date))]
+        : [key, value],
+    ),
   );
-}
 
 /** Equal values, whatever the order of an object's keys; a missing value is null */
 const same = (a: Value | undefined, b: Value | undefined): boolean =>
@@ -169,21 +167,19 @@ async function rowsOf(db: Db, target: Target): Promise<Rows> {
   if (!target.applicationId) {
     return {
       [target.entity]: byId(
-        await table(db, target.entity).findMany({
-          where: { id: target.entityId },
-        }),
+        await rowsIn(db, target.entity, "id", [target.entityId]).all(),
       ),
     };
   }
   const rows: Rows = {
     application: byId(
-      await db.application.findMany({ where: { id: target.applicationId } }),
+      await db.orm.public.Application.where({ id: target.applicationId }).all(),
     ),
   };
   for (const [child, key, parent] of APPLICATION_CHILDREN) {
     const parentIds = Object.keys(rows[parent] ?? {});
     rows[child] = parentIds.length
-      ? byId(await table(db, child).findMany({ where: { [key]: { in: parentIds } } }))
+      ? byId(await rowsIn(db, child, key, parentIds).all())
       : {};
   }
   return rows;
@@ -235,7 +231,7 @@ async function authorOf(db: Db, by: Correction): Promise<Author> {
   await assertAdmin(db, by.actor);
   if (!by.reason.trim()) throw new UserError(REASON_MESSAGE);
   const user = await findOrThrow(
-    db.user.findUnique({ where: { id: by.actor.userId }, select: { name: true } }),
+    db.orm.public.User.where({ id: by.actor.userId }).select("name").first(),
     "Utente non trovato",
   );
   return { id: by.actor.userId, name: user.name };
@@ -249,16 +245,14 @@ function recorder(db: Db, author: Author, by: Correction, undoOfId?: string): Re
     const before = await rowsOf(db, target);
     const result = await write();
     const change = difference(before, await rowsOf(db, target));
-    await db.adminCorrection.create({
-      data: {
-        authorId: author.id,
-        authorName: author.name,
-        reason: by.reason.trim(),
-        ...target,
-        before: change.before as Prisma.InputJsonValue,
-        after: change.after as Prisma.InputJsonValue,
-        undoOfId: undoOfId ?? null,
-      },
+    await db.orm.public.AdminCorrection.create({
+      authorId: author.id,
+      authorName: author.name,
+      reason: by.reason.trim(),
+      ...target,
+      before: change.before,
+      after: change.after,
+      undoOfId: undoOfId ?? null,
     });
     return result;
   };
@@ -283,10 +277,9 @@ async function assertContainers(db: Db, back: Side): Promise<void> {
     }
   }
   for (const [container, ids] of needed) {
-    const found = await table(db, container).findMany({
-      where: { id: { in: [...ids] } },
-      select: { id: true },
-    });
+    const found = await rowsIn(db, container, "id", [...ids])
+      .select("id")
+      .all();
     if (found.length < ids.size) throw new UserError(CHANGED_SINCE_MESSAGE);
   }
 }
@@ -306,24 +299,24 @@ export async function undoCorrection(
 ): Promise<Target> {
   const author = await authorOf(db, by);
   const entry = await findOrThrow(
-    db.adminCorrection.findUnique({
-      where: { id: correctionId },
-      select: {
-        action: true,
-        entity: true,
-        entityId: true,
-        positionId: true,
-        applicationId: true,
-        before: true,
-        after: true,
-      },
-    }),
+    db.orm.public.AdminCorrection.where({ id: correctionId })
+      .select(
+        "action",
+        "entity",
+        "entityId",
+        "positionId",
+        "applicationId",
+        "before",
+        "after",
+      )
+      .first(),
     CORRECTION_NOT_FOUND_MESSAGE,
   );
-  const undone = await db.adminCorrection.findFirst({
-    where: { undoOfId: correctionId },
-    select: { id: true },
-  });
+  const undone = await db.orm.public.AdminCorrection.where({
+    undoOfId: correctionId,
+  })
+    .select("id")
+    .first();
   if (undone) throw new UserError(ALREADY_UNDONE_MESSAGE);
 
   const target: Target = {
@@ -366,7 +359,7 @@ export async function undoCorrection(
   return recorder(db, author, by, correctionId)(target, async () => {
     for (const name of [...TABLES].reverse()) {
       for (const [id, row] of Object.entries(before[name] ?? {})) {
-        if (!row) await table(db, name).deleteMany({ where: { id } });
+        if (!row) await rowsIn(db, name, "id", [id]).deleteAndCount();
       }
     }
     for (const name of TABLES) {
@@ -375,11 +368,11 @@ export async function undoCorrection(
       const afterRows = after[name]!;
       for (const [id, row] of Object.entries(beforeRows)) {
         if (!row) continue;
-        const data = decode(name, row);
+        const data = decode(row);
         if (afterRows[id]) {
-          await table(db, name).update({ where: { id }, data });
+          await rowsIn(db, name, "id", [id]).updateFirst(data);
         } else {
-          await table(db, name).create({ data });
+          await table(db, name).create(data);
         }
       }
     }
@@ -407,18 +400,17 @@ export async function recordTransfer(
   transfer: { positionId: string; fromId: string; toId: string; authorId: string },
 ): Promise<void> {
   if (transfer.fromId === transfer.toId) return;
-  const users = await db.user.findMany({
-    where: { id: { in: [transfer.fromId, transfer.toId, transfer.authorId] } },
-    select: { id: true, name: true },
-  });
+  const users = await db.orm.public.User.where((u) =>
+    u.id.in([transfer.fromId, transfer.toId, transfer.authorId]),
+  )
+    .select("id", "name")
+    .all();
   const nameOf = (id: string) => users.find((user) => user.id === id)!.name;
-  await db.positionTransfer.create({
-    data: {
-      ...transfer,
-      fromName: nameOf(transfer.fromId),
-      toName: nameOf(transfer.toId),
-      authorName: nameOf(transfer.authorId),
-    },
+  await db.orm.public.PositionTransfer.create({
+    ...transfer,
+    fromName: nameOf(transfer.fromId),
+    toName: nameOf(transfer.toId),
+    authorName: nameOf(transfer.authorId),
   });
 }
 
@@ -430,23 +422,24 @@ export async function markCorrectionSeen(
 ): Promise<void> {
   await assertActorEnabled(db, actor);
   const entry = await findOrThrow(
-    db.adminCorrection.findUnique({
-      where: { id: correctionId },
-      select: { positionId: true, applicationId: true, seenAt: true },
-    }),
+    db.orm.public.AdminCorrection.where({ id: correctionId })
+      .select("positionId", "applicationId", "seenAt")
+      .first(),
     CORRECTION_NOT_FOUND_MESSAGE,
   );
   // An entry inside an application always names its position
   const responsible =
     entry.applicationId !== null &&
-    (await db.position.count({
-      where: { id: entry.positionId!, ownerId: actor.userId },
-    })) > 0;
+    (await countRows(
+      db.orm.public.Position.where({
+        id: entry.positionId!,
+        ownerId: actor.userId,
+      }),
+    )) > 0;
   if (!responsible) throw new UserError(NOT_RESPONSIBLE_MESSAGE);
   if (!entry.seenAt) {
-    await db.adminCorrection.update({
-      where: { id: correctionId },
-      data: { seenAt: new Date() },
-    });
+    await db.orm.public.AdminCorrection.where({ id: correctionId }).updateFirst(
+      { seenAt: new Date() },
+    );
   }
 }

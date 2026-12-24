@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import {
   assertActorEnabled,
   toActor,
 } from "@/lib/services/actor";
 import { UserError } from "@/lib/services/user-error";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const SESSION_EXPIRED = "Sessione scaduta. Accedi di nuovo per continuare.";
 
@@ -38,7 +42,7 @@ describe("assertActorEnabled", () => {
 
   it("accepts a verified, not banned user and reads only those fields", async () => {
     await expect(
-      assertActorEnabled(prisma, { userId: "u1", role: "user" }),
+      assertActorEnabled(db, { userId: "u1", role: "user" }),
     ).resolves.toBeUndefined();
     expect(prisma.user.findUnique).toHaveBeenCalledWith({
       where: { id: "u1" },
@@ -48,7 +52,7 @@ describe("assertActorEnabled", () => {
 
   it("accepts a plain user: no role check", async () => {
     await expect(
-      assertActorEnabled(prisma, { userId: "u2", role: "user" }),
+      assertActorEnabled(db, { userId: "u2", role: "user" }),
     ).resolves.toBeUndefined();
   });
 
@@ -56,7 +60,7 @@ describe("assertActorEnabled", () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null);
 
     await expect(
-      assertActorEnabled(prisma, { userId: "ghost", role: "admin" }),
+      assertActorEnabled(db, { userId: "ghost", role: "admin" }),
     ).rejects.toThrow(SESSION_EXPIRED);
   });
 
@@ -67,7 +71,7 @@ describe("assertActorEnabled", () => {
     } as any);
 
     await expect(
-      assertActorEnabled(prisma, { userId: "u1", role: "user" }),
+      assertActorEnabled(db, { userId: "u1", role: "user" }),
     ).rejects.toThrow(SESSION_EXPIRED);
   });
 
@@ -78,7 +82,7 @@ describe("assertActorEnabled", () => {
     } as any);
 
     await expect(
-      assertActorEnabled(prisma, { userId: "u1", role: "admin" }),
+      assertActorEnabled(db, { userId: "u1", role: "admin" }),
     ).rejects.toBeInstanceOf(UserError);
   });
 });

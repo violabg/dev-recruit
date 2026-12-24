@@ -1,6 +1,8 @@
+import { or } from "@prisma/orm-postgres/orm-client";
+import type { Database, DbTransaction } from "../db";
+import { countRows } from "@/lib/db-query";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { PrismaClient } from "@/lib/prisma/client";
 import { uploadResumeToR2 } from "@/lib/services/r2-storage";
 import {
   HR_DEMO_DRAFT_PHASE_TECH_ID,
@@ -61,16 +63,6 @@ const EXPECTED_APPLICATION_IDS = [
   "hr-demo-app-alice-api",
 ] as const;
 
-type DbClient = Pick<
-  PrismaClient,
-  | "user"
-  | "candidate"
-  | "position"
-  | "application"
-  | "evaluation"
-  | "$transaction"
->;
-
 function makeRelativeDate(base: Date) {
   return (days: number, hour = 10) => {
     const d = new Date(base);
@@ -80,12 +72,15 @@ function makeRelativeDate(base: Date) {
   };
 }
 
-async function resolveDemoParticipants(db: DbClient) {
+async function resolveDemoParticipants(db: Database) {
   const participant = async (email: string, actor: "owner" | "interviewer") => {
-    const user = await db.user.findFirst({
-      where: { email: `${email}@example.com`, actor, banned: false },
-      select: { id: true },
-    });
+    const user = await db.orm.public.User.where({
+      email: `${email}@example.com`,
+      actor,
+      banned: false,
+    })
+      .select("id")
+      .first();
     if (!user) {
       throw new Error(
         `Utente demo mancante o disabilitato: ${email}@example.com`,
@@ -120,9 +115,9 @@ type HrDemoResumeUrls = Partial<Record<string, string>>;
 function hasR2Config() {
   return Boolean(
     process.env.R2_ACCOUNT_ID &&
-      process.env.R2_ACCESS_KEY_ID &&
-      process.env.R2_SECRET_ACCESS_KEY &&
-      process.env.R2_BUCKET_NAME,
+    process.env.R2_ACCESS_KEY_ID &&
+    process.env.R2_SECRET_ACCESS_KEY &&
+    process.env.R2_BUCKET_NAME,
   );
 }
 
@@ -132,7 +127,7 @@ function hasR2Config() {
  * (`pdfPath` overrides Sofia's). A CV that cannot be uploaded stays absent.
  */
 async function resolveDemoResumeUrls(
-  db: DbClient,
+  db: Database,
   options: { pdfPath?: string; preserveExistingResume?: boolean },
 ): Promise<HrDemoResumeUrls> {
   const entries = await Promise.all(
@@ -140,10 +135,11 @@ async function resolveDemoResumeUrls(
       const customPdf =
         candidateId === "hr-demo-sofia" ? options.pdfPath : undefined;
       if (options.preserveExistingResume !== false && !customPdf) {
-        const existing = await db.candidate.findUnique({
-          where: { id: candidateId },
-          select: { resumeUrl: true },
-        });
+        const existing = await db.orm.public.Candidate.where({
+          id: candidateId,
+        })
+          .select("resumeUrl")
+          .first();
         if (existing?.resumeUrl) return [candidateId, existing.resumeUrl];
       }
       if (!hasR2Config()) return [candidateId, undefined];
@@ -167,8 +163,13 @@ async function resolveDemoResumeUrls(
 }
 
 async function insertHrDemoRecords(
-  tx: Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0],
-  participants: { ownerId: string; marco: string; giulia: string; luca: string },
+  tx: DbTransaction,
+  participants: {
+    ownerId: string;
+    marco: string;
+    giulia: string;
+    luca: string;
+  },
   resumeUrls: HrDemoResumeUrls,
   baseDate: Date,
 ) {
@@ -208,82 +209,73 @@ async function insertHrDemoRecords(
     location: "Milano",
   };
 
-  await tx.position.create({
-    data: {
-      id: positionId,
-      ownerId,
-      createdBy: ownerId,
-      status: "open",
-      engagementType: "internal",
-      title: HR_DEMO_MAIN_TITLE,
-      description:
-        "Assunzione interna per un progetto di logistica. Svilupperai API TypeScript e PostgreSQL, curando affidabilità, test e confronto con il team cliente. Lavoro ibrido a Milano. Posizione dimostrativa, non inviare dati reali.",
-      experienceLevel: "Senior",
-      contractType: "Tempo indeterminato",
-      skills: ["TypeScript", "Node.js", "PostgreSQL"],
-      softSkills: ["Comunicazione", "Problem solving"],
-      createdAt: at(-21),
-    },
+  await tx.orm.public.Position.create({
+    id: positionId,
+    ownerId,
+    createdBy: ownerId,
+    status: "open",
+    engagementType: "internal",
+    title: HR_DEMO_MAIN_TITLE,
+    description:
+      "Assunzione interna per un progetto di logistica. Svilupperai API TypeScript e PostgreSQL, curando affidabilità, test e confronto con il team cliente. Lavoro ibrido a Milano. Posizione dimostrativa, non inviare dati reali.",
+    experienceLevel: "Senior",
+    contractType: "Tempo indeterminato",
+    skills: ["TypeScript", "Node.js", "PostgreSQL"],
+    softSkills: ["Comunicazione", "Problem solving"],
+    createdAt: at(-21),
   });
 
   for (const [i, phase] of phases.entries()) {
-    await tx.positionPhase.create({
-      data: {
-        id: `${positionId}-${i}`,
-        positionId,
-        name: phase.name,
-        type: phase.type,
-        order: i + 1,
-        preparation: {
-          create: {
-            interviewers: {
-              create: phase.panel.map((userId) => ({ userId })),
-            },
-            items: {
-              create: [phase.check, phase.question].map((text, j) => ({
+    await tx.orm.public.PositionPhase.create({
+      id: `${positionId}-${i}`,
+      positionId,
+      name: phase.name,
+      type: phase.type,
+      order: i + 1,
+      preparation: (rows) =>
+        rows.create({
+          interviewers: (rows) =>
+            rows.create(phase.panel.map((userId) => ({ userId }))),
+          items: (rows) =>
+            rows.create(
+              [phase.check, phase.question].map((text, j) => ({
                 id: `hr-demo-item-${i}-${j}`,
                 text,
-                origin: "manual",
+                origin: "manual" as const,
                 order: j + 1,
-                kind: j ? "question" : "checklist",
+                kind: j ? ("question" as const) : ("checklist" as const),
               })),
-            },
-          },
-        },
-      },
+            ),
+        }),
     });
   }
 
-  await tx.exercise.create({
-    data: {
-      id: HR_DEMO_EXERCISE_ID,
-      title: "API ordini · richieste duplicate",
-      positionId,
-      positionPhaseId: `${positionId}-1`,
-      createdBy: ownerId,
-      timeLimit: 15,
-      exerciseQuestions: {
-        create: [
-          {
-            order: 1,
-            question: {
-              create: {
-                id: HR_DEMO_QUESTION_ID,
-                createdBy: ownerId,
-                type: "code_snippet",
-                language: "typescript",
-                question:
-                  "Evita di elaborare due volte lo stesso ordine. Mantieni l’ordine di arrivo e spiega come verifichi il risultato.",
-                codeSnippet:
-                  "function uniqueOrders(ids: string[]): string[] {\n  return ids;\n}",
-                sampleSolution: "return Array.from(new Set(ids));",
-                keywords: ["Set", "idempotenza"],
-              },
-            },
-          },
-        ],
-      },
-    },
+  await tx.orm.public.Exercise.create({
+    id: HR_DEMO_EXERCISE_ID,
+    title: "API ordini · richieste duplicate",
+    positionId,
+    positionPhaseId: `${positionId}-1`,
+    createdBy: ownerId,
+    timeLimit: 15,
+    exerciseQuestions: (rows) =>
+      rows.create([
+        {
+          order: 1,
+          question: (rows) =>
+            rows.create({
+              id: HR_DEMO_QUESTION_ID,
+              createdBy: ownerId,
+              type: "code_snippet",
+              language: "typescript",
+              question:
+                "Evita di elaborare due volte lo stesso ordine. Mantieni l’ordine di arrivo e spiega come verifichi il risultato.",
+              codeSnippet:
+                "function uniqueOrders(ids: string[]): string[] {\n  return ids;\n}",
+              sampleSolution: "return Array.from(new Set(ids));",
+              keywords: ["Set", "idempotenza"],
+            }),
+        },
+      ]),
   });
 
   for (const [firstName, lastName, scenario] of HR_DEMO_SCENARIOS) {
@@ -293,40 +285,36 @@ async function insertHrDemoRecords(
     const triage = scenario === "triage";
     const hired = scenario === "hired";
 
-    await tx.candidate.create({
-      data: {
-        id: candidateId,
-        firstName,
-        lastName,
-        email: `hr-demo.${key}@example.com`,
-        createdBy: triage ? null : ownerId,
-        resumeUrl: resumeUrls[candidateId] ?? null,
-        createdAt: at(-16),
-      },
+    await tx.orm.public.Candidate.create({
+      id: candidateId,
+      firstName,
+      lastName,
+      email: `hr-demo.${key}@example.com`,
+      createdBy: triage ? null : ownerId,
+      resumeUrl: resumeUrls[candidateId] ?? null,
+      createdAt: at(-16),
     });
 
-    await tx.application.create({
-      data: {
-        id: applicationId,
-        candidateId,
-        positionId,
-        createdAt: at(-16),
-        stage: triage ? "triage" : hired ? "hired" : "in_phases",
-        stageChangedAt: at(hired ? -1 : triage ? -16 : -14),
-        ...(!triage && {
-          triagedAt: at(-14),
-          triagedBy: ownerId,
-          practicalInfo: terms,
-        }),
-        ...(hired && {
-          decision: "hired",
-          decidedBy: ownerId,
-          decidedAt: at(-1),
-          candidateNotifiedAt: at(-1, 17),
-          decisionSalary: 49000,
-          decisionContractType: "Tempo indeterminato",
-        }),
-      },
+    await tx.orm.public.Application.create({
+      id: applicationId,
+      candidateId,
+      positionId,
+      createdAt: at(-16),
+      stage: triage ? "triage" : hired ? "hired" : "in_phases",
+      stageChangedAt: at(hired ? -1 : triage ? -16 : -14),
+      ...(!triage && {
+        triagedAt: at(-14),
+        triagedBy: ownerId,
+        practicalInfo: terms,
+      }),
+      ...(hired && {
+        decision: "hired",
+        decidedBy: ownerId,
+        decidedAt: at(-1),
+        candidateNotifiedAt: at(-1, 17),
+        decisionSalary: 49000,
+        decisionContractType: "Tempo indeterminato",
+      }),
     });
 
     if (triage) continue;
@@ -340,177 +328,160 @@ async function insertHrDemoRecords(
       const day = -11 + i * 4;
       const applicationPhaseId = `${applicationId}-${i}`;
 
-      await tx.applicationPhase.create({
-        data: {
-          id: applicationPhaseId,
-          applicationId,
-          positionPhaseId: `${positionId}-${i}`,
-          enteredAt: at(day - 2),
-          status: pending
-            ? "pending"
-            : advanced
-              ? "advanced"
-              : ready
-                ? "awaiting_decision"
-                : "session_planned",
-          ...(advanced && {
-            outcome: "advance",
-            decidedAt: at(day, 16),
-            decidedBy: ownerId,
-          }),
-        },
+      await tx.orm.public.ApplicationPhase.create({
+        id: applicationPhaseId,
+        applicationId,
+        positionPhaseId: `${positionId}-${i}`,
+        enteredAt: at(day - 2),
+        status: pending
+          ? "pending"
+          : advanced
+            ? "advanced"
+            : ready
+              ? "awaiting_decision"
+              : "session_planned",
+        ...(advanced && {
+          outcome: "advance",
+          decidedAt: at(day, 16),
+          decidedBy: ownerId,
+        }),
       });
 
       if (pending) break;
 
-      await tx.phaseSession.create({
-        data: {
-          id: `hr-demo-session-${key}-${i}`,
-          applicationPhaseId,
-          createdBy: ownerId,
-          createdAt: at(day - 1),
-          durationMinutes: 60,
-          scheduledAt: at(scheduled ? 2 : day),
-          status: scheduled ? "scheduled" : "completed",
-          ...(!scheduled && { startedAt: at(day), endedAt: at(day, 11) }),
-          interviewers: {
-            create: phase.panel.map((userId) => ({ userId })),
-          },
-          feedbacks: {
-            create: scheduled
-              ? []
-              : phase.panel.map((interviewerId, index) => {
-                  const draft = waiting && interviewerId === luca;
-                  const notes = [
-                    "Disponibilità confermata dopo il preavviso. Interesse per il confronto diretto con il cliente.",
-                    index
-                      ? "Ha descritto test con richieste concorrenti. Da verificare la gestione dei retry distribuiti."
-                      : "Ha individuato il rischio di duplicati e proposto una chiave univoca con transazione.",
-                    "Riscontro del referente cliente, raccolto da Giulia durante la call. La spiegazione dei ritardi è chiara. Richiesto affiancamento iniziale sui processi logistici.",
-                  ][i];
-                  return {
-                    interviewerId,
-                    createdAt: at(day),
-                    status: draft ? "draft" : "submitted",
-                    submittedAt: draft ? null : at(day, 12 + index),
-                    notes: draft ? null : notes,
-                    opinion: draft ? null : i === 1 && index ? "unsure" : "yes",
-                    exerciseOutcome: i === 1 && !draft ? "not_taken" : null,
-                    ...(i === 0 && { practicalInfo: terms }),
-                    items: {
-                      create: [phase.check, phase.question].map((text, j) => ({
-                        source: "phase",
-                        sourceItemId: `hr-demo-item-${i}-${j}`,
-                        order: j + 1,
-                        text,
-                        kind: j ? "question" : "checklist",
-                        checked: !draft && j === 0,
-                      })),
-                    },
-                  };
-                }),
-          },
-        },
+      const sessionId = `hr-demo-session-${key}-${i}`;
+      await tx.orm.public.PhaseSession.create({
+        id: sessionId,
+        applicationPhaseId,
+        createdBy: ownerId,
+        createdAt: at(day - 1),
+        durationMinutes: 60,
+        scheduledAt: at(scheduled ? 2 : day),
+        status: scheduled ? "scheduled" : "completed",
+        ...(!scheduled && { startedAt: at(day), endedAt: at(day, 11) }),
+        interviewers: (rows) =>
+          rows.create(phase.panel.map((userId) => ({ userId }))),
       });
+
+      for (const [index, interviewerId] of scheduled
+        ? []
+        : phase.panel.entries()) {
+        const draft = waiting && interviewerId === luca;
+        const notes = [
+          "Disponibilità confermata dopo il preavviso. Interesse per il confronto diretto con il cliente.",
+          index
+            ? "Ha descritto test con richieste concorrenti. Da verificare la gestione dei retry distribuiti."
+            : "Ha individuato il rischio di duplicati e proposto una chiave univoca con transazione.",
+          "Riscontro del referente cliente, raccolto da Giulia durante la call. La spiegazione dei ritardi è chiara. Richiesto affiancamento iniziale sui processi logistici.",
+        ][i];
+        await tx.orm.public.SessionFeedback.create({
+          sessionId,
+          interviewerId,
+          createdAt: at(day),
+          status: draft ? "draft" : "submitted",
+          submittedAt: draft ? null : at(day, 12 + index),
+          notes: draft ? null : notes,
+          opinion: draft ? null : i === 1 && index ? "unsure" : "yes",
+          exerciseOutcome: i === 1 && !draft ? "not_taken" : null,
+          ...(i === 0 && { practicalInfo: terms }),
+          items: (items) =>
+            items.create(
+              [phase.check, phase.question].map((text, j) => ({
+                source: "phase" as const,
+                sourceItemId: `hr-demo-item-${i}-${j}`,
+                order: j + 1,
+                text,
+                kind: j ? ("question" as const) : ("checklist" as const),
+                checked: !draft && j === 0,
+              })),
+            ),
+        });
+      }
 
       if (!advanced) break;
     }
   }
 
-  await tx.position.create({
-    data: {
-      id: HR_DEMO_SECONDARY_POSITION_ID,
-      ownerId,
-      createdBy: ownerId,
-      status: "open",
-      engagementType: "external",
-      title: HR_DEMO_SECONDARY_TITLE,
-      description:
-        "Progetto di sei mesi per integrare i sistemi di magazzino e trasporto. Posizione dimostrativa, non inviare dati reali.",
-      experienceLevel: "Senior",
-      contractType: "Consulenza",
-      skills: ["TypeScript", "REST"],
-      softSkills: ["Comunicazione"],
-      createdAt: at(-3),
-      phases: {
-        create: [
-          {
-            name: "Analisi tecnica con il cliente",
-            type: "technical",
-            order: 1,
-          },
-        ],
-      },
-      applications: {
-        create: [
-          { id: "hr-demo-app-alice-api", candidateId: "hr-demo-alice" },
-        ],
-      },
-    },
+  await tx.orm.public.Position.create({
+    id: HR_DEMO_SECONDARY_POSITION_ID,
+    ownerId,
+    createdBy: ownerId,
+    status: "open",
+    engagementType: "external",
+    title: HR_DEMO_SECONDARY_TITLE,
+    description:
+      "Progetto di sei mesi per integrare i sistemi di magazzino e trasporto. Posizione dimostrativa, non inviare dati reali.",
+    experienceLevel: "Senior",
+    contractType: "Consulenza",
+    skills: ["TypeScript", "REST"],
+    softSkills: ["Comunicazione"],
+    createdAt: at(-3),
+    phases: (rows) =>
+      rows.create([
+        {
+          name: "Analisi tecnica con il cliente",
+          type: "technical",
+          order: 1,
+        },
+      ]),
+    applications: (rows) =>
+      rows.create([
+        { id: "hr-demo-app-alice-api", candidateId: "hr-demo-alice" },
+      ]),
   });
 
   // Draft position for Chapter 1 (path setup, AI phase preparation, exercise, publish)
-  await tx.position.create({
-    data: {
-      id: HR_DEMO_DRAFT_POSITION_ID,
-      ownerId,
-      createdBy: ownerId,
-      status: "draft",
-      engagementType: "internal",
-      title: HR_DEMO_DRAFT_TITLE,
-      description:
-        "Sviluppo del nuovo portale clienti in React e TypeScript. Collaborerai con il team backend per integrare le API ordini e curare accessibilità e performance. Posizione dimostrativa in bozza, non inviare dati reali.",
-      experienceLevel: "Mid-Level",
-      contractType: "Tempo indeterminato",
-      skills: ["TypeScript", "React", "Next.js"],
-      softSkills: ["Collaborazione", "Attenzione al dettaglio"],
-      createdAt: at(-1),
-    },
+  await tx.orm.public.Position.create({
+    id: HR_DEMO_DRAFT_POSITION_ID,
+    ownerId,
+    createdBy: ownerId,
+    status: "draft",
+    engagementType: "internal",
+    title: HR_DEMO_DRAFT_TITLE,
+    description:
+      "Sviluppo del nuovo portale clienti in React e TypeScript. Collaborerai con il team backend per integrare le API ordini e curare accessibilità e performance. Posizione dimostrativa in bozza, non inviare dati reali.",
+    experienceLevel: "Mid-Level",
+    contractType: "Tempo indeterminato",
+    skills: ["TypeScript", "React", "Next.js"],
+    softSkills: ["Collaborazione", "Attenzione al dettaglio"],
+    createdAt: at(-1),
   });
 
-  await tx.positionPhase.create({
-    data: {
-      id: `${HR_DEMO_DRAFT_POSITION_ID}-0`,
-      positionId: HR_DEMO_DRAFT_POSITION_ID,
-      name: "Conoscitivo",
-      type: "screening",
-      order: 1,
-      preparation: {
-        create: {
-          interviewers: {
-            create: [{ userId: giulia }],
-          },
-          items: {
-            create: [
-              {
-                id: "hr-demo-draft-item-0-0",
-                text: "Verificare esperienza su applicazioni web moderne e motivazione",
-                origin: "manual",
-                order: 1,
-                kind: "checklist",
-              },
-              {
-                id: "hr-demo-draft-item-0-1",
-                text: "Qual è il progetto frontend di cui vai più fiero?",
-                origin: "manual",
-                order: 2,
-                kind: "question",
-              },
-            ],
-          },
-        },
-      },
-    },
+  await tx.orm.public.PositionPhase.create({
+    id: `${HR_DEMO_DRAFT_POSITION_ID}-0`,
+    positionId: HR_DEMO_DRAFT_POSITION_ID,
+    name: "Conoscitivo",
+    type: "screening",
+    order: 1,
+    preparation: (rows) =>
+      rows.create({
+        interviewers: (rows) => rows.create([{ userId: giulia }]),
+        items: (rows) =>
+          rows.create([
+            {
+              id: "hr-demo-draft-item-0-0",
+              text: "Verificare esperienza su applicazioni web moderne e motivazione",
+              origin: "manual" as const,
+              order: 1,
+              kind: "checklist",
+            },
+            {
+              id: "hr-demo-draft-item-0-1",
+              text: "Qual è il progetto frontend di cui vai più fiero?",
+              origin: "manual" as const,
+              order: 2,
+              kind: "question",
+            },
+          ]),
+      }),
   });
 
-  await tx.positionPhase.create({
-    data: {
-      id: HR_DEMO_DRAFT_PHASE_TECH_ID,
-      positionId: HR_DEMO_DRAFT_POSITION_ID,
-      name: "Colloquio tecnico",
-      type: "technical",
-      order: 2,
-    },
+  await tx.orm.public.PositionPhase.create({
+    id: HR_DEMO_DRAFT_PHASE_TECH_ID,
+    positionId: HR_DEMO_DRAFT_POSITION_ID,
+    name: "Colloquio tecnico",
+    type: "technical",
+    order: 2,
   });
 }
 
@@ -519,13 +490,14 @@ async function insertHrDemoRecords(
  * exist yet. Used by the idempotent CLI seed script.
  */
 export async function seedHrDemoIfMissing(
-  db: DbClient,
+  db: Database,
   options: { pdfPath?: string; now?: Date } = {},
 ): Promise<{ created: boolean; ownerId?: string }> {
-  const existing = await db.position.findUnique({
-    where: { id: HR_DEMO_MAIN_POSITION_ID },
-    select: { id: true },
-  });
+  const existing = await db.orm.public.Position.where({
+    id: HR_DEMO_MAIN_POSITION_ID,
+  })
+    .select("id")
+    .first();
   if (existing) {
     return { created: false };
   }
@@ -536,17 +508,14 @@ export async function seedHrDemoIfMissing(
     preserveExistingResume: false,
   });
 
-  await db.$transaction(
-    async (tx) => {
-      await insertHrDemoRecords(
-        tx,
-        participants,
-        resumeUrls,
-        options.now ?? new Date(),
-      );
-    },
-    { timeout: 60000 },
-  );
+  await db.transaction(async (tx) => {
+    await insertHrDemoRecords(
+      tx,
+      participants,
+      resumeUrls,
+      options.now ?? new Date(),
+    );
+  });
 
   return { created: true, ownerId: participants.ownerId };
 }
@@ -559,7 +528,7 @@ export async function seedHrDemoIfMissing(
  * unrelated positions, candidates, or users — then re-creates the clean state.
  */
 export async function resetHrDemoScenario(
-  db: DbClient,
+  db: Database,
   options: { pdfPath?: string; now?: Date } = {},
 ): Promise<HrDemoResetSummary> {
   const participants = await resolveDemoParticipants(db);
@@ -570,82 +539,63 @@ export async function resetHrDemoScenario(
 
   const positionIds = [...HR_DEMO_POSITION_IDS];
 
-  const counts = await db.$transaction(
-    async (tx) => {
-      const demoExerciseQuestions = await tx.exerciseQuestion.findMany({
-        where: { exercise: { positionId: { in: positionIds } } },
-        select: { questionId: true },
-      });
-      const candidateQuestionIds = Array.from(
-        new Set([
-          HR_DEMO_QUESTION_ID,
-          ...demoExerciseQuestions.map((row) => row.questionId),
-        ]),
-      );
+  const counts = await db.transaction(async (tx) => {
+    const demoExerciseQuestions = await tx.orm.public.ExerciseQuestion.where(
+      (e) => e.exercise.some((e) => e.positionId.in(positionIds)),
+    )
+      .select("questionId")
+      .all();
+    const candidateQuestionIds = Array.from(
+      new Set([
+        HR_DEMO_QUESTION_ID,
+        ...demoExerciseQuestions.map((row) => row.questionId),
+      ]),
+    );
 
-      const scopedCandidates = await tx.candidate.findMany({
-        where: {
-          AND: [
-            {
-              OR: [
-                { id: { in: HR_DEMO_CANDIDATE_IDS } },
-                { applications: { some: { positionId: { in: positionIds } } } },
-                {
-                  email: {
-                    startsWith: "hr-demo.",
-                    endsWith: "@example.com",
-                  },
-                },
-              ],
-            },
-            {
-              applications: {
-                none: { positionId: { notIn: positionIds } },
-              },
-            },
-          ],
-        },
-        select: { id: true },
-      });
-      const candidateIdsToDelete = scopedCandidates.map((c) => c.id);
+    const scopedCandidates = await tx.orm.public.Candidate.where((c) =>
+      or(
+        c.id.in(HR_DEMO_CANDIDATE_IDS),
+        c.applications.some((a) => a.positionId.in(positionIds)),
+        c.email.like("hr-demo.%@example.com"),
+      ),
+    )
+      .where((c) => c.applications.none((a) => a.positionId.notIn(positionIds)))
+      .select("id")
+      .all();
+    const candidateIdsToDelete = scopedCandidates.map((c) => c.id);
 
-      await tx.evaluation.deleteMany({
-        where: { positionId: { in: positionIds } },
-      });
+    await tx.orm.public.Evaluation.where((e) =>
+      e.positionId.in(positionIds),
+    ).deleteAndCount();
 
-      const deletedPositions = await tx.position.deleteMany({
-        where: { id: { in: positionIds } },
-      });
+    const deletedPositions = await tx.orm.public.Position.where((p) =>
+      p.id.in(positionIds),
+    ).deleteAndCount();
 
-      const deletedCandidates = candidateIdsToDelete.length
-        ? await tx.candidate.deleteMany({
-            where: { id: { in: candidateIdsToDelete } },
-          })
-        : { count: 0 };
+    const deletedCandidates = candidateIdsToDelete.length
+      ? await tx.orm.public.Candidate.where((c) =>
+          c.id.in(candidateIdsToDelete),
+        ).deleteAndCount()
+      : 0;
 
-      if (candidateQuestionIds.length > 0) {
-        await tx.question.deleteMany({
-          where: {
-            id: { in: candidateQuestionIds },
-            exerciseQuestions: { none: {} },
-          },
-        });
-      }
+    if (candidateQuestionIds.length > 0) {
+      await tx.orm.public.Question.where((q) => q.id.in(candidateQuestionIds))
+        .where((q) => q.exerciseQuestions.none())
+        .deleteAndCount();
+    }
 
-      await insertHrDemoRecords(
-        tx,
-        participants,
-        resumeUrls,
-        options.now ?? new Date(),
-      );
+    await insertHrDemoRecords(
+      tx,
+      participants,
+      resumeUrls,
+      options.now ?? new Date(),
+    );
 
-      return {
-        removedPositions: deletedPositions.count,
-        removedCandidates: deletedCandidates.count,
-      };
-    },
-    { timeout: 60000 },
-  );
+    return {
+      removedPositions: deletedPositions,
+      removedCandidates: deletedCandidates,
+    };
+  });
 
   return {
     ownerId: participants.ownerId,
@@ -663,66 +613,51 @@ export async function resetHrDemoScenario(
  * missing, or left modified/stale from an earlier run.
  */
 export async function inspectHrDemoState(
-  db: DbClient,
+  db: Database,
   now: Date = new Date(),
 ): Promise<HrDemoHealth> {
   const positionIds = [...HR_DEMO_POSITION_IDS];
 
   const [positions, applications, extraCandidates, evaluationCount] =
     await Promise.all([
-      db.position.findMany({
-        where: { id: { in: positionIds } },
-        select: {
-          id: true,
-          status: true,
-          phases: {
-            select: {
-              id: true,
-              _count: { select: { exercises: true } },
-              preparation: {
-                select: {
-                  _count: { select: { items: true, interviewers: true } },
-                },
-              },
-            },
-          },
-        },
-      }),
-      db.application.findMany({
-        where: { positionId: { in: positionIds } },
-        select: {
-          id: true,
-          stage: true,
-          decision: true,
-          phases: {
-            select: {
-              id: true,
-              status: true,
-              sessions: {
-                select: {
-                  id: true,
-                  status: true,
-                  scheduledAt: true,
-                  exerciseAttempt: { select: { id: true } },
-                  feedbacks: { select: { status: true } },
-                },
-              },
-            },
-          },
-        },
-      }),
-      db.candidate.count({
-        where: {
-          id: { notIn: HR_DEMO_CANDIDATE_IDS },
-          OR: [
-            { applications: { some: { positionId: { in: positionIds } } } },
-            { email: { startsWith: "hr-demo.", endsWith: "@example.com" } },
-          ],
-        },
-      }),
-      db.evaluation.count({
-        where: { positionId: { in: positionIds } },
-      }),
+      db.orm.public.Position.where((p) => p.id.in(positionIds))
+        .select("id", "status")
+        .include("phases", (p) =>
+          p
+            .select("id")
+            .include("exercises", (e) => e.count())
+            .include("preparation", (p) =>
+              p
+                .select("id")
+                .include("items", (p) => p.count())
+                .include("interviewers", (p) => p.count()),
+            ),
+        )
+        .all(),
+      db.orm.public.Application.where((a) => a.positionId.in(positionIds))
+        .select("id", "stage", "decision")
+        .include("phases", (p) =>
+          p.select("id", "status").include("sessions", (s) =>
+            s
+              .select("id", "status", "scheduledAt")
+              .include("exerciseAttempt", (e) => e.select("id"))
+              .include("feedbacks", (s) => s.select("status")),
+          ),
+        )
+        .all(),
+      countRows(
+        db.orm.public.Candidate.where((c) =>
+          c.id.notIn(HR_DEMO_CANDIDATE_IDS),
+        ).where((c) =>
+          or(
+            c.applications.some((a) => a.positionId.in(positionIds)),
+            c.email.like("hr-demo.%@example.com"),
+          ),
+        ),
+      ),
+      countRows(
+        db.orm.public.Evaluation.where((e) => e.positionId.in(positionIds)),
+      ),
     ]);
 
   if (positions.length < HR_DEMO_POSITION_IDS.length) {
@@ -744,19 +679,23 @@ export async function inspectHrDemoState(
         );
       }
       const phases = pos.phases ?? [];
-      const techPhase = phases.find((p) => p.id === HR_DEMO_DRAFT_PHASE_TECH_ID);
+      const techPhase = phases.find(
+        (p) => p.id === HR_DEMO_DRAFT_PHASE_TECH_ID,
+      );
       if (
         phases.length !== 2 ||
-        (techPhase?._count?.exercises ?? 0) > 0 ||
-        (techPhase?.preparation?._count?.items ?? 0) > 0 ||
-        (techPhase?.preparation?._count?.interviewers ?? 0) > 0
+        (techPhase?.exercises ?? 0) > 0 ||
+        (techPhase?.preparation?.items ?? 0) > 0 ||
+        (techPhase?.preparation?.interviewers ?? 0) > 0
       ) {
         reasons.push(
           "Il percorso o la fase tecnica della posizione in bozza sono stati già modificati.",
         );
       }
     } else if (pos.status !== "open") {
-      reasons.push("Una posizione Demo HR aperta non è più nello stato Aperta.");
+      reasons.push(
+        "Una posizione Demo HR aperta non è più nello stato Aperta.",
+      );
     }
   }
 
@@ -807,7 +746,9 @@ export async function inspectHrDemoState(
       pietroPhase0?.status !== "pending" ||
       (pietroPhase0?.sessions.length ?? 0) > 0)
   ) {
-    reasons.push("Pietro Villa ha già una sessione pianificata o stato modificato.");
+    reasons.push(
+      "Pietro Villa ha già una sessione pianificata o stato modificato.",
+    );
   }
 
   let pastAppointment = false;
@@ -823,7 +764,9 @@ export async function inspectHrDemoState(
       martaSession.feedbacks.length > 0 ||
       martaSession.exerciseAttempt !== null
     ) {
-      reasons.push("La sessione tecnica di Marta Neri è già stata avviata o modificata.");
+      reasons.push(
+        "La sessione tecnica di Marta Neri è già stata avviata o modificata.",
+      );
     } else if (martaSession.scheduledAt.getTime() < now.getTime()) {
       pastAppointment = true;
     }
@@ -841,13 +784,13 @@ export async function inspectHrDemoState(
     diego &&
     (diego.stage !== "in_phases" || diegoDrafts !== 1 || diegoSubmitted !== 1)
   ) {
-    reasons.push("I riscontri di Diego Costa non mostrano più il blocco previsto (bozza di Luca).");
+    reasons.push(
+      "I riscontri di Diego Costa non mostrano più il blocco previsto (bozza di Luca).",
+    );
   }
 
   const alice = appById.get("hr-demo-app-alice");
-  const alicePhase1 = alice?.phases.find(
-    (p) => p.id === "hr-demo-app-alice-1",
-  );
+  const alicePhase1 = alice?.phases.find((p) => p.id === "hr-demo-app-alice-1");
   const aliceApi = appById.get("hr-demo-app-alice-api");
   if (
     (alice &&
@@ -855,12 +798,16 @@ export async function inspectHrDemoState(
         alicePhase1?.status !== "awaiting_decision")) ||
     (aliceApi && aliceApi.stage !== "triage")
   ) {
-    reasons.push("Lo stato di Alice Serra è stato modificato rispetto alla partenza.");
+    reasons.push(
+      "Lo stato di Alice Serra è stato modificato rispetto alla partenza.",
+    );
   }
 
   const elisa = appById.get("hr-demo-app-elisa");
   if (elisa && (elisa.stage !== "in_phases" || elisa.decision !== null)) {
-    reasons.push("Per Elisa Fontana è già stata registrata la decisione finale.");
+    reasons.push(
+      "Per Elisa Fontana è già stata registrata la decisione finale.",
+    );
   }
 
   const matteo = appById.get("hr-demo-app-matteo");
@@ -873,7 +820,8 @@ export async function inspectHrDemoState(
     return {
       state: "clean",
       reasons: [],
-      notice: "La sessione di Marta Neri è passata. Puoi seguire Sofia senza ripristinare i dati.",
+      notice:
+        "La sessione di Marta Neri è passata. Puoi seguire Sofia senza ripristinare i dati.",
     };
   }
   if (pastAppointment) reasons.push("La sessione di Marta Neri è passata.");

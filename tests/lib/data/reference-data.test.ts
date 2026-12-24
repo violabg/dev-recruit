@@ -1,6 +1,10 @@
 import { getPositionFieldOptions } from "@/lib/data/reference-data";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { describe, expect, it } from "vitest";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const rows: Record<string, string[]> = {
   programmingLanguage: ["TypeScript"],

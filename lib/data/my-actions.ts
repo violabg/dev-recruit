@@ -5,7 +5,7 @@ import {
 import { getCorrectionNotices, type CorrectionNotice } from "@/lib/data/history";
 import { getFollowUps, type FollowUps } from "@/lib/data/follow-ups";
 import { getAgendaSessions, type AgendaSession } from "@/lib/data/sessions";
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 import { CacheTags } from "@/lib/utils/cache-utils";
 import { cacheTag } from "next/cache";
 

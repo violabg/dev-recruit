@@ -3,7 +3,7 @@
 import { requireOpenPosition } from "../services/candidates";
 
 import { requireUser } from "../auth-server";
-import prisma from "../prisma";
+import { db } from "@/lib/db";
 import {
   addApplicationToPositionSchema,
   addCandidatesToPositionSchema,
@@ -71,7 +71,7 @@ export async function addApplicationToPositionAction(
     return {
       applicationId: result.applicationId,
       responsibles: await otherResponsibleNames(
-        prisma,
+        db,
         [result.positionId],
         user.id,
       ),
@@ -91,7 +91,7 @@ export async function addCandidatesToPositionAction(
     const { positionId, candidateIds } =
       addCandidatesToPositionSchema.parse(input);
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       await requireOpenPosition(tx, positionId);
       return addCandidatesToPosition(tx, { positionId, candidateIds });
     });
@@ -106,7 +106,7 @@ export async function addCandidatesToPositionAction(
       skipped: result.skipped.length,
       responsibles:
         result.created.length > 0
-          ? await otherResponsibleNames(prisma, [positionId], user.id)
+          ? await otherResponsibleNames(db, [positionId], user.id)
           : [],
     };
   });
@@ -151,7 +151,7 @@ export async function importPracticalInfoValueAction(
     const user = await requireUser();
     const payload = importPracticalInfoValueSchema.parse(input);
 
-    const result = await importPracticalInfoValue(prisma, toActor(user), payload);
+    const result = await importPracticalInfoValue(db, toActor(user), payload);
 
     invalidateCandidateCache({ candidateId: result.candidateId });
   });

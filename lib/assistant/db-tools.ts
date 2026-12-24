@@ -29,8 +29,8 @@ import { fullName } from "@/lib/presentation/person";
 import { PHASE_TYPE_LABEL } from "@/lib/presentation/phase";
 import { SESSION_STATUS_PRESENTATION } from "@/lib/presentation/session";
 import { ACTOR_TYPE_LABEL } from "@/lib/presentation/user";
-import prisma from "@/lib/prisma";
-import type { Prisma, SessionStatus } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
+import type { SessionStatus } from "@/lib/db-types";
 import { routes } from "@/lib/routes";
 import { APPLICATION_STAGE_VALUES } from "@/lib/schemas/application";
 import { baseSchemas } from "@/lib/schemas/base";
@@ -555,50 +555,48 @@ const readers = {
           return true;
         });
       } else {
-        const where: Prisma.PhaseSessionWhereInput = {};
-        if (status !== "all") {
-          where.status = status;
-        }
-        if (input.applicationId) {
-          where.applicationPhase = { applicationId: input.applicationId };
-        }
-        if (from || to) {
-          where.scheduledAt = {
-            ...(from ? { gte: from } : {}),
-            ...(to ? { lte: to } : {}),
-          };
-        }
-        if (onlyMine) {
-          where.interviewers = { some: { userId: user.id } };
-        }
-
-        const rows = await prisma.phaseSession.findMany({
-          where,
-          orderBy: { scheduledAt: "desc" },
-          take: LIST_PAGE_SIZE,
-          select: {
-            id: true,
-            scheduledAt: true,
-            durationMinutes: true,
-            status: true,
-            meetingUrl: true,
-            interviewers: {
-              select: { userId: true, user: { select: { name: true } } },
-            },
-            applicationPhase: {
-              select: {
-                applicationId: true,
-                positionPhase: { select: { name: true } },
-                application: {
-                  select: {
-                    candidate: { select: { firstName: true, lastName: true } },
-                    position: { select: { title: true } },
-                  },
-                },
-              },
-            },
-          },
-        });
+        const applicationId = input.applicationId;
+        const rows = await db.orm.public.PhaseSession.with(
+          (q) => status !== "all" && q.where({ status }),
+        )
+          .with(
+            (q) =>
+              applicationId &&
+              q.where((s) => s.applicationPhase.some({ applicationId })),
+          )
+          .with((q) => from && q.where((s) => s.scheduledAt.gte(from)))
+          .with((q) => to && q.where((s) => s.scheduledAt.lte(to)))
+          .with(
+            (q) =>
+              onlyMine &&
+              q.where((s) => s.interviewers.some({ userId: user.id })),
+          )
+          .select(
+            "id",
+            "scheduledAt",
+            "durationMinutes",
+            "status",
+            "meetingUrl",
+          )
+          .include("interviewers", (s) =>
+            s.select("userId").include("user", (u) => u.select("name")),
+          )
+          .include("applicationPhase", (p) =>
+            p
+              .select("applicationId")
+              .include("positionPhase", (p) => p.select("name"))
+              .include("application", (a) =>
+                a
+                  .select("id")
+                  .include("candidate", (c) =>
+                    c.select("firstName", "lastName"),
+                  )
+                  .include("position", (p) => p.select("title")),
+              ),
+          )
+          .orderBy((s) => s.scheduledAt.desc())
+          .limit(LIST_PAGE_SIZE)
+          .all();
 
         filtered = rows.map((row) => ({
           sessionId: row.id,

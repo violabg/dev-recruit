@@ -6,7 +6,8 @@
  * Intervistatore. Domain logic only: no Next.js import.
  */
 
-import type { ActorType, Prisma, PrismaClient } from "@/lib/prisma/client";
+import type { DbExecutor } from "@/lib/db";
+import type { ActorType } from "@/lib/db-types";
 import { UserError } from "./user-error";
 
 /** Actors that can be the responsible of a position. */
@@ -17,13 +18,12 @@ export const INVALID_OWNER_MESSAGE =
 
 /** Refuses a missing, banned or interviewer-only user as position responsible. */
 export async function assertPositionOwnerEligible(
-  db: Prisma.TransactionClient | PrismaClient,
+  db: DbExecutor,
   userId: string,
 ): Promise<void> {
-  const user = await db.user.findUnique({
-    where: { id: userId },
-    select: { actor: true, banned: true },
-  });
+  const user = await db.orm.public.User.where({ id: userId })
+    .select("actor", "banned")
+    .first();
 
   if (!user || user.banned || !POSITION_OWNER_ACTORS.includes(user.actor)) {
     throw new UserError(INVALID_OWNER_MESSAGE);

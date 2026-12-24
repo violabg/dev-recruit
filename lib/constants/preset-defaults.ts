@@ -1,15 +1,16 @@
 /**
  * The default presets, defined once.
  *
- * Plain data with a type-only Prisma import, so the seed script
+ * Plain data with type-only imports, so the seed script
  * (prisma/seed.ts) can import it via a relative path.
  */
 
-import type { Prisma } from "@/lib/prisma/client";
+import type { CreateInput } from "@prisma/orm-postgres/orm-client";
+import type { Contract } from "@/lib/prisma/contract";
 
-// Type for preset seed data (subset of PresetCreateInput)
+// Type for preset seed data (the columns a create takes)
 export type PresetSeedData = Omit<
-  Prisma.PresetCreateInput,
+  CreateInput<Contract, "Preset">,
   "id" | "createdAt" | "updatedAt"
 >;
 

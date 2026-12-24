@@ -44,8 +44,8 @@ import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import {
@@ -289,7 +289,7 @@ function readTables(): Tables {
   };
 }
 
-const db = memoryPrisma.client as unknown as Parameters<typeof importPracticalInfoValue>[0];
+const db = memoryPrisma.db;
 const actorOf = (id: UserId) => ({ userId: id, role: USERS[id].actor === "admin" ? ("admin" as const) : ("user" as const) });
 
 async function run(c: Command): Promise<unknown> {

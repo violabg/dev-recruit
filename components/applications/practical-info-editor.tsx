@@ -17,7 +17,7 @@ import {
   importPracticalInfoValueAction,
   updateApplicationPracticalInfoAction,
 } from "@/lib/actions/applications";
-import type { EngagementType } from "@/lib/prisma/client";
+import type { EngagementType } from "@/lib/db-types";
 import {
   practicalInfoSchema,
   type PracticalInfo,

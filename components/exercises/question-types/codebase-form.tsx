@@ -45,7 +45,7 @@ type CodebaseSource = "git" | "zip";
 
 type CodebaseFormProps = {
   index: number;
-  skillSuggestions?: string[];
+  skillSuggestions?: readonly string[];
 };
 
 export function CodebaseForm({

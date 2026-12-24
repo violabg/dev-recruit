@@ -1,35 +1,12 @@
-import prisma from "@/lib/prisma";
-import {
-  Prisma,
-  type PositionStatus,
-  type QuestionType,
-} from "@/lib/prisma/client";
+import type { CollectionRowOf } from "@prisma/orm-postgres/orm-client";
+import { db } from "@/lib/db";
+import { containsPattern, countRows } from "@/lib/db-query";
+import type { PositionStatus, QuestionType } from "@/lib/db-types";
 import { FlexibleQuestion, SavedQuestion } from "@/lib/schemas";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { mapExerciseQuestionsToFlexible } from "@/lib/utils/question-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import { toPaging, pageMeta, type PageMeta } from "./pagination";
-
-// Type for exercise with linked questions from ExerciseQuestion join table - exported for use in exercise attempts
-export type ExerciseWithLinkedQuestions = Prisma.ExerciseGetPayload<{
-  include: {
-    position: {
-      select: {
-        id: true;
-        title: true;
-        experienceLevel: true;
-      };
-    };
-    exerciseQuestions: {
-      include: {
-        question: true;
-      };
-      orderBy: {
-        order: "asc";
-      };
-    };
-  };
-}>;
 
 // ====================
 // ENTITY TYPES
@@ -73,7 +50,7 @@ export type PositionDetails = {
   id: string;
   title: string;
   experienceLevel: string;
-  skills: string[];
+  skills: readonly string[];
   description: string | null;
 };
 
@@ -89,47 +66,21 @@ export type PaginatedExercises = PageMeta & {
   uniqueLevels: string[];
 };
 
-// Include pattern for exercise with linked questions - exported for use in `exercise-attempts.ts`
-export const EXERCISE_INCLUDE_WITH_LINKED_QUESTIONS = {
-  position: {
-    select: {
-      id: true,
-      title: true,
-      experienceLevel: true,
-    },
-  },
-  exerciseQuestions: {
-    include: {
-      question: true,
-    },
-    orderBy: {
-      order: "asc" as const,
-    },
-  },
-} as const;
+/** An exercise with its position and its questions in order */
+export const withLinkedQuestions = db.orm.public.Exercise.fragment((e) =>
+  e
+    .include("position", (p) => p.select("id", "title", "experienceLevel"))
+    .include("exerciseQuestions", (q) =>
+      q.include("question").orderBy((q) => q.order.asc()),
+    ),
+);
 
-const EXERCISE_INCLUDE_WITH_POSITION_DETAILS = {
-  position: {
-    select: {
-      id: true,
-      title: true,
-      experienceLevel: true,
-      skills: true,
-      description: true,
-    },
-  },
-  exerciseQuestions: {
-    include: {
-      question: true,
-    },
-    orderBy: {
-      order: "asc" as const,
-    },
-  },
-} as const;
+export type ExerciseWithLinkedQuestions = CollectionRowOf<
+  ReturnType<typeof withLinkedQuestions>
+>;
 
 /**
- * Maps exercise data from Prisma to API response format.
+ * Maps an exercise row to the API response format.
  * Exported for use by `exercise-attempts.ts`
  */
 export const mapExerciseFromPrisma = (
@@ -179,52 +130,37 @@ export async function getExercises({
   const paging = toPaging(page, pageSize);
 
   try {
-    const where: Prisma.ExerciseWhereInput = {};
-
-    if (search) {
-      where.title = {
-        contains: search,
-        mode: "insensitive",
-      };
-    }
-
-    if (filter !== "all") {
-      where.position = {
-        experienceLevel: filter,
-      };
-    }
-
-    if (positionId && positionId !== "all") {
-      where.positionId = positionId;
-    }
-
-    const orderByMap: Record<string, Prisma.ExerciseOrderByWithRelationInput> = {
-      newest: { createdAt: "desc" },
-      oldest: { createdAt: "asc" },
-      "a-z": { title: "asc" },
-      "z-a": { title: "desc" },
-    };
-
-    const orderBy = orderByMap[sort] ?? orderByMap.newest;
+    const matching = db.orm.public.Exercise.with(
+      (q) => search && q.where((e) => e.title.ilike(containsPattern(search))),
+    )
+      .with(
+        (q) =>
+          filter !== "all" &&
+          q.where((e) => e.position.some({ experienceLevel: filter })),
+      )
+      .with((q) =>
+        positionId && positionId !== "all" ? q.where({ positionId }) : null,
+      );
 
     const [exerciseRecords, count] = await Promise.all([
-      prisma.exercise.findMany({
-        where,
-        orderBy,
-        include: EXERCISE_INCLUDE_WITH_LINKED_QUESTIONS,
-        skip: paging.skip,
-        take: paging.take,
-      }),
-      prisma.exercise.count({ where }),
+      matching
+        .with(withLinkedQuestions)
+        .orderBy((e) => {
+          if (sort === "a-z") return e.title.asc();
+          if (sort === "z-a") return e.title.desc();
+          return sort === "oldest" ? e.createdAt.asc() : e.createdAt.desc();
+        })
+        .offset(paging.skip)
+        .limit(paging.take)
+        .all(),
+      countRows(matching),
     ]);
 
     exercises = exerciseRecords.map(mapExerciseFromPrisma);
     totalCount = count;
 
-    const experienceLevels = await prisma.position.findMany({
-      where: {},
-      select: { experienceLevel: true },
-    });
+    const experienceLevels =
+      await db.orm.public.Position.select("experienceLevel").all();
 
     uniqueLevels = Array.from(
       new Set(
@@ -268,10 +204,14 @@ export const getExerciseData = async (
   cacheLife("hours");
   cacheTag(entityTag.exercise(exerciseId));
 
-  const exercise = await prisma.exercise.findFirst({
-    where: { id: exerciseId },
-    include: EXERCISE_INCLUDE_WITH_POSITION_DETAILS,
-  });
+  const exercise = await db.orm.public.Exercise.where({ id: exerciseId })
+    .include("position", (p) =>
+      p.select("id", "title", "experienceLevel", "skills", "description"),
+    )
+    .include("exerciseQuestions", (q) =>
+      q.include("question").orderBy((q) => q.order.asc()),
+    )
+    .first();
 
   if (!exercise || !exercise.position) {
     return null;
@@ -290,7 +230,7 @@ export const getExerciseData = async (
     id: exercise.position.id,
     title: exercise.position.title,
     experienceLevel: exercise.position.experienceLevel,
-    skills: exercise.position.skills as string[],
+    skills: exercise.position.skills,
     description: exercise.position.description,
   };
 
@@ -334,19 +274,20 @@ export async function getExercisePickerOptions(): Promise<ExercisePickerOption[]
   // Joins positions and the linked questions' type
   cacheTag(CacheTags.EXERCISES, CacheTags.QUESTIONS, CacheTags.POSITIONS);
 
-  const exercises = await prisma.exercise.findMany({
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      title: true,
-      timeLimit: true,
-      createdAt: true,
-      position: {
-        select: { id: true, title: true, experienceLevel: true, status: true },
-      },
-      exerciseQuestions: { select: { question: { select: { type: true } } } },
-    },
-  });
+  const exercises = await db.orm.public.Exercise.select(
+    "id",
+    "title",
+    "timeLimit",
+    "createdAt",
+  )
+    .include("position", (p) =>
+      p.select("id", "title", "experienceLevel", "status"),
+    )
+    .include("exerciseQuestions", (e) =>
+      e.select("id").include("question", (q) => q.select("type")),
+    )
+    .orderBy((e) => e.createdAt.desc())
+    .all();
 
   return exercises.map(({ exerciseQuestions, ...exercise }) => ({
     ...exercise,
@@ -365,11 +306,10 @@ export const getRecentExerciseIds = async (limit = 100): Promise<string[]> => {
   cacheLife("hours");
   cacheTag(CacheTags.EXERCISES);
 
-  const exercises = await prisma.exercise.findMany({
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    select: { id: true },
-  });
+  const exercises = await db.orm.public.Exercise.select("id")
+    .orderBy((e) => e.createdAt.desc())
+    .limit(limit)
+    .all();
 
   return exercises.map((q) => q.id);
 };
@@ -401,10 +341,9 @@ export const getExerciseById = async (
   cacheLife("hours");
   cacheTag(entityTag.exercise(exerciseId));
 
-  const exercise = await prisma.exercise.findFirst({
-    where: { id: exerciseId },
-    include: EXERCISE_INCLUDE_WITH_LINKED_QUESTIONS,
-  });
+  const exercise = await db.orm.public.Exercise.where({ id: exerciseId })
+    .with(withLinkedQuestions)
+    .first();
 
   if (!exercise) {
     return null;

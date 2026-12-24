@@ -39,7 +39,7 @@ import {
   saveSessionFeedbackDraftAction,
   submitSessionFeedbackAction,
 } from "@/lib/actions/session-feedback";
-import type { EngagementType } from "@/lib/prisma/client";
+import type { EngagementType } from "@/lib/db-types";
 import type { AnswerEvaluations } from "@/lib/schemas/evaluation";
 import {
   ADVANCE_OPINION_VALUES,

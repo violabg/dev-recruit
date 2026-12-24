@@ -1,5 +1,6 @@
 import { savePathTemplate } from "@/lib/services/path-templates";
 import { describe, expect, it, vi } from "vitest";
+import { NoRowError, databaseOver } from "@/tests/mocks/memory-db";
 
 function tx(findFirst = vi.fn(), findUnique = vi.fn(), create = vi.fn(), update = vi.fn()) {
   return {
@@ -21,11 +22,11 @@ const data = {
 describe("savePathTemplate", () => {
   it("creates a template and writes its phases with order = index", async () => {
     const client = tx();
-    client.pathTemplate.findFirst.mockResolvedValue(null);
+    client.pathTemplate.findUnique.mockResolvedValue(null);
     client.pathTemplate.create.mockResolvedValue({ id: "t-1" });
 
     await expect(
-      savePathTemplate(client as any, null, data),
+      savePathTemplate(databaseOver(client), null, data),
     ).resolves.toEqual({ templateId: "t-1" });
 
     expect(client.pathTemplate.create).toHaveBeenCalledWith({
@@ -45,10 +46,10 @@ describe("savePathTemplate", () => {
 
   it("writes a null description when none is given", async () => {
     const client = tx();
-    client.pathTemplate.findFirst.mockResolvedValue(null);
+    client.pathTemplate.findUnique.mockResolvedValue(null);
     client.pathTemplate.create.mockResolvedValue({ id: "t-1" });
 
-    await savePathTemplate(client as any, null, {
+    await savePathTemplate(databaseOver(client), null, {
       ...data,
       description: undefined,
     });
@@ -61,11 +62,10 @@ describe("savePathTemplate", () => {
   it("replaces the phases of an existing template", async () => {
     const client = tx();
     client.pathTemplate.findFirst.mockResolvedValue(null);
-    client.pathTemplate.findUnique.mockResolvedValue({ id: "t-1" });
     client.pathTemplate.update.mockResolvedValue({ id: "t-1" });
 
     await expect(
-      savePathTemplate(client as any, "t-1", data),
+      savePathTemplate(databaseOver(client), "t-1", data),
     ).resolves.toEqual({ templateId: "t-1" });
 
     expect(client.pathTemplate.findFirst).toHaveBeenCalledWith({
@@ -75,6 +75,7 @@ describe("savePathTemplate", () => {
     expect(client.pathTemplate.update).toHaveBeenCalledWith({
       where: { id: "t-1" },
       data: { name: "Standard dev", description: "Percorso base" },
+      select: { id: true },
     });
     expect(client.pathTemplatePhase.deleteMany).toHaveBeenCalledWith({
       where: { templateId: "t-1" },
@@ -84,11 +85,11 @@ describe("savePathTemplate", () => {
 
   it("refuses the name of another template", async () => {
     const client = tx();
-    client.pathTemplate.findFirst.mockResolvedValue({ id: "t-2" });
+    client.pathTemplate.findUnique.mockResolvedValue({ id: "t-2" });
 
-    await expect(savePathTemplate(client as any, null, data)).rejects.toThrow(
-      "Esiste già un modello con questo nome",
-    );
+    await expect(
+      savePathTemplate(databaseOver(client), null, data),
+    ).rejects.toThrow("Esiste già un modello con questo nome");
 
     expect(client.pathTemplate.create).not.toHaveBeenCalled();
     expect(client.pathTemplate.update).not.toHaveBeenCalled();
@@ -98,13 +99,12 @@ describe("savePathTemplate", () => {
   it("refuses a missing template to update", async () => {
     const client = tx();
     client.pathTemplate.findFirst.mockResolvedValue(null);
-    client.pathTemplate.findUnique.mockResolvedValue(null);
+    client.pathTemplate.update.mockRejectedValue(new NoRowError());
 
     await expect(
-      savePathTemplate(client as any, "missing", data),
+      savePathTemplate(databaseOver(client), "missing", data),
     ).rejects.toThrow("Modello non trovato");
 
-    expect(client.pathTemplate.update).not.toHaveBeenCalled();
     expect(client.pathTemplatePhase.deleteMany).not.toHaveBeenCalled();
     expect(client.pathTemplatePhase.createMany).not.toHaveBeenCalled();
   });

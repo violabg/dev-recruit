@@ -42,7 +42,6 @@ import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
 import { syncExerciseQuestions } from "@/lib/services/exercise-questions";
-import type { Prisma } from "@/lib/prisma/client";
 import type { FlexibleQuestion } from "@/lib/schemas";
 
 const AUTHORITY =
@@ -291,8 +290,8 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
     let crash: string | undefined;
     let returned: string[] = [];
     try {
-      const result = (await (memoryPrisma.client as { $transaction: (work: (tx: unknown) => Promise<unknown>) => Promise<unknown> }).$transaction((tx) =>
-        syncExerciseQuestions((tx ?? memoryPrisma.client) as Prisma.TransactionClient, exerciseId, questions, "olga"),
+      const result = (await memoryPrisma.db.transaction((tx) =>
+        syncExerciseQuestions(tx, exerciseId, questions, "olga"),
       )) as { candidateArchiveUrls: string[] };
       returned = result.candidateArchiveUrls;
     } catch (error) {

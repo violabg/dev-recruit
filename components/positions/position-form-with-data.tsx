@@ -7,7 +7,7 @@ import {
 } from "@/lib/data/path-templates";
 import { getPositionOwnerOptions, type UserOption } from "@/lib/data/users";
 import { requireViewer } from "@/lib/auth-server";
-import { Position } from "@/lib/prisma/client";
+import type { Position } from "@/lib/db-types";
 import { Suspense } from "react";
 import { PositionForm } from "./position-form";
 

@@ -35,29 +35,24 @@ export async function saveExerciseScores(
   await requireSessionInterviewer(db, session.id, actor.userId);
 
   const feedback = await findOrThrow(
-    db.sessionFeedback.findUnique({
-      where: { sessionId_interviewerId: { sessionId: session.id, interviewerId: actor.userId } },
-      select: { id: true, status: true },
-    }),
+    db.orm.public.SessionFeedback.where({ sessionId: session.id, interviewerId: actor.userId })
+      .select("id", "status")
+      .first(),
     SCORES_NOT_OPEN_MESSAGE,
   );
   if (feedback.status === "submitted") throw new UserError(SCORES_SENT_MESSAGE);
 
   const attempt = await findOrThrow(
-    db.exerciseAttempt.findUnique({
-      where: { phaseSessionId: session.id },
-      select: {
-        status: true,
-        answers: true,
-        exercise: {
-          select: {
-            exerciseQuestions: {
-              select: { question: { select: { id: true, type: true, options: true, correctAnswer: true } } },
-            },
-          },
-        },
-      },
-    }),
+    db.orm.public.ExerciseAttempt.where({ phaseSessionId: session.id })
+      .select("status", "answers")
+      .include("exercise", (exercise) =>
+        exercise
+          .select("id")
+          .include("exerciseQuestions", (links) =>
+            links.select("id").include("question", (q) => q.select("id", "type", "options", "correctAnswer")),
+          ),
+      )
+      .first(),
     NO_EXERCISE_MESSAGE,
   );
   if (attempt.status !== "completed") throw new UserError(EXERCISE_NOT_DELIVERED_MESSAGE);
@@ -80,12 +75,9 @@ export async function saveExerciseScores(
   }
   const complete = answered.every((q) => q.id in scores);
 
-  await db.sessionFeedback.update({
-    where: { id: feedback.id },
-    data: {
-      exerciseScores: scores,
-      exerciseScore: complete && answered.length > 0 ? computeExerciseScore(Object.values(scores)) : null,
-    },
+  await db.orm.public.SessionFeedback.where({ id: feedback.id }).updateFirst({
+    exerciseScores: scores,
+    exerciseScore: complete && answered.length > 0 ? computeExerciseScore(Object.values(scores)) : null,
   });
 
   return {

@@ -40,7 +40,7 @@ const codeComplexitySchema = z.enum(["basic", "intermediate", "advanced"]);
 
 // Preset schema for CRUD operations
 export const presetSchema = z.object({
-  id: z.string().cuid(),
+  id: baseSchemas.id,
   name: z.string().min(1, "Il nome del preset è obbligatorio").max(100),
   label: z.string().min(1, "L'etichetta è obbligatoria").max(100),
   description: z.string().max(500).optional().nullable(),

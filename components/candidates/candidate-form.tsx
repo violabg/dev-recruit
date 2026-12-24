@@ -22,7 +22,7 @@ import {
   updateCandidateAction,
 } from "@/lib/actions/candidates";
 import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
-import { Candidate } from "@/lib/prisma/client";
+import type { Candidate } from "@/lib/db-types";
 import {
   candidateFormSchema,
   candidateUpdateSchema,

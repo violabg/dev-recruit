@@ -5,7 +5,7 @@
  * question are always read from the database: the caller only names them.
  */
 
-import prisma from "../prisma";
+import { db } from "@/lib/db";
 import {
   evaluationResultSchema,
   type EvaluationResult,
@@ -51,10 +51,9 @@ export async function assertAttemptConductor(
   exerciseAttemptId: string,
 ): Promise<void> {
   const { phaseSessionId } = await findOrThrow(
-    db.exerciseAttempt.findUnique({
-      where: { id: exerciseAttemptId },
-      select: { phaseSessionId: true },
-    }),
+    db.orm.public.ExerciseAttempt.where({ id: exerciseAttemptId })
+      .select("phaseSessionId")
+      .first(),
     "Esercizio non trovato",
   );
   await assertConductor(db, actor, await loadSession(db, phaseSessionId));
@@ -68,20 +67,16 @@ export async function evaluateExerciseAttemptAnswer(
   questionId: string,
 ): Promise<QuestionEvaluation> {
   const attempt = await findOrThrow(
-    prisma.exerciseAttempt.findUnique({
-      where: { id: exerciseAttemptId },
-      select: {
-        answers: true,
-        exercise: {
-          select: {
-            exerciseQuestions: {
-              where: { questionId },
-              select: { question: true },
-            },
-          },
-        },
-      },
-    }),
+    db.orm.public.ExerciseAttempt.where({ id: exerciseAttemptId })
+      .select("answers")
+      .include("exercise", (e) =>
+        e
+          .select("id")
+          .include("exerciseQuestions", (e) =>
+            e.where({ questionId }).select("id").include("question"),
+          ),
+      )
+      .first(),
     "Esercizio non trovato",
   );
 

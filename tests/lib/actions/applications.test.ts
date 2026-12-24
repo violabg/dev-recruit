@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
   application: { findUnique: vi.fn() },
   $transaction: vi.fn(),
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const services = vi.hoisted(() => ({
   triageApplication: vi.fn(),
@@ -141,7 +144,7 @@ describe("addApplicationToPositionAction", () => {
     });
 
     expect(services.otherResponsibleNames).toHaveBeenCalledWith(
-      prismaMock,
+      databaseOver(prismaMock),
       ["pos-2"],
       "user-owner",
     );
@@ -203,7 +206,7 @@ describe("addCandidatesToPositionAction", () => {
       responsibles: [],
     });
     expect(services.otherResponsibleNames).toHaveBeenCalledWith(
-      prismaMock,
+      databaseOver(prismaMock),
       ["pos-1"],
       "user-owner",
     );

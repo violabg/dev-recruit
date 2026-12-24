@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  default: { user: { findUnique: vi.fn() } },
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
+    user: { findUnique: vi.fn() },
+  }),
 }));
 
 import { requireUser } from "@/lib/auth-server";
 import { getProfile } from "@/lib/data/profile";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 beforeEach(() => {
   vi.clearAllMocks();

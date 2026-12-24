@@ -26,7 +26,7 @@ Repository-wide gap check (`--seed 20261209`, the 28 files the oracles own): 15 
 ## 3. Duplicate preset name
 
 - Where: `createPreset` / `updatePreset`.
-- Today: a name that already exists fails with a raw Prisma unique-key error (P2002), not a readable message.
+- Today: a name that already exists fails with a raw Prisma unique-key error (23505), not a readable message.
 - Option: refuse it with a clear message.
 
 ## 4. Duplicate interviewers in a preparation

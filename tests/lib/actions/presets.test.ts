@@ -10,8 +10,8 @@ vi.mock("@/lib/services/access", () => ({
   assertConductor: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     user: {
       findUnique: vi.fn(async () => ({ emailVerified: true, banned: false })),
     },
@@ -21,7 +21,7 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
-  },
+  }),
 }));
 
 vi.mock("@/lib/utils/cache-utils", () => ({
@@ -44,10 +44,14 @@ import {
   updatePresetAction,
 } from "@/lib/actions/presets";
 import { requireUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { GENERIC_ERROR } from "@/lib/utils/action-result";
 import { invalidatePresetCache } from "@/lib/utils/cache-utils";
 import { redirect } from "next/navigation";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const preset = {
   name: "react-hooks",

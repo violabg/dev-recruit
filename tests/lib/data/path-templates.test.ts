@@ -1,19 +1,22 @@
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     pathTemplate: { findMany: vi.fn(), findUnique: vi.fn() },
-  },
+  }),
 }));
 
 import {
   getPathTemplateById,
   getPathTemplates,
 } from "@/lib/data/path-templates";
-import prisma from "@/lib/prisma";
+import { db as database } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = prisma as any;
+
+/** What the mocked queries answer, and what they were asked */
+const db = delegatesOf(database);
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -1,4 +1,4 @@
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 
 /**
  * Presentation helpers for user actor and status: labels and tint classes

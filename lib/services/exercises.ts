@@ -7,7 +7,7 @@
  * cache.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { saveExerciseSchema, type SaveExerciseInput } from "@/lib/schemas";
 import type { Actor } from "./actor";
 import { deleteUnreferencedCodebaseArchives } from "./codebase-archive";
@@ -34,18 +34,17 @@ export async function saveExercise(
 
   if (exerciseId) {
     const exercise = await findOrThrow(
-      prisma.exercise.findUnique({
-        where: { id: exerciseId },
-        select: { positionId: true, positionPhaseId: true },
-      }),
+      db.orm.public.Exercise.where({ id: exerciseId })
+        .select("positionId", "positionPhaseId")
+        .first(),
       "Esercizio non trovato o accesso negato.",
     );
-    await assertExerciseEditor(prisma, actor, exercise);
+    await assertExerciseEditor(db, actor, exercise);
 
-    const { candidateArchiveUrls } = await prisma.$transaction(async (tx) => {
-      await tx.exercise.update({
-        where: { id: exerciseId },
-        data: { title, timeLimit },
+    const { candidateArchiveUrls } = await db.transaction(async (tx) => {
+      await tx.orm.public.Exercise.where({ id: exerciseId }).updateFirst({
+        title,
+        timeLimit,
       });
       return syncExerciseQuestions(tx, exerciseId, questions, actor.userId);
     });
@@ -60,33 +59,30 @@ export async function saveExercise(
   }
 
   const phase = await findOrThrow(
-    prisma.positionPhase.findUnique({
-      where: { id: positionPhaseId },
-      select: { id: true, positionId: true },
-    }),
+    db.orm.public.PositionPhase.where({ id: positionPhaseId })
+      .select("id", "positionId")
+      .first(),
     "Fase non trovata",
   );
-  await assertPhasePreparer(prisma, actor, phase.id);
+  await assertPhasePreparer(db, actor, phase.id);
 
-  const existing = await prisma.exercise.findUnique({
-    where: { positionPhaseId: phase.id },
-    select: { id: true },
-  });
+  const existing = await db.orm.public.Exercise.where({
+    positionPhaseId: phase.id,
+  })
+    .select("id")
+    .first();
 
   if (existing) {
     throw new UserError("Questa fase ha già un esercizio");
   }
 
-  const exercise = await prisma.$transaction(async (tx) => {
-    const newExercise = await tx.exercise.create({
-      data: {
-        title,
-        positionId: phase.positionId,
-        positionPhaseId: phase.id,
-        timeLimit,
-        createdBy: actor.userId,
-      },
-      select: { id: true },
+  const exercise = await db.transaction(async (tx) => {
+    const newExercise = await tx.orm.public.Exercise.select("id").create({
+      title,
+      positionId: phase.positionId,
+      positionPhaseId: phase.id,
+      timeLimit,
+      createdBy: actor.userId,
     });
     await syncExerciseQuestions(tx, newExercise.id, questions, actor.userId);
     return newExercise;
@@ -106,21 +102,19 @@ export async function detachExerciseFromPhase(
 ): Promise<{ positionId: string; positionPhaseId: string }> {
 
   const exercise = await findOrThrow(
-    prisma.exercise.findUnique({
-      where: { id: exerciseId },
-      select: { positionId: true, positionPhaseId: true },
-    }),
+    db.orm.public.Exercise.where({ id: exerciseId })
+      .select("positionId", "positionPhaseId")
+      .first(),
     "Esercizio non trovato o accesso negato.",
   );
 
   if (!exercise.positionPhaseId) {
     throw new UserError("L'esercizio non è collegato a una fase.");
   }
-  await assertPhasePreparer(prisma, actor, exercise.positionPhaseId);
+  await assertPhasePreparer(db, actor, exercise.positionPhaseId);
 
-  await prisma.exercise.update({
-    where: { id: exerciseId },
-    data: { positionPhaseId: null },
+  await db.orm.public.Exercise.where({ id: exerciseId }).updateFirst({
+    positionPhaseId: null,
   });
 
   return {
@@ -134,11 +128,11 @@ export async function detachExerciseFromPhase(
  * cascade. Returns the position, for the caller's cache invalidation.
  */
 export async function deleteExercise(actor: Actor, id: string) {
-  await assertAdmin(prisma, actor);
+  await assertAdmin(db, actor);
   const exercise = await findOrThrow(
-    prisma.exercise.findUnique({ where: { id }, select: { positionId: true } }),
+    db.orm.public.Exercise.where({ id }).select("positionId").first(),
     "Esercizio non trovato o accesso negato.",
   );
-  await prisma.exercise.delete({ where: { id } });
+  await db.orm.public.Exercise.where({ id }).deleteFirst();
   return { exerciseId: id, positionId: exercise.positionId };
 }

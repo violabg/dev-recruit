@@ -3,7 +3,7 @@
 import { auth } from "@/lib/auth";
 import { requireAdmin, requireSignedInAdmin } from "@/lib/auth-server";
 import { isPocMode } from "@/lib/poc";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import {
   actorTypeSchema,
   authSessionIdSchema,
@@ -37,10 +37,9 @@ import { runAction, UserError } from "./run-action";
 const POC_MODE_MESSAGE = "Non disponibile nella modalità POC";
 
 async function loadTarget(userId: string) {
-  const target = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, actor: true, banned: true, email: true },
-  });
+  const target = await db.orm.public.User.where({ id: userId })
+    .select("id", "actor", "banned", "email")
+    .first();
 
   if (!target) {
     throw new UserError("Utente non trovato");
@@ -62,15 +61,15 @@ export async function provisionDirectoryUserAction(
     const admin = await requireSignedInAdmin();
     const payload = provisionDirectoryUserSchema.parse(values);
 
-    const { userId } = await ensureMicrosoftDirectoryUser(prisma, payload.oid);
+    const { userId } = await ensureMicrosoftDirectoryUser(db, payload.oid);
     const target = await loadTarget(userId);
 
     if (target.actor !== payload.actor) {
       assertNotSelf(admin.id, userId, "Non puoi cambiare il tuo attore");
       if (payload.actor !== "admin") {
-        await assertKeepsActiveAdmin(prisma, target);
+        await assertKeepsActiveAdmin(db, target);
       }
-      await setUserActor(prisma, userId, payload.actor);
+      await setUserActor(db, userId, payload.actor);
     }
 
     invalidateUserCache();
@@ -90,10 +89,10 @@ export async function setUserActorAction(
 
     assertNotSelf(admin.id, id, "Non puoi cambiare il tuo attore");
     if (newActor !== "admin") {
-      await assertKeepsActiveAdmin(prisma, target);
+      await assertKeepsActiveAdmin(db, target);
     }
 
-    await setUserActor(prisma, id, newActor);
+    await setUserActor(db, id, newActor);
 
     invalidateUserCache();
   });
@@ -110,9 +109,9 @@ export async function banUserAction(
     const target = await loadTarget(id);
 
     assertNotSelf(admin.id, id, "Non puoi bloccare il tuo account");
-    await assertKeepsActiveAdmin(prisma, target);
+    await assertKeepsActiveAdmin(db, target);
 
-    await banUser(prisma, id, payload.reason);
+    await banUser(db, id, payload.reason);
 
     invalidateUserCache();
   });
@@ -123,7 +122,7 @@ export async function unbanUserAction(userId: string): Promise<ActionResult> {
     await requireAdmin();
     const id = userIdSchema.parse(userId);
 
-    await unbanUser(prisma, id);
+    await unbanUser(db, id);
 
     invalidateUserCache();
   });
@@ -140,7 +139,7 @@ export async function deleteUserAction(
     const id = userIdSchema.parse(userId);
     const payload = deleteUserSchema.parse(values ?? {});
 
-    const result = await deleteUser(prisma, {
+    const result = await deleteUser(db, {
       actorId: admin.id,
       targetId: id,
       reassignToUserId: payload.reassignToUserId,
@@ -168,10 +167,9 @@ export async function revokeUserSessionAction(
     const id = userIdSchema.parse(userId);
     const sid = authSessionIdSchema.parse(sessionId);
 
-    const session = await prisma.session.findFirst({
-      where: { id: sid, userId: id },
-      select: { token: true },
-    });
+    const session = await db.orm.public.Session.where({ id: sid, userId: id })
+      .select("token")
+      .first();
     if (!session) {
       throw new UserError("Sessione non trovata");
     }

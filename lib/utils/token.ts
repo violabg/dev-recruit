@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 
 /**
@@ -9,10 +9,9 @@ export const generateExerciseAttemptToken = async (): Promise<string> => {
   while (true) {
     const token = randomUUID().replace(/-/g, "");
 
-    const existing = await prisma.exerciseAttempt.findUnique({
-      where: { token },
-      select: { id: true },
-    });
+    const existing = await db.orm.public.ExerciseAttempt.where({ token })
+      .select("id")
+      .first();
 
     if (!existing) {
       return token;

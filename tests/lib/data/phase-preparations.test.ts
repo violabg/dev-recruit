@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     positionPhase: { findUnique: vi.fn() },
     candidate: {
       findMany: vi.fn(),
@@ -10,12 +10,16 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
-  },
+  }),
 }));
 
 import { getPhasePreparation } from "@/lib/data/phase-preparations";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { cacheLife, cacheTag } from "next/cache";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 beforeEach(() => {
   vi.clearAllMocks();

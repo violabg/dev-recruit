@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
-import prisma from "../prisma";
-import type { Prisma } from "../prisma/client";
+import { db } from "@/lib/db";
+import { containsPattern, countRows } from "@/lib/db-query";
 import type { FlexibleQuestion } from "../schemas";
 import type { QuestionType } from "../schemas/base";
 import { CacheTags, entityTag } from "../utils/cache-utils";
@@ -14,9 +14,9 @@ export type QuestionWithMetadata = {
   id: string;
   type: QuestionType;
   question: string;
-  keywords: string[];
+  keywords: readonly string[];
   explanation: string | null;
-  options: string[];
+  options: readonly string[];
   correctAnswer: number | null;
   sampleAnswer: string | null;
   codeSnippet: string | null;
@@ -43,10 +43,9 @@ export const getFavoriteQuestions = cache(
     cacheLife("hours");
     cacheTag(CacheTags.QUESTIONS);
 
-    const questions = await prisma.question.findMany({
-      where: { isFavorite: true },
-      orderBy: { createdAt: "desc" },
-    });
+    const questions = await db.orm.public.Question.where({ isFavorite: true })
+      .orderBy((q) => q.createdAt.desc())
+      .all();
 
     return questions as QuestionWithMetadata[];
   },
@@ -83,26 +82,21 @@ export async function getQuestionsPage(
   const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
-  const where: Prisma.QuestionWhereInput = searchTerm
-    ? { question: { contains: searchTerm, mode: "insensitive" } }
-    : {};
+  const matching = db.orm.public.Question.with(
+    (q) =>
+      searchTerm &&
+      q.where((q) => q.question.ilike(containsPattern(searchTerm))),
+  );
 
   const [rows, totalCount] = await Promise.all([
-    prisma.question.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: paging.skip,
-      take: paging.take,
-      select: {
-        id: true,
-        type: true,
-        question: true,
-        isFavorite: true,
-        createdAt: true,
-        _count: { select: { exerciseQuestions: true } },
-      },
-    }),
-    prisma.question.count({ where }),
+    matching
+      .select("id", "type", "question", "isFavorite", "createdAt")
+      .include("exerciseQuestions", (e) => e.count())
+      .orderBy((q) => q.createdAt.desc())
+      .offset(paging.skip)
+      .limit(paging.take)
+      .all(),
+    countRows(matching),
   ]);
 
   return {
@@ -111,7 +105,7 @@ export async function getQuestionsPage(
       type: row.type as QuestionType,
       question: row.question,
       isFavorite: row.isFavorite,
-      exerciseCount: row._count.exerciseQuestions,
+      exerciseCount: row.exerciseQuestions,
       createdAt: row.createdAt,
     })),
     ...pageMeta(totalCount, paging),
@@ -122,9 +116,9 @@ type QuestionRowForEditor = {
   id: string;
   type: string;
   question: string;
-  keywords: string[];
+  keywords: readonly string[];
   explanation: string | null;
-  options: string[];
+  options: readonly string[];
   correctAnswer: number | null;
   sampleAnswer: string | null;
   codeSnippet: string | null;
@@ -147,9 +141,9 @@ function toFlexibleQuestion(row: QuestionRowForEditor): FlexibleQuestion {
     dbId: row.id,
     type: row.type as FlexibleQuestion["type"],
     question: row.question,
-    keywords: row.keywords,
+    keywords: [...row.keywords],
     explanation: row.explanation || undefined,
-    options: row.options,
+    options: [...row.options],
     correctAnswer: row.correctAnswer ?? undefined,
     sampleAnswer: row.sampleAnswer || undefined,
     codeSnippet: row.codeSnippet || undefined,
@@ -181,32 +175,31 @@ export async function getQuestionAdminDetail(
   cacheLife("hours");
   cacheTag(CacheTags.QUESTIONS, CacheTags.EXERCISES, entityTag.question(id));
 
-  const row = await prisma.question.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      type: true,
-      question: true,
-      keywords: true,
-      explanation: true,
-      options: true,
-      correctAnswer: true,
-      sampleAnswer: true,
-      codeSnippet: true,
-      sampleSolution: true,
-      language: true,
-      repositoryUrl: true,
-      archiveUrl: true,
-      archiveName: true,
-      archiveSize: true,
-      timeLimit: true,
-      isFavorite: true,
-      createdAt: true,
-      exerciseQuestions: {
-        select: { exercise: { select: { id: true, title: true } } },
-      },
-    },
-  });
+  const row = await db.orm.public.Question.where({ id })
+    .select(
+      "id",
+      "type",
+      "question",
+      "keywords",
+      "explanation",
+      "options",
+      "correctAnswer",
+      "sampleAnswer",
+      "codeSnippet",
+      "sampleSolution",
+      "language",
+      "repositoryUrl",
+      "archiveUrl",
+      "archiveName",
+      "archiveSize",
+      "timeLimit",
+      "isFavorite",
+      "createdAt",
+    )
+    .include("exerciseQuestions", (e) =>
+      e.select("id").include("exercise", (e) => e.select("id", "title")),
+    )
+    .first();
 
   if (!row) return null;
 

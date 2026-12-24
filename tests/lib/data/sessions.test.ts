@@ -16,7 +16,9 @@ const prismaMock = vi.hoisted(() => ({
   exerciseAttempt: { findUnique: vi.fn() },
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 import {
   getAdminFeedbackDetail,
@@ -67,7 +69,9 @@ const sessionRow = (overrides: Record<string, unknown> = {}) => ({
           id: "exercise-1",
           title: "Esercizio tecnico",
           timeLimit: 30,
-          _count: { exerciseQuestions: 3 },
+          exerciseQuestions: Array.from({ length: 3 }, () => ({
+            question: { type: "open_question" },
+          })),
         },
       ],
     },
@@ -485,7 +489,9 @@ describe("admin session reads", () => {
     const result = await getAdminSessions({ search: " Elena ", page: 1, pageSize: 10 });
 
     const call = prismaMock.phaseSession.findMany.mock.calls[0][0];
-    expect(call.where.OR[0].applicationPhase.application.candidate.OR[0]).toEqual({
+    expect(
+      call.where.applicationPhase.application.OR[0].candidate.OR[0],
+    ).toEqual({
       firstName: { contains: "Elena", mode: "insensitive" },
     });
     expect(result).toMatchObject({

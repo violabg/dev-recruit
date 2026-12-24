@@ -6,8 +6,8 @@
  * Domain logic only: no Next.js import and no cache call.
  */
 
-import prisma from "@/lib/prisma";
-import type { Prisma } from "@/lib/prisma/client";
+import { db, type DbTransaction } from "@/lib/db";
+import type { JsonValue } from "@/lib/db-types";
 import type { SessionIdInput } from "@/lib/schemas";
 import { generateExerciseAttemptToken } from "@/lib/utils/token";
 import type { Actor } from "./actor";
@@ -36,25 +36,20 @@ export async function openSessionExercise(
   }
 > {
   const session = await findOrThrow(
-    prisma.phaseSession.findUnique({
-      where: { id: input.sessionId },
-      select: {
-        id: true,
-        status: true,
-        interviewers: { select: { userId: true } },
-        applicationPhase: {
-          select: {
-            positionPhaseId: true,
-            application: {
-              select: { id: true, candidateId: true, positionId: true },
-            },
-          },
-        },
-      },
-    }),
+    db.orm.public.PhaseSession.where({ id: input.sessionId })
+      .select("id", "status")
+      .include("interviewers", (s) => s.select("userId"))
+      .include("applicationPhase", (p) =>
+        p
+          .select("positionPhaseId")
+          .include("application", (a) =>
+            a.select("id", "candidateId", "positionId"),
+          ),
+      )
+      .first(),
     "Sessione non trovata",
   );
-  await assertConductor(prisma, actor, {
+  await assertConductor(db, actor, {
     interviewerIds: session.interviewers.map((row) => row.userId),
   });
 
@@ -63,19 +58,21 @@ export async function openSessionExercise(
   }
 
   const exercise = await findOrThrow(
-    prisma.exercise.findUnique({
-      where: { positionPhaseId: session.applicationPhase.positionPhaseId },
-      select: { id: true },
-    }),
+    db.orm.public.Exercise.where({
+      positionPhaseId: session.applicationPhase.positionPhaseId,
+    })
+      .select("id")
+      .first(),
     "La fase non ha un esercizio",
   );
 
   const ref = toApplicationRef(session.applicationPhase.application);
 
-  const existing = await prisma.exerciseAttempt.findUnique({
-    where: { phaseSessionId: session.id },
-    select: { id: true, token: true },
-  });
+  const existing = await db.orm.public.ExerciseAttempt.where({
+    phaseSessionId: session.id,
+  })
+    .select("id", "token")
+    .first();
 
   if (existing) {
     return {
@@ -87,16 +84,16 @@ export async function openSessionExercise(
     };
   }
 
-  const created = await prisma.exerciseAttempt.create({
-    data: {
-      phaseSessionId: session.id,
-      candidateId: ref.candidateId,
-      exerciseId: exercise.id,
-      status: "pending",
-      token: await generateExerciseAttemptToken(),
-      answers: {},
-    },
-    select: { id: true, token: true },
+  const created = await db.orm.public.ExerciseAttempt.select(
+    "id",
+    "token",
+  ).create({
+    phaseSessionId: session.id,
+    candidateId: ref.candidateId,
+    exerciseId: exercise.id,
+    status: "pending",
+    token: await generateExerciseAttemptToken(),
+    answers: {},
   });
 
   return {
@@ -121,23 +118,22 @@ export async function assertTokenLive(
   status: string;
   startedAt: Date | null;
   codebaseStartedAt: Date | null;
-  answers: Prisma.JsonValue;
+  answers: JsonValue;
   timeLimit: number | null;
 }> {
   const exerciseAttempt = await findOrThrow(
-    client.exerciseAttempt.findUnique({
-      where: { token },
-      select: {
-        id: true,
-        exerciseId: true,
-        status: true,
-        startedAt: true,
-        codebaseStartedAt: true,
-        answers: true,
-        phaseSession: { select: { status: true } },
-        exercise: { select: { timeLimit: true } },
-      },
-    }),
+    client.orm.public.ExerciseAttempt.where({ token })
+      .select(
+        "id",
+        "exerciseId",
+        "status",
+        "startedAt",
+        "codebaseStartedAt",
+        "answers",
+      )
+      .include("phaseSession", (s) => s.select("status"))
+      .include("exercise", (e) => e.select("timeLimit"))
+      .first(),
     "Esercizio non trovato",
   );
 
@@ -161,11 +157,10 @@ export async function assertTokenLive(
 
 /** Cancels the pending or in-progress exercise attempt of a session, if it has one. */
 export async function cancelSessionExercise(
-  tx: Prisma.TransactionClient,
+  tx: DbTransaction,
   sessionId: string,
 ): Promise<void> {
-  await tx.exerciseAttempt.updateMany({
-    where: { phaseSessionId: sessionId, status: { in: ["pending", "in_progress"] } },
-    data: { status: "cancelled" },
-  });
+  await tx.orm.public.ExerciseAttempt.where({ phaseSessionId: sessionId })
+    .where((e) => e.status.in(["pending", "in_progress"]))
+    .updateAndCount({ status: "cancelled" });
 }

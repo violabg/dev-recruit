@@ -22,7 +22,7 @@ import { evaluateExerciseAttemptAnswerAction } from "@/lib/actions/evaluations";
 import { computeExerciseScore } from "@/lib/services/exercise-attempt-evaluation";
 import { evaluationResultSchema } from "@/lib/schemas";
 import { ANSWER_EVALUATION_SYSTEM_PROMPT } from "@/lib/services/ai/evaluation-prompts";
-vi.mock("@/lib/prisma", async () => ({ default: (await import("../../mocks/memory-prisma")).memoryPrisma.client }));
+vi.mock("@/lib/db", async () => ({ db: (await import("../../mocks/memory-prisma")).memoryPrisma.db }));
 const mocks = vi.hoisted(() => ({ generate: vi.fn() }));
 vi.mock("@/lib/services/ai/generate", () => ({ generateStructured: mocks.generate }));
 

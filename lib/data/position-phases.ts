@@ -8,8 +8,8 @@
  */
 
 import { isPhasePrepared } from "@/lib/utils/phase-readiness";
-import prisma from "@/lib/prisma";
-import type { PhaseType, PositionStatus } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
+import type { PhaseType, PositionStatus } from "@/lib/db-types";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
@@ -26,21 +26,6 @@ export type PositionPhaseRow = {
   hasExercise: boolean;
 };
 
-const phaseSelect = {
-  id: true,
-  positionId: true,
-  name: true,
-  type: true,
-  order: true,
-  preparation: {
-    select: {
-      items: { select: { kind: true } },
-      interviewers: { select: { user: { select: { name: true } } } },
-    },
-  },
-  _count: { select: { exercises: true } },
-} as const;
-
 /**
  * The phases of a position, ordered by order, each with its prepared state.
  * A phase change, a preparation save and an exercise save all expire the
@@ -53,11 +38,19 @@ export async function getPositionPhases(
   cacheLife("minutes");
   cacheTag(entityTag.position(positionId));
 
-  const phases = await prisma.positionPhase.findMany({
-    where: { positionId },
-    orderBy: { order: "asc" },
-    select: phaseSelect,
-  });
+  const phases = await db.orm.public.PositionPhase.where({ positionId })
+    .select("id", "positionId", "name", "type", "order")
+    .include("preparation", (p) =>
+      p
+        .select("id")
+        .include("items", (i) => i.select("kind"))
+        .include("interviewers", (i) =>
+          i.select("id").include("user", (u) => u.select("name")),
+        ),
+    )
+    .include("exercises", (e) => e.count())
+    .orderBy((p) => p.order.asc())
+    .all();
 
   return phases.map((phase) => ({
     id: phase.id,
@@ -74,7 +67,7 @@ function phaseSummary(phase: {
     items: { kind: string }[];
     interviewers: { user: { name: string } }[];
   } | null;
-  _count: { exercises: number };
+  exercises: number;
 }) {
   const items = phase.preparation?.items ?? [];
   const interviewerNames =
@@ -83,12 +76,13 @@ function phaseSummary(phase: {
 
   return {
     isPrepared: isPhasePrepared({
-      _count: { items: checklistCount, interviewers: interviewerNames.length },
+      items: checklistCount,
+      interviewers: interviewerNames.length,
     }),
     checklistCount,
     questionCount: items.filter((item) => item.kind === "question").length,
     interviewerNames,
-    hasExercise: phase._count.exercises > 0,
+    hasExercise: phase.exercises > 0,
   };
 }
 
@@ -119,25 +113,17 @@ export async function getPhasesWithoutExercise(): Promise<
     CacheTags.EXERCISES,
   );
 
-  const phases = await prisma.positionPhase.findMany({
-    where: {
-      exercises: { none: {} },
-      position: { status: { in: ["draft", "open"] } },
-    },
-    orderBy: [{ position: { createdAt: "desc" } }, { order: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      type: true,
-      positionId: true,
-      position: {
-        select: { title: true, status: true, ownerId: true },
-      },
-      preparation: {
-        select: { interviewers: { select: { userId: true } } },
-      },
-    },
-  });
+  const phases = await db.orm.public.PositionPhase.where((p) =>
+    p.exercises.none(),
+  )
+    .where((p) => p.position.some((p) => p.status.in(["draft", "open"])))
+    .select("id", "name", "type", "positionId")
+    .include("position", (p) => p.select("title", "status", "ownerId"))
+    .include("preparation", (p) =>
+      p.select("id").include("interviewers", (p) => p.select("userId")),
+    )
+    .orderBy([(p) => p.position.createdAt.desc(), (p) => p.order.asc()])
+    .all();
 
   return phases.map((phase) => ({
     id: phase.id,

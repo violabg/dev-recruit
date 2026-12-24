@@ -38,13 +38,13 @@ export type PhaseExerciseSectionProps = {
     id: string;
     title: string;
     experienceLevel: string;
-    skills: string[];
+    skills: readonly string[];
   };
   presetsPromise: Promise<Preset[]>;
   favoriteQuestionsPromise: Promise<QuestionWithMetadata[]>;
   exercisesPromise: Promise<ExerciseCopyOption[]>;
   languageOptions?: React.ReactNode;
-  skillSuggestions?: string[];
+  skillSuggestions?: readonly string[];
   /** Whoever cannot prepare the phase only opens its exercise */
   canPrepare?: boolean;
   /** Changing or removing the exercise is part of editing the phase */

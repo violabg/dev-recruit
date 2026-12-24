@@ -67,8 +67,8 @@ import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import {
@@ -503,7 +503,7 @@ function readDb(): Db {
   );
 }
 
-const db = memoryPrisma.client as unknown as Parameters<typeof adminDeleteSession>[0];
+const db = memoryPrisma.db;
 const actorOf = (id: UserId) => ({ userId: id, role: isAdmin(id) ? ("admin" as const) : ("user" as const) });
 
 /** The entries in the order they were written */
@@ -619,8 +619,7 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
 }
 
 /** The admin actions run each correction in one transaction: a refusal rolls back every write */
-const memoryPrismaTransaction = (work: () => Promise<unknown>) =>
-  (memoryPrisma.client as { $transaction: (callback: () => Promise<unknown>) => Promise<unknown> }).$transaction(work);
+const memoryPrismaTransaction = (work: () => Promise<unknown>) => memoryPrisma.db.transaction(work);
 
 // ---------------------------------------------------------------- relations between the tables
 

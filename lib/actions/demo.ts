@@ -10,7 +10,7 @@ import {
   type HrDemoResetSummary,
 } from "@/lib/demo/hr-demo-scenario";
 import { isPocMode, POC_USER_COOKIE } from "@/lib/poc";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { runAction, UserError } from "./run-action";
 
@@ -43,7 +43,7 @@ export async function checkHrDemoHealthAction(): Promise<
   return runAction("checkHrDemoHealthAction", async () => {
     await requireSignedInAdmin();
     assertPocMode();
-    return inspectHrDemoState(prisma);
+    return inspectHrDemoState(db);
   });
 }
 
@@ -54,7 +54,7 @@ export async function resetHrDemoAction(): Promise<
     await requireSignedInAdmin();
     assertPocMode();
 
-    const summary = await resetHrDemoScenario(prisma);
+    const summary = await resetHrDemoScenario(db);
 
     // Return the POC user selector to Anna Conti (Responsabile) for a fresh start.
     setPocCookie(await cookies(), summary.ownerId);
@@ -63,7 +63,7 @@ export async function resetHrDemoAction(): Promise<
     revalidatePath("/recruiting", "layout");
     revalidatePath("/demo");
 
-    const health = await inspectHrDemoState(prisma);
+    const health = await inspectHrDemoState(db);
     return { ...summary, health };
   });
 }
@@ -80,10 +80,9 @@ export async function switchDemoPersonaAction(
       throw new UserError("Profilo demo non valido.");
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email: normalized },
-      select: { id: true, name: true, actor: true, banned: true },
-    });
+    const user = await db.orm.public.User.where({ email: normalized })
+      .select("id", "name", "actor", "banned")
+      .first();
 
     if (!user || user.banned) {
       throw new UserError("Utente demo non disponibile.");

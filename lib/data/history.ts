@@ -6,7 +6,7 @@
  * transfers. Uncached: the pages that show them read the request.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 
 export type CorrectionNotice = {
   id: string;
@@ -25,32 +25,30 @@ export type CorrectionNotice = {
 export async function getCorrectionNotices(
   userId: string,
 ): Promise<CorrectionNotice[]> {
-  const positions = await prisma.position.findMany({
-    where: { ownerId: userId },
-    select: { id: true, title: true },
-  });
-  const entries = await prisma.adminCorrection.findMany({
-    where: {
-      positionId: { in: positions.map((position) => position.id) },
-      applicationId: { not: null },
-      seenAt: null,
-    },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      action: true,
-      entity: true,
-      applicationId: true,
-      positionId: true,
-      authorName: true,
-      reason: true,
-      createdAt: true,
-    },
-  });
-  const applications = await prisma.application.findMany({
-    where: { id: { in: entries.map((entry) => entry.applicationId!) } },
-    select: { id: true, candidate: { select: { firstName: true, lastName: true } } },
-  });
+  const positions = await db.orm.public.Position.where({ ownerId: userId })
+    .select("id", "title")
+    .all();
+  const entries = await db.orm.public.AdminCorrection.where({ seenAt: null })
+    .where((a) => a.positionId.in(positions.map((position) => position.id)))
+    .where((a) => a.applicationId.isNotNull())
+    .select(
+      "id",
+      "action",
+      "entity",
+      "applicationId",
+      "positionId",
+      "authorName",
+      "reason",
+      "createdAt",
+    )
+    .orderBy((a) => a.createdAt.desc())
+    .all();
+  const applications = await db.orm.public.Application.where((a) =>
+    a.id.in(entries.map((entry) => entry.applicationId!)),
+  )
+    .select("id")
+    .include("candidate", (c) => c.select("firstName", "lastName"))
+    .all();
 
   const positionById = new Map(positions.map((position) => [position.id, position.title]));
   const candidateByAppId = new Map(
@@ -92,14 +90,16 @@ export type CorrectionRow = {
 
 /** Every correction, newest first, each with the undo that cancelled it */
 export async function getCorrections(limit = 200): Promise<CorrectionRow[]> {
-  const entries = await prisma.adminCorrection.findMany({
-    orderBy: { createdAt: "desc" },
-    take: limit,
-  });
-  const undos = await prisma.adminCorrection.findMany({
-    where: { undoOfId: { in: entries.map((entry) => entry.id) } },
-    select: { id: true, undoOfId: true },
-  });
+  const entries = await db.orm.public.AdminCorrection.orderBy((a) =>
+    a.createdAt.desc(),
+  )
+    .limit(limit)
+    .all();
+  const undos = await db.orm.public.AdminCorrection.where((a) =>
+    a.undoOfId.in(entries.map((entry) => entry.id)),
+  )
+    .select("id", "undoOfId")
+    .all();
   return entries.map((entry) => ({
     id: entry.id,
     action: entry.action,
@@ -129,9 +129,8 @@ export type PositionTransferRow = {
 export async function getPositionTransfers(
   positionId: string,
 ): Promise<PositionTransferRow[]> {
-  return prisma.positionTransfer.findMany({
-    where: { positionId },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, fromName: true, toName: true, authorName: true, createdAt: true },
-  });
+  return db.orm.public.PositionTransfer.where({ positionId })
+    .select("id", "fromName", "toName", "authorName", "createdAt")
+    .orderBy((p) => p.createdAt.desc())
+    .all();
 }

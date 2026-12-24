@@ -1,0 +1,956 @@
+[
+  {
+    "id": "alterNullability.setNotNull.evaluations.strengths",
+    "label": "Set NOT NULL on \"evaluations\".\"strengths\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "strengths",
+        "table": "evaluations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"strengths\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "evaluations",
+          "strengths"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"strengths\" on \"evaluations\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"strengths\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"evaluations\" WHERE \"strengths\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "evaluations",
+            "column": "strengths",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"strengths\"",
+        "sql": "ALTER TABLE \"public\".\"evaluations\" ALTER COLUMN \"strengths\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"strengths\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "evaluations",
+          "strengths",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.evaluations.weaknesses",
+    "label": "Set NOT NULL on \"evaluations\".\"weaknesses\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "weaknesses",
+        "table": "evaluations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"weaknesses\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "evaluations",
+          "weaknesses"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"weaknesses\" on \"evaluations\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"weaknesses\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"evaluations\" WHERE \"weaknesses\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "evaluations",
+            "column": "weaknesses",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"weaknesses\"",
+        "sql": "ALTER TABLE \"public\".\"evaluations\" ALTER COLUMN \"weaknesses\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"weaknesses\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "evaluations",
+          "weaknesses",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.positions.skills",
+    "label": "Set NOT NULL on \"positions\".\"skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "skills",
+        "table": "positions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"skills\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "positions",
+          "skills"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"skills\" on \"positions\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"skills\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"positions\" WHERE \"skills\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "positions",
+            "column": "skills",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"skills\"",
+        "sql": "ALTER TABLE \"public\".\"positions\" ALTER COLUMN \"skills\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"skills\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "positions",
+          "skills",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.positions.softSkills",
+    "label": "Set NOT NULL on \"positions\".\"softSkills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "softSkills",
+        "table": "positions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"softSkills\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "positions",
+          "softSkills"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"softSkills\" on \"positions\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"softSkills\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"positions\" WHERE \"softSkills\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "positions",
+            "column": "softSkills",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"softSkills\"",
+        "sql": "ALTER TABLE \"public\".\"positions\" ALTER COLUMN \"softSkills\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"softSkills\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "positions",
+          "softSkills",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.presets.evaluationCriteria",
+    "label": "Set NOT NULL on \"presets\".\"evaluationCriteria\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "evaluationCriteria",
+        "table": "presets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"evaluationCriteria\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "presets",
+          "evaluationCriteria"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"evaluationCriteria\" on \"presets\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"evaluationCriteria\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"presets\" WHERE \"evaluationCriteria\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "presets",
+            "column": "evaluationCriteria",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"evaluationCriteria\"",
+        "sql": "ALTER TABLE \"public\".\"presets\" ALTER COLUMN \"evaluationCriteria\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"evaluationCriteria\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "presets",
+          "evaluationCriteria",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.presets.focusAreas",
+    "label": "Set NOT NULL on \"presets\".\"focusAreas\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "focusAreas",
+        "table": "presets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"focusAreas\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "presets",
+          "focusAreas"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"focusAreas\" on \"presets\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"focusAreas\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"presets\" WHERE \"focusAreas\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "presets",
+            "column": "focusAreas",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"focusAreas\"",
+        "sql": "ALTER TABLE \"public\".\"presets\" ALTER COLUMN \"focusAreas\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"focusAreas\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "presets",
+          "focusAreas",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.presets.tags",
+    "label": "Set NOT NULL on \"presets\".\"tags\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "tags",
+        "table": "presets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"tags\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "presets",
+          "tags"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"tags\" on \"presets\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"tags\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"presets\" WHERE \"tags\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "presets",
+            "column": "tags",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"tags\"",
+        "sql": "ALTER TABLE \"public\".\"presets\" ALTER COLUMN \"tags\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"tags\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "presets",
+          "tags",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.questions.keywords",
+    "label": "Set NOT NULL on \"questions\".\"keywords\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "keywords",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"keywords\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "questions",
+          "keywords"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"keywords\" on \"questions\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"keywords\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"questions\" WHERE \"keywords\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "questions",
+            "column": "keywords",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"keywords\"",
+        "sql": "ALTER TABLE \"public\".\"questions\" ALTER COLUMN \"keywords\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"keywords\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "questions",
+          "keywords",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.questions.options",
+    "label": "Set NOT NULL on \"questions\".\"options\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "options",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"options\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "questions",
+          "options"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"options\" on \"questions\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"options\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"questions\" WHERE \"options\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "questions",
+            "column": "options",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"options\"",
+        "sql": "ALTER TABLE \"public\".\"questions\" ALTER COLUMN \"options\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"options\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "questions",
+          "options",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.evaluations.evaluations_strengths_elem_not_null_6d81061e",
+    "label": "Add check constraint \"evaluations_strengths_elem_not_null_6d81061e\" on \"evaluations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "evaluations_strengths_elem_not_null_6d81061e",
+        "table": "evaluations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"evaluations_strengths_elem_not_null_6d81061e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "evaluations_strengths_elem_not_null_6d81061e",
+          "public",
+          "\"public\".\"evaluations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"evaluations_strengths_elem_not_null_6d81061e\" on \"evaluations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"evaluations_strengths_elem_not_null_6d81061e\"",
+        "sql": "ALTER TABLE \"public\".\"evaluations\" ADD CONSTRAINT \"evaluations_strengths_elem_not_null_6d81061e\" CHECK (array_position(\"strengths\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"evaluations_strengths_elem_not_null_6d81061e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "evaluations_strengths_elem_not_null_6d81061e",
+          "public",
+          "\"public\".\"evaluations\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.evaluations.evaluations_weaknesses_elem_not_null_4a8c5379",
+    "label": "Add check constraint \"evaluations_weaknesses_elem_not_null_4a8c5379\" on \"evaluations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "evaluations_weaknesses_elem_not_null_4a8c5379",
+        "table": "evaluations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"evaluations_weaknesses_elem_not_null_4a8c5379\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "evaluations_weaknesses_elem_not_null_4a8c5379",
+          "public",
+          "\"public\".\"evaluations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"evaluations_weaknesses_elem_not_null_4a8c5379\" on \"evaluations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"evaluations_weaknesses_elem_not_null_4a8c5379\"",
+        "sql": "ALTER TABLE \"public\".\"evaluations\" ADD CONSTRAINT \"evaluations_weaknesses_elem_not_null_4a8c5379\" CHECK (array_position(\"weaknesses\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"evaluations_weaknesses_elem_not_null_4a8c5379\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "evaluations_weaknesses_elem_not_null_4a8c5379",
+          "public",
+          "\"public\".\"evaluations\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.positions.positions_skills_elem_not_null_79c19a4f",
+    "label": "Add check constraint \"positions_skills_elem_not_null_79c19a4f\" on \"positions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "positions_skills_elem_not_null_79c19a4f",
+        "table": "positions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"positions_skills_elem_not_null_79c19a4f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "positions_skills_elem_not_null_79c19a4f",
+          "public",
+          "\"public\".\"positions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"positions_skills_elem_not_null_79c19a4f\" on \"positions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"positions_skills_elem_not_null_79c19a4f\"",
+        "sql": "ALTER TABLE \"public\".\"positions\" ADD CONSTRAINT \"positions_skills_elem_not_null_79c19a4f\" CHECK (array_position(\"skills\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"positions_skills_elem_not_null_79c19a4f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "positions_skills_elem_not_null_79c19a4f",
+          "public",
+          "\"public\".\"positions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.positions.positions_softSkills_elem_not_null_f2a820ad",
+    "label": "Add check constraint \"positions_softSkills_elem_not_null_f2a820ad\" on \"positions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "positions_softSkills_elem_not_null_f2a820ad",
+        "table": "positions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"positions_softSkills_elem_not_null_f2a820ad\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "positions_softSkills_elem_not_null_f2a820ad",
+          "public",
+          "\"public\".\"positions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"positions_softSkills_elem_not_null_f2a820ad\" on \"positions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"positions_softSkills_elem_not_null_f2a820ad\"",
+        "sql": "ALTER TABLE \"public\".\"positions\" ADD CONSTRAINT \"positions_softSkills_elem_not_null_f2a820ad\" CHECK (array_position(\"softSkills\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"positions_softSkills_elem_not_null_f2a820ad\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "positions_softSkills_elem_not_null_f2a820ad",
+          "public",
+          "\"public\".\"positions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.presets.presets_evaluationCriteria_elem_not_null_3f8854a4",
+    "label": "Add check constraint \"presets_evaluationCriteria_elem_not_null_3f8854a4\" on \"presets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "presets_evaluationCriteria_elem_not_null_3f8854a4",
+        "table": "presets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"presets_evaluationCriteria_elem_not_null_3f8854a4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "presets_evaluationCriteria_elem_not_null_3f8854a4",
+          "public",
+          "\"public\".\"presets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"presets_evaluationCriteria_elem_not_null_3f8854a4\" on \"presets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"presets_evaluationCriteria_elem_not_null_3f8854a4\"",
+        "sql": "ALTER TABLE \"public\".\"presets\" ADD CONSTRAINT \"presets_evaluationCriteria_elem_not_null_3f8854a4\" CHECK (array_position(\"evaluationCriteria\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"presets_evaluationCriteria_elem_not_null_3f8854a4\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "presets_evaluationCriteria_elem_not_null_3f8854a4",
+          "public",
+          "\"public\".\"presets\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.presets.presets_focusAreas_elem_not_null_222c8e05",
+    "label": "Add check constraint \"presets_focusAreas_elem_not_null_222c8e05\" on \"presets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "presets_focusAreas_elem_not_null_222c8e05",
+        "table": "presets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"presets_focusAreas_elem_not_null_222c8e05\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "presets_focusAreas_elem_not_null_222c8e05",
+          "public",
+          "\"public\".\"presets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"presets_focusAreas_elem_not_null_222c8e05\" on \"presets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"presets_focusAreas_elem_not_null_222c8e05\"",
+        "sql": "ALTER TABLE \"public\".\"presets\" ADD CONSTRAINT \"presets_focusAreas_elem_not_null_222c8e05\" CHECK (array_position(\"focusAreas\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"presets_focusAreas_elem_not_null_222c8e05\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "presets_focusAreas_elem_not_null_222c8e05",
+          "public",
+          "\"public\".\"presets\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.presets.presets_tags_elem_not_null_aecbe9e2",
+    "label": "Add check constraint \"presets_tags_elem_not_null_aecbe9e2\" on \"presets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "presets_tags_elem_not_null_aecbe9e2",
+        "table": "presets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"presets_tags_elem_not_null_aecbe9e2\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "presets_tags_elem_not_null_aecbe9e2",
+          "public",
+          "\"public\".\"presets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"presets_tags_elem_not_null_aecbe9e2\" on \"presets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"presets_tags_elem_not_null_aecbe9e2\"",
+        "sql": "ALTER TABLE \"public\".\"presets\" ADD CONSTRAINT \"presets_tags_elem_not_null_aecbe9e2\" CHECK (array_position(\"tags\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"presets_tags_elem_not_null_aecbe9e2\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "presets_tags_elem_not_null_aecbe9e2",
+          "public",
+          "\"public\".\"presets\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.questions.questions_keywords_elem_not_null_f10c6f3f",
+    "label": "Add check constraint \"questions_keywords_elem_not_null_f10c6f3f\" on \"questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "questions_keywords_elem_not_null_f10c6f3f",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"questions_keywords_elem_not_null_f10c6f3f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "questions_keywords_elem_not_null_f10c6f3f",
+          "public",
+          "\"public\".\"questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"questions_keywords_elem_not_null_f10c6f3f\" on \"questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"questions_keywords_elem_not_null_f10c6f3f\"",
+        "sql": "ALTER TABLE \"public\".\"questions\" ADD CONSTRAINT \"questions_keywords_elem_not_null_f10c6f3f\" CHECK (array_position(\"keywords\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"questions_keywords_elem_not_null_f10c6f3f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "questions_keywords_elem_not_null_f10c6f3f",
+          "public",
+          "\"public\".\"questions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.questions.questions_options_elem_not_null_cd282aaa",
+    "label": "Add check constraint \"questions_options_elem_not_null_cd282aaa\" on \"questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "questions_options_elem_not_null_cd282aaa",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"questions_options_elem_not_null_cd282aaa\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "questions_options_elem_not_null_cd282aaa",
+          "public",
+          "\"public\".\"questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"questions_options_elem_not_null_cd282aaa\" on \"questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"questions_options_elem_not_null_cd282aaa\"",
+        "sql": "ALTER TABLE \"public\".\"questions\" ADD CONSTRAINT \"questions_options_elem_not_null_cd282aaa\" CHECK (array_position(\"options\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"questions_options_elem_not_null_cd282aaa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "questions_options_elem_not_null_cd282aaa",
+          "public",
+          "\"public\".\"questions\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

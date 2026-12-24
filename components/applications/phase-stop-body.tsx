@@ -19,7 +19,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { advanceApplicationPhaseAction } from "@/lib/actions/application-phases";
 import type { StoryPhase } from "@/lib/data/applications";
-import type { EngagementType } from "@/lib/prisma/client";
+import type { EngagementType } from "@/lib/db-types";
 import Link from "next/link";
 
 /**

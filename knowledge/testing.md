@@ -15,12 +15,12 @@ Vitest is the runner; its API is in the official docs. Only this project's conve
 - The Vitest config and setup file are the authority on environment, aliases and global mocks: read them before assuming a mock exists.
 - Validate with `pnpm lint && pnpm test:run && pnpm build`. No coverage threshold.
 - Only question fixtures have shared factories (`@/tests/mocks`); build every other entity inline.
-- Oracle tests (`*.oracle.test.ts(x)`) follow the `Oracle tests` block of `AGENTS.md`: run them only through the `oracle-gaps` gap check, never Vitest alone; a database-backed oracle uses the in-memory Prisma of `tests/mocks/memory-prisma.ts`, never the global Prisma mock.
+- Oracle tests (`*.oracle.test.ts(x)`) follow the `Oracle tests` block of `AGENTS.md`: run them only through the `oracle-gaps` gap check, never Vitest alone; a database-backed oracle uses the in-memory Prisma of `tests/mocks/memory-prisma.ts`, never the global database mock.
 
 ## Global setup
 
-- The setup mocks `next/cache`, `next/headers`, the Prisma client (main delegates) and the auth guards. It resets every mock after each test, default implementations included: re-arm in your own `beforeEach` what the test relies on (`requireUser`, `requireAdmin`, `$transaction`).
-- A model the global Prisma mock lacks needs a file-level `vi.mock("@/lib/prisma", …)` factory.
+- The setup mocks `next/cache`, `next/headers`, the database client `@/lib/db` (main delegates, through `tests/mocks/memory-db.ts`) and the auth guards. It resets every mock after each test, default implementations included: re-arm in your own `beforeEach` what the test relies on (`requireUser`, `requireAdmin`, `$transaction`).
+- A model the global mock lacks needs a file-level `vi.mock("@/lib/db", …)` factory built with `databaseOver(delegates)`.
 - The logger prints nothing; mock it only to assert on it.
 
 ## What each layer asserts

@@ -1,6 +1,7 @@
-import prisma from "@/lib/prisma";
-import type { ActorType } from "@/lib/prisma/client";
-import { Prisma } from "@/lib/prisma/client";
+import { or } from "@prisma/orm-postgres/orm-client";
+import { db } from "@/lib/db";
+import { containsPattern, countRows } from "@/lib/db-query";
+import type { ActorType } from "@/lib/db-types";
 import { POSITION_OWNER_ACTORS } from "@/lib/services/position-owner";
 import {
   readUserDeletionSummary,
@@ -24,11 +25,10 @@ export async function getUserOptions(): Promise<UserOption[]> {
   cacheLife("minutes");
   cacheTag(CacheTags.USERS);
 
-  return prisma.user.findMany({
-    where: { banned: false },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, email: true },
-  });
+  return db.orm.public.User.where({ banned: false })
+    .select("id", "name", "email")
+    .orderBy((u) => u.name.asc())
+    .all();
 }
 
 /**
@@ -40,11 +40,11 @@ export async function getPositionOwnerOptions(): Promise<UserOption[]> {
   cacheLife("minutes");
   cacheTag(CacheTags.USERS);
 
-  return prisma.user.findMany({
-    where: { banned: false, actor: { in: [...POSITION_OWNER_ACTORS] } },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, email: true },
-  });
+  return db.orm.public.User.where({ banned: false })
+    .where((u) => u.actor.in([...POSITION_OWNER_ACTORS]))
+    .select("id", "name", "email")
+    .orderBy((u) => u.name.asc())
+    .all();
 }
 
 /**
@@ -57,11 +57,10 @@ export async function getSelectableUsers(): Promise<SelectableUser[]> {
   cacheLife("minutes");
   cacheTag(CacheTags.USERS);
 
-  return prisma.user.findMany({
-    where: { banned: false },
-    orderBy: [{ actor: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, actor: true },
-  });
+  return db.orm.public.User.where({ banned: false })
+    .select("id", "name", "actor")
+    .orderBy([(u) => u.actor.asc(), (u) => u.name.asc()])
+    .all();
 }
 
 // ============================================================================
@@ -122,34 +121,25 @@ export async function getUsersPage(
   const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
-  const where: Prisma.UserWhereInput = searchTerm
-    ? {
-        OR: [
-          { name: { contains: searchTerm, mode: "insensitive" } },
-          { email: { contains: searchTerm, mode: "insensitive" } },
-        ],
-      }
-    : {};
-  if (actor && actor !== "all") {
-    where.actor = actor;
-  }
+  const matching = db.orm.public.User.with(
+    (q) =>
+      searchTerm &&
+      q.where((u) =>
+        or(
+          u.name.ilike(containsPattern(searchTerm)),
+          u.email.ilike(containsPattern(searchTerm)),
+        ),
+      ),
+  ).with((q) => (actor && actor !== "all" ? q.where({ actor }) : null));
 
   const [rows, totalCount] = await Promise.all([
-    prisma.user.findMany({
-      where,
-      orderBy: [{ name: "asc" }, { createdAt: "asc" }],
-      skip: paging.skip,
-      take: paging.take,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        actor: true,
-        banned: true,
-        createdAt: true,
-      },
-    }),
-    prisma.user.count({ where }),
+    matching
+      .select("id", "name", "email", "actor", "banned", "createdAt")
+      .orderBy([(u) => u.name.asc(), (u) => u.createdAt.asc()])
+      .offset(paging.skip)
+      .limit(paging.take)
+      .all(),
+    countRows(matching),
   ]);
 
   return {
@@ -170,22 +160,21 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
   cacheLife("minutes");
   cacheTag(CacheTags.USERS);
 
-  const row = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      actor: true,
-      jobTitle: true,
-      department: true,
-      banned: true,
-      createdAt: true,
-      firstName: true,
-      lastName: true,
-      banReason: true,
-    },
-  });
+  const row = await db.orm.public.User.where({ id: userId })
+    .select(
+      "id",
+      "name",
+      "email",
+      "actor",
+      "jobTitle",
+      "department",
+      "banned",
+      "createdAt",
+      "firstName",
+      "lastName",
+      "banReason",
+    )
+    .first();
 
   if (!row) return null;
 
@@ -206,15 +195,13 @@ export async function getUsersActivity(
   if (userIds.length === 0) return {};
 
   const [users, counts] = await Promise.all([
-    prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, lastLoginAt: true },
-    }),
-    prisma.session.groupBy({
-      by: ["userId"],
-      where: { userId: { in: userIds }, expiresAt: { gt: now } },
-      _count: { _all: true },
-    }),
+    db.orm.public.User.where((u) => u.id.in(userIds))
+      .select("id", "lastLoginAt")
+      .all(),
+    db.orm.public.Session.where((s) => s.userId.in(userIds))
+      .where((s) => s.expiresAt.gt(now))
+      .groupBy("userId")
+      .aggregate((sessions) => ({ active: sessions.count() })),
   ]);
 
   const activity: Record<string, UserActivity> = {};
@@ -223,7 +210,7 @@ export async function getUsersActivity(
     const count = counts.find((c) => c.userId === id);
     activity[id] = {
       lastLoginAt: user?.lastLoginAt ?? null,
-      activeSessions: count?._count._all ?? 0,
+      activeSessions: count?.active ?? 0,
     };
   }
   return activity;
@@ -237,18 +224,18 @@ export async function getUserSessions(
   userId: string,
   now: Date = new Date(),
 ): Promise<UserSessionRow[]> {
-  return prisma.session.findMany({
-    where: { userId, expiresAt: { gt: now } },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      createdAt: true,
-      updatedAt: true,
-      expiresAt: true,
-      ipAddress: true,
-      userAgent: true,
-    },
-  });
+  return db.orm.public.Session.where({ userId })
+    .where((s) => s.expiresAt.gt(now))
+    .select(
+      "id",
+      "createdAt",
+      "updatedAt",
+      "expiresAt",
+      "ipAddress",
+      "userAgent",
+    )
+    .orderBy((s) => s.createdAt.desc())
+    .all();
 }
 
 /**
@@ -258,5 +245,5 @@ export async function getUserSessions(
 export async function getUserDeletionSummary(
   userId: string,
 ): Promise<UserDeletionSummary> {
-  return readUserDeletionSummary(prisma, userId);
+  return readUserDeletionSummary(db, userId);
 }

@@ -7,7 +7,7 @@
  * change is no longer valid. Domain logic only: no Next.js import.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { assertOrganizer } from "./access";
 import type { Actor } from "./actor";
 import { isApplicationClosed } from "./applications";
@@ -20,20 +20,18 @@ export async function setCandidateNotified(
   input: { applicationId: string; notified: boolean },
 ): Promise<{ candidateId: string }> {
   const application = await findOrThrow(
-    prisma.application.findUnique({
-      where: { id: input.applicationId },
-      select: { candidateId: true, positionId: true, stage: true },
-    }),
+    db.orm.public.Application.where({ id: input.applicationId })
+      .select("candidateId", "positionId", "stage")
+      .first(),
     "Candidatura non trovata",
   );
-  await assertOrganizer(prisma, actor, application.positionId);
+  await assertOrganizer(db, actor, application.positionId);
   if (!isApplicationClosed(application.stage)) {
     throw new UserError("La candidatura è ancora aperta: non c'è un esito da comunicare");
   }
 
-  await prisma.application.update({
-    where: { id: input.applicationId },
-    data: { candidateNotifiedAt: input.notified ? new Date() : null },
-  });
+  await db.orm.public.Application.where({
+    id: input.applicationId,
+  }).updateFirst({ candidateNotifiedAt: input.notified ? new Date() : null });
   return { candidateId: application.candidateId };
 }

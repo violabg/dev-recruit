@@ -19,11 +19,15 @@ vi.mock("@/lib/services/logger", () => ({ logger: { error: vi.fn() } }));
 
 import { deleteQuestionFromExerciseAction } from "@/lib/actions/questions";
 import { requireUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import {
   invalidateQuestionCache,
   invalidateExerciseCache,
 } from "@/lib/utils/cache-utils";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 beforeEach(() => {
   vi.clearAllMocks();

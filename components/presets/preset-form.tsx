@@ -93,11 +93,11 @@ export function PresetForm({ preset }: PresetFormProps) {
       questionType:
         (preset?.questionType as CreatePresetInput["questionType"]) ??
         "multiple_choice",
-      tags: preset?.tags ?? [],
+      tags: [...(preset?.tags ?? [])],
       difficulty: preset?.difficulty ?? 3,
       instructions: preset?.instructions ?? "",
-      focusAreas: preset?.focusAreas ?? [],
-      evaluationCriteria: preset?.evaluationCriteria ?? [],
+      focusAreas: [...(preset?.focusAreas ?? [])],
+      evaluationCriteria: [...(preset?.evaluationCriteria ?? [])],
       language: preset?.language ?? "",
       includeComments: preset?.includeComments ?? true,
       distractorComplexity:

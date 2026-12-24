@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
-import prisma from "@/lib/prisma";
+import { or } from "@prisma/orm-postgres/orm-client";
+import { db } from "@/lib/db";
 import { fullName } from "@/lib/presentation/person";
 import { CLOSED_STAGES } from "@/lib/utils/application-stage";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
@@ -47,24 +48,22 @@ export async function getFollowUps(ownerId: string): Promise<FollowUps> {
 export async function getCandidatesToNotify(
   ownerId: string,
 ): Promise<CandidateToNotify[]> {
-  const rows = await prisma.application.findMany({
-    where: {
-      position: { ownerId },
-      stage: { in: [...CLOSED_STAGES] },
-      candidate: { doNotContact: false },
-      OR: [
-        { candidateNotifiedAt: null },
-        { candidateNotifiedAt: { lt: prisma.application.fields.stageChangedAt } },
-      ],
-    },
-    orderBy: { stageChangedAt: "asc" },
-    select: {
-      id: true,
-      stageChangedAt: true,
-      candidate: { select: { firstName: true, lastName: true } },
-      position: { select: { title: true } },
-    },
-  });
+  const rows = await db.orm.public.Application.where((a) =>
+    a.position.some({ ownerId }),
+  )
+    .where((a) => a.stage.in([...CLOSED_STAGES]))
+    .where((a) => a.candidate.some({ doNotContact: false }))
+    .where((a) =>
+      or(
+        a.candidateNotifiedAt.isNull(),
+        a.candidateNotifiedAt.lt(a.stageChangedAt),
+      ),
+    )
+    .select("id", "stageChangedAt")
+    .include("candidate", (c) => c.select("firstName", "lastName"))
+    .include("position", (p) => p.select("title"))
+    .orderBy((a) => a.stageChangedAt.asc())
+    .all();
   return rows.map((row) => ({
     applicationId: row.id,
     candidateName: fullName(row.candidate),
@@ -75,21 +74,18 @@ export async function getCandidatesToNotify(
 
 /** One CV per person, however many of their applications are open */
 async function getResumesToReview(ownerId: string): Promise<ResumeToReview[]> {
-  const rows = await prisma.application.findMany({
-    where: {
-      position: { ownerId },
-      stage: { notIn: [...CLOSED_STAGES] },
-      candidate: { proposedResumeUrl: { not: null } },
-    },
-    orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      candidate: {
-        select: { id: true, firstName: true, lastName: true, proposedResumeAt: true },
-      },
-      position: { select: { title: true } },
-    },
-  });
+  const rows = await db.orm.public.Application.where((a) =>
+    a.position.some({ ownerId }),
+  )
+    .where((a) => a.stage.notIn([...CLOSED_STAGES]))
+    .where((a) => a.candidate.some((c) => c.proposedResumeUrl.isNotNull()))
+    .select("id")
+    .include("candidate", (c) =>
+      c.select("id", "firstName", "lastName", "proposedResumeAt"),
+    )
+    .include("position", (p) => p.select("title"))
+    .orderBy((a) => a.createdAt.asc())
+    .all();
   const seen = new Set<string>();
   return rows.flatMap(({ id, candidate, position }) => {
     if (seen.has(candidate.id) || !candidate.proposedResumeAt) return [];
@@ -114,10 +110,9 @@ export async function getCandidateNotifiedAt(
   cacheLife("hours");
   cacheTag(CacheTags.CANDIDATES, entityTag.candidate(candidateId));
 
-  const row = await prisma.application.findUnique({
-    where: { id: applicationId },
-    select: { candidateNotifiedAt: true, stageChangedAt: true },
-  });
+  const row = await db.orm.public.Application.where({ id: applicationId })
+    .select("candidateNotifiedAt", "stageChangedAt")
+    .first();
   if (!row?.candidateNotifiedAt) return null;
   return row.candidateNotifiedAt >= row.stageChangedAt ? row.candidateNotifiedAt : null;
 }
@@ -132,10 +127,9 @@ export async function getProposedResume(
   cacheLife("hours");
   cacheTag(CacheTags.CANDIDATES, entityTag.candidate(candidateId));
 
-  const row = await prisma.candidate.findUnique({
-    where: { id: candidateId },
-    select: { proposedResumeUrl: true, proposedResumeAt: true },
-  });
+  const row = await db.orm.public.Candidate.where({ id: candidateId })
+    .select("proposedResumeUrl", "proposedResumeAt")
+    .first();
   return row?.proposedResumeUrl && row.proposedResumeAt
     ? { url: row.proposedResumeUrl, receivedAt: row.proposedResumeAt }
     : null;

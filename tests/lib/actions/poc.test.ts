@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     user: {
       findUnique: vi.fn(),
       update: vi.fn(),
       create: vi.fn(),
       delete: vi.fn(),
     },
-  },
+  }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -25,10 +25,14 @@ vi.mock("@/lib/services/logger", () => ({
 
 import { selectPocUserAction } from "@/lib/actions/poc";
 import { requireSignedInAdmin } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { UserError } from "@/lib/services/user-error";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const cookieStore = {
   get: vi.fn(),

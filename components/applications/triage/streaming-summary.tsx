@@ -75,8 +75,8 @@ export function StreamingSummary({
         if (!evaluation) throw new Error("Sintesi non salvata. Riprova.");
         setStreaming({
           evaluation: evaluation.evaluation ?? undefined,
-          strengths: evaluation.strengths,
-          weaknesses: evaluation.weaknesses,
+          strengths: [...evaluation.strengths],
+          weaknesses: [...evaluation.weaknesses],
           fitScore: evaluation.fitScore ?? undefined,
         });
         setDone(true);

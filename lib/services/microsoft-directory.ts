@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@/lib/prisma/client";
+import type { Database } from "@/lib/db";
 import {
   ensureDirectoryUser,
   resolveInterviewerRefs,
@@ -351,10 +351,8 @@ export async function getDirectoryEmployeeByEmail(
   return findGraphUserByField("userPrincipalName", parsed.data);
 }
 
-export const ensureMicrosoftDirectoryUser = (db: PrismaClient, oid: string) =>
+export const ensureMicrosoftDirectoryUser = (db: Database, oid: string) =>
   ensureDirectoryUser(db, oid, getDirectoryEmployeeByOid);
 
-export const resolveMicrosoftInterviewerRefs = (
-  db: PrismaClient,
-  refs: string[],
-) => resolveInterviewerRefs(db, refs, getDirectoryEmployeeByOid);
+export const resolveMicrosoftInterviewerRefs = (db: Database, refs: string[]) =>
+  resolveInterviewerRefs(db, refs, getDirectoryEmployeeByOid);

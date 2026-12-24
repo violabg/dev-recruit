@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
   user: { findUnique: vi.fn() },
@@ -26,7 +27,9 @@ const prismaMock = vi.hoisted(() => ({
   sessionFeedback: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const refreshPhaseStatus = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/services/application-phases", () => ({ refreshPhaseStatus }));
@@ -61,7 +64,7 @@ import {
   adminUpdateSession,
 } from "@/lib/services/admin-corrections";
 
-const client = prismaMock as never;
+const client = databaseOver(prismaMock);
 const by = {
   actor: { userId: "adm-1", role: "admin" as const },
   reason: "Motivo di test",

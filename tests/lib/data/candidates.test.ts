@@ -8,7 +8,9 @@ const prismaMock = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 import {
   getCandidatePickerOptions,
@@ -49,7 +51,9 @@ describe("getFilteredCandidates", () => {
 
     await getFilteredCandidates({ stage: "withdrawn", positionId: "all" });
 
-    expect(prismaMock.candidate.findMany.mock.calls[0][0].where).toEqual({});
+    expect(prismaMock.candidate.findMany.mock.calls[0][0]).not.toHaveProperty(
+      "where",
+    );
   });
 
   it("joins the applications with their phases and the exercise attempts", async () => {

@@ -1,4 +1,4 @@
-import type { PhaseType } from "@/lib/prisma/client";
+import type { PhaseType } from "@/lib/db-types";
 
 /**
  * The single presentation module for path template phases: labels and select

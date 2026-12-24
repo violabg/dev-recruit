@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     reason: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
@@ -9,15 +9,19 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
-  },
+  }),
 }));
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import {
   createReason,
   deleteReason,
   updateReason,
 } from "@/lib/services/reasons";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const values = { label: "Fit/motivazione", order: 0, isActive: true };
 
@@ -27,7 +31,7 @@ beforeEach(() => {
 
 describe("createReason", () => {
   it("creates the reason and returns its id", async () => {
-    vi.mocked(prisma.reason.findFirst).mockResolvedValueOnce(null);
+    vi.mocked(prisma.reason.findUnique).mockResolvedValueOnce(null);
     vi.mocked(prisma.reason.create).mockResolvedValueOnce({ id: "r-1" } as any);
 
     await expect(createReason(values)).resolves.toEqual({ reasonId: "r-1" });
@@ -35,7 +39,9 @@ describe("createReason", () => {
   });
 
   it("refuses a duplicate label", async () => {
-    vi.mocked(prisma.reason.findFirst).mockResolvedValueOnce({ id: "r-2" } as any);
+    vi.mocked(prisma.reason.findUnique).mockResolvedValueOnce({
+      id: "r-2",
+    } as any);
 
     await expect(createReason(values)).rejects.toThrow(
       "Esiste già un motivo con questo nome",

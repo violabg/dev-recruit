@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     position: {
       findUnique: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
-  },
+  }),
 }));
 
 vi.mock("@/lib/utils/cache-utils", () => ({
@@ -34,7 +34,8 @@ import {
   updatePositionStatusAction,
 } from "@/lib/actions/positions";
 import { requireUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import {
   createPosition,
   deletePosition,
@@ -47,6 +48,9 @@ import {
   invalidatePositionPhaseCache,
 } from "@/lib/utils/cache-utils";
 import { redirect } from "next/navigation";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const createValues = {
   title: "Backend Developer",

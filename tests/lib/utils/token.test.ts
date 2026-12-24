@@ -4,22 +4,23 @@
 
 import { generateExerciseAttemptToken } from "@/lib/utils/token";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 
 // The prisma mock is already configured in setup.ts
 // We need to import the mocked version
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     exerciseAttempt: {
       findUnique: vi.fn(),
     },
-  },
+  }),
 }));
 
 describe("generateExerciseAttemptToken", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     // Reset the mock implementation
-    const prisma = (await import("@/lib/prisma")).default;
+    const prisma = delegatesOf((await import("@/lib/db")).db);
     vi.mocked(prisma.exerciseAttempt.findUnique).mockResolvedValue(null);
   });
 
@@ -56,7 +57,7 @@ describe("generateExerciseAttemptToken", () => {
   });
 
   it("should check database for existing token", async () => {
-    const prisma = (await import("@/lib/prisma")).default;
+    const prisma = delegatesOf((await import("@/lib/db")).db);
 
     await generateExerciseAttemptToken();
 
@@ -68,7 +69,7 @@ describe("generateExerciseAttemptToken", () => {
   });
 
   it("should retry if token already exists", async () => {
-    const prisma = (await import("@/lib/prisma")).default;
+    const prisma = delegatesOf((await import("@/lib/db")).db);
 
     // First call returns existing, second returns null
     vi.mocked(prisma.exerciseAttempt.findUnique)

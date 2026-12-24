@@ -6,7 +6,9 @@ const prismaMock = vi.hoisted(() => ({
   candidate: { findUnique: vi.fn() },
   phaseSession: { findMany: vi.fn() },
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 import { getCandidateNotifiedAt, getFollowUps, getProposedResume } from "@/lib/data/follow-ups";
 import { findInterviewerOverlaps } from "@/lib/data/interviewer-overlaps";

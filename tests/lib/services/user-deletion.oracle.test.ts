@@ -28,7 +28,7 @@ import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
 import fc from "fast-check";
 import { describe } from "vitest";
-import type { ActorType, PrismaClient } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 import {
   DELETE_SELF_MESSAGE,
   deleteUser,
@@ -43,6 +43,7 @@ import {
   type UserDeletionSummary,
 } from "@/lib/services/user-deletion";
 import { UserError } from "@/lib/services/user-error";
+import { databaseOver } from "../../mocks/memory-db";
 import { createMemoryPrisma } from "../../mocks/memory-prisma";
 
 const AUTHORITY =
@@ -925,45 +926,44 @@ describe("user deletion oracle", () => {
           },
         });
 
-      const trackedClient = new Proxy(baseClient, {
-        get(target, prop) {
-          if (prop === "$transaction") {
-            return async (callback: (tx: unknown) => Promise<unknown>) => {
-              txCalls++;
-              return (
-                target.$transaction as (
-                  fn: (tx: unknown) => Promise<unknown>,
-                ) => Promise<unknown>
-              )(async (tx) => {
-                const txProxy = new Proxy(tx as Record<string, unknown>, {
-                  get(txTarget, txProp) {
-                    const value = txTarget[txProp as string];
-                    if (
-                      typeof txProp === "string" &&
-                      value &&
-                      typeof value === "object"
-                    ) {
-                      return wrapDelegate(
-                        txProp,
-                        value as Record<string, unknown>,
-                      );
-                    }
-                    return value;
-                  },
+      const trackedClient = databaseOver(
+        new Proxy(baseClient, {
+          get(target, prop) {
+            if (prop === "$transaction") {
+              return async (callback: (tx: unknown) => Promise<unknown>) => {
+                txCalls++;
+                return (
+                  target.$transaction as (
+                    fn: (tx: unknown) => Promise<unknown>,
+                  ) => Promise<unknown>
+                )(async (tx) => {
+                  const txProxy = new Proxy(tx as Record<string, unknown>, {
+                    get(txTarget, txProp) {
+                      const value = txTarget[txProp as string];
+                      if (
+                        typeof txProp === "string" &&
+                        value &&
+                        typeof value === "object"
+                      ) {
+                        return wrapDelegate(
+                          txProp,
+                          value as Record<string, unknown>,
+                        );
+                      }
+                      return value;
+                    },
+                  });
+                  return callback(txProxy);
                 });
-                return callback(txProxy);
-              });
-            };
-          }
-          return target[prop as string];
-        },
-      }) as unknown as PrismaClient;
+              };
+            }
+            return target[prop as string];
+          },
+        }),
+      );
 
       try {
-        summary = await readUserDeletionSummary(
-          mem.client as unknown as PrismaClient,
-          targetId,
-        );
+        summary = await readUserDeletionSummary(mem.db, targetId);
         const result = await deleteUser(trackedClient, {
           actorId: actorIdOf(h),
           targetId,

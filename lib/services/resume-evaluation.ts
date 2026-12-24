@@ -9,7 +9,7 @@
 import { currentResumeFilter, resumePromptVersion } from "./resume-version";
 import { CV_AI_HINT, resumeSupport } from "../utils/file-validation";
 import { docxText } from "../utils/docx-text";
-import prisma from "../prisma";
+import { db } from "@/lib/db";
 import type { ResumeEvaluationResult } from "../schemas";
 import {
   buildResumeEvaluationPrompt,
@@ -88,10 +88,9 @@ export async function prepareResumeEvaluation(
   candidateId: string,
   positionId: string,
 ) {
-  const candidate = await prisma.candidate.findUnique({
-    where: { id: candidateId },
-    select: { id: true, resumeUrl: true },
-  });
+  const candidate = await db.orm.public.Candidate.where({ id: candidateId })
+    .select("id", "resumeUrl")
+    .first();
 
   if (!candidate) {
     throw new ResumeEvaluationError("Candidato non trovato", 404);
@@ -104,27 +103,28 @@ export async function prepareResumeEvaluation(
     );
   }
 
-  const position = await prisma.position.findUnique({
-    where: { id: positionId },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      experienceLevel: true,
-      skills: true,
-      softSkills: true,
-    },
-  });
+  const position = await db.orm.public.Position.where({ id: positionId })
+    .select(
+      "id",
+      "title",
+      "description",
+      "experienceLevel",
+      "skills",
+      "softSkills",
+    )
+    .first();
 
   if (!position) {
     throw new ResumeEvaluationError("Posizione non trovata", 404);
   }
 
   // A resume evaluation is evidence of an application
-  const application = await prisma.application.findUnique({
-    where: { candidateId_positionId: { candidateId, positionId } },
-    select: { id: true },
-  });
+  const application = await db.orm.public.Application.where({
+    candidateId,
+    positionId,
+  })
+    .select("id")
+    .first();
 
   if (!application) {
     throw new ResumeEvaluationError(
@@ -133,10 +133,14 @@ export async function prepareResumeEvaluation(
     );
   }
 
-  const existingEvaluation = await prisma.evaluation.findFirst({
-    where: { candidateId, positionId, exerciseAttemptId: null, ...currentResumeFilter(candidate.resumeUrl) },
-    select: { id: true },
-  });
+  const existingEvaluation = await db.orm.public.Evaluation.where({
+    candidateId,
+    positionId,
+    exerciseAttemptId: null,
+  })
+    .where(currentResumeFilter(candidate.resumeUrl))
+    .select("id")
+    .first();
 
   if (existingEvaluation) {
     throw new ResumeEvaluationError(
@@ -181,20 +185,17 @@ export async function saveResumeEvaluation(params: {
 }): Promise<{ id: string }> {
   const parsed = params.result;
 
-  const evaluation = await prisma.evaluation.create({
-    data: {
-      title: params.title,
-      promptVersion: params.promptVersion,
-      candidateId: params.candidateId,
-      positionId: params.positionId,
-      evaluation: parsed.evaluation,
-      strengths: parsed.strengths,
-      weaknesses: parsed.weaknesses,
-      recommendation: parsed.recommendation,
-      fitScore: Math.round(parsed.fitScore / 10), // 0-100 -> 0-10
-      createdBy: params.userId,
-    },
-    select: { id: true },
+  const evaluation = await db.orm.public.Evaluation.select("id").create({
+    title: params.title,
+    promptVersion: params.promptVersion,
+    candidateId: params.candidateId,
+    positionId: params.positionId,
+    evaluation: parsed.evaluation,
+    strengths: parsed.strengths,
+    weaknesses: parsed.weaknesses,
+    recommendation: parsed.recommendation,
+    fitScore: Math.round(parsed.fitScore / 10), // 0-100 -> 0-10
+    createdBy: params.userId,
   });
 
   return { id: evaluation.id };

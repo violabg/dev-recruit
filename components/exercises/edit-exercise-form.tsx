@@ -37,7 +37,7 @@ type EditExerciseFormProps = {
     id: string;
     title: string;
     experienceLevel: string;
-    skills: string[];
+    skills: readonly string[];
   };
   mode?: "edit" | "create";
   /** The phase the new exercise belongs to (create mode only) */
@@ -47,7 +47,7 @@ type EditExerciseFormProps = {
   onSaveSuccess?: (result?: SaveExerciseResult) => void;
   languageOptions?: React.ReactNode;
   /** Optional tag suggestions (languages, frameworks, tools) for codebase questions */
-  skillSuggestions?: string[];
+  skillSuggestions?: readonly string[];
   /** Un-awaited server promise of presets (see getAllPresets) */
   presetsPromise: Promise<Preset[]>;
   /** Un-awaited server promise of favorite questions (see getFavoriteQuestions) */

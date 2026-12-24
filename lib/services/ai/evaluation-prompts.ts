@@ -231,8 +231,8 @@ export function buildResumeEvaluationPrompt(params: {
     title: string;
     description: string | null;
     experienceLevel: string;
-    skills: string[];
-    softSkills: string[];
+    skills: readonly string[];
+    softSkills: readonly string[];
   };
 }): string {
   const { resumeText, position } = params;

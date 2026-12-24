@@ -1,6 +1,6 @@
 "use server";
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { transcriptionRequestSchema } from "@/lib/schemas";
 import { transcribeAudio } from "@/lib/services/ai/transcription";
 import { assertTokenLive } from "@/lib/services/session-exercises";
@@ -25,7 +25,7 @@ export async function transcribeAudioAction(
       token: formData.get("token") ?? "",
     });
 
-    const exerciseAttempt = await assertTokenLive(prisma, token);
+    const exerciseAttempt = await assertTokenLive(db, token);
 
     if (!audio || !(audio instanceof Blob)) {
       throw new UserError("Nessun file audio fornito");

@@ -14,8 +14,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import { turnLabel } from "@/components/people/person-label";
@@ -125,7 +125,7 @@ describe("HR POC demo chapters, played independently on the seeded scenario", ()
       })),
       reason: [],
     });
-    const seeded = await seedHrDemoIfMissing(memoryPrisma.client as never, {
+    const seeded = await seedHrDemoIfMissing(memoryPrisma.db, {
       now,
     });
     expect(seeded.created).toBe(true);

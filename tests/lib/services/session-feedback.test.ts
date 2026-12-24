@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
   phaseSession: { findUnique: vi.fn() },
@@ -15,7 +16,9 @@ const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const refreshPhaseStatus = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/services/application-phases", () => ({ refreshPhaseStatus }));
@@ -27,7 +30,7 @@ import {
 } from "@/lib/services/session-feedback";
 
 type Tx = typeof prismaMock;
-const asTx = (tx: Tx) => tx as never;
+const asTx = (tx: Tx) => databaseOver(tx);
 const actor = { userId: "user-1", role: "user" as const };
 
 const sessionRow = (overrides: Record<string, unknown> = {}) => ({
@@ -280,12 +283,15 @@ describe("submitFeedback", () => {
         notes: "Riscontro",
         opinion: "yes",
         exerciseOutcome: null,
-        practicalInfo: expect.anything(),
+        practicalInfo: null,
         status: "submitted",
         submittedAt: expect.any(Date),
       },
     });
-    expect(refreshPhaseStatus).toHaveBeenCalledWith(prismaMock, "ap-1");
+    expect(refreshPhaseStatus).toHaveBeenCalledWith(
+      databaseOver(prismaMock),
+      "ap-1",
+    );
     expect(result.phaseStatus).toBe("awaiting_decision");
   });
 

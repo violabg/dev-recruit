@@ -25,7 +25,7 @@ type UseAIGenerationProps = {
     id: string;
     title: string;
     experienceLevel: string;
-    skills: string[];
+    skills: readonly string[];
   };
   prepend: (value: Question) => void;
   append: (value: Question) => void;

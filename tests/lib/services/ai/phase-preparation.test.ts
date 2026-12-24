@@ -4,8 +4,8 @@ vi.mock("@/lib/services/ai/generate", () => ({
   generateStructured: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     candidate: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -18,12 +18,16 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn(),
       create: vi.fn(),
     },
-  },
+  }),
 }));
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { generateStructured } from "@/lib/services/ai/generate";
 import { generatePhasePreparation } from "@/lib/services/ai/phase-preparation";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const input = {
   title: "Backend Developer",

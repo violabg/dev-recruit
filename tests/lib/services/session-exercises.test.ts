@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
   phaseSession: { findUnique: vi.fn() },
@@ -20,7 +21,9 @@ vi.mock("@/lib/services/access", () => ({
   assertConductor: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const generateExerciseAttemptToken = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/utils/token", () => ({ generateExerciseAttemptToken }));
@@ -32,7 +35,7 @@ import {
 } from "@/lib/services/session-exercises";
 
 type Tx = typeof prismaMock;
-const asTx = (tx: Tx) => tx as never;
+const asTx = (tx: Tx) => databaseOver(tx);
 const actor = { userId: "user-1", role: "user" as const };
 
 const sessionRow = (overrides: Record<string, unknown> = {}) => ({

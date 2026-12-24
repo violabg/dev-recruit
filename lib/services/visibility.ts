@@ -20,7 +20,7 @@
  */
 
 import type { ApplicationDetail, StoryPhase } from "@/lib/data/applications";
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 
 /** The user who reads */
 export type Viewer = { userId: string; actor: ActorType };

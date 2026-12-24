@@ -8,7 +8,8 @@
  * (assertOrganizer) before it writes.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import {
   positionPhaseFormSchema,
   type PositionPhaseFormData,
@@ -25,7 +26,7 @@ import { UserError } from "./user-error";
  * reached cannot be removed.
  */
 export async function assertPhaseNotReached(phaseId: string): Promise<void> {
-  await assertNoApplicationPhase(prisma, phaseId);
+  await assertNoApplicationPhase(db, phaseId);
 }
 
 /**
@@ -38,25 +39,25 @@ export async function addPositionPhase(
   input: PositionPhaseFormData,
 ): Promise<{ phaseId: string }> {
   const payload = positionPhaseFormSchema.parse(input);
-  await assertOrganizer(prisma, actor, positionId);
+  await assertOrganizer(db, actor, positionId);
 
-  const last = await prisma.positionPhase.findFirst({
-    where: { positionId },
-    orderBy: { order: "desc" },
-    select: { id: true, order: true },
-  });
+  const last = await db.orm.public.PositionPhase.where({ positionId })
+    .select("id", "order")
+    .orderBy((p) => p.order.desc())
+    .first();
 
   // An open application whose last phase is advanced waits for the final
   // decision, which a new last phase would refuse. A decided application is
   // always closed: recording sets the stage, and reopening clears the decision.
   const waitingForDecision =
     last &&
-    (await prisma.application.count({
-      where: {
-        stage: { notIn: [...CLOSED_STAGES] },
-        phases: { some: { positionPhaseId: last.id, status: "advanced" } },
-      },
-    }));
+    (await countRows(
+      db.orm.public.Application.where((a) =>
+        a.stage.notIn([...CLOSED_STAGES]),
+      ).where((a) =>
+        a.phases.some({ positionPhaseId: last.id, status: "advanced" }),
+      ),
+    ));
 
   if (waitingForDecision) {
     throw new UserError(
@@ -64,14 +65,11 @@ export async function addPositionPhase(
     );
   }
 
-  const phase = await prisma.positionPhase.create({
-    data: {
-      positionId,
-      name: payload.name,
-      type: payload.type,
-      order: (last?.order ?? -1) + 1,
-    },
-    select: { id: true },
+  const phase = await db.orm.public.PositionPhase.select("id").create({
+    positionId,
+    name: payload.name,
+    type: payload.type,
+    order: (last?.order ?? -1) + 1,
   });
 
   return { phaseId: phase.id };
@@ -86,17 +84,16 @@ export async function updatePositionPhase(
   const payload = positionPhaseFormSchema.parse(input);
 
   const phase = await findOrThrow(
-    prisma.positionPhase.findUnique({
-      where: { id: phaseId },
-      select: { positionId: true },
-    }),
+    db.orm.public.PositionPhase.where({ id: phaseId })
+      .select("positionId")
+      .first(),
     "Fase non trovata",
   );
-  await assertOrganizer(prisma, actor, phase.positionId);
+  await assertOrganizer(db, actor, phase.positionId);
 
-  await prisma.positionPhase.update({
-    where: { id: phaseId },
-    data: { name: payload.name, type: payload.type },
+  await db.orm.public.PositionPhase.where({ id: phaseId }).updateFirst({
+    name: payload.name,
+    type: payload.type,
   });
 
   return { positionId: phase.positionId };
@@ -111,16 +108,15 @@ export async function removePositionPhase(
   phaseId: string,
 ): Promise<{ positionId: string }> {
   const phase = await findOrThrow(
-    prisma.positionPhase.findUnique({
-      where: { id: phaseId },
-      select: { positionId: true },
-    }),
+    db.orm.public.PositionPhase.where({ id: phaseId })
+      .select("positionId")
+      .first(),
     "Fase non trovata",
   );
-  await assertOrganizer(prisma, actor, phase.positionId);
+  await assertOrganizer(db, actor, phase.positionId);
   await assertPhaseNotReached(phaseId);
 
-  await prisma.positionPhase.delete({ where: { id: phaseId } });
+  await db.orm.public.PositionPhase.where({ id: phaseId }).deleteFirst();
 
   return { positionId: phase.positionId };
 }
@@ -137,14 +133,14 @@ export async function reorderPositionPhases(
   positionId: string,
   orderedPhaseIds: string[],
 ): Promise<void> {
-  await assertOrganizer(prisma, actor, positionId);
+  await assertOrganizer(db, actor, positionId);
 
-  const phases = await prisma.positionPhase.findMany({
-    where: { positionId },
-    orderBy: { order: "asc" },
-    // One application phase is enough to tell that the phase was reached
-    select: { id: true, applicationPhases: { take: 1, select: { id: true } } },
-  });
+  // One application phase is enough to tell that the phase was reached
+  const phases = await db.orm.public.PositionPhase.where({ positionId })
+    .select("id")
+    .include("applicationPhases", (p) => p.select("id").limit(1))
+    .orderBy((p) => p.order.asc())
+    .all();
 
   const phaseIds = new Set(phases.map((phase) => phase.id));
   const validOrder =
@@ -171,18 +167,16 @@ export async function reorderPositionPhases(
     }
   }
 
-  await prisma.$transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     for (const [index, phaseId] of orderedPhaseIds.entries()) {
-      await tx.positionPhase.update({
-        where: { id: phaseId },
-        data: { order: -(index + 1) },
+      await tx.orm.public.PositionPhase.where({ id: phaseId }).updateFirst({
+        order: -(index + 1),
       });
     }
 
     for (const [index, phaseId] of orderedPhaseIds.entries()) {
-      await tx.positionPhase.update({
-        where: { id: phaseId },
-        data: { order: index + 1 },
+      await tx.orm.public.PositionPhase.where({ id: phaseId }).updateFirst({
+        order: index + 1,
       });
     }
   });

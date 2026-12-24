@@ -59,7 +59,7 @@ type AIDialogsProps = {
     id: string;
     title: string;
     experienceLevel?: string;
-    skills: string[];
+    skills: readonly string[];
     description?: string | null;
   };
   onExerciseGenerated: (exercise: GeneratedExercise) => void;

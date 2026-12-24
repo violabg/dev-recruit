@@ -78,20 +78,24 @@ vi.mock("@/lib/assistant/cv", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/assistant/cv")>()),
   loadCandidateCvText: data.loadCandidateCvText,
 }));
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     phaseSession: {
       findMany: vi.fn(),
     },
-  },
+  }),
 }));
 
 import {
   buildAssistantDbTools,
   DB_READ_TOOL_NAMES,
 } from "@/lib/assistant/db-tools";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { applicationFor, viewerOf } from "@/lib/services/visibility";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const owner = { id: "user-owner", actor: "owner" } as const;
 const interviewer = { id: "user-int", actor: "interviewer" } as const;

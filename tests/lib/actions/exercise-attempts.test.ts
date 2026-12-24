@@ -4,7 +4,9 @@ const prismaMock = vi.hoisted(() => ({
   exerciseAttempt: { findUnique: vi.fn(), update: vi.fn() },
   exercise: { findUnique: vi.fn() },
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const assertTokenLive = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/services/session-exercises", () => ({ assertTokenLive }));

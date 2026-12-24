@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireSignedInAdmin } from "@/lib/auth-server";
 import { isPocMode, POC_USER_COOKIE } from "@/lib/poc";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { userIdSchema } from "@/lib/schemas/user";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { runAction, UserError } from "./run-action";
@@ -28,10 +28,9 @@ export async function selectPocUserAction(
       );
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id },
-      select: { id: true, actor: true, banned: true },
-    });
+    const user = await db.orm.public.User.where({ id })
+      .select("id", "actor", "banned")
+      .first();
 
     if (!user || user.banned) {
       throw new UserError("Utente non disponibile");

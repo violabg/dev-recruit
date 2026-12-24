@@ -6,10 +6,14 @@ import {
   getRecentExerciseIds,
   mapExerciseFromPrisma,
 } from "@/lib/data/exercises";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { CacheTags } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import { describe, expect, it } from "vitest";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 describe("exercises data layer", () => {
   it("mapExerciseFromPrisma maps exercise correctly", () => {
@@ -20,7 +24,9 @@ describe("exercises data layer", () => {
       positionId: "p1",
       position: { id: "p1", title: "P", experienceLevel: "junior" },
       timeLimit: 10,
-      exerciseQuestions: [{ question: { id: "qq1" } }],
+      exerciseQuestions: [
+        { question: { id: "qq1", keywords: [], options: [] } },
+      ],
     };
     const mapped = mapExerciseFromPrisma(rec as any);
     expect(mapped.id).toBe("q1");
@@ -45,12 +51,12 @@ describe("exercises data layer", () => {
   });
 
   it("getExerciseData returns null for non-existent exercise", async () => {
-    (prisma.exercise.findFirst as any).mockResolvedValueOnce(null);
+    (prisma.exercise.findUnique as any).mockResolvedValueOnce(null);
     expect(await getExerciseData("x")).toBeNull();
   });
 
   it("getExerciseById returns exercise detail", async () => {
-    (prisma.exercise.findFirst as any).mockResolvedValueOnce({
+    (prisma.exercise.findUnique as any).mockResolvedValueOnce({
       id: "q2",
       position: {
         id: "p",
@@ -186,7 +192,9 @@ describe("getExercisePickerOptions", () => {
         position: {
           select: { id: true, title: true, experienceLevel: true, status: true },
         },
-        exerciseQuestions: { select: { question: { select: { type: true } } } },
+        exerciseQuestions: {
+          select: { id: true, question: { select: { type: true } } },
+        },
       },
     });
   });

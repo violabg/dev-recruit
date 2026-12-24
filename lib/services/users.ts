@@ -1,4 +1,6 @@
-import type { ActorType, Prisma, PrismaClient } from "@/lib/prisma/client";
+import type { DbExecutor } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
+import type { ActorType } from "@/lib/db-types";
 import { authLogger } from "@/lib/services/logger";
 import { UserError } from "@/lib/services/user-error";
 
@@ -11,48 +13,6 @@ export type AdminRuleTarget = {
   id: string;
   actor: ActorType;
   banned: boolean | null;
-};
-
-export type UserCountClient = {
-  user: {
-    count(args: {
-      where: { actor: ActorType; banned: boolean };
-    }): Promise<number>;
-  };
-};
-
-export type LastLoginClient = {
-  user: {
-    update(args: {
-      where: { id: string };
-      data: { lastLoginAt: Date };
-    }): Promise<unknown>;
-  };
-};
-
-export type MakeAdminClient = {
-  user: {
-    findUnique(args: {
-      where: { email: string };
-      select: { id: true; actor: true; banned: true; emailVerified: true };
-    }): Promise<{
-      id: string;
-      actor: ActorType;
-      banned: boolean | null;
-      emailVerified: boolean;
-    } | null>;
-    update(args: {
-      where: { id: string };
-      data: {
-        actor: ActorType;
-        role: "admin";
-        emailVerified: boolean;
-        banned: boolean;
-        banReason: null;
-        banExpires: null;
-      };
-    }): Promise<unknown>;
-  };
 };
 
 export type MakeAdminResult = {
@@ -85,16 +45,16 @@ export function assertNotSelf(
  * administrator.
  */
 export async function assertKeepsActiveAdmin(
-  client: UserCountClient,
+  client: DbExecutor,
   target: AdminRuleTarget
 ): Promise<void> {
   if (target.actor !== "admin" || target.banned === true) {
     return;
   }
 
-  const count = await client.user.count({
-    where: { actor: "admin", banned: false },
-  });
+  const count = await countRows(
+    client.orm.public.User.where({ actor: "admin", banned: false }),
+  );
 
   if (count <= 1) {
     throw new UserError(LAST_ACTIVE_ADMIN_MESSAGE);
@@ -110,39 +70,40 @@ export async function assertKeepsActiveAdmin(
  * behind the POC flag reads a consistent role.
  */
 export async function setUserActor(
-  client: Prisma.TransactionClient | PrismaClient,
+  client: DbExecutor,
   userId: string,
   actor: ActorType
 ): Promise<void> {
-  await client.user.update({
-    where: { id: userId },
-    data: { actor, role: actor === "admin" ? "admin" : "user" },
+  await client.orm.public.User.where({ id: userId }).updateFirst({
+    actor,
+    role: actor === "admin" ? "admin" : "user",
   });
 }
 
 /** Permanent ban with a reason; it also ends every session of the user. */
 export async function banUser(
-  client: Prisma.TransactionClient | PrismaClient,
+  client: DbExecutor,
   userId: string,
   reason: string
 ): Promise<void> {
-  await client.user.update({
-    where: { id: userId },
-    data: { banned: true, banReason: reason, banExpires: null },
+  await client.orm.public.User.where({ id: userId }).updateFirst({
+    banned: true,
+    banReason: reason,
+    banExpires: null,
   });
 
-  await client.session.deleteMany({ where: { userId } });
+  await client.orm.public.Session.where({ userId }).deleteAndCount();
 }
 
 /** Lifts a ban: the account is active again. */
 export async function unbanUser(
-  client: Prisma.TransactionClient | PrismaClient,
+  client: DbExecutor,
   userId: string
 ): Promise<void> {
-  await client.user.update({
-    where: { id: userId },
-    data: { banned: false, banReason: null, banExpires: null },
-  });
+  const unbanned = await client.orm.public.User.where({ id: userId }).updateFirst(
+    { banned: false, banReason: null, banExpires: null },
+  );
+  if (unbanned === null) throw new UserError("Utente non trovato");
 }
 
 // ====================
@@ -205,14 +166,13 @@ export async function callAdminApi<T>(call: () => Promise<T>): Promise<T> {
  * a failure is logged and sign-in goes on.
  */
 export async function recordLastLogin(
-  client: LastLoginClient,
+  client: DbExecutor,
   session: { userId: string; createdAt?: Date | null },
   now: Date = new Date()
 ): Promise<void> {
   try {
-    await client.user.update({
-      where: { id: session.userId },
-      data: { lastLoginAt: session.createdAt ?? now },
+    await client.orm.public.User.where({ id: session.userId }).updateFirst({
+      lastLoginAt: session.createdAt ?? now,
     });
   } catch (error) {
     authLogger.error("Failed to record last login", {
@@ -231,7 +191,7 @@ export async function recordLastLogin(
  * Never creates a user.
  */
 export async function makeAdmin(
-  client: MakeAdminClient,
+  client: DbExecutor,
   email: string
 ): Promise<MakeAdminResult> {
   const normalized = email.trim().toLowerCase();
@@ -240,10 +200,9 @@ export async function makeAdmin(
     throw new UserError("Indica l'email dell'utente");
   }
 
-  const existing = await client.user.findUnique({
-    where: { email: normalized },
-    select: { id: true, actor: true, banned: true, emailVerified: true },
-  });
+  const existing = await client.orm.public.User.where({ email: normalized })
+    .select("id", "actor", "banned", "emailVerified")
+    .first();
 
   if (!existing) {
     throw new UserError(`Nessun utente con email ${normalized}`);
@@ -254,16 +213,13 @@ export async function makeAdmin(
     existing.banned !== true &&
     existing.emailVerified === true;
 
-  await client.user.update({
-    where: { id: existing.id },
-    data: {
-      actor: "admin",
-      role: "admin",
-      emailVerified: true,
-      banned: false,
-      banReason: null,
-      banExpires: null,
-    },
+  await client.orm.public.User.where({ id: existing.id }).updateFirst({
+    actor: "admin",
+    role: "admin",
+    emailVerified: true,
+    banned: false,
+    banReason: null,
+    banExpires: null,
   });
 
   return {

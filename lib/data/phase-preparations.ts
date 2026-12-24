@@ -6,8 +6,8 @@
  * data: the preparation is shared by every candidate of the phase.
  */
 
-import prisma from "@/lib/prisma";
-import type { PhaseType } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
+import type { PhaseType } from "@/lib/db-types";
 import { entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
@@ -39,34 +39,22 @@ export async function getPhasePreparation(
   cacheLife("hours");
   cacheTag(entityTag.positionPhase(positionPhaseId));
 
-  const phase = await prisma.positionPhase.findUnique({
-    where: { id: positionPhaseId },
-    select: {
-      id: true,
-      positionId: true,
-      name: true,
-      type: true,
-      preparation: {
-        select: {
-          version: true,
-          items: {
-            orderBy: { order: "asc" },
-            select: {
-              id: true,
-              kind: true,
-              origin: true,
-              text: true,
-              order: true,
-            },
-          },
-          interviewers: {
-            select: { userId: true, user: { select: { name: true } } },
-          },
-        },
-      },
-      exercises: { take: 1, select: { id: true, title: true } },
-    },
-  });
+  const phase = await db.orm.public.PositionPhase.where({ id: positionPhaseId })
+    .select("id", "positionId", "name", "type")
+    .include("preparation", (p) =>
+      p
+        .select("version")
+        .include("items", (p) =>
+          p
+            .select("id", "kind", "origin", "text", "order")
+            .orderBy((p) => p.order.asc()),
+        )
+        .include("interviewers", (p) =>
+          p.select("userId").include("user", (u) => u.select("name")),
+        ),
+    )
+    .include("exercises", (e) => e.select("id", "title").limit(1))
+    .first();
 
   if (!phase) {
     return null;

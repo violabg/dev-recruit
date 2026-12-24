@@ -1,4 +1,4 @@
-import type { EngagementType, WorkMode } from "@/lib/prisma/client";
+import type { EngagementType, WorkMode } from "@/lib/db-types";
 import type {
   SessionFeedbackStatus,
   SessionStatus,

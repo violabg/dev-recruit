@@ -1,7 +1,7 @@
 "use server";
 
 import { requireAdmin } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { baseSchemas } from "@/lib/schemas/base";
 import {
   pathTemplateFormSchema,
@@ -26,7 +26,7 @@ export async function createPathTemplateAction(
     await requireAdmin();
     const payload = pathTemplateFormSchema.parse(values);
 
-    const { templateId } = await prisma.$transaction((tx) =>
+    const { templateId } = await db.transaction((tx) =>
       savePathTemplate(tx, null, payload),
     );
 
@@ -44,9 +44,7 @@ export async function updatePathTemplateAction(
     const templateId = baseSchemas.id.parse(id);
     const payload = pathTemplateFormSchema.parse(values);
 
-    await prisma.$transaction((tx) =>
-      savePathTemplate(tx, templateId, payload),
-    );
+    await db.transaction((tx) => savePathTemplate(tx, templateId, payload));
 
     invalidatePathTemplateCache(templateId);
   });

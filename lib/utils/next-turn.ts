@@ -12,7 +12,7 @@ import type {
   ApplicationPhaseStatus,
   ApplicationStage,
   SessionStatus,
-} from "@/lib/prisma/client";
+} from "@/lib/db-types";
 
 export type TurnPerson = { id: string; name: string };
 

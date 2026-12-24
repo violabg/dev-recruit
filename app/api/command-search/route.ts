@@ -1,5 +1,7 @@
 import { getCurrentUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { or } from "@prisma/orm-postgres/orm-client";
+import { db } from "@/lib/db";
+import { containsPattern } from "@/lib/db-query";
 import { fullName } from "@/lib/presentation/person";
 import { POSITION_STATUS_PRESENTATION } from "@/lib/presentation/position-status";
 import { routes } from "@/lib/routes";
@@ -29,85 +31,62 @@ export async function GET(request: NextRequest) {
   const isInterviewer = user.actor === "interviewer";
 
   const [positions, candidates, sessions] = await Promise.all([
-    prisma.position.findMany({
-      where: {
-        title: { contains: q, mode: "insensitive" },
-      },
-      select: {
-        id: true,
-        title: true,
-        status: true,
-      },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-    }),
+    db.orm.public.Position.where((p) => p.title.ilike(containsPattern(q)))
+      .select("id", "title", "status")
+      .orderBy((p) => p.createdAt.desc())
+      .limit(5)
+      .all(),
     isInterviewer
       ? Promise.resolve([])
-      : prisma.candidate.findMany({
-          where: {
-            OR: [
-              { firstName: { contains: q, mode: "insensitive" } },
-              { lastName: { contains: q, mode: "insensitive" } },
-              { email: { contains: q, mode: "insensitive" } },
-            ],
-          },
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-          },
-          orderBy: { createdAt: "desc" },
-          take: 5,
-        }),
-    prisma.phaseSession.findMany({
-      where: {
-        status: { in: ["scheduled", "in_progress"] },
-        ...(isInterviewer
-          ? { interviewers: { some: { userId: user.id } } }
-          : {}),
-        OR: [
-          {
-            applicationPhase: {
-              application: {
-                candidate: {
-                  OR: [
-                    { firstName: { contains: q, mode: "insensitive" } },
-                    { lastName: { contains: q, mode: "insensitive" } },
-                  ],
-                },
-              },
-            },
-          },
-          {
-            applicationPhase: {
-              application: {
-                position: {
-                  title: { contains: q, mode: "insensitive" },
-                },
-              },
-            },
-          },
-        ],
-      },
-      select: {
-        id: true,
-        scheduledAt: true,
-        applicationPhase: {
-          select: {
-            positionPhase: { select: { name: true } },
-            application: {
-              select: {
-                candidate: { select: { firstName: true, lastName: true } },
-                position: { select: { title: true } },
-              },
-            },
-          },
-        },
-      },
-      orderBy: { scheduledAt: "asc" },
-      take: 5,
-    }),
+      : db.orm.public.Candidate.where((c) =>
+          or(
+            c.firstName.ilike(containsPattern(q)),
+            c.lastName.ilike(containsPattern(q)),
+            c.email.ilike(containsPattern(q)),
+          ),
+        )
+          .select("id", "firstName", "lastName", "email")
+          .orderBy((c) => c.createdAt.desc())
+          .limit(5)
+          .all(),
+    db.orm.public.PhaseSession.where((s) =>
+      s.status.in(["scheduled", "in_progress"]),
+    )
+      .with(
+        (q) =>
+          isInterviewer &&
+          q.where((s) => s.interviewers.some({ userId: user.id })),
+      )
+      .where((s) =>
+        s.applicationPhase.some((p) =>
+          p.application.some((a) =>
+            or(
+              a.candidate.some((c) =>
+                or(
+                  c.firstName.ilike(containsPattern(q)),
+                  c.lastName.ilike(containsPattern(q)),
+                ),
+              ),
+              a.position.some((p) => p.title.ilike(containsPattern(q))),
+            ),
+          ),
+        ),
+      )
+      .select("id", "scheduledAt")
+      .include("applicationPhase", (p) =>
+        p
+          .select("id")
+          .include("positionPhase", (p) => p.select("name"))
+          .include("application", (a) =>
+            a
+              .select("id")
+              .include("candidate", (c) => c.select("firstName", "lastName"))
+              .include("position", (p) => p.select("title")),
+          ),
+      )
+      .orderBy((s) => s.scheduledAt.asc())
+      .limit(5)
+      .all(),
   ]);
 
   const items: CommandSearchItem[] = [

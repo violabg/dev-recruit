@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 // Who may write is the access oracle's (access.oracle.test.ts): here every guard lets the call through
 vi.mock("@/lib/services/access", () => ({
@@ -22,7 +23,9 @@ const prismaMock = vi.hoisted(() => ({
   positionPhase: { findUnique: vi.fn() },
   phasePreparation: { findUnique: vi.fn() },
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const directory = vi.hoisted(() => ({
   resolveMicrosoftInterviewerRefs: vi.fn(),
@@ -181,12 +184,12 @@ describe("scheduleSessionAction", () => {
 
     expect(result).toEqual({ success: true });
     expect(assertOrganizer).toHaveBeenCalledWith(
-      prismaMock,
+      databaseOver(prismaMock),
       { userId: "user-1", role: "user" },
       "pos-1",
     );
     expect(directory.resolveMicrosoftInterviewerRefs).toHaveBeenCalledWith(
-      prismaMock,
+      databaseOver(prismaMock),
       [entraRef],
     );
     expect(cache.invalidateUserCache).toHaveBeenCalled();
@@ -221,7 +224,7 @@ describe("session lifecycle actions", () => {
 
     expect(result).toEqual({ success: true });
     expect(assertOrganizer).toHaveBeenCalledWith(
-      prismaMock,
+      databaseOver(prismaMock),
       { userId: "user-1", role: "user" },
       "pos-1",
     );

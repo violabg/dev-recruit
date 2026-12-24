@@ -15,12 +15,13 @@
  *   reference data.
  */
 
-import type { ActorType, Prisma, PrismaClient } from "@/lib/prisma/client";
+import type { DbExecutor } from "@/lib/db";
+import type { ActorType } from "@/lib/db-types";
 import type { Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
 import { UserError } from "./user-error";
 
-type Db = Prisma.TransactionClient | PrismaClient;
+type Db = DbExecutor;
 
 const SESSION_EXPIRED_MESSAGE =
   "Sessione scaduta. Accedi di nuovo per continuare.";
@@ -41,10 +42,9 @@ export const ADMIN_MESSAGE = "Operazione riservata agli amministratori";
  * guard of this file is enough on its own.
  */
 async function userOf(db: Db, actor: Actor): Promise<ActorType> {
-  const user = await db.user.findUnique({
-    where: { id: actor.userId },
-    select: { actor: true, emailVerified: true, banned: true },
-  });
+  const user = await db.orm.public.User.where({ id: actor.userId })
+    .select("actor", "emailVerified", "banned")
+    .first();
   if (!user || !user.emailVerified || user.banned) {
     throw new UserError(SESSION_EXPIRED_MESSAGE);
   }
@@ -57,10 +57,7 @@ function allow(granted: boolean, message: string): void {
 
 async function ownerOf(db: Db, positionId: string): Promise<string> {
   const position = await findOrThrow(
-    db.position.findUnique({
-      where: { id: positionId },
-      select: { ownerId: true },
-    }),
+    db.orm.public.Position.where({ id: positionId }).select("ownerId").first(),
     "Posizione non trovata",
   );
   return position.ownerId;
@@ -91,13 +88,13 @@ export async function assertPhasePreparer(
 ): Promise<void> {
   const type = await userOf(db, actor);
   const phase = await findOrThrow(
-    db.positionPhase.findUnique({
-      where: { id: positionPhaseId },
-      select: {
-        position: { select: { ownerId: true } },
-        preparation: { select: { interviewers: { select: { userId: true } } } },
-      },
-    }),
+    db.orm.public.PositionPhase.where({ id: positionPhaseId })
+      .select("id")
+      .include("position", (p) => p.select("ownerId"))
+      .include("preparation", (p) =>
+        p.select("id").include("interviewers", (p) => p.select("userId")),
+      )
+      .first(),
     "Fase non trovata",
   );
   allow(

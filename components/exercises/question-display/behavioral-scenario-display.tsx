@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 type BehavioralScenarioDisplayProps = {
   question: {
     sampleAnswer?: string;
-    keywords?: string[];
+    keywords?: readonly string[];
   };
 };
 

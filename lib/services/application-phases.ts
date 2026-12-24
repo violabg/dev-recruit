@@ -7,8 +7,8 @@
  * Domain logic only: no Next.js import and no cache call.
  */
 
-import prisma from "@/lib/prisma";
-import type { Prisma } from "@/lib/prisma/client";
+import { db, type DbTransaction } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import type {
   AdvanceApplicationPhaseInput,
   ApplicationPhaseStatus,
@@ -32,22 +32,22 @@ import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 
 /** Creates the phase in pending, or returns the existing row of the pair */
 export async function enterPhase(
-  tx: Prisma.TransactionClient,
+  tx: DbTransaction,
   applicationId: string,
   positionPhaseId: string,
 ): Promise<{ applicationPhaseId: string }> {
-  const existing = await tx.applicationPhase.findUnique({
-    where: {
-      applicationId_positionPhaseId: { applicationId, positionPhaseId },
-    },
-    select: { id: true },
-  });
+  const existing = await tx.orm.public.ApplicationPhase.where({
+    applicationId,
+    positionPhaseId,
+  })
+    .select("id")
+    .first();
 
   if (existing) return { applicationPhaseId: existing.id };
 
-  const created = await tx.applicationPhase.create({
-    data: { applicationId, positionPhaseId },
-    select: { id: true },
+  const created = await tx.orm.public.ApplicationPhase.select("id").create({
+    applicationId,
+    positionPhaseId,
   });
 
   return { applicationPhaseId: created.id };
@@ -60,23 +60,19 @@ export async function enterPhase(
  * it await the decision; without a completed session it is pending.
  */
 export async function refreshPhaseStatus(
-  tx: Prisma.TransactionClient,
+  tx: DbTransaction,
   applicationPhaseId: string,
 ): Promise<ApplicationPhaseStatus> {
   const phase = await findOrThrow(
-    tx.applicationPhase.findUnique({
-      where: { id: applicationPhaseId },
-      select: {
-        status: true,
-        sessions: {
-          select: {
-            status: true,
-            interviewers: { select: { userId: true } },
-            feedbacks: { select: { interviewerId: true, status: true } },
-          },
-        },
-      },
-    }),
+    tx.orm.public.ApplicationPhase.where({ id: applicationPhaseId })
+      .select("status")
+      .include("sessions", (s) =>
+        s
+          .select("status")
+          .include("interviewers", (s) => s.select("userId"))
+          .include("feedbacks", (s) => s.select("interviewerId", "status")),
+      )
+      .first(),
     "Fase non trovata",
   );
 
@@ -109,10 +105,9 @@ export async function refreshPhaseStatus(
     status = "pending";
   }
 
-  await tx.applicationPhase.update({
-    where: { id: applicationPhaseId },
-    data: { status },
-  });
+  await tx.orm.public.ApplicationPhase.where({
+    id: applicationPhaseId,
+  }).updateFirst({ status });
 
   return status;
 }
@@ -131,24 +126,15 @@ export async function advanceApplicationPhase(
     stage: ApplicationStage;
   }
 > {
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const phase = await findOrThrow(
-      tx.applicationPhase.findUnique({
-        where: { id: input.applicationPhaseId },
-        select: {
-          id: true,
-          status: true,
-          positionPhase: { select: { positionId: true, order: true } },
-          application: {
-            select: {
-              id: true,
-              candidateId: true,
-              positionId: true,
-              stage: true,
-            },
-          },
-        },
-      }),
+      tx.orm.public.ApplicationPhase.where({ id: input.applicationPhaseId })
+        .select("id", "status")
+        .include("positionPhase", (p) => p.select("positionId", "order"))
+        .include("application", (a) =>
+          a.select("id", "candidateId", "positionId", "stage"),
+        )
+        .first(),
       "Fase non trovata",
     );
 
@@ -164,24 +150,20 @@ export async function advanceApplicationPhase(
       throw new UserError("La fase non ha ancora tutti i riscontri");
     }
 
-    await tx.applicationPhase.update({
-      where: { id: phase.id },
-      data: {
-        outcome: "advance",
-        status: "advanced",
-        decidedBy: actor.userId,
-        decidedAt: new Date(),
-      },
+    await tx.orm.public.ApplicationPhase.where({ id: phase.id }).updateFirst({
+      outcome: "advance",
+      status: "advanced",
+      decidedBy: actor.userId,
+      decidedAt: new Date(),
     });
 
-    const nextPhase = await tx.positionPhase.findFirst({
-      where: {
-        positionId: phase.positionPhase.positionId,
-        order: { gt: phase.positionPhase.order },
-      },
-      orderBy: { order: "asc" },
-      select: { id: true },
-    });
+    const nextPhase = await tx.orm.public.PositionPhase.where({
+      positionId: phase.positionPhase.positionId,
+    })
+      .where((p) => p.order.gt(phase.positionPhase.order))
+      .select("id")
+      .orderBy((p) => p.order.asc())
+      .first();
 
     let nextApplicationPhaseId: string | null = null;
     if (nextPhase) {
@@ -207,7 +189,7 @@ export async function stopApplication(
   actor: Actor,
   input: StopApplicationInput,
 ): Promise<ApplicationRef & { applicationPhaseId: string | null }> {
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const application = await loadOwnedApplication(
       tx,
       input.applicationId,
@@ -223,21 +205,21 @@ export async function stopApplication(
       throw new UserError("In triage usa Scarta");
     }
 
-    const reason = await tx.reason.findUnique({
-      where: { id: input.reasonId },
-      select: { id: true, isActive: true },
-    });
+    const reason = await tx.orm.public.Reason.where({ id: input.reasonId })
+      .select("id", "isActive")
+      .first();
 
     if (!reason || !reason.isActive) {
       throw new UserError("Motivo non valido");
     }
 
     // The current phase: the last reached phase not advanced
-    const reached = await tx.applicationPhase.findMany({
-      where: { applicationId: application.id },
-      orderBy: { positionPhase: { order: "desc" } },
-      select: { id: true, status: true },
-    });
+    const reached = await tx.orm.public.ApplicationPhase.where({
+      applicationId: application.id,
+    })
+      .select("id", "status")
+      .orderBy((p) => p.positionPhase.order.desc())
+      .all();
     const current = reached.find((phase) => phase.status !== "advanced");
 
     // Every reached phase is advanced: the application waits for the final
@@ -249,38 +231,35 @@ export async function stopApplication(
     }
 
     if (current) {
-      await tx.applicationPhase.update({
-        where: { id: current.id },
-        data: {
-          outcome: "stop",
-          status: "stopped",
-          reasonId: reason.id,
-          note: input.note ?? null,
-          decidedBy: actor.userId,
-          decidedAt: new Date(),
-        },
+      await tx.orm.public.ApplicationPhase.where({
+        id: current.id,
+      }).updateFirst({
+        outcome: "stop",
+        status: "stopped",
+        reasonId: reason.id,
+        note: input.note ?? null,
+        decidedBy: actor.userId,
+        decidedAt: new Date(),
       });
 
-      const activeSession = await tx.phaseSession.findFirst({
-        where: {
-          applicationPhaseId: current.id,
-          status: { in: [...ACTIVE_SESSION_STATUSES] },
-        },
-        select: { id: true },
-      });
+      const activeSession = await tx.orm.public.PhaseSession.where({
+        applicationPhaseId: current.id,
+      })
+        .where((s) => s.status.in([...ACTIVE_SESSION_STATUSES]))
+        .select("id")
+        .first();
 
       if (activeSession) {
-        await tx.phaseSession.update({
-          where: { id: activeSession.id },
-          data: { status: "cancelled" },
-        });
+        await tx.orm.public.PhaseSession.where({
+          id: activeSession.id,
+        }).updateFirst({ status: "cancelled" });
         await cancelSessionExercise(tx, activeSession.id);
       }
     }
 
-    await tx.application.update({
-      where: { id: application.id },
-      data: { stage: "rejected", stageChangedAt: new Date() },
+    await tx.orm.public.Application.where({ id: application.id }).updateFirst({
+      stage: "rejected",
+      stageChangedAt: new Date(),
     });
 
     return { ...ref, applicationPhaseId: current?.id ?? null };
@@ -292,9 +271,9 @@ export async function assertPhaseNotReached(
   client: DbClient,
   positionPhaseId: string,
 ): Promise<void> {
-  const reached = await client.applicationPhase.count({
-    where: { positionPhaseId },
-  });
+  const reached = await countRows(
+    client.orm.public.ApplicationPhase.where({ positionPhaseId }),
+  );
 
   if (reached > 0) {
     throw new UserError(

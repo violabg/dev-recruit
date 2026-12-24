@@ -4,14 +4,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     user: {
       findUnique: vi.fn(),
       count: vi.fn(),
     },
     session: { findFirst: vi.fn() },
-  },
+  }),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -69,7 +69,8 @@ import {
 } from "@/lib/actions/users";
 import { auth } from "@/lib/auth";
 import { requireAdmin, requireSignedInAdmin } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { ensureMicrosoftDirectoryUser } from "@/lib/services/microsoft-directory";
 import { deleteUser } from "@/lib/services/user-deletion";
 import { UserError } from "@/lib/services/user-error";
@@ -78,6 +79,9 @@ import {
   invalidateUserCache,
   invalidateUserDeletionCache,
 } from "@/lib/utils/cache-utils";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const ADMIN_ONLY_MESSAGE = "Operazione riservata agli amministratori";
 const VALID_OID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
@@ -190,8 +194,8 @@ describe("provisionDirectoryUserAction", () => {
     });
 
     expect(result).toEqual({ success: true, userId: "u-new" });
-    expect(ensureMicrosoftDirectoryUser).toHaveBeenCalledWith(prisma, VALID_OID);
-    expect(setUserActor).toHaveBeenCalledWith(prisma, "u-new", "owner");
+    expect(ensureMicrosoftDirectoryUser).toHaveBeenCalledWith(db, VALID_OID);
+    expect(setUserActor).toHaveBeenCalledWith(db, "u-new", "owner");
     expect(invalidateUserCache).toHaveBeenCalled();
   });
 
@@ -303,7 +307,7 @@ describe("setUserActorAction", () => {
     const result = await setUserActorAction("u-2", "interviewer");
 
     expect(result).toEqual({ success: true });
-    expect(setUserActor).toHaveBeenCalledWith(prisma, "u-2", "interviewer");
+    expect(setUserActor).toHaveBeenCalledWith(db, "u-2", "interviewer");
     expect(invalidateUserCache).toHaveBeenCalled();
   });
 
@@ -314,7 +318,7 @@ describe("setUserActorAction", () => {
 
     expect(result).toEqual({ success: true });
     expect(prisma.user.count).not.toHaveBeenCalled();
-    expect(setUserActor).toHaveBeenCalledWith(prisma, "u-2", "admin");
+    expect(setUserActor).toHaveBeenCalledWith(db, "u-2", "admin");
   });
 
   it("refuses an unknown actor", async () => {
@@ -370,7 +374,7 @@ describe("banUserAction", () => {
     const result = await banUserAction("u-2", { reason: "abuso" });
 
     expect(result).toEqual({ success: true });
-    expect(banUser).toHaveBeenCalledWith(prisma, "u-2", "abuso");
+    expect(banUser).toHaveBeenCalledWith(db, "u-2", "abuso");
     expect(invalidateUserCache).toHaveBeenCalled();
   });
 
@@ -392,7 +396,7 @@ describe("unbanUserAction", () => {
     const result = await unbanUserAction("u-2");
 
     expect(result).toEqual({ success: true });
-    expect(unbanUser).toHaveBeenCalledWith(prisma, "u-2");
+    expect(unbanUser).toHaveBeenCalledWith(db, "u-2");
     expect(invalidateUserCache).toHaveBeenCalled();
   });
 
@@ -436,7 +440,7 @@ describe("deleteUserAction", () => {
       deletedUserId: "u-2",
       reassignedToUserId: "admin-1",
     });
-    expect(deleteUser).toHaveBeenCalledWith(prisma, {
+    expect(deleteUser).toHaveBeenCalledWith(db, {
       actorId: "admin-1",
       targetId: "u-2",
       reassignToUserId: "admin-1",

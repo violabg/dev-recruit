@@ -41,8 +41,8 @@ import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import { CONDUCTOR_MESSAGE } from "@/lib/services/access";
@@ -296,7 +296,11 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
   for (const [i, c] of plan.commands.entries()) {
     let outcome: Omit<StepObserved, "tables">;
     try {
-      const refs = await saveExerciseScores(memoryPrisma.client as unknown as DbClient, { userId: c.actor, role: USERS[c.actor].actor === "admin" ? "admin" : "user" }, { sessionId: c.sessionId, scores: structuredClone(c.scores) });
+      const refs = await saveExerciseScores(
+        memoryPrisma.db,
+        { userId: c.actor, role: USERS[c.actor].actor === "admin" ? "admin" : "user" },
+        { sessionId: c.sessionId, scores: structuredClone(c.scores) },
+      );
       outcome = { accepted: true, refs };
     } catch (error) {
       outcome = { accepted: false, error: String((error as Error).message ?? error), crash: !(error instanceof UserError) };

@@ -1,0 +1,13 @@
+diff --git a/dist/orm-client.d.mts b/dist/orm-client.d.mts
+index 13b3fc9175a36e004f62291002d96ee05f5fb31d..b7f5d385ab2f232f36ab7ab820c156673ab1d0a1 100644
+--- a/dist/orm-client.d.mts
++++ b/dist/orm-client.d.mts
+@@ -1346,7 +1346,7 @@ type IncludeRefinementCollectionResult<RelatedName extends string> = HasRow & Ha
+ type IncludeRefinementResult<RelatedName extends string, IsToMany extends boolean> = IncludeRefinementCollectionResult<RelatedName> | (IsToMany extends true ? IncludeScalar<unknown> | IncludeCombine<Record<string, unknown>> : never);
+ type IncludeRefinementValue<TContract extends Contract<SqlStorage>, ParentModelName extends string, RelName extends string, DefaultIncludedRow, RefinedResult, NsId extends string = never> = RefinedResult extends HasRow<infer V> ? RefinedResult extends {
+   readonly kind: 'includeScalar' | 'includeCombine';
+-} ? V : RefinedIncludeRelationValue<TContract, ParentModelName, RelName, CollectionRowOf<HasRow<V>>, NsId> : IncludeRelationValue<TContract, ParentModelName, RelName, DefaultIncludedRow, NsId>;
++} ? V : RefinedResult extends HasWhere ? RefinedIncludeRelationValue<TContract, ParentModelName, RelName, CollectionRowOf<HasRow<V>>, NsId> : IncludeRelationValue<TContract, ParentModelName, RelName, CollectionRowOf<HasRow<V>>, NsId> : IncludeRelationValue<TContract, ParentModelName, RelName, DefaultIncludedRow, NsId>;
+ /**
+  * A refined to-one include is nullable whatever the relation's `nullable` flag
+  * says: the refinement's filter can exclude the related row.

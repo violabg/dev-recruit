@@ -55,7 +55,7 @@ export const DEFAULT_CONFIG: AIGenerationConfig = {
 export interface GenerateExerciseParams {
   positionTitle: string;
   experienceLevel: string;
-  skills: string[];
+  skills: readonly string[];
   description?: string;
   exerciseTitle: string;
   questionCount: number;
@@ -75,7 +75,7 @@ export interface BaseQuestionParams {
   exerciseTitle: string;
   positionTitle: string;
   experienceLevel: string;
-  skills: string[];
+  skills: readonly string[];
   difficulty?: number;
   previousQuestions?: { question: string; type?: string }[];
   specificModel?: string;
@@ -85,7 +85,7 @@ export interface BaseQuestionParams {
 // Type-specific question generation parameters
 export interface MultipleChoiceQuestionParams extends BaseQuestionParams {
   type: "multiple_choice";
-  focusAreas?: string[];
+  focusAreas?: readonly string[];
   distractorComplexity?: "simple" | "moderate" | "complex";
 }
 
@@ -120,8 +120,8 @@ export type GenerateQuestionParams =
 export interface GeneratePositionDescriptionParams {
   title: string;
   experienceLevel: string;
-  skills: string[];
-  softSkills?: string[];
+  skills: readonly string[];
+  softSkills?: readonly string[];
   contractType?: string;
   currentDescription?: string;
   instructions?: string;

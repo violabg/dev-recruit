@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 type OpenQuestionDisplayProps = {
   question: {
     sampleAnswer?: string;
-    keywords?: string[];
+    keywords?: readonly string[];
   };
 };
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { baseSchemas } from "@/lib/schemas/base";
 import { toActor } from "@/lib/services/actor";
 import { markCorrectionSeen } from "@/lib/services/history";
@@ -16,7 +16,7 @@ export async function markCorrectionSeenAction(
   return runAction("markCorrectionSeenAction", async () => {
     const user = await requireUser();
     const id = baseSchemas.id.parse(correctionId);
-    await markCorrectionSeen(prisma, toActor(user), id);
+    await markCorrectionSeen(db, toActor(user), id);
     invalidateCorrectionCache();
   });
 }

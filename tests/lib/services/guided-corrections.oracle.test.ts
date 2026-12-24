@@ -71,8 +71,8 @@ import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import { getCorrectionNotices } from "@/lib/data/history";
@@ -499,7 +499,7 @@ function model(plan: Plan): Expected {
 
 // ---------------------------------------------------------------- driver
 
-const db = memoryPrisma.client as unknown as Parameters<typeof adminUndoPhaseStop>[0];
+const db = memoryPrisma.db;
 const BY = { actor: { userId: "ada", role: "admin" as const }, reason: "Correzione richiesta" };
 const time = (value: unknown) => (value instanceof Date ? value.getTime() : null);
 
@@ -586,7 +586,7 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
       vi.setSystemTime(c.time);
       let outcome: Pick<StepObserved, "accepted" | "error" | "crash" | "refs">;
       try {
-        const result = await (memoryPrisma.client as { $transaction: (work: () => Promise<unknown>) => Promise<unknown> }).$transaction(() => run(c));
+        const result = await memoryPrisma.db.transaction(() => run(c));
         outcome = { accepted: true, ...(GUIDED.has(c.kind) ? { refs: result } : {}) };
       } catch (error) {
         outcome = { accepted: false, error: String((error as Error).message ?? error), crash: !(error instanceof UserError) };

@@ -1,4 +1,5 @@
-import prisma from "@/lib/prisma";
+import { and } from "@prisma/orm-postgres/orm-client";
+import { db } from "@/lib/db";
 import type { InterviewerOverlapsInput } from "@/lib/schemas/session";
 import { ACTIVE_SESSION_STATUSES, MAX_SESSION_MINUTES } from "@/lib/schemas/session";
 
@@ -27,28 +28,27 @@ export async function findInterviewerOverlaps({
   const start = new Date(scheduledAt).getTime();
   const end = start + durationMinutes * MINUTE;
 
-  const sessions = await prisma.phaseSession.findMany({
-    where: {
-      id: { not: sessionId },
-      status: { in: [...ACTIVE_SESSION_STATUSES] },
-      interviewers: { some: { userId: { in: interviewerIds } } },
-      // A session that began earlier can still be running
-      scheduledAt: {
-        gt: new Date(start - MAX_SESSION_MINUTES * MINUTE),
-        lt: new Date(end),
-      },
-    },
-    orderBy: { scheduledAt: "asc" },
-    select: {
-      id: true,
-      scheduledAt: true,
-      durationMinutes: true,
-      interviewers: {
-        where: { userId: { in: interviewerIds } },
-        select: { userId: true, user: { select: { name: true } } },
-      },
-    },
-  });
+  const sessions = await db.orm.public.PhaseSession.with(
+    (q) => sessionId && q.where((s) => s.id.neq(sessionId)),
+  )
+    .where((s) => s.status.in([...ACTIVE_SESSION_STATUSES]))
+    .where((s) => s.interviewers.some((s) => s.userId.in(interviewerIds)))
+    // A session that began earlier can still be running
+    .where((s) =>
+      and(
+        s.scheduledAt.gt(new Date(start - MAX_SESSION_MINUTES * MINUTE)),
+        s.scheduledAt.lt(new Date(end)),
+      ),
+    )
+    .select("id", "scheduledAt", "durationMinutes")
+    .include("interviewers", (s) =>
+      s
+        .where((s) => s.userId.in(interviewerIds))
+        .select("userId")
+        .include("user", (u) => u.select("name")),
+    )
+    .orderBy((s) => s.scheduledAt.asc())
+    .all();
 
   return sessions.flatMap((session) => {
     const endsAt = new Date(

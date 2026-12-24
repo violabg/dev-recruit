@@ -7,7 +7,7 @@
  * import.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { deleteUnreferencedCodebaseArchives } from "./codebase-archive";
 import type { Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
@@ -17,19 +17,20 @@ const NOT_FOUND_MESSAGE = "Domanda non trovata";
 
 const findQuestion = (id: string) =>
   findOrThrow(
-    prisma.question.findUnique({
-      where: { id },
-      select: { isFavorite: true, archiveUrl: true },
-    }),
+    db.orm.public.Question.where({ id })
+      .select("isFavorite", "archiveUrl")
+      .first(),
     NOT_FOUND_MESSAGE,
   );
 
 export async function toggleQuestionFavorite(questionId: string) {
   const existing = await findQuestion(questionId);
-  const question = await prisma.question.update({
-    where: { id: questionId },
-    data: { isFavorite: !existing.isFavorite },
-  });
+  const question = await findOrThrow(
+    db.orm.public.Question.where({ id: questionId })
+      .select("isFavorite")
+      .updateFirst({ isFavorite: !existing.isFavorite }),
+    NOT_FOUND_MESSAGE,
+  );
   return { isFavorite: question.isFavorite };
 }
 
@@ -43,32 +44,31 @@ export async function removeQuestionFromExercise(
   questionId: string,
 ) {
   const exercise = await findOrThrow(
-    prisma.exercise.findUnique({
-      where: { id: exerciseId },
-      select: { positionId: true, positionPhaseId: true },
-    }),
+    db.orm.public.Exercise.where({ id: exerciseId })
+      .select("positionId", "positionPhaseId")
+      .first(),
     "Esercizio non trovato",
   );
-  await assertExerciseEditor(prisma, actor, exercise);
+  await assertExerciseEditor(db, actor, exercise);
   const question = await findQuestion(questionId);
 
-  const links = await prisma.exerciseQuestion.findMany({
-    where: { questionId },
-    select: { exerciseId: true },
-  });
+  const links = await db.orm.public.ExerciseQuestion.where({ questionId })
+    .select("exerciseId")
+    .all();
   const linkedElsewhere = links.some((link) => link.exerciseId !== exerciseId);
   const canDelete = !question.isFavorite && !linkedElsewhere;
 
   if (canDelete) {
     // The cascade removes this exercise's link as well
-    await prisma.question.delete({ where: { id: questionId } });
+    await db.orm.public.Question.where({ id: questionId }).deleteFirst();
     if (question.archiveUrl) {
       await deleteUnreferencedCodebaseArchives([question.archiveUrl]);
     }
   } else {
-    await prisma.exerciseQuestion.deleteMany({
-      where: { exerciseId, questionId },
-    });
+    await db.orm.public.ExerciseQuestion.where({
+      exerciseId,
+      questionId,
+    }).deleteAndCount();
   }
 
   return {

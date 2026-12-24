@@ -9,7 +9,8 @@
  * candidate data.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import {
   phasePreparationFormSchema,
   type PhasePreparationFormData,
@@ -38,26 +39,27 @@ export async function savePhasePreparation(
   const payload = phasePreparationFormSchema.parse(input);
 
   const phase = await findOrThrow(
-    prisma.positionPhase.findUnique({
-      where: { id: payload.positionPhaseId },
-      select: { positionId: true },
-    }),
+    db.orm.public.PositionPhase.where({ id: payload.positionPhaseId })
+      .select("positionId")
+      .first(),
     "Fase non trovata",
   );
 
-  const stored = await prisma.phasePreparation.findUnique({
-    where: { positionPhaseId: payload.positionPhaseId },
-    select: { version: true, interviewers: { select: { userId: true } } },
-  });
+  const stored = await db.orm.public.PhasePreparation.where({
+    positionPhaseId: payload.positionPhaseId,
+  })
+    .select("version")
+    .include("interviewers", (p) => p.select("userId"))
+    .first();
 
   const current = new Set(stored?.interviewers.map((row) => row.userId));
   const wanted = new Set(payload.interviewerIds);
   const keepsInterviewers =
     current.size === wanted.size && [...wanted].every((id) => current.has(id));
   if (keepsInterviewers) {
-    await assertPhasePreparer(prisma, actor, payload.positionPhaseId);
+    await assertPhasePreparer(db, actor, payload.positionPhaseId);
   } else {
-    await assertOrganizer(prisma, actor, phase.positionId);
+    await assertOrganizer(db, actor, phase.positionId);
   }
 
   const storedVersion = stored?.version ?? 0;
@@ -67,45 +69,48 @@ export async function savePhasePreparation(
   }
 
   // Every interviewer an enabled user (the form sends each user once)
-  const enabled = await prisma.user.count({
-    where: { id: { in: payload.interviewerIds }, banned: false },
-  });
+  const enabled = await countRows(
+    db.orm.public.User.where({ banned: false }).where((u) =>
+      u.id.in(payload.interviewerIds),
+    ),
+  );
   if (enabled !== payload.interviewerIds.length) {
     throw new UserError(INVALID_INTERVIEWER_MESSAGE);
   }
 
   const version = storedVersion + 1;
 
-  await prisma.$transaction(async (tx) => {
-    const preparation = await tx.phasePreparation.upsert({
-      where: { positionPhaseId: payload.positionPhaseId },
+  await db.transaction(async (tx) => {
+    const preparation = await tx.orm.public.PhasePreparation.select(
+      "id",
+    ).upsert({
       create: { positionPhaseId: payload.positionPhaseId, version },
       update: { version },
-      select: { id: true },
+      conflictOn: ["positionPhaseId"],
     });
 
-    await tx.phasePreparationItem.deleteMany({
-      where: { preparationId: preparation.id },
-    });
-    await tx.phasePreparationInterviewer.deleteMany({
-      where: { preparationId: preparation.id },
-    });
+    await tx.orm.public.PhasePreparationItem.where({
+      preparationId: preparation.id,
+    }).deleteAndCount();
+    await tx.orm.public.PhasePreparationInterviewer.where({
+      preparationId: preparation.id,
+    }).deleteAndCount();
 
-    await tx.phasePreparationItem.createMany({
-      data: payload.items.map((item, order) => ({
+    await tx.orm.public.PhasePreparationItem.createAndCount(
+      payload.items.map((item, order) => ({
         preparationId: preparation.id,
         kind: item.kind,
         text: item.text,
         origin: item.origin,
         order,
       })),
-    });
-    await tx.phasePreparationInterviewer.createMany({
-      data: payload.interviewerIds.map((userId) => ({
+    );
+    await tx.orm.public.PhasePreparationInterviewer.createAndCount(
+      payload.interviewerIds.map((userId) => ({
         preparationId: preparation.id,
         userId,
       })),
-    });
+    );
   });
 
   return { version, positionId: phase.positionId };

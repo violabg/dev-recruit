@@ -1,0 +1,763 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model User {
+    id                  String                        @id @onCreate(cuid(2))
+    name                String
+    firstName           String?
+    lastName            String?
+    email               String
+    emailVerified       Boolean                       @default(false)
+    image               String?
+    createdAt           DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt           DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @onUpdate(now())
+    lastLoginAt         DateTime(storage: timestamp)?
+    role                String                        @default("user")
+    actor               pg.enum(ActorType)            @default("interviewer")
+    jobTitle            String?
+    department          String?
+    banned              Boolean                       @default(false)
+    banReason           String?
+    banExpires          DateTime(storage: timestamp)?
+    isAnonymous         Boolean?
+    accounts            Account[]
+    candidates          Candidate[]
+    createdSessions     PhaseSession[]
+    decidedPhases       ApplicationPhase[]
+    evaluations         Evaluation[]
+    exercises           Exercise[]
+    phaseInterviewers   PhasePreparationInterviewer[]
+    questions           Question[]
+    sessionFeedbacks    SessionFeedback[]
+    sessionInterviewers SessionInterviewer[]
+    sessions            Session[]
+    decidedApplications Application[]                 @relation(name: "Application_decider")
+    ownedPositions      Position[]                    @relation(name: "Position_owner")
+    positions           Position[]                    @relation(name: "Position_creator")
+    triagedApplications Application[]                 @relation(name: "Application_triager")
+
+    @@index([email], map: "users_email_key", unique: true)
+    @@map("users")
+  }
+
+  model Account {
+    id                    String                        @id @onCreate(cuid(2))
+    accountId             String
+    providerId            String
+    accessToken           String?
+    refreshToken          String?
+    idToken               String?
+    accessTokenExpiresAt  DateTime(storage: timestamp)?
+    refreshTokenExpiresAt DateTime(storage: timestamp)?
+    scope                 String?
+    password              String?
+    createdAt             DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt             DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    userId                String
+    user                  User                          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([providerId, accountId], map: "accounts_providerId_accountId_key", unique: true)
+    @@map("accounts")
+  }
+
+  // One row per admin correction, raw or guided, and per undo of one
+  model AdminCorrection {
+    id            String                        @id @onCreate(cuid(2))
+    authorId      String
+    authorName    String
+    createdAt     DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    reason        String
+    // update | delete | undo_stop | undo_decision | reopen_feedback | back_to_phase | undo
+    action        String
+    // The corrected entity: position, positionPhase, candidate, application, applicationPhase, decision, exercise, question, session, feedback
+    entity        String
+    entityId      String
+    positionId    String?
+    applicationId String?
+    // { [model]: { [id]: row | null } }: the rows the correction changed, before and after
+    before        Json(storage: jsonb)
+    after         Json(storage: jsonb)
+    // The entry this one undoes; an entry is undone at most once
+    undoOfId      String?
+    // When the position's responsible marked the notice as seen
+    seenAt        DateTime(storage: timestamp)?
+
+    @@index([undoOfId], map: "admin_corrections_undoOfId_key", unique: true)
+    @@index([createdAt], map: "admin_corrections_createdAt_idx")
+    @@index([positionId, seenAt], map: "admin_corrections_positionId_seenAt_idx")
+    @@map("admin_corrections")
+  }
+
+  model Candidate {
+    id                String                        @id @onCreate(cuid(2))
+    firstName         String
+    lastName          String
+    // Stored normalised: lower case, no surrounding spaces
+    email             String
+    dateOfBirth       DateTime(storage: timestamp)?
+    resumeUrl         String?
+    // A CV sent through the public form by a known email: the email alone does
+    // not prove who sent it, so it waits here until someone accepts it
+    proposedResumeUrl String?
+    proposedResumeAt  DateTime(storage: timestamp)?
+    doNotContact      Boolean                       @default(false)
+    doNotContactNote  String?
+    // Null when the candidate applied through the public form
+    createdBy         String?
+    createdAt         DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    applications      Application[]
+    evaluations       Evaluation[]
+    exerciseAttempts  ExerciseAttempt[]
+    creator           User?                         @relation(fields: [createdBy], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([email], map: "candidates_email_key", unique: true)
+    @@map("candidates")
+  }
+
+  model PathTemplate {
+    id          String                       @id @onCreate(cuid(2))
+    name        String
+    description String?
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt   DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    phases      PathTemplatePhase[]
+    positions   Position[]
+
+    @@index([name], map: "path_templates_name_key", unique: true)
+    @@map("path_templates")
+  }
+
+  model Position {
+    id              String                       @id @onCreate(cuid(2))
+    title           String
+    description     String?
+    experienceLevel String
+    skills          String[]
+    softSkills      String[]
+    contractType    String?
+    status          pg.enum(PositionStatus)      @default("draft")
+    engagementType  pg.enum(EngagementType)
+    createdBy       String
+    ownerId         String
+    pathTemplateId  String?
+    createdAt       DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    applications    Application[]
+    evaluations     Evaluation[]
+    exercises       Exercise[]
+    phases          PositionPhase[]
+    creator         User                         @relation(name: "Position_creator", fields: [createdBy], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    owner           User                         @relation(name: "Position_owner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+    pathTemplate    PathTemplate?                @relation(fields: [pathTemplateId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([status], map: "positions_status_idx")
+    @@index([ownerId], map: "positions_ownerId_idx")
+    @@index([pathTemplateId], map: "positions_pathTemplateId_idx")
+    @@map("positions")
+  }
+
+  model Reason {
+    id                   String                       @id @onCreate(cuid(2))
+    label                String
+    order                Int                          @default(0)
+    isActive             Boolean                      @default(true)
+    createdAt            DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt            DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    phases               ApplicationPhase[]
+    decisionApplications Application[]                @relation(name: "Application_decisionReason")
+    triageApplications   Application[]                @relation(name: "Application_triageReason")
+
+    @@index([label], map: "reasons_label_key", unique: true)
+    @@map("reasons")
+  }
+
+  // A candidacy: one Candidate for one Position
+  model Application {
+    id                     String                        @id @onCreate(cuid(2))
+    candidateId            String
+    positionId             String
+    stage                  pg.enum(ApplicationStage)     @default("triage")
+    stageChangedAt         DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    triageReasonId         String?
+    triageNote             String?
+    triagedAt              DateTime(storage: timestamp)?
+    triagedBy              String?
+    practicalInfo          Json(storage: jsonb)?
+    decision               String?
+    decisionReasonId       String?
+    decisionNote           String?
+    decisionSalary         Int?
+    decisionContractType   String?
+    decisionDailyRate      Int?
+    decisionDurationMonths Int?
+    decidedBy              String?
+    decidedAt              DateTime(storage: timestamp)?
+    // When the candidate was told the outcome; valid only if after stageChangedAt
+    candidateNotifiedAt    DateTime(storage: timestamp)?
+    createdAt              DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    phases                 ApplicationPhase[]
+    candidate              Candidate                     @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    position               Position                      @relation(fields: [positionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    triageReason           Reason?                       @relation(name: "Application_triageReason", fields: [triageReasonId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+    decisionReason         Reason?                       @relation(name: "Application_decisionReason", fields: [decisionReasonId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+    triager                User?                         @relation(name: "Application_triager", fields: [triagedBy], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+    decider                User?                         @relation(name: "Application_decider", fields: [decidedBy], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([candidateId, positionId], map: "applications_candidateId_positionId_key", unique: true)
+    @@index([candidateId], map: "applications_candidateId_idx")
+    @@index([positionId], map: "applications_positionId_idx")
+    @@index([stage], map: "applications_stage_idx")
+    @@map("applications")
+  }
+
+  // A phase of a position's path, copied from a path template at creation
+  model PositionPhase {
+    id                String             @id @onCreate(cuid(2))
+    positionId        String
+    name              String
+    type              pg.enum(PhaseType)
+    order             Int
+    applicationPhases ApplicationPhase[]
+    exercises         Exercise[]
+    preparation       PhasePreparation?
+    position          Position           @relation(fields: [positionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([positionId, order], map: "position_phases_positionId_order_key", unique: true)
+    @@index([positionId], map: "position_phases_positionId_idx")
+    @@map("position_phases")
+  }
+
+  // A phase of the position path that a candidate has reached
+  model ApplicationPhase {
+    id              String                          @id @onCreate(cuid(2))
+    applicationId   String
+    positionPhaseId String
+    status          pg.enum(ApplicationPhaseStatus) @default("pending")
+    outcome         pg.enum(PhaseOutcome)?
+    reasonId        String?
+    note            String?
+    decidedBy       String?
+    decidedAt       DateTime(storage: timestamp)?
+    enteredAt       DateTime(storage: timestamp)    @default(now()) @onCreate(now())
+    sessions        PhaseSession[]
+    application     Application                     @relation(fields: [applicationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    positionPhase   PositionPhase                   @relation(fields: [positionPhaseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    reason          Reason?                         @relation(fields: [reasonId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+    decider         User?                           @relation(fields: [decidedBy], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([applicationId, positionPhaseId], map: "application_phases_applicationId_positionPhaseId_key", unique: true)
+    @@index([applicationId], map: "application_phases_applicationId_idx")
+    @@index([positionPhaseId], map: "application_phases_positionPhaseId_idx")
+    @@index([status], map: "application_phases_status_idx")
+    @@map("application_phases")
+  }
+
+  model Exercise {
+    id                String                       @id @onCreate(cuid(2))
+    title             String
+    positionId        String
+    positionPhaseId   String?
+    timeLimit         Int?
+    createdBy         String
+    createdAt         DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    exerciseAttempts  ExerciseAttempt[]
+    exerciseQuestions ExerciseQuestion[]
+    position          Position                     @relation(fields: [positionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    positionPhase     PositionPhase?               @relation(fields: [positionPhaseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    creator           User                         @relation(fields: [createdBy], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([positionPhaseId], map: "exercises_positionPhaseId_key", unique: true)
+    @@map("exercises")
+  }
+
+  // One session of an application phase, with its panel
+  model PhaseSession {
+    id                 String                        @id @onCreate(cuid(2))
+    applicationPhaseId String
+    scheduledAt        DateTime(storage: timestamp)
+    durationMinutes    Int
+    meetingUrl         String?
+    status             pg.enum(SessionStatus)        @default("scheduled")
+    startedAt          DateTime(storage: timestamp)?
+    endedAt            DateTime(storage: timestamp)?
+    sequence           Int                           @default(0)
+    createdBy          String?
+    createdAt          DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt          DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    exerciseAttempt    ExerciseAttempt?
+    feedbacks          SessionFeedback[]
+    interviewers       SessionInterviewer[]
+    questions          SessionPreparationItem[]
+    applicationPhase   ApplicationPhase              @relation(fields: [applicationPhaseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    creator            User?                         @relation(fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([applicationPhaseId], map: "phase_sessions_applicationPhaseId_idx")
+    @@index([status, scheduledAt], map: "phase_sessions_status_scheduledAt_idx")
+    @@map("phase_sessions")
+  }
+
+  // The live test of one session
+  model ExerciseAttempt {
+    id                String                         @id @onCreate(cuid(2))
+    phaseSessionId    String
+    candidateId       String
+    exerciseId        String
+    status            pg.enum(ExerciseAttemptStatus) @default("pending")
+    startedAt         DateTime(storage: timestamp)?
+    codebaseStartedAt DateTime(storage: timestamp)?
+    completedAt       DateTime(storage: timestamp)?
+    answers           Json(storage: jsonb)?
+    token             String
+    createdAt         DateTime(storage: timestamp)   @default(now()) @onCreate(now())
+    evaluation        Evaluation?
+    phaseSession      PhaseSession                   @relation(fields: [phaseSessionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    candidate         Candidate                      @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    exercise          Exercise                       @relation(fields: [exerciseId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([phaseSessionId], map: "exercise_attempts_phaseSessionId_key", unique: true)
+    @@index([token], map: "exercise_attempts_token_key", unique: true)
+    @@map("exercise_attempts")
+  }
+
+  // AI-generated evaluations for exercise attempts (exercise-based) and candidates (resume-based)
+  model Evaluation {
+    id                String                       @id @onCreate(cuid(2))
+    title             String // Exercise name for exercise attempt eval, Position name for candidate eval
+    // Polymorphic: one of exerciseAttemptId or candidateId will be set
+    exerciseAttemptId String? // 1:1 with exercise attempt
+    candidateId       String? // Many evaluations per candidate (different positions)
+    positionId        String? // Required for candidate evaluations to track which position
+    // AI evaluation content (from OverallEvaluation interface)
+    evaluation        String? // Detailed text evaluation
+    strengths         String[]                     @default([])
+    weaknesses        String[]                     @default([])
+    recommendation    String?
+    fitScore          Int? // 0-10 scale (AI's candidate fit judgement)
+    exerciseScore     Int? // 0-100 percentage score from exercise answers (exercise attempt evals only)
+    // Per-answer detail of an exercise attempt evaluation
+    answerEvaluations Json(storage: jsonb)?
+    // Recruiter's manual notes ("Note manuali")
+    notes             String?
+    // Provenance of the AI scores: model and prompt that produced them
+    aiModel           String?
+    promptVersion     String?
+    promptHash        String?
+    // Metadata
+    createdBy         String
+    createdAt         DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt         DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    // Relations
+    exerciseAttempt   ExerciseAttempt?             @relation(fields: [exerciseAttemptId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    candidate         Candidate?                   @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    position          Position?                    @relation(fields: [positionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    creator           User                         @relation(fields: [createdBy], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([exerciseAttemptId], map: "evaluations_exerciseAttemptId_key", unique: true)
+    @@index([candidateId], map: "evaluations_candidateId_idx")
+    @@index([positionId], map: "evaluations_positionId_idx")
+    @@map("evaluations")
+  }
+
+  // Reusable questions entity
+  model Question {
+    id                String                       @id @onCreate(cuid(2))
+    type              pg.enum(QuestionType)
+    question          String // The question text
+    keywords          String[]                     @default([])
+    explanation       String?
+    // Multiple choice fields
+    options           String[]                     @default([])
+    correctAnswer     Int?
+    // Open question fields
+    sampleAnswer      String?
+    // Code snippet fields
+    codeSnippet       String?
+    sampleSolution    String?
+    language          String?
+    // Codebase fields (Git repository URL or uploaded ZIP archive)
+    repositoryUrl     String?
+    archiveUrl        String?
+    archiveName       String?
+    archiveSize       Int?
+    timeLimit         Int?
+    // Favorites feature
+    isFavorite        Boolean                      @default(false)
+    // Metadata
+    createdBy         String
+    createdAt         DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt         DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    exerciseQuestions ExerciseQuestion[]
+    creator           User                         @relation(fields: [createdBy], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@map("questions")
+  }
+
+  // Join table for Exercise-Question many-to-many relationship
+  model ExerciseQuestion {
+    id         String                       @id @onCreate(cuid(2))
+    exerciseId String
+    questionId String
+    order      Int // Order of question in the exercise
+    createdAt  DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    exercise   Exercise                     @relation(fields: [exerciseId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "exercise_questions_exerciseId_questionId_key")
+    question   Question                     @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([exerciseId, questionId], map: "exercise_questions_exerciseId_questionId_key", unique: true)
+    @@map("exercise_questions")
+  }
+
+  model PathTemplatePhase {
+    id         String             @id @onCreate(cuid(2))
+    templateId String
+    name       String
+    type       pg.enum(PhaseType)
+    order      Int
+    template   PathTemplate       @relation(fields: [templateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([templateId, order], map: "path_template_phases_templateId_order_key", unique: true)
+    @@index([templateId], map: "path_template_phases_templateId_idx")
+    @@map("path_template_phases")
+  }
+
+  // The preparation of one phase: checklist, questions and default interviewers
+  model PhasePreparation {
+    id              String                        @id @onCreate(cuid(2))
+    positionPhaseId String
+    version         Int                           @default(0)
+    updatedAt       DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    interviewers    PhasePreparationInterviewer[]
+    items           PhasePreparationItem[]
+    positionPhase   PositionPhase                 @relation(fields: [positionPhaseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([positionPhaseId], map: "phase_preparations_positionPhaseId_key", unique: true)
+    @@map("phase_preparations")
+  }
+
+  model PhasePreparationInterviewer {
+    id            String           @id @onCreate(cuid(2))
+    preparationId String
+    userId        String
+    preparation   PhasePreparation @relation(fields: [preparationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    user          User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([preparationId, userId], map: "phase_preparation_interviewers_preparationId_userId_key", unique: true)
+    @@index([preparationId], map: "phase_preparation_interviewers_preparationId_idx")
+    @@index([userId], map: "phase_preparation_interviewers_userId_idx")
+    @@map("phase_preparation_interviewers")
+  }
+
+  model PhasePreparationItem {
+    id            String                         @id @onCreate(cuid(2))
+    preparationId String
+    kind          pg.enum(PreparationItemKind)
+    text          String
+    origin        pg.enum(PreparationItemOrigin)
+    order         Int
+    preparation   PhasePreparation               @relation(fields: [preparationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([preparationId, order], map: "phase_preparation_items_preparationId_order_key", unique: true)
+    @@index([preparationId], map: "phase_preparation_items_preparationId_idx")
+    @@map("phase_preparation_items")
+  }
+
+  // One row per change of a position's responsible
+  model PositionTransfer {
+    id         String                       @id @onCreate(cuid(2))
+    positionId String
+    fromId     String
+    fromName   String
+    toId       String
+    toName     String
+    authorId   String
+    authorName String
+    createdAt  DateTime(storage: timestamp) @default(now()) @onCreate(now())
+
+    @@index([positionId, createdAt], map: "position_transfers_positionId_createdAt_idx")
+    @@map("position_transfers")
+  }
+
+  model Preset {
+    id                     String                           @id @onCreate(cuid(2))
+    name                   String
+    label                  String
+    description            String?
+    icon                   String // Icon name from lucide-react
+    questionType           String // multiple_choice, open_question, code_snippet, behavioral_scenario
+    instructions           String?
+    focusAreas             String[]                         @default([])
+    distractorComplexity   String?
+    expectedResponseLength pg.enum(ExpectedResponseLength)?
+    evaluationCriteria     String[]                         @default([])
+    language               String?
+    bugType                String?
+    codeComplexity         String?
+    includeComments        Boolean?
+    tags                   String[] // e.g., ["React", "Hooks", "Advanced"]
+    difficulty             Int                              @default(3) // 1-5 scale
+    isDefault              Boolean                          @default(true)
+    createdAt              DateTime(storage: timestamp)     @default(now()) @onCreate(now())
+    updatedAt              DateTime(storage: timestamp)     @onCreate(now()) @onUpdate(now())
+
+    @@index([name], map: "presets_name_key", unique: true)
+    @@map("presets")
+  }
+
+  // Reference data for positions (skills, frameworks, etc.)
+  model ReferenceData {
+    id        String                       @id @onCreate(cuid(2))
+    category  String
+    label     String
+    isActive  Boolean                      @default(true)
+    order     Int                          @default(0)
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+
+    @@index([category, label], map: "category_label", unique: true)
+    @@index([category, isActive, order], map: "reference_data_category_isActive_order_idx")
+    @@map("reference_data")
+  }
+
+  model Session {
+    id             String                       @id @onCreate(cuid(2))
+    expiresAt      DateTime(storage: timestamp)
+    token          String
+    ipAddress      String?
+    userAgent      String?
+    impersonatedBy String?
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt      DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    userId         String
+    user           User                         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([token], map: "sessions_token_key", unique: true)
+    @@map("sessions")
+  }
+
+  // One interviewer's own record of one session
+  model SessionFeedback {
+    id              String                         @id @onCreate(cuid(2))
+    sessionId       String
+    interviewerId   String
+    status          pg.enum(SessionFeedbackStatus) @default("draft")
+    notes           String?
+    // The interviewer's opinion, required to submit; null on a draft and on feedback sent without one
+    opinion         pg.enum(AdvanceOpinion)?
+    exerciseOutcome pg.enum(ExerciseOutcome)?
+    // The interviewer's own score of each answer of the exercise ({ questionId: { score, strengths, weaknesses } }) and its 0-100 total
+    exerciseScores  Json(storage: jsonb)?
+    exerciseScore   Int?
+    practicalInfo   Json(storage: jsonb)?
+    submittedAt     DateTime(storage: timestamp)?
+    createdAt       DateTime(storage: timestamp)   @default(now()) @onCreate(now())
+    updatedAt       DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now())
+    items           SessionFeedbackItem[]
+    session         PhaseSession                   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "session_feedbacks_sessionId_interviewerId_key")
+    interviewer     User                           @relation(fields: [interviewerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([sessionId, interviewerId], map: "session_feedbacks_sessionId_interviewerId_key", unique: true)
+    @@index([interviewerId], map: "session_feedbacks_interviewerId_idx")
+    @@map("session_feedbacks")
+  }
+
+  model SessionFeedbackItem {
+    id           String                       @id @onCreate(cuid(2))
+    feedbackId   String
+    source       pg.enum(FeedbackItemSource)
+    sourceItemId String
+    kind         pg.enum(PreparationItemKind)
+    text         String
+    order        Int
+    checked      Boolean                      @default(false)
+    note         String?
+    feedback     SessionFeedback              @relation(fields: [feedbackId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([feedbackId, order], map: "session_feedback_items_feedbackId_order_key", unique: true)
+    @@index([feedbackId], map: "session_feedback_items_feedbackId_idx")
+    @@map("session_feedback_items")
+  }
+
+  model SessionInterviewer {
+    id        String       @id @onCreate(cuid(2))
+    sessionId String
+    userId    String
+    session   PhaseSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "session_interviewers_sessionId_userId_key")
+    user      User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([sessionId, userId], map: "session_interviewers_sessionId_userId_key", unique: true)
+    @@index([userId], map: "session_interviewers_userId_idx")
+    @@map("session_interviewers")
+  }
+
+  // A personalized question of that candidate, owned by one session
+  model SessionPreparationItem {
+    id        String                     @id @onCreate(cuid(2))
+    sessionId String
+    text      String
+    order     Int
+    origin    pg.enum(SessionItemOrigin)
+    sourceRef String?
+    session   PhaseSession               @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([sessionId, order], map: "session_preparation_items_sessionId_order_key", unique: true)
+    @@index([sessionId], map: "session_preparation_items_sessionId_idx")
+    @@map("session_preparation_items")
+  }
+
+  model Verification {
+    id         String                       @id @onCreate(cuid(2))
+    identifier String
+    value      String
+    expiresAt  DateTime(storage: timestamp)
+    createdAt  DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt  DateTime(storage: timestamp) @default(now()) @onCreate(now()) @onUpdate(now())
+
+    @@map("verifications")
+  }
+
+  // The fixed actor of a person, independent of the better-auth admin role
+  native_enum ActorType {
+    owner = "owner"
+    interviewer = "interviewer"
+    admin = "admin"
+  }
+
+  // App-specific models
+  native_enum PositionStatus {
+    draft = "draft"
+    open = "open"
+    closed = "closed"
+  }
+
+  native_enum EngagementType {
+    internal = "internal"
+    external = "external"
+  }
+
+  native_enum ApplicationStage {
+    triage = "triage"
+    in_phases = "in_phases"
+    hired = "hired"
+    engaged = "engaged"
+    rejected = "rejected"
+  }
+
+  native_enum ApplicationPhaseStatus {
+    pending = "pending"
+    session_planned = "session_planned"
+    awaiting_decision = "awaiting_decision"
+    advanced = "advanced"
+    stopped = "stopped"
+  }
+
+  native_enum PhaseOutcome {
+    advance = "advance"
+    stop = "stop"
+  }
+
+  native_enum WorkMode {
+    onsite = "onsite"
+    hybrid = "hybrid"
+    remote = "remote"
+  }
+
+  native_enum SessionStatus {
+    scheduled = "scheduled"
+    in_progress = "in_progress"
+    completed = "completed"
+    cancelled = "cancelled"
+    no_show = "no_show"
+  }
+
+  native_enum SessionFeedbackStatus {
+    draft = "draft"
+    submitted = "submitted"
+  }
+
+  /// Whether the interviewer would go on with the candidate
+  native_enum AdvanceOpinion {
+    yes = "yes"
+    unsure = "unsure"
+    no = "no"
+  }
+
+  native_enum ExerciseOutcome {
+    positive = "positive"
+    partial = "partial"
+    negative = "negative"
+    not_taken = "not_taken"
+  }
+
+  native_enum SessionItemOrigin {
+    cv = "cv"
+    resume_gap = "resume_gap"
+    manual = "manual"
+    live = "live" // added by a panel member during the session
+  }
+
+  native_enum FeedbackItemSource {
+    phase = "phase"
+    session = "session"
+  }
+
+  native_enum ExerciseAttemptStatus {
+    pending = "pending"
+    in_progress = "in_progress"
+    completed = "completed"
+    cancelled = "cancelled"
+  }
+
+  native_enum QuestionType {
+    multiple_choice = "multiple_choice"
+    open_question = "open_question"
+    code_snippet = "code_snippet"
+    behavioral_scenario = "behavioral_scenario"
+    codebase = "codebase"
+  }
+
+  native_enum ExpectedResponseLength {
+    short = "short"
+    medium = "medium"
+    long = "long"
+  }
+
+  native_enum PhaseType {
+    screening = "screening"
+    technical = "technical"
+    final = "final"
+  }
+
+  native_enum PreparationItemKind {
+    checklist = "checklist"
+    question = "question"
+  }
+
+  native_enum PreparationItemOrigin {
+    manual = "manual"
+    position = "position"
+  }
+}

@@ -9,9 +9,9 @@ type ExerciseQuestionWithQuestion = {
     id: string;
     type: string;
     question: string;
-    keywords: string[];
+    keywords: readonly string[];
     explanation: string | null;
-    options: string[];
+    options: readonly string[];
     correctAnswer: number | null;
     sampleAnswer: string | null;
     codeSnippet: string | null;
@@ -38,9 +38,9 @@ export function mapExerciseQuestionsToFlexible(
     dbId: qq.question.id, // Database ID
     type: qq.question.type as SavedQuestion["type"],
     question: qq.question.question,
-    keywords: qq.question.keywords,
+    keywords: [...qq.question.keywords],
     explanation: qq.question.explanation || undefined,
-    options: qq.question.options,
+    options: [...qq.question.options],
     correctAnswer: qq.question.correctAnswer ?? undefined,
     sampleAnswer: qq.question.sampleAnswer || undefined,
     codeSnippet: qq.question.codeSnippet || undefined,
@@ -159,7 +159,7 @@ export type ResolvedMultipleChoiceAnswer = {
  * Returns null when the answer is absent or not a valid option index.
  */
 export function resolveMultipleChoiceAnswer(
-  question: { options?: string[]; correctAnswer?: number | null },
+  question: { options?: readonly string[]; correctAnswer?: number | null },
   rawAnswer: unknown,
 ): ResolvedMultipleChoiceAnswer | null {
   const options = question.options;

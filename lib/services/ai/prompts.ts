@@ -217,7 +217,7 @@ const LANGUAGE_HINTS: [RegExp, string][] = [
  * Language of a code question from the skills, or undefined when none of
  * them names a language (the model then picks the most relevant one).
  */
-export function inferCodeLanguage(skills: string[]): string | undefined {
+export function inferCodeLanguage(skills: readonly string[]): string | undefined {
   for (const [pattern, language] of LANGUAGE_HINTS) {
     if (skills.some((skill) => pattern.test(skill))) return language;
   }

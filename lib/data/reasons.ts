@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
@@ -19,10 +19,9 @@ export async function getReasons(): Promise<ReasonRow[]> {
   cacheLife("hours");
   cacheTag(CacheTags.REASONS);
 
-  return prisma.reason.findMany({
-    orderBy: [{ order: "asc" }, { label: "asc" }],
-    select: { id: true, label: true, order: true, isActive: true },
-  });
+  return db.orm.public.Reason.select("id", "label", "order", "isActive")
+    .orderBy([(r) => r.order.asc(), (r) => r.label.asc()])
+    .all();
 }
 
 /** The active reasons ordered, for a stop, a rejection or a triage scarto. */
@@ -33,11 +32,10 @@ export async function getActiveReasons(): Promise<
   cacheLife("hours");
   cacheTag(CacheTags.REASONS);
 
-  return prisma.reason.findMany({
-    where: { isActive: true },
-    orderBy: [{ order: "asc" }, { label: "asc" }],
-    select: { id: true, label: true },
-  });
+  return db.orm.public.Reason.where({ isActive: true })
+    .select("id", "label")
+    .orderBy([(r) => r.order.asc(), (r) => r.label.asc()])
+    .all();
 }
 
 /**
@@ -49,8 +47,7 @@ export async function getReasonById(id: string): Promise<ReasonRow | null> {
   cacheLife("hours");
   cacheTag(entityTag.reason(id));
 
-  return prisma.reason.findUnique({
-    where: { id },
-    select: { id: true, label: true, order: true, isActive: true },
-  });
+  return db.orm.public.Reason.where({ id })
+    .select("id", "label", "order", "isActive")
+    .first();
 }

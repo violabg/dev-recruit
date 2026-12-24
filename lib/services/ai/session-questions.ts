@@ -6,7 +6,7 @@
  * the session; nothing is written here.
  */
 
-import type { PhaseType } from "@/lib/prisma/client";
+import type { PhaseType } from "@/lib/db-types";
 import {
   aiSessionQuestionsSchema,
   type AiSessionQuestions,
@@ -21,7 +21,11 @@ export type GenerateSessionQuestionsParams = {
   resumeText: string;
   phaseType: PhaseType;
   phaseName: string;
-  position: { title: string; skills: string[]; description: string | null };
+  position: {
+    title: string;
+    skills: readonly string[];
+    description: string | null;
+  };
   existingItems: string[];
   count?: number;
   specificModel?: string;

@@ -7,7 +7,8 @@
  * for expected failures; the callers invalidate the cache.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import {
   rescheduleSessionSchema,
   scheduleSessionSchema,
@@ -54,24 +55,15 @@ export async function loadSession(
   sessionId: string,
 ): Promise<SessionWithContext> {
   const session = await findOrThrow(
-    client.phaseSession.findUnique({
-      where: { id: sessionId },
-      select: {
-        id: true,
-        status: true,
-        applicationPhaseId: true,
-        interviewers: { select: { userId: true } },
-        applicationPhase: {
-          select: {
-            applicationId: true,
-            positionPhaseId: true,
-            application: {
-              select: { candidateId: true, positionId: true },
-            },
-          },
-        },
-      },
-    }),
+    client.orm.public.PhaseSession.where({ id: sessionId })
+      .select("id", "status", "applicationPhaseId")
+      .include("interviewers", (s) => s.select("userId"))
+      .include("applicationPhase", (p) =>
+        p
+          .select("applicationId", "positionPhaseId")
+          .include("application", (a) => a.select("candidateId", "positionId")),
+      )
+      .first(),
     "Sessione non trovata",
   );
 
@@ -107,10 +99,9 @@ export async function requireSessionInterviewer(
   userId: string,
 ): Promise<void> {
   await findOrThrow(
-    client.sessionInterviewer.findUnique({
-      where: { sessionId_userId: { sessionId, userId } },
-      select: { id: true },
-    }),
+    client.orm.public.SessionInterviewer.where({ sessionId, userId })
+      .select("id")
+      .first(),
     "Non partecipi a questa sessione",
   );
 }
@@ -121,9 +112,9 @@ export async function assertInterviewersExist(
   userIds: string[],
 ): Promise<void> {
   const ids = [...new Set(userIds)];
-  const found = await client.user.count({
-    where: { id: { in: ids }, banned: false },
-  });
+  const found = await countRows(
+    client.orm.public.User.where({ banned: false }).where((u) => u.id.in(ids)),
+  );
 
   if (found !== ids.length) {
     throw new UserError(
@@ -149,19 +140,13 @@ async function assertSessionSlot(
     throw new UserError("La data della sessione è già passata");
   }
 
-  const others = await client.phaseSession.findMany({
-    where: {
-      applicationPhase: { applicationId },
-      status: { not: "cancelled" },
-      id: { not: sessionId },
-    },
-    select: {
-      status: true,
-      scheduledAt: true,
-      durationMinutes: true,
-      endedAt: true,
-    },
-  });
+  const others = await client.orm.public.PhaseSession.where((s) =>
+    s.applicationPhase.some({ applicationId }),
+  )
+    .where((s) => s.status.neq("cancelled"))
+    .with((q) => sessionId && q.where((s) => s.id.neq(sessionId)))
+    .select("status", "scheduledAt", "durationMinutes", "endedAt")
+    .all();
 
   const endOf = (other: (typeof others)[number]) =>
     other.status === "completed" && other.endedAt
@@ -193,22 +178,15 @@ export async function scheduleSession(
 > {
   const payload = scheduleSessionSchema.parse(input);
 
-  return prisma.$transaction(async (tx) => {
-    const phase = await tx.applicationPhase.findUnique({
-      where: { id: payload.applicationPhaseId },
-      select: {
-        id: true,
-        status: true,
-        application: {
-          select: {
-            id: true,
-            candidateId: true,
-            positionId: true,
-            stage: true,
-          },
-        },
-      },
-    });
+  return db.transaction(async (tx) => {
+    const phase = await tx.orm.public.ApplicationPhase.where({
+      id: payload.applicationPhaseId,
+    })
+      .select("id", "status")
+      .include("application", (a) =>
+        a.select("id", "candidateId", "positionId", "stage"),
+      )
+      .first();
 
     if (
       !phase ||
@@ -228,18 +206,14 @@ export async function scheduleSession(
       new Date(payload.scheduledAt),
     );
 
-    const created = await tx.phaseSession.create({
-      data: {
-        applicationPhaseId: phase.id,
-        scheduledAt: new Date(payload.scheduledAt),
-        durationMinutes: payload.durationMinutes,
-        meetingUrl: payload.meetingUrl || null,
-        createdBy: actor.userId,
-        interviewers: {
-          create: payload.interviewerIds.map((userId) => ({ userId })),
-        },
-      },
-      select: { id: true },
+    const created = await tx.orm.public.PhaseSession.select("id").create({
+      applicationPhaseId: phase.id,
+      scheduledAt: new Date(payload.scheduledAt),
+      durationMinutes: payload.durationMinutes,
+      meetingUrl: payload.meetingUrl || null,
+      createdBy: actor.userId,
+      interviewers: (rows) =>
+        rows.create(payload.interviewerIds.map((userId) => ({ userId }))),
     });
 
     await refreshPhaseStatus(tx, phase.id);
@@ -266,7 +240,7 @@ export async function rescheduleSession(
 > {
   const payload = rescheduleSessionSchema.parse(input);
 
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const session = await loadSession(tx, payload.sessionId);
     await assertOrganizer(tx, actor, session.positionId);
     assertSessionStatus(session, SESSION_TRANSITIONS.reschedule);
@@ -278,12 +252,11 @@ export async function rescheduleSession(
       session.id,
     );
 
-    const removedWithFeedback = await tx.sessionFeedback.count({
-      where: {
-        sessionId: session.id,
-        interviewerId: { notIn: payload.interviewerIds },
-      },
-    });
+    const removedWithFeedback = await countRows(
+      tx.orm.public.SessionFeedback.where({ sessionId: session.id }).where(
+        (s) => s.interviewerId.notIn(payload.interviewerIds),
+      ),
+    );
     if (removedWithFeedback > 0) {
       throw new UserError(
         "Un intervistatore che ha già scritto i riscontri non si può togliere",
@@ -291,23 +264,24 @@ export async function rescheduleSession(
     }
 
     // The panel is a set of users: replace it whole
-    await tx.sessionInterviewer.deleteMany({ where: { sessionId: session.id } });
-    await tx.sessionInterviewer.createMany({
-      data: payload.interviewerIds.map((userId) => ({
+    await tx.orm.public.SessionInterviewer.where({
+      sessionId: session.id,
+    }).deleteAndCount();
+    await tx.orm.public.SessionInterviewer.createAndCount(
+      payload.interviewerIds.map((userId) => ({
         sessionId: session.id,
         userId,
       })),
-    });
+    );
 
-    await tx.phaseSession.update({
-      where: { id: session.id },
-      data: {
+    await tx.orm.public.PhaseSession.where({ id: session.id }).updateFirst(
+      (row, { fns }) => ({
         scheduledAt: new Date(payload.scheduledAt),
         durationMinutes: payload.durationMinutes,
         meetingUrl: payload.meetingUrl || null,
-        sequence: { increment: 1 },
-      },
-    });
+        sequence: fns.raw`${row.sequence} + 1`.returns("pg/int4@1"),
+      }),
+    );
 
     return {
       ...toRef(session),
@@ -325,7 +299,7 @@ async function closeScheduledSession(
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
   const { sessionId } = sessionIdSchema.parse(input);
 
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const session = await loadSession(tx, sessionId);
     if (status === "cancelled") {
       await assertOrganizer(tx, actor, session.positionId);
@@ -334,9 +308,8 @@ async function closeScheduledSession(
     }
     assertSessionStatus(session, SESSION_TRANSITIONS[transition]);
 
-    await tx.phaseSession.update({
-      where: { id: session.id },
-      data: { status },
+    await tx.orm.public.PhaseSession.where({ id: session.id }).updateFirst({
+      status,
     });
     await cancelSessionExercise(tx, session.id);
     await refreshPhaseStatus(tx, session.applicationPhaseId);
@@ -375,14 +348,14 @@ export async function startSession(
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
   const { sessionId } = sessionIdSchema.parse(input);
 
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const session = await loadSession(tx, sessionId);
     await assertConductor(tx, actor, session);
     assertSessionStatus(session, SESSION_TRANSITIONS.start);
 
-    await tx.phaseSession.update({
-      where: { id: session.id },
-      data: { status: "in_progress", startedAt: new Date() },
+    await tx.orm.public.PhaseSession.where({ id: session.id }).updateFirst({
+      status: "in_progress",
+      startedAt: new Date(),
     });
     await createFeedbackDrafts(tx, session.id);
 
@@ -410,31 +383,30 @@ export async function completeSession(
 > {
   const { sessionId } = sessionIdSchema.parse(input);
 
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const session = await loadSession(tx, sessionId);
     await assertConductor(tx, actor, session);
     assertSessionStatus(session, SESSION_TRANSITIONS.complete);
 
-    await tx.phaseSession.update({
-      where: { id: session.id },
-      data: { status: "completed", endedAt: new Date() },
+    await tx.orm.public.PhaseSession.where({ id: session.id }).updateFirst({
+      status: "completed",
+      endedAt: new Date(),
     });
 
-    const exerciseAttempt = await tx.exerciseAttempt.findUnique({
-      where: { phaseSessionId: session.id },
-      select: { id: true, status: true },
-    });
+    const exerciseAttempt = await tx.orm.public.ExerciseAttempt.where({
+      phaseSessionId: session.id,
+    })
+      .select("id", "status")
+      .first();
 
     if (exerciseAttempt?.status === "in_progress") {
-      await tx.exerciseAttempt.update({
-        where: { id: exerciseAttempt.id },
-        data: { status: "completed", completedAt: new Date() },
-      });
+      await tx.orm.public.ExerciseAttempt.where({
+        id: exerciseAttempt.id,
+      }).updateFirst({ status: "completed", completedAt: new Date() });
     } else if (exerciseAttempt?.status === "pending") {
-      await tx.exerciseAttempt.update({
-        where: { id: exerciseAttempt.id },
-        data: { status: "cancelled" },
-      });
+      await tx.orm.public.ExerciseAttempt.where({
+        id: exerciseAttempt.id,
+      }).updateFirst({ status: "cancelled" });
     }
 
     await refreshPhaseStatus(tx, session.applicationPhaseId);
@@ -458,7 +430,7 @@ export async function saveSessionQuestions(
 ): Promise<
   ApplicationRef & { sessionId: string; applicationPhaseId: string }
 > {
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const session = await loadSession(tx, input.sessionId);
     await assertSessionMember(tx, actor, session);
     assertSessionStatus(
@@ -467,19 +439,19 @@ export async function saveSessionQuestions(
       "Le domande personalizzate si modificano solo prima della sessione",
     );
 
-    await tx.sessionPreparationItem.deleteMany({
-      where: { sessionId: session.id },
-    });
+    await tx.orm.public.SessionPreparationItem.where({
+      sessionId: session.id,
+    }).deleteAndCount();
 
-    await tx.sessionPreparationItem.createMany({
-      data: input.questions.map((question, index) => ({
+    await tx.orm.public.SessionPreparationItem.createAndCount(
+      input.questions.map((question, index) => ({
         sessionId: session.id,
         text: question.text,
         order: index,
         origin: question.origin,
         sourceRef: question.sourceRef ?? null,
       })),
-    });
+    );
 
     return {
       ...toRef(session),
@@ -504,45 +476,47 @@ export async function addLiveSessionQuestion(
   input: { sessionId: string; text: string },
 ): Promise<ApplicationRef & { sessionId: string; applicationPhaseId: string }> {
   const text = input.text.trim();
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const session = await loadSession(tx, input.sessionId);
     await assertConductor(tx, actor, session);
     await requireSessionInterviewer(tx, session.id, actor.userId);
     assertSessionStatus(session, ["in_progress"], LIVE_QUESTION_STATUS_MESSAGE);
     if (!text) throw new UserError(EMPTY_QUESTION_MESSAGE);
 
-    const last = await tx.sessionPreparationItem.findFirst({
-      where: { sessionId: session.id },
-      orderBy: { order: "desc" },
-      select: { order: true },
-    });
-    const question = await tx.sessionPreparationItem.create({
-      data: {
-        sessionId: session.id,
-        text,
-        order: (last?.order ?? -1) + 1,
-        origin: "live",
-      },
-      select: { id: true },
+    const last = await tx.orm.public.SessionPreparationItem.where({
+      sessionId: session.id,
+    })
+      .select("order")
+      .orderBy((s) => s.order.desc())
+      .first();
+    const question = await tx.orm.public.SessionPreparationItem.select(
+      "id",
+    ).create({
+      sessionId: session.id,
+      text,
+      order: (last?.order ?? -1) + 1,
+      origin: "live",
     });
 
-    const feedbacks = await tx.sessionFeedback.findMany({
-      where: { sessionId: session.id },
-      select: {
-        id: true,
-        items: { orderBy: { order: "desc" }, take: 1, select: { order: true } },
-      },
-    });
+    const feedbacks = await tx.orm.public.SessionFeedback.where({
+      sessionId: session.id,
+    })
+      .select("id")
+      .include("items", (s) =>
+        s
+          .select("order")
+          .orderBy((s) => s.order.desc())
+          .limit(1),
+      )
+      .all();
     for (const feedback of feedbacks) {
-      await tx.sessionFeedbackItem.create({
-        data: {
-          feedbackId: feedback.id,
-          source: "session",
-          sourceItemId: question.id,
-          kind: "question",
-          text,
-          order: (feedback.items[0]?.order ?? -1) + 1,
-        },
+      await tx.orm.public.SessionFeedbackItem.create({
+        feedbackId: feedback.id,
+        source: "session",
+        sourceItemId: question.id,
+        kind: "question",
+        text,
+        order: (feedback.items[0]?.order ?? -1) + 1,
       });
     }
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import {
   getFavoriteQuestions,
   getQuestionAdminDetail,
@@ -8,6 +9,9 @@ import {
 } from "@/lib/data/questions";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,7 +67,6 @@ describe("getQuestionsPage", () => {
       CacheTags.EXERCISES,
     );
     expect(prisma.question.findMany).toHaveBeenCalledWith({
-      where: {},
       orderBy: { createdAt: "desc" },
       skip: 10,
       take: 10,

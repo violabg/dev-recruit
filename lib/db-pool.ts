@@ -15,7 +15,7 @@ function createPool() {
   return pool;
 }
 
-/** The one connection pool of the app, shared by both Prisma clients. */
+/** The one connection pool of the app. */
 export const databasePool = globalForPool.databasePool ?? createPool();
 
 if (process.env.NODE_ENV !== "production") {

@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth-server";
-import prisma from "@/lib/prisma";
-import type { ActorType } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
+import type { ActorType } from "@/lib/db-types";
 
 /**
  * Authoritative account record of the current user loaded from `users`.
@@ -26,22 +26,21 @@ export async function getProfile(): Promise<{
 }> {
   try {
     const current = await requireUser();
-    const row = await prisma.user.findUnique({
-      where: { id: current.id },
-      select: {
-        id: true,
-        name: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        actor: true,
-        jobTitle: true,
-        department: true,
-        image: true,
-        createdAt: true,
-        lastLoginAt: true,
-      },
-    });
+    const row = await db.orm.public.User.where({ id: current.id })
+      .select(
+        "id",
+        "name",
+        "firstName",
+        "lastName",
+        "email",
+        "actor",
+        "jobTitle",
+        "department",
+        "image",
+        "createdAt",
+        "lastLoginAt",
+      )
+      .first();
 
     if (!row) {
       return { user: null, error: "Utente non trovato" };

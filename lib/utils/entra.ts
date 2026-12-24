@@ -1,4 +1,4 @@
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 
 export const ENTRA_ID_PREFIX = "entra:";
 export const GUID_REGEX =

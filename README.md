@@ -4,7 +4,7 @@ A modern, AI-powered technical recruitment platform built with Next.js 16 that s
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.0.2-blue?style=flat-square&logo=typescript)
-![Prisma](https://img.shields.io/badge/Prisma-7.10.1-2D3748?style=flat-square&logo=prisma)
+![Prisma](https://img.shields.io/badge/Prisma-8.0.1-2D3748?style=flat-square&logo=prisma)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.3.5-38B2AC?style=flat-square&logo=tailwind-css)
 
 ## 🚀 Features
@@ -77,7 +77,7 @@ dev-recruit/
 │   ├── schemas/            # Zod validation schemas
 │   ├── services/           # AI services (exercise generation, evaluation, transcription)
 │   ├── utils/              # Utility functions
-│   └── prisma/             # Generated Prisma client
+│   └── prisma/             # Generated Prisma contract and types
 ├── hooks/                  # React hooks (AI generation, forms, etc.)
 ├── prisma/                 # Database schema & migrations
 └── docs/                   # Documentation
@@ -89,7 +89,7 @@ dev-recruit/
 | ------------------ | ----------------------------- |
 | **Framework**      | Next.js 16.4 (App Router) + React 19.3 |
 | **Language**       | TypeScript 7 (native `tsc`; typescript-eslint uses the TS 6 API via `.pnpmfile.cjs`) |
-| **Database**       | PostgreSQL (Neon) + Prisma 7.10 (`pg` pool + `attachDatabasePool`) |
+| **Database**       | PostgreSQL (Neon) + Prisma 8 (`pg` pool + `attachDatabasePool`) |
 | **AI/LLM**         | Groq API (Vercel AI SDK 7)    |
 | **Styling**        | Tailwind CSS 4 + OKLCH colors |
 | **UI Components**  | Base UI + shadcn/ui (base-nova) |
@@ -100,7 +100,7 @@ dev-recruit/
 
 Before you begin, ensure you have:
 
-- **Node.js** 22.12+ or 24.x LTS (Prisma 7 requirement)
+- **Node.js** 22.12+ or 24.x LTS
 - **pnpm** 10.x or later (build approvals live in `pnpm-workspace.yaml` → `allowBuilds`)
 - **PostgreSQL** database (Neon recommended)
 - **Groq API Key** for AI features
@@ -147,17 +147,17 @@ R2_PUBLIC_URL="https://files.yourdomain.com"
 ### 4. Set up the database
 
 ```bash
-# Generate Prisma client
+# Generate the Prisma contract and its types
 pnpm db:generate
 
 # Apply the versioned migrations to the database (see prisma/migrations/README.md)
-pnpm db:migrate:deploy
+pnpm db:migrate
 
 # Optional: Seed with sample data
 pnpm db:seed
 ```
 
-The schema changes only through versioned Prisma Migrate migrations (`pnpm db:migrate` in development, `pnpm db:migrate:deploy` to apply them); `prisma db push` is never used. The one-off realignment of an existing database (`pnpm db:duplicates`, baseline, `pnpm db:verify`) is described in [prisma/migrations/README.md](prisma/migrations/README.md).
+The schema is `prisma/contract.prisma` and changes only through versioned migrations (`pnpm db:plan <name>` writes one, `pnpm db:migrate` applies it); `prisma db update` is never used. The procedure is in [prisma/migrations/README.md](prisma/migrations/README.md).
 
 ### 5. Start the development server
 
@@ -181,9 +181,10 @@ Open [http://localhost:3000](http://localhost:3000) to access the application.
 | `pnpm build`       | Build for production           |
 | `pnpm start`       | Start production server        |
 | `pnpm lint`        | Run ESLint                     |
-| `pnpm db:generate` | Generate Prisma client         |
-| `pnpm db:migrate`  | Create and apply a new migration (dev) |
-| `pnpm db:migrate:deploy` | Apply the versioned migrations |
+| `pnpm db:generate` | Generate the Prisma contract and types |
+| `pnpm db:plan <name>` | Write a migration from the contract changes |
+| `pnpm db:migrate`  | Apply the versioned migrations |
+| `pnpm db:verify`   | Compare the database with the contract |
 | `pnpm db:seed`     | Seed database with sample data |
 
 ## 🏗️ Architecture Overview

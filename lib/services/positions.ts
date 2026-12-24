@@ -7,7 +7,8 @@
 
 import { getPathTemplateById } from "@/lib/data/path-templates";
 import { POSITION_STATUS_PRESENTATION } from "@/lib/presentation/position-status";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import {
   positionCreateSchema,
   positionEditSchema,
@@ -27,12 +28,12 @@ export async function createPosition(
   actor: Actor,
   input: PositionCreateData,
 ): Promise<{ positionId: string }> {
-  await assertActorEnabled(prisma, actor);
+  await assertActorEnabled(db, actor);
   const payload = positionCreateSchema.parse(input);
   const ownerId = payload.ownerId ?? actor.userId;
-  await assertPositionOwnerEligible(prisma, ownerId);
+  await assertPositionOwnerEligible(db, ownerId);
 
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const template = payload.pathTemplateId
       ? await getPathTemplateById(payload.pathTemplateId)
       : null;
@@ -41,33 +42,27 @@ export async function createPosition(
       throw new UserError("Modello di percorso non trovato");
     }
 
-    const position = await tx.position.create({
-      data: {
-        title: payload.title,
-        description: payload.description?.trim() || null,
-        experienceLevel: payload.experienceLevel ?? "",
-        skills: payload.skills ?? [],
-        softSkills: payload.softSkills ?? [],
-        contractType: payload.contractType?.trim() || null,
-        engagementType: payload.engagementType,
-        pathTemplateId: template?.id ?? null,
-        ownerId,
-        // A new position is set up as a draft and opened from its page
-        status: "draft",
-        createdBy: actor.userId,
-        ...(template
-          ? {
-              phases: {
-                create: template.phases.map((phase) => ({
-                  name: phase.name,
-                  type: phase.type,
-                  order: phase.order,
-                })),
-              },
-            }
-          : {}),
-      },
-      select: { id: true },
+    const phases = (template?.phases ?? []).map(({ name, type, order }) => ({
+      name,
+      type,
+      order,
+    }));
+
+    const position = await tx.orm.public.Position.select("id").create({
+      title: payload.title,
+      description: payload.description?.trim() || null,
+      experienceLevel: payload.experienceLevel ?? "",
+      skills: payload.skills ?? [],
+      softSkills: payload.softSkills ?? [],
+      contractType: payload.contractType?.trim() || null,
+      engagementType: payload.engagementType,
+      pathTemplateId: template?.id ?? null,
+      ownerId,
+      // A new position is set up as a draft and opened from its page
+      status: "draft",
+      createdBy: actor.userId,
+      // The client refuses a nested create without rows
+      ...(phases.length > 0 && { phases: (rows) => rows.create(phases) }),
     });
 
     return { positionId: position.id };
@@ -85,25 +80,24 @@ export async function updatePosition(
   input: PositionEditData,
 ): Promise<void> {
   const payload = positionEditSchema.parse(input);
-  await assertOrganizer(prisma, actor, positionId);
+  await assertOrganizer(db, actor, positionId);
 
   const existing = await findOrThrow(
-    prisma.position.findUnique({
-      where: { id: positionId },
-      select: { engagementType: true, ownerId: true },
-    }),
+    db.orm.public.Position.where({ id: positionId })
+      .select("engagementType", "ownerId")
+      .first(),
     "Posizione non trovata",
   );
 
-  await assertPositionOwnerEligible(prisma, payload.ownerId);
+  await assertPositionOwnerEligible(db, payload.ownerId);
 
   if (
     payload.engagementType &&
     payload.engagementType !== existing.engagementType
   ) {
-    const applications = await prisma.application.count({
-      where: { positionId },
-    });
+    const applications = await countRows(
+      db.orm.public.Application.where({ positionId }),
+    );
 
     if (applications > 0) {
       throw new UserError(
@@ -112,27 +106,24 @@ export async function updatePosition(
     }
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.position.update({
-      where: { id: positionId },
-      data: {
-        title: payload.title,
-        description: payload.description?.trim() || null,
-        ownerId: payload.ownerId,
-        ...(payload.engagementType
-          ? { engagementType: payload.engagementType }
-          : {}),
-        ...(payload.experienceLevel !== undefined
-          ? { experienceLevel: payload.experienceLevel }
-          : {}),
-        ...(payload.skills !== undefined ? { skills: payload.skills } : {}),
-        ...(payload.softSkills !== undefined
-          ? { softSkills: payload.softSkills }
-          : {}),
-        ...(payload.contractType !== undefined
-          ? { contractType: payload.contractType.trim() || null }
-          : {}),
-      },
+  await db.transaction(async (tx) => {
+    await tx.orm.public.Position.where({ id: positionId }).updateFirst({
+      title: payload.title,
+      description: payload.description?.trim() || null,
+      ownerId: payload.ownerId,
+      ...(payload.engagementType
+        ? { engagementType: payload.engagementType }
+        : {}),
+      ...(payload.experienceLevel !== undefined
+        ? { experienceLevel: payload.experienceLevel }
+        : {}),
+      ...(payload.skills !== undefined ? { skills: payload.skills } : {}),
+      ...(payload.softSkills !== undefined
+        ? { softSkills: payload.softSkills }
+        : {}),
+      ...(payload.contractType !== undefined
+        ? { contractType: payload.contractType.trim() || null }
+        : {}),
     });
     await recordTransfer(tx, {
       positionId,
@@ -152,17 +143,14 @@ export async function deletePosition(
   positionId: string,
 ): Promise<void> {
   const position = await findOrThrow(
-    prisma.position.findUnique({
-      where: { id: positionId },
-      select: { id: true },
-    }),
+    db.orm.public.Position.where({ id: positionId }).select("id").first(),
     "Posizione non trovata",
   );
-  await assertOrganizer(prisma, actor, position.id);
+  await assertOrganizer(db, actor, position.id);
 
-  const applications = await prisma.application.count({
-    where: { positionId },
-  });
+  const applications = await countRows(
+    db.orm.public.Application.where({ positionId }),
+  );
 
   if (applications > 0) {
     throw new UserError(
@@ -170,7 +158,7 @@ export async function deletePosition(
     );
   }
 
-  await prisma.position.delete({ where: { id: positionId } });
+  await db.orm.public.Position.where({ id: positionId }).deleteFirst();
 }
 
 export const NO_PHASES_MESSAGE =
@@ -178,7 +166,9 @@ export const NO_PHASES_MESSAGE =
 
 /** An open position needs a path: "In selezione" enters its first phase. */
 async function assertHasPhases(positionId: string): Promise<void> {
-  const phases = await prisma.positionPhase.count({ where: { positionId } });
+  const phases = await countRows(
+    db.orm.public.PositionPhase.where({ positionId }),
+  );
   if (phases === 0) {
     throw new UserError(NO_PHASES_MESSAGE);
   }
@@ -211,14 +201,11 @@ export async function updatePositionStatus(
 ): Promise<{ status: PositionStatus }> {
 
   const position = await findOrThrow(
-    prisma.position.findUnique({
-      where: { id: positionId },
-      select: { status: true },
-    }),
+    db.orm.public.Position.where({ id: positionId }).select("status").first(),
     "Posizione non trovata",
   );
 
-  await assertOrganizer(prisma, actor, positionId);
+  await assertOrganizer(db, actor, positionId);
   const current = position.status as PositionStatus;
 
   if (current === status) {
@@ -234,9 +221,8 @@ export async function updatePositionStatus(
     await assertHasPhases(positionId);
   }
 
-  await prisma.position.update({
-    where: { id: positionId },
-    data: { status },
+  await db.orm.public.Position.where({ id: positionId }).updateFirst({
+    status,
   });
 
   return { status };

@@ -11,8 +11,7 @@
  * import.
  */
 
-import { Prisma } from "@/lib/prisma/client";
-import type { PrismaClient } from "@/lib/prisma/client";
+import { db, type DbExecutor, type DbTransaction } from "@/lib/db";
 import type {
   AdminApplicationFormData,
   AdminApplicationPhaseFormData,
@@ -34,7 +33,7 @@ import {
 } from "./history";
 import { UserError } from "./user-error";
 
-type AdminClient = PrismaClient | Prisma.TransactionClient;
+type AdminClient = DbExecutor;
 type SessionStatus = AdminSessionFormData["status"];
 type Stage = AdminApplicationFormData["stage"];
 
@@ -127,18 +126,17 @@ export async function adminUpdatePosition(
 ): Promise<void> {
   const record = await startCorrection(client, by);
   const existing = found(
-    await client.position.findUnique({
-      where: { id: positionId },
-      select: { ownerId: true },
-    }),
+    await client.orm.public.Position.where({ id: positionId })
+      .select("ownerId")
+      .first(),
   );
 
   await assertPositionOwnerEligible(client, input.ownerId);
 
-  await record(onRow("update", "position", positionId, positionId), async () => {
-    await client.position.update({
-      where: { id: positionId },
-      data: {
+  await record(
+    onRow("update", "position", positionId, positionId),
+    async () => {
+      await client.orm.public.Position.where({ id: positionId }).updateFirst({
         title: input.title,
         description: input.description?.trim() || null,
         ownerId: input.ownerId,
@@ -154,8 +152,7 @@ export async function adminUpdatePosition(
         ...(input.contractType !== undefined
           ? { contractType: input.contractType.trim() || null }
           : {}),
-      },
-    });
+      });
     await recordTransfer(client, {
       positionId,
       fromId: existing.ownerId,
@@ -178,23 +175,21 @@ export async function adminDeletePosition(
 ): Promise<void> {
   const record = await startCorrection(client, by);
   found(
-    await client.position.findUnique({
-      where: { id: positionId },
-      select: { id: true },
-    }),
+    await client.orm.public.Position.where({ id: positionId })
+      .select("id")
+      .first(),
   );
 
   await record(onRow("delete", "position", positionId, positionId), () =>
-    client.position.delete({ where: { id: positionId } }),
+    client.orm.public.Position.where({ id: positionId }).deleteFirst(),
   );
 }
 
 async function pathPhase(client: AdminClient, phaseId: string) {
   return found(
-    await client.positionPhase.findUnique({
-      where: { id: phaseId },
-      select: { positionId: true },
-    }),
+    await client.orm.public.PositionPhase.where({ id: phaseId })
+      .select("positionId")
+      .first(),
   );
 }
 
@@ -209,9 +204,9 @@ export async function adminUpdatePositionPhase(
   const { positionId } = await pathPhase(client, phaseId);
 
   await record(onRow("update", "positionPhase", phaseId, positionId), () =>
-    client.positionPhase.update({
-      where: { id: phaseId },
-      data: { name: input.name, type: input.type },
+    client.orm.public.PositionPhase.where({ id: phaseId }).updateFirst({
+      name: input.name,
+      type: input.type,
     }),
   );
   return { positionId };
@@ -227,7 +222,7 @@ export async function adminDeletePositionPhase(
   const { positionId } = await pathPhase(client, phaseId);
 
   await record(onRow("delete", "positionPhase", phaseId, positionId), () =>
-    client.positionPhase.delete({ where: { id: phaseId } }),
+    client.orm.public.PositionPhase.where({ id: phaseId }).deleteFirst(),
   );
   return { positionId };
 }
@@ -250,30 +245,27 @@ export async function adminUpdateCandidate(
 ): Promise<{ candidateId: string; positionIds: string[] }> {
   const record = await startCorrection(client, by);
   const candidate = found(
-    await client.candidate.findUnique({
-      where: { id },
-      select: { applications: { select: { positionId: true } } },
-    }),
+    await client.orm.public.Candidate.where({ id })
+      .select("id")
+      .include("applications", (a) => a.select("positionId"))
+      .first(),
   );
 
-  const other = await client.candidate.findFirst({
-    where: { email: data.email, id: { not: id } },
-    select: { id: true },
-  });
+  const other = await client.orm.public.Candidate.where({ email: data.email })
+    .where((c) => c.id.neq(id))
+    .select("id")
+    .first();
   if (other) {
     throw new UserError(DUPLICATE_CANDIDATE_EMAIL_MESSAGE);
   }
 
   await record(onRow("update", "candidate", id, null), () =>
-    client.candidate.update({
-      where: { id },
-      data: {
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email: data.email,
-        doNotContact: data.doNotContact,
-        doNotContactNote: data.doNotContactNote,
-      },
+    client.orm.public.Candidate.where({ id }).updateFirst({
+      firstName: data.firstName,
+      lastName: data.lastName,
+      email: data.email,
+      doNotContact: data.doNotContact,
+      doNotContactNote: data.doNotContactNote,
     }),
   );
 
@@ -295,18 +287,14 @@ export async function adminDeleteCandidate(
 }> {
   const record = await startCorrection(client, by);
   const candidate = found(
-    await client.candidate.findUnique({
-      where: { id },
-      select: {
-        resumeUrl: true,
-        proposedResumeUrl: true,
-        applications: { select: { positionId: true } },
-      },
-    }),
+    await client.orm.public.Candidate.where({ id })
+      .select("resumeUrl", "proposedResumeUrl")
+      .include("applications", (a) => a.select("positionId"))
+      .first(),
   );
 
   await record(onRow("delete", "candidate", id, null), () =>
-    client.candidate.delete({ where: { id } }),
+    client.orm.public.Candidate.where({ id }).deleteFirst(),
   );
 
   return {
@@ -324,22 +312,21 @@ export async function adminDeleteCandidate(
 
 async function applicationRef(client: AdminClient, id: string) {
   return found(
-    await client.application.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        candidateId: true,
-        positionId: true,
-        stage: true,
-        decision: true,
-        decisionReasonId: true,
-        decisionNote: true,
-        decisionSalary: true,
-        decisionContractType: true,
-        decisionDailyRate: true,
-        decisionDurationMonths: true,
-      },
-    }),
+    await client.orm.public.Application.where({ id })
+      .select(
+        "id",
+        "candidateId",
+        "positionId",
+        "stage",
+        "decision",
+        "decisionReasonId",
+        "decisionNote",
+        "decisionSalary",
+        "decisionContractType",
+        "decisionDailyRate",
+        "decisionDurationMonths",
+      )
+      .first(),
   );
 }
 
@@ -369,17 +356,12 @@ export async function adminUpdateApplication(
     (data.stage === "triage" || data.stage === "in_phases");
 
   return record(inApplication("update", "application", id, refs), async () => {
-    await client.application.update({
-      where: { id },
-      data: {
-        ...toStage(application.stage, data.stage),
-        triageReasonId: data.triageReasonId,
-        triageNote: data.triageNote,
-        practicalInfo: data.practicalInfo
-          ? (JSON.parse(JSON.stringify(data.practicalInfo)) as Prisma.InputJsonValue)
-          : Prisma.DbNull,
-        ...(reopened ? NO_DECISION : {}),
-      },
+    await client.orm.public.Application.where({ id }).updateFirst({
+      ...toStage(application.stage, data.stage),
+      triageReasonId: data.triageReasonId,
+      triageNote: data.triageNote,
+      practicalInfo: data.practicalInfo ? data.practicalInfo : null,
+      ...(reopened ? NO_DECISION : {}),
     });
     return refs;
   });
@@ -394,32 +376,20 @@ export async function adminDeleteApplication(
   const refs = refsOf(await applicationRef(client, id));
 
   return record(inApplication("delete", "application", id, refs), async () => {
-    await client.application.delete({ where: { id } });
+    await client.orm.public.Application.where({ id }).deleteFirst();
     return refs;
   });
 }
 
 async function applicationPhaseRef(client: AdminClient, id: string) {
   return found(
-    await client.applicationPhase.findUnique({
-      where: { id },
-      select: {
-        status: true,
-        outcome: true,
-        reasonId: true,
-        note: true,
-        positionPhase: { select: { order: true } },
-        application: {
-          select: {
-            id: true,
-            candidateId: true,
-            positionId: true,
-            stage: true,
-            decision: true,
-          },
-        },
-      },
-    }),
+    await client.orm.public.ApplicationPhase.where({ id })
+      .select("status", "outcome", "reasonId", "note")
+      .include("positionPhase", (p) => p.select("order"))
+      .include("application", (a) =>
+        a.select("id", "candidateId", "positionId", "stage", "decision"),
+      )
+      .first(),
   );
 }
 
@@ -435,17 +405,16 @@ export async function adminUpdateApplicationPhase(
   const refs = refsOf(phase.application);
   const decision = { outcome: data.outcome, reasonId: data.reasonId, note: data.note };
 
-  return record(inApplication("update", "applicationPhase", id, refs), async () => {
-    await client.applicationPhase.update({
-      where: { id },
-      data: {
+  return record(
+    inApplication("update", "applicationPhase", id, refs),
+    async () => {
+      await client.orm.public.ApplicationPhase.where({ id }).updateFirst({
         status: data.status,
         ...decision,
         ...(sameValues(phase, decision)
           ? {}
           : decidedByAdmin(data.outcome !== null, by)),
-      },
-    });
+      });
     return { ...refs, applicationPhaseId: id };
   });
 }
@@ -458,10 +427,13 @@ export async function adminDeleteApplicationPhase(
   const record = await startCorrection(client, by);
   const refs = refsOf((await applicationPhaseRef(client, id)).application);
 
-  return record(inApplication("delete", "applicationPhase", id, refs), async () => {
-    await client.applicationPhase.delete({ where: { id } });
-    return { ...refs, applicationPhaseId: id };
-  });
+  return record(
+    inApplication("delete", "applicationPhase", id, refs),
+    async () => {
+      await client.orm.public.ApplicationPhase.where({ id }).deleteFirst();
+      return { ...refs, applicationPhaseId: id };
+    },
+  );
 }
 
 /** Records, changes or clears the final decision; clearing returns to in_phases. */
@@ -478,15 +450,14 @@ export async function adminUpdateDecision(
   return record(
     inApplication("decision", "application", applicationId, refs),
     async () => {
-      await client.application.update({
-        where: { id: applicationId },
-        data: {
-          ...data,
-          ...(sameValues(application, data)
-            ? {}
-            : decidedByAdmin(data.decision !== null, by)),
-          ...toStage(application.stage, data.decision ?? "in_phases"),
-        },
+      await client.orm.public.Application.where({
+        id: applicationId,
+      }).updateFirst({
+        ...data,
+        ...(sameValues(application, data)
+          ? {}
+          : decidedByAdmin(data.decision !== null, by)),
+        ...toStage(application.stage, data.decision ?? "in_phases"),
       });
       return refs;
     },
@@ -499,10 +470,7 @@ export async function adminUpdateDecision(
 
 async function exerciseRef(client: AdminClient, id: string) {
   return found(
-    await client.exercise.findUnique({
-      where: { id },
-      select: { positionId: true },
-    }),
+    await client.orm.public.Exercise.where({ id }).select("positionId").first(),
   );
 }
 
@@ -516,9 +484,9 @@ export async function adminUpdateExercise(
   const { positionId } = await exerciseRef(client, id);
 
   await record(onRow("update", "exercise", id, positionId), () =>
-    client.exercise.update({
-      where: { id },
-      data: { title: data.title, timeLimit: data.timeLimit },
+    client.orm.public.Exercise.where({ id }).updateFirst({
+      title: data.title,
+      timeLimit: data.timeLimit,
     }),
   );
 
@@ -534,7 +502,7 @@ export async function adminDeleteExercise(
   const { positionId } = await exerciseRef(client, id);
 
   await record(onRow("delete", "exercise", id, positionId), () =>
-    client.exercise.delete({ where: { id } }),
+    client.orm.public.Exercise.where({ id }).deleteFirst(),
   );
 
   return { exerciseId: id, positionId };
@@ -555,17 +523,14 @@ export async function adminDeleteQuestion(
 }> {
   const record = await startCorrection(client, by);
   const question = found(
-    await client.question.findUnique({
-      where: { id },
-      select: {
-        archiveUrl: true,
-        exerciseQuestions: { select: { exerciseId: true } },
-      },
-    }),
+    await client.orm.public.Question.where({ id })
+      .select("archiveUrl")
+      .include("exerciseQuestions", (e) => e.select("exerciseId"))
+      .first(),
   );
 
   await record(onRow("delete", "question", id, null), () =>
-    client.question.delete({ where: { id } }),
+    client.orm.public.Question.where({ id }).deleteFirst(),
   );
 
   return {
@@ -584,13 +549,11 @@ type SessionRefs = ApplicationRefs & {
   applicationPhaseId: string;
 };
 
-const PHASE_OF_SESSION = {
-  select: {
-    applicationId: true,
-    status: true,
-    application: { select: { candidateId: true, positionId: true } },
-  },
-} as const;
+const phaseOfSession = db.orm.public.ApplicationPhase.fragment((phase) =>
+  phase
+    .select("applicationId", "status")
+    .include("application", (a) => a.select("candidateId", "positionId")),
+);
 
 const sessionRefsOf = (
   sessionId: string,
@@ -609,10 +572,10 @@ const sessionRefsOf = (
 
 async function sessionRef(client: AdminClient, id: string) {
   const session = found(
-    await client.phaseSession.findUnique({
-      where: { id },
-      select: { applicationPhaseId: true, applicationPhase: PHASE_OF_SESSION },
-    }),
+    await client.orm.public.PhaseSession.where({ id })
+      .select("applicationPhaseId")
+      .include("applicationPhase", (p) => p.with(phaseOfSession))
+      .first(),
   );
   return sessionRefsOf(id, session.applicationPhaseId, session.applicationPhase);
 }
@@ -628,7 +591,7 @@ async function settlePhase(
   applicationPhaseId: string,
   session?: { id: string; status: SessionStatus },
 ): Promise<void> {
-  const tx = client as Prisma.TransactionClient;
+  const tx = client as DbTransaction;
   if (session && STARTED_SESSION_STATUSES.includes(session.status)) {
     await createFeedbackDrafts(tx, session.id);
   }
@@ -649,16 +612,16 @@ export async function adminUpdateSession(
   }
 
   return record(inApplication("update", "phaseSession", id, refs), async () => {
-    await client.phaseSession.update({
-      where: { id },
-      data: {
-        scheduledAt: new Date(data.scheduledAt),
-        durationMinutes: data.durationMinutes,
-        meetingUrl: data.meetingUrl,
-        status: data.status,
-      },
+    await client.orm.public.PhaseSession.where({ id }).updateFirst({
+      scheduledAt: new Date(data.scheduledAt),
+      durationMinutes: data.durationMinutes,
+      meetingUrl: data.meetingUrl,
+      status: data.status,
     });
-    await settlePhase(client, refs.applicationPhaseId, { id, status: data.status });
+    await settlePhase(client, refs.applicationPhaseId, {
+      id,
+      status: data.status,
+    });
     return refs;
   });
 }
@@ -672,7 +635,7 @@ export async function adminDeleteSession(
   const refs = await sessionRef(client, id);
 
   return record(inApplication("delete", "phaseSession", id, refs), async () => {
-    await client.phaseSession.delete({ where: { id } });
+    await client.orm.public.PhaseSession.where({ id }).deleteFirst();
     await settlePhase(client, refs.applicationPhaseId);
     return refs;
   });
@@ -680,20 +643,14 @@ export async function adminDeleteSession(
 
 async function feedbackRef(client: AdminClient, id: string) {
   const feedback = found(
-    await client.sessionFeedback.findUnique({
-      where: { id },
-      select: {
-        status: true,
-        session: {
-          select: {
-            id: true,
-            status: true,
-            applicationPhaseId: true,
-            applicationPhase: PHASE_OF_SESSION,
-          },
-        },
-      },
-    }),
+    await client.orm.public.SessionFeedback.where({ id })
+      .select("status")
+      .include("session", (s) =>
+        s
+          .select("id", "status", "applicationPhaseId")
+          .include("applicationPhase", (p) => p.with(phaseOfSession)),
+      )
+      .first(),
   );
   const { session } = feedback;
   return {
@@ -716,16 +673,15 @@ export async function adminUpdateFeedback(
   const record = await startCorrection(client, by);
   const { refs } = await feedbackRef(client, id);
 
-  return record(inApplication("update", "sessionFeedback", id, refs), async () => {
-    await client.sessionFeedback.update({
-      where: { id },
-      data: {
+  return record(
+    inApplication("update", "sessionFeedback", id, refs),
+    async () => {
+      await client.orm.public.SessionFeedback.where({ id }).updateFirst({
         opinion: data.opinion,
         notes: data.notes,
         exerciseOutcome: data.exerciseOutcome,
         ...(data.reopen ? { status: "draft", submittedAt: null } : {}),
-      },
-    });
+      });
     await settlePhase(client, refs.applicationPhaseId);
     return refs;
   });
@@ -740,11 +696,14 @@ export async function adminDeleteFeedback(
   const record = await startCorrection(client, by);
   const { refs, session } = await feedbackRef(client, id);
 
-  return record(inApplication("delete", "sessionFeedback", id, refs), async () => {
-    await client.sessionFeedback.delete({ where: { id } });
-    await settlePhase(client, refs.applicationPhaseId, session);
-    return refs;
-  });
+  return record(
+    inApplication("delete", "sessionFeedback", id, refs),
+    async () => {
+      await client.orm.public.SessionFeedback.where({ id }).deleteFirst();
+      await settlePhase(client, refs.applicationPhaseId, session);
+      return refs;
+    },
+  );
 }
 
 // ====================
@@ -757,22 +716,20 @@ async function reopenPhase(
   applicationPhaseId: string,
   application: { id: string; stage: string },
 ) {
-  await client.applicationPhase.update({
-    where: { id: applicationPhaseId },
-    data: {
-      outcome: null,
-      reasonId: null,
-      note: null,
-      decidedBy: null,
-      decidedAt: null,
-      status: "pending",
-    },
+  await client.orm.public.ApplicationPhase.where({
+    id: applicationPhaseId,
+  }).updateFirst({
+    outcome: null,
+    reasonId: null,
+    note: null,
+    decidedBy: null,
+    decidedAt: null,
+    status: "pending",
   });
-  await refreshPhaseStatus(client as Prisma.TransactionClient, applicationPhaseId);
-  await client.application.update({
-    where: { id: application.id },
-    data: toStage(application.stage, "in_phases"),
-  });
+  await refreshPhaseStatus(client as DbTransaction, applicationPhaseId);
+  await client.orm.public.Application.where({ id: application.id }).updateFirst(
+    toStage(application.stage, "in_phases"),
+  );
 }
 
 /** Undoes a stop: the phase waits again for what its sessions give, the application is back in the phases. */
@@ -809,9 +766,11 @@ export async function adminUndoFinalDecision(
   return record(
     inApplication("undo-decision", "application", applicationId, refs),
     async () => {
-      await client.application.update({
-        where: { id: applicationId },
-        data: { ...NO_DECISION, ...toStage(application.stage, "in_phases") },
+      await client.orm.public.Application.where({
+        id: applicationId,
+      }).updateFirst({
+        ...NO_DECISION,
+        ...toStage(application.stage, "in_phases"),
       });
       return refs;
     },
@@ -835,12 +794,11 @@ export async function adminReopenFeedback(
   return record(
     inApplication("reopen-feedback", "sessionFeedback", feedbackId, refs),
     async () => {
-      await client.sessionFeedback.update({
-        where: { id: feedbackId },
-        data: { status: "draft", submittedAt: null },
-      });
+      await client.orm.public.SessionFeedback.where({
+        id: feedbackId,
+      }).updateFirst({ status: "draft", submittedAt: null });
       await refreshPhaseStatus(
-        client as Prisma.TransactionClient,
+        client as DbTransaction,
         refs.applicationPhaseId,
       );
       return refs;
@@ -862,18 +820,18 @@ export async function adminReopenEvaluation(
 ): Promise<SessionRefs> {
   const record = await startCorrection(client, by);
   const { exerciseAttempt } = found(
-    await client.evaluation.findUnique({
-      where: { id: evaluationId },
-      select: {
-        exerciseAttempt: {
-          select: {
-            phaseSession: {
-              select: { id: true, applicationPhaseId: true, applicationPhase: PHASE_OF_SESSION },
-            },
-          },
-        },
-      },
-    }),
+    await client.orm.public.Evaluation.where({ id: evaluationId })
+      .select("id")
+      .include("exerciseAttempt", (e) =>
+        e
+          .select("id")
+          .include("phaseSession", (s) =>
+            s
+              .select("id", "applicationPhaseId")
+              .include("applicationPhase", (p) => p.with(phaseOfSession)),
+          ),
+      )
+      .first(),
   );
   if (!exerciseAttempt) throw new UserError(NOT_EXERCISE_MESSAGE);
   const session = exerciseAttempt.phaseSession;
@@ -886,7 +844,9 @@ export async function adminReopenEvaluation(
   return record(
     inApplication("reopen-evaluation", "evaluation", evaluationId, refs),
     async () => {
-      await client.evaluation.delete({ where: { id: evaluationId } });
+      await client.orm.public.Evaluation.where({
+        id: evaluationId,
+      }).deleteFirst();
       return refs;
     },
   );
@@ -912,12 +872,13 @@ export async function adminBackToPhase(
   return record(
     inApplication("back-to-phase", "applicationPhase", applicationPhaseId, refs),
     async () => {
-      await client.applicationPhase.deleteMany({
-        where: {
-          applicationId: refs.applicationId,
-          positionPhase: { order: { gt: phase.positionPhase.order } },
-        },
-      });
+      await client.orm.public.ApplicationPhase.where({
+        applicationId: refs.applicationId,
+      })
+        .where((p) =>
+          p.positionPhase.some((p) => p.order.gt(phase.positionPhase.order)),
+        )
+        .deleteAndCount();
       await reopenPhase(client, applicationPhaseId, phase.application);
       return refs;
     },

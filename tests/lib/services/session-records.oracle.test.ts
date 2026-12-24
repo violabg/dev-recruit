@@ -75,8 +75,8 @@ import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import {
@@ -663,12 +663,17 @@ async function run(c: Command, sessionId: string): Promise<unknown> {
       return completeExerciseAttempt(token());
     case "adminBack": {
       const row = (memoryPrisma.snapshot().phaseSession ?? []).find((x) => x.id === sessionId)!;
-      return adminUpdateSession(memoryPrisma.client as never, { actor: admin, reason: "Correzione dell'amministratore" }, sessionId, {
-        scheduledAt: (row.scheduledAt as Date).toISOString(),
-        durationMinutes: row.durationMinutes as number,
-        meetingUrl: (row.meetingUrl as string | null) ?? null,
-        status: "scheduled",
-      });
+      return adminUpdateSession(
+        memoryPrisma.db,
+        { actor: admin, reason: "Correzione dell'amministratore" },
+        sessionId,
+        {
+          scheduledAt: (row.scheduledAt as Date).toISOString(),
+          durationMinutes: row.durationMinutes as number,
+          meetingUrl: (row.meetingUrl as string | null) ?? null,
+          status: "scheduled",
+        },
+      );
     }
   }
 }

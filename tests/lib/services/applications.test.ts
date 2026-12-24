@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
   application: {
@@ -29,7 +30,9 @@ vi.mock("@/lib/services/access", () => ({
   assertConductor: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 import {
   addApplicationToPosition,
@@ -41,7 +44,7 @@ import {
 } from "@/lib/services/applications";
 
 type Tx = typeof prismaMock;
-const asTx = (tx: Tx) => tx as never;
+const asTx = (tx: Tx) => databaseOver(tx);
 const actor = { userId: "user-owner", role: "user" as const };
 
 beforeEach(() => {
@@ -308,7 +311,7 @@ describe("addApplicationToPosition", () => {
 });
 
 describe("addCandidatesToPosition", () => {
-  const tx = () => prismaMock as never;
+  const tx = () => databaseOver(prismaMock);
 
   it("refuses an unknown position", async () => {
     prismaMock.position.findUnique.mockResolvedValue(null);
@@ -446,7 +449,7 @@ describe("otherResponsibleNames", () => {
     expect(names).toEqual(["Anna Conti"]);
     expect(prismaMock.position.findMany).toHaveBeenCalledWith({
       where: { id: { in: ["pos-1", "pos-2"] }, ownerId: { not: "user-owner" } },
-      select: { owner: { select: { name: true } } },
+      select: { id: true, owner: { select: { name: true } } },
     });
   });
 

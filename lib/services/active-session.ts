@@ -4,7 +4,8 @@
  * only: no Next.js import.
  */
 
-import type { Prisma, PrismaClient } from "@/lib/prisma/client";
+import type { DbExecutor } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import { ACTIVE_SESSION_STATUSES } from "@/lib/schemas/session";
 import { UserError } from "./user-error";
 
@@ -13,16 +14,14 @@ export const isActiveSessionStatus = (status: unknown): boolean =>
 
 /** Refuses when the phase has an active session other than `sessionId` */
 export async function assertNoActiveSession(
-  client: PrismaClient | Prisma.TransactionClient,
+  client: DbExecutor,
   applicationPhaseId: string,
   sessionId?: string,
 ): Promise<void> {
-  const active = await client.phaseSession.count({
-    where: {
-      applicationPhaseId,
-      id: { not: sessionId },
-      status: { in: [...ACTIVE_SESSION_STATUSES] },
-    },
-  });
+  const active = await countRows(
+    client.orm.public.PhaseSession.where({ applicationPhaseId })
+      .with((q) => sessionId && q.where((s) => s.id.neq(sessionId)))
+      .where((s) => s.status.in([...ACTIVE_SESSION_STATUSES])),
+  );
   if (active > 0) throw new UserError("La fase ha già una sessione attiva");
 }

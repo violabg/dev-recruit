@@ -1,11 +1,20 @@
-import { Prisma } from "@/lib/prisma/client";
+import { or } from "@prisma/orm-postgres/orm-client";
+import type { Preset } from "@/lib/db-types";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
-import prisma from "../prisma";
+import { db } from "@/lib/db";
+import { containsPattern, countRows } from "@/lib/db-query";
 import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
-// Re-export Prisma Preset type for consumers
-export type Preset = Prisma.PresetModel;
+export type { Preset };
+
+/** The default presets first, then the newest */
+const defaultFirst = db.orm.public.Preset.fragment((presets) =>
+  presets.orderBy([
+    (p, { fns }) => fns.raw`${p.isDefault}::int`.returns("pg/int4@1").desc(),
+    (p) => p.createdAt.desc(),
+  ]),
+);
 
 export type PaginatedPresets = PageMeta & {
   presets: Preset[];
@@ -32,24 +41,21 @@ export async function getPresetsData(
   const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
-  const where: Prisma.PresetWhereInput = searchTerm
-    ? {
-        OR: [
-          { name: { contains: searchTerm, mode: "insensitive" } },
-          { label: { contains: searchTerm, mode: "insensitive" } },
-          { tags: { has: searchTerm } },
-        ],
-      }
-    : {};
+  const matching = db.orm.public.Preset.with(
+    (q) =>
+      searchTerm &&
+      q.where((p, { fns }) =>
+        or(
+          p.name.ilike(containsPattern(searchTerm)),
+          p.label.ilike(containsPattern(searchTerm)),
+          fns.raw`${searchTerm} = ANY(${p.tags})`.returns("pg/bool@1"),
+        ),
+      ),
+  );
 
   const [presets, totalCount] = await Promise.all([
-    prisma.preset.findMany({
-      where,
-      orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-      skip: paging.skip,
-      take: paging.take,
-    }),
-    prisma.preset.count({ where }),
+    matching.with(defaultFirst).offset(paging.skip).limit(paging.take).all(),
+    countRows(matching),
   ]);
 
   return {
@@ -68,9 +74,7 @@ export async function getPresetData(presetId: string): Promise<Preset | null> {
   cacheLife("minutes");
   cacheTag(entityTag.preset(presetId));
 
-  return prisma.preset.findUnique({
-    where: { id: presetId },
-  });
+  return db.orm.public.Preset.where({ id: presetId }).first();
 }
 
 /**
@@ -82,11 +86,10 @@ export async function getRecentPresetIds(limit = 100): Promise<string[]> {
   cacheLife("minutes");
   cacheTag(CacheTags.PRESETS);
 
-  const presets = await prisma.preset.findMany({
-    orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-    take: limit,
-    select: { id: true },
-  });
+  const presets = await db.orm.public.Preset.with(defaultFirst)
+    .select("id")
+    .limit(limit)
+    .all();
 
   return presets.map((p) => p.id);
 }
@@ -104,7 +107,5 @@ export async function getAllPresets(): Promise<Preset[]> {
   cacheLife("hours");
   cacheTag(CacheTags.PRESETS);
 
-  return prisma.preset.findMany({
-    orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-  });
+  return db.orm.public.Preset.with(defaultFirst).all();
 }

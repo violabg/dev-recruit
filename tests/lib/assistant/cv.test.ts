@@ -15,10 +15,14 @@ vi.mock("@/lib/services/ai/sanitize", async (importOriginal) => {
 });
 
 import { loadCandidateCvText, wrapCv } from "@/lib/assistant/cv";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { MAX_RESUME_CHARS } from "@/lib/services/ai/evaluation-prompts";
 import { redactBirthDate, sanitizeInput } from "@/lib/services/ai/sanitize";
 import { extractResumeText } from "@/lib/services/resume-evaluation";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 beforeEach(() => {
   vi.mocked(prisma.candidate.findUnique).mockResolvedValue({

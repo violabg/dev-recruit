@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const prismaMock = vi.hoisted(() => ({
   application: { findUnique: vi.fn(), update: vi.fn() },
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 // Who may mark it is the access oracle's
 vi.mock("@/lib/services/access", () => ({ assertOrganizer: vi.fn() }));
 

@@ -1,9 +1,11 @@
-import type { Prisma, PrismaClient } from "@/lib/prisma/client";
+import { or } from "@prisma/orm-postgres/orm-client";
+import type { Database, DbExecutor } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import { POSITION_OWNER_ACTORS } from "@/lib/services/position-owner";
 import { UserError } from "@/lib/services/user-error";
 import { assertKeepsActiveAdmin, assertNotSelf } from "@/lib/services/users";
 
-type Db = Prisma.TransactionClient | PrismaClient;
+type Db = DbExecutor;
 
 export type UserDeletionSummary = {
   interviewRefs: {
@@ -64,15 +66,15 @@ export async function readUserDeletionSummary(
     questions,
     evaluations,
   ] = await Promise.all([
-    db.phasePreparationInterviewer.count({ where: { userId } }),
-    db.sessionInterviewer.count({ where: { userId } }),
-    db.sessionFeedback.count({ where: { interviewerId: userId } }),
-    db.position.count({ where: { ownerId: userId } }),
-    db.position.count({ where: { createdBy: userId } }),
-    db.candidate.count({ where: { createdBy: userId } }),
-    db.exercise.count({ where: { createdBy: userId } }),
-    db.question.count({ where: { createdBy: userId } }),
-    db.evaluation.count({ where: { createdBy: userId } }),
+    countRows(db.orm.public.PhasePreparationInterviewer.where({ userId })),
+    countRows(db.orm.public.SessionInterviewer.where({ userId })),
+    countRows(db.orm.public.SessionFeedback.where({ interviewerId: userId })),
+    countRows(db.orm.public.Position.where({ ownerId: userId })),
+    countRows(db.orm.public.Position.where({ createdBy: userId })),
+    countRows(db.orm.public.Candidate.where({ createdBy: userId })),
+    countRows(db.orm.public.Exercise.where({ createdBy: userId })),
+    countRows(db.orm.public.Question.where({ createdBy: userId })),
+    countRows(db.orm.public.Evaluation.where({ createdBy: userId })),
   ]);
 
   const totalInterviewRefs =
@@ -110,16 +112,15 @@ export async function readUserDeletionSummary(
  * records (and nullable audit attributions) before deleting when data exist.
  */
 export async function deleteUser(
-  db: PrismaClient,
+  db: Database,
   input: DeleteUserInput,
 ): Promise<DeleteUserResult> {
   assertNotSelf(input.actorId, input.targetId, DELETE_SELF_MESSAGE);
 
-  return db.$transaction(async (tx) => {
-    const target = await tx.user.findUnique({
-      where: { id: input.targetId },
-      select: { id: true, actor: true, banned: true },
-    });
+  return db.transaction(async (tx) => {
+    const target = await tx.orm.public.User.where({ id: input.targetId })
+      .select("id", "actor", "banned")
+      .first();
     if (!target) {
       throw new UserError(USER_NOT_FOUND_MESSAGE);
     }
@@ -143,10 +144,9 @@ export async function deleteUser(
         throw new UserError(RECIPIENT_SELF_MESSAGE);
       }
 
-      const recipient = await tx.user.findUnique({
-        where: { id: recipientId },
-        select: { id: true, actor: true, banned: true },
-      });
+      const recipient = await tx.orm.public.User.where({ id: recipientId })
+        .select("id", "actor", "banned")
+        .first();
       if (!recipient || recipient.banned) {
         throw new UserError(RECIPIENT_UNAVAILABLE_MESSAGE);
       }
@@ -161,73 +161,62 @@ export async function deleteUser(
         summary.transferableRefs.ownedPositions > 0 ||
         summary.transferableRefs.positions > 0
       ) {
-        const positionRows = await tx.position.findMany({
-          where: {
-            OR: [{ ownerId: input.targetId }, { createdBy: input.targetId }],
-          },
-          select: { id: true },
-        });
+        const positionRows = await tx.orm.public.Position.where((p) =>
+          or(p.ownerId.eq(input.targetId), p.createdBy.eq(input.targetId)),
+        )
+          .select("id")
+          .all();
         reassignedPositionIds = positionRows.map((row) => row.id);
       }
 
       if (summary.transferableRefs.ownedPositions > 0) {
-        await tx.position.updateMany({
-          where: { ownerId: input.targetId },
-          data: { ownerId: recipient.id },
-        });
+        await tx.orm.public.Position.where({
+          ownerId: input.targetId,
+        }).updateAndCount({ ownerId: recipient.id });
       }
       if (summary.transferableRefs.positions > 0) {
-        await tx.position.updateMany({
-          where: { createdBy: input.targetId },
-          data: { createdBy: recipient.id },
-        });
+        await tx.orm.public.Position.where({
+          createdBy: input.targetId,
+        }).updateAndCount({ createdBy: recipient.id });
       }
       if (summary.transferableRefs.candidates > 0) {
-        await tx.candidate.updateMany({
-          where: { createdBy: input.targetId },
-          data: { createdBy: recipient.id },
-        });
+        await tx.orm.public.Candidate.where({
+          createdBy: input.targetId,
+        }).updateAndCount({ createdBy: recipient.id });
       }
       if (summary.transferableRefs.exercises > 0) {
-        await tx.exercise.updateMany({
-          where: { createdBy: input.targetId },
-          data: { createdBy: recipient.id },
-        });
+        await tx.orm.public.Exercise.where({
+          createdBy: input.targetId,
+        }).updateAndCount({ createdBy: recipient.id });
       }
       if (summary.transferableRefs.questions > 0) {
-        await tx.question.updateMany({
-          where: { createdBy: input.targetId },
-          data: { createdBy: recipient.id },
-        });
+        await tx.orm.public.Question.where({
+          createdBy: input.targetId,
+        }).updateAndCount({ createdBy: recipient.id });
       }
       if (summary.transferableRefs.evaluations > 0) {
-        await tx.evaluation.updateMany({
-          where: { createdBy: input.targetId },
-          data: { createdBy: recipient.id },
-        });
+        await tx.orm.public.Evaluation.where({
+          createdBy: input.targetId,
+        }).updateAndCount({ createdBy: recipient.id });
       }
 
-      await tx.application.updateMany({
-        where: { triagedBy: input.targetId },
-        data: { triagedBy: recipient.id },
-      });
-      await tx.application.updateMany({
-        where: { decidedBy: input.targetId },
-        data: { decidedBy: recipient.id },
-      });
-      await tx.applicationPhase.updateMany({
-        where: { decidedBy: input.targetId },
-        data: { decidedBy: recipient.id },
-      });
-      await tx.phaseSession.updateMany({
-        where: { createdBy: input.targetId },
-        data: { createdBy: recipient.id },
-      });
+      await tx.orm.public.Application.where({
+        triagedBy: input.targetId,
+      }).updateAndCount({ triagedBy: recipient.id });
+      await tx.orm.public.Application.where({
+        decidedBy: input.targetId,
+      }).updateAndCount({ decidedBy: recipient.id });
+      await tx.orm.public.ApplicationPhase.where({
+        decidedBy: input.targetId,
+      }).updateAndCount({ decidedBy: recipient.id });
+      await tx.orm.public.PhaseSession.where({
+        createdBy: input.targetId,
+      }).updateAndCount({ createdBy: recipient.id });
 
       reassignedToUserId = recipient.id;
     }
 
-    await tx.user.delete({ where: { id: input.targetId } });
+    await tx.orm.public.User.where({ id: input.targetId }).deleteFirst();
 
     return {
       deletedUserId: input.targetId,

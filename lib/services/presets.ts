@@ -6,8 +6,7 @@
  * Next.js import.
  */
 
-import prisma from "@/lib/prisma";
-import type { Prisma } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
 import type { CreatePresetInput, UpdatePresetInput } from "@/lib/schemas";
 import { assertActorEnabled, type Actor } from "./actor";
 import { findOrThrow } from "./find-or-throw";
@@ -17,16 +16,13 @@ const NOT_FOUND_MESSAGE = "Preset non trovato";
 
 const assertPresetExists = (id: string) =>
   findOrThrow(
-    prisma.preset.findUnique({ where: { id }, select: { id: true } }),
+    db.orm.public.Preset.where({ id }).select("id").first(),
     NOT_FOUND_MESSAGE,
   );
 
 export async function createPreset(actor: Actor, data: CreatePresetInput) {
-  await assertActorEnabled(prisma, actor);
-  return prisma.preset.create({
-    data: data as Prisma.PresetCreateInput,
-    select: { id: true },
-  });
+  await assertActorEnabled(db, actor);
+  return db.orm.public.Preset.select("id").create(data);
 }
 
 export async function updatePreset(
@@ -34,17 +30,16 @@ export async function updatePreset(
   id: string,
   data: UpdatePresetInput,
 ) {
-  await assertAdmin(prisma, actor);
+  await assertAdmin(db, actor);
   await assertPresetExists(id);
-  return prisma.preset.update({
-    where: { id },
-    data: data as Prisma.PresetUpdateInput,
-    select: { id: true },
-  });
+  return findOrThrow(
+    db.orm.public.Preset.where({ id }).select("id").updateFirst(data),
+    NOT_FOUND_MESSAGE,
+  );
 }
 
 export async function deletePreset(actor: Actor, id: string) {
-  await assertAdmin(prisma, actor);
+  await assertAdmin(db, actor);
   await assertPresetExists(id);
-  await prisma.preset.delete({ where: { id } });
+  await db.orm.public.Preset.where({ id }).deleteFirst();
 }

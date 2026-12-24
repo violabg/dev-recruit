@@ -1,4 +1,4 @@
-import type { EngagementType } from "@/lib/prisma/client";
+import type { EngagementType } from "@/lib/db-types";
 import type { PositionStatus } from "@/lib/schemas";
 
 /** Label of every engagement type, defined once */

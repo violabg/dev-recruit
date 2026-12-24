@@ -3,8 +3,12 @@ import {
   getPresetsData,
   getRecentPresetIds,
 } from "@/lib/data/presets";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import { describe, expect, it } from "vitest";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 describe("presets data layer", () => {
   it("getPresetsData returns paginated presets", async () => {

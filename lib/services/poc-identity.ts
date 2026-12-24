@@ -7,7 +7,8 @@
  * missing or banned selection. Domain only: no Next.js import.
  */
 
-import type { ActorType, Prisma, PrismaClient } from "@/lib/prisma/client";
+import type { DbExecutor } from "@/lib/db";
+import type { ActorType } from "@/lib/db-types";
 
 export type PocUser = {
   id: string;
@@ -20,16 +21,16 @@ export type PocUser = {
   image: string | null;
 };
 
-export const POC_USER_SELECT = {
-  id: true,
-  name: true,
-  email: true,
-  actor: true,
-  role: true,
-  banned: true,
-  emailVerified: true,
-  image: true,
-} as const;
+export const POC_USER_FIELDS = [
+  "id",
+  "name",
+  "email",
+  "actor",
+  "role",
+  "banned",
+  "emailVerified",
+  "image",
+] as const;
 
 /**
  * Returns the user of `cookieUserId` when it exists and is not banned;
@@ -37,7 +38,7 @@ export const POC_USER_SELECT = {
  * missing user, so a stale cookie can never take the session away.
  */
 export async function resolvePocUser(
-  client: PrismaClient | Prisma.TransactionClient,
+  client: DbExecutor,
   cookieUserId: string | undefined,
   fallback: PocUser,
 ): Promise<PocUser> {
@@ -45,10 +46,9 @@ export async function resolvePocUser(
     return fallback;
   }
 
-  const user = await client.user.findUnique({
-    where: { id: cookieUserId },
-    select: POC_USER_SELECT,
-  });
+  const user = await client.orm.public.User.where({ id: cookieUserId })
+    .select(...POC_USER_FIELDS)
+    .first();
 
   if (!user || user.banned) {
     return fallback;

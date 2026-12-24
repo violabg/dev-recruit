@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/select";
 import { phaseTypeHint } from "@/lib/presentation/phase";
 import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
-import type { PhaseType, PositionStatus } from "@/lib/prisma/client";
+import type { PhaseType, PositionStatus } from "@/lib/db-types";
 import { routes } from "@/lib/routes";
 import { ArrowRight, Plus } from "lucide-react";
 import type { Route } from "next";

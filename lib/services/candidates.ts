@@ -7,8 +7,9 @@
  * Next.js import.
  */
 
-import prisma from "@/lib/prisma";
-import type { Prisma } from "@/lib/prisma/client";
+import type { Contract } from "@/lib/prisma/contract";
+import type { MutationUpdateInput } from "@prisma/orm-postgres/orm-client";
+import { db, type DbTransaction } from "@/lib/db";
 import type { CandidateFormData, CandidateUpdateData } from "@/lib/schemas";
 import type { Actor } from "./actor";
 import { otherResponsibleNames } from "./applications";
@@ -19,6 +20,7 @@ import {
   validateResumeFile,
 } from "./r2-storage";
 import { UserError } from "./user-error";
+import { EMAIL_TAKEN_MESSAGE } from "../schemas/candidate";
 
 const NOT_FOUND_MESSAGE = "Candidato non trovato";
 const INVALID_POSITIONS_MESSAGE =
@@ -26,7 +28,8 @@ const INVALID_POSITIONS_MESSAGE =
 // Public form: a position that was closed or unpublished after the page loaded
 const CLOSED_POSITIONS_MESSAGE =
   "Una o più posizioni non accettano più candidature. Ricarica la pagina per vedere quelle aperte.";
-import { EMAIL_TAKEN_MESSAGE } from "../schemas/candidate";
+const NEWER_RESUME_MESSAGE =
+  "Nel frattempo è arrivato un altro CV: ricarica la pagina";
 
 /** What a write touched, for the caller's cache invalidation */
 export type CandidateChange = { candidateId: string; positionIds: string[] };
@@ -40,24 +43,18 @@ function assertValidResume(file: File | null) {
 }
 
 async function findCandidateOrThrow(id: string) {
-  const candidate = await prisma.candidate.findUnique({
-    where: { id },
-    select: {
-      email: true,
-      resumeUrl: true,
-      proposedResumeUrl: true,
-      applications: { select: { positionId: true } },
-    },
-  });
+  const candidate = await db.orm.public.Candidate.where({ id })
+    .select("email", "resumeUrl", "proposedResumeUrl")
+    .include("applications", (a) => a.select("positionId"))
+    .first();
   if (!candidate) throw new UserError(NOT_FOUND_MESSAGE);
   return candidate;
 }
 
 async function assertEmailFree(email: string, exceptId?: string) {
-  const owner = await prisma.candidate.findUnique({
-    where: { email },
-    select: { id: true },
-  });
+  const owner = await db.orm.public.Candidate.where({ email })
+    .select("id")
+    .first();
   if (owner && owner.id !== exceptId) {
     throw new UserError(EMAIL_TAKEN_MESSAGE);
   }
@@ -68,13 +65,10 @@ async function assertPositions(
   positionIds: string[],
   { publicForm }: { publicForm: boolean },
 ) {
-  const positions = await prisma.position.findMany({
-    where: {
-      id: { in: positionIds },
-      status: "open",
-    },
-    select: { id: true },
-  });
+  const positions = await db.orm.public.Position.where({ status: "open" })
+    .where((p) => p.id.in(positionIds))
+    .select("id")
+    .all();
   if (positions.length !== positionIds.length) {
     throw new UserError(
       publicForm ? CLOSED_POSITIONS_MESSAGE : INVALID_POSITIONS_MESSAGE,
@@ -82,10 +76,16 @@ async function assertPositions(
   }
 }
 
-export async function requireOpenPosition(tx: Prisma.TransactionClient, positionId: string) {
-  const open = await tx.position.findFirst({
-    where: { id: positionId, status: "open" }, select: { id: true },
-  });
+export async function requireOpenPosition(
+  tx: DbTransaction,
+  positionId: string,
+) {
+  const open = await tx.orm.public.Position.where({
+    id: positionId,
+    status: "open",
+  })
+    .select("id")
+    .first();
   if (!open) throw new UserError(CLOSED_POSITIONS_MESSAGE);
 }
 
@@ -105,7 +105,9 @@ async function discardResume(url: string, candidateId: string, when: string) {
 async function attachInitialResume(file: File, candidateId: string) {
   try {
     const resumeUrl = await uploadResumeToR2(file, candidateId);
-    await prisma.candidate.update({ where: { id: candidateId }, data: { resumeUrl } });
+    await db.orm.public.Candidate.where({ id: candidateId }).updateFirst({
+      resumeUrl,
+    });
     return true;
   } catch (error) {
     storageLogger.error("Failed to upload initial resume", { error, candidateId });
@@ -121,9 +123,9 @@ async function proposeResume(
 ) {
   try {
     const proposedResumeUrl = await uploadResumeToR2(file, candidateId);
-    await prisma.candidate.update({
-      where: { id: candidateId },
-      data: { proposedResumeUrl, proposedResumeAt: new Date() },
+    await db.orm.public.Candidate.where({ id: candidateId }).updateFirst({
+      proposedResumeUrl,
+      proposedResumeAt: new Date(),
     });
   } catch (error) {
     storageLogger.error("Failed to store a proposed resume", {
@@ -136,13 +138,21 @@ async function proposeResume(
   return true;
 }
 
+type CandidateUpdate = MutationUpdateInput<Contract, "Candidate">;
+
 /** Assessments and notes written on the current CV stay, marked as past ones. */
-const keepPastEvaluations = {
-  updateMany: {
-    where: { exerciseAttemptId: null, promptVersion: null },
-    data: { promptVersion: "legacy-cv" },
-  },
-} satisfies Prisma.CandidateUpdateInput["evaluations"];
+const keepPastEvaluations: CandidateUpdate["evaluations"] = (evaluations) =>
+  evaluations
+    .where({ exerciseAttemptId: null, promptVersion: null })
+    .updateAll({ promptVersion: "legacy-cv" });
+
+/** One application in triage for each position */
+const newApplications =
+  (positionIds: string[]) =>
+  <Result>(applications: {
+    create(rows: { positionId: string }[]): Result;
+  }): Result =>
+    applications.create(positionIds.map((positionId) => ({ positionId })));
 
 const newCandidateData = (
   payload: CandidateFormData,
@@ -154,9 +164,7 @@ const newCandidateData = (
   email: payload.email,
   dateOfBirth: payload.dateOfBirth ?? null,
   createdBy,
-  applications: {
-    create: positionIds.map((positionId) => ({ positionId })),
-  },
+  applications: newApplications(positionIds),
 });
 
 /** A candidate added from the dashboard, with its applications. */
@@ -170,16 +178,15 @@ export async function createCandidate(
   await assertPositions(positionIds, { publicForm: false });
 
   // Created first: the resume file is named after the candidate id
-  const candidate = await prisma.candidate.create({
-    data: newCandidateData(payload, positionIds, actor.userId),
-    select: { id: true },
-  });
+  const candidate = await db.orm.public.Candidate.select("id").create(
+    newCandidateData(payload, positionIds, actor.userId),
+  );
 
   let uploadFailed = false;
   if (resumeFile) {
     const validation = validateResumeFile(resumeFile);
     if (!validation.valid) {
-      await prisma.candidate.delete({ where: { id: candidate.id } });
+      await db.orm.public.Candidate.where({ id: candidate.id }).deleteFirst();
       throw new UserError(validation.error || "File non valido");
     }
     uploadFailed = !(await attachInitialResume(resumeFile, candidate.id));
@@ -189,7 +196,7 @@ export async function createCandidate(
     candidateId: candidate.id,
     positionIds,
     uploadFailed,
-    responsibles: await otherResponsibleNames(prisma, positionIds, actor.userId),
+    responsibles: await otherResponsibleNames(db, positionIds, actor.userId),
   };
 }
 
@@ -210,20 +217,15 @@ export async function applyAsCandidate(
   // Validated before the email lookup: the error never depends on it
   assertValidResume(resumeFile);
 
-  const existing = await prisma.candidate.findUnique({
-    where: { email: payload.email },
-    select: {
-      id: true,
-      proposedResumeUrl: true,
-      applications: { select: { positionId: true } },
-    },
-  });
+  const existing = await db.orm.public.Candidate.where({ email: payload.email })
+    .select("id", "proposedResumeUrl")
+    .include("applications", (a) => a.select("positionId"))
+    .first();
 
   if (!existing) {
-    const candidate = await prisma.candidate.create({
-      data: newCandidateData(payload, positionIds, null),
-      select: { id: true },
-    });
+    const candidate = await db.orm.public.Candidate.select("id").create(
+      newCandidateData(payload, positionIds, null),
+    );
     if (resumeFile) {
       await attachInitialResume(resumeFile, candidate.id);
     }
@@ -233,13 +235,8 @@ export async function applyAsCandidate(
   const applied = new Set(existing.applications.map((a) => a.positionId));
   const newPositionIds = positionIds.filter((id) => !applied.has(id));
   if (newPositionIds.length > 0) {
-    await prisma.candidate.update({
-      where: { id: existing.id },
-      data: {
-        applications: {
-          create: newPositionIds.map((positionId) => ({ positionId })),
-        },
-      },
+    await db.orm.public.Candidate.where({ id: existing.id }).updateFirst({
+      applications: newApplications(newPositionIds),
     });
   }
 
@@ -263,7 +260,7 @@ export async function updateCandidate(
     await assertEmailFree(payload.email, id);
   }
 
-  const data: Prisma.CandidateUpdateInput = {};
+  const data: CandidateUpdate = {};
   if (payload.firstName) data.firstName = payload.firstName.trim();
   if (payload.lastName) data.lastName = payload.lastName.trim();
   if (payload.email) data.email = payload.email;
@@ -305,7 +302,7 @@ export async function updateCandidate(
   if (data.resumeUrl !== undefined) {
     data.evaluations = keepPastEvaluations;
   }
-  await prisma.candidate.update({ where: { id }, data });
+  await db.orm.public.Candidate.where({ id }).updateFirst(data);
 
   if (discardPrevious && previousUrl) {
     await discardResume(previousUrl, id, "after update");
@@ -332,17 +329,19 @@ export async function settleProposedResume(
     throw new UserError("Non c'è un nuovo CV da valutare");
   }
   if (candidate.proposedResumeUrl !== url) {
-    throw new UserError("Nel frattempo è arrivato un altro CV: ricarica la pagina");
+    throw new UserError(NEWER_RESUME_MESSAGE);
   }
 
-  await prisma.candidate.update({
-    where: { id, proposedResumeUrl: url },
-    data: {
-      proposedResumeUrl: null,
-      proposedResumeAt: null,
-      ...(accept ? { resumeUrl: url, evaluations: keepPastEvaluations } : {}),
-    },
+  const settled = await db.orm.public.Candidate.where({
+    id,
+    proposedResumeUrl: url,
+  }).updateFirst({
+    proposedResumeUrl: null,
+    proposedResumeAt: null,
+    ...(accept ? { resumeUrl: url, evaluations: keepPastEvaluations } : {}),
   });
+  // A newer CV came between the check and the write
+  if (!settled) throw new UserError(NEWER_RESUME_MESSAGE);
 
   const discarded = accept ? candidate.resumeUrl : url;
   if (discarded) await discardResume(discarded, id, "after a proposal");
@@ -359,7 +358,7 @@ export async function deleteCandidate(id: string): Promise<CandidateChange> {
   for (const url of [candidate.resumeUrl, candidate.proposedResumeUrl]) {
     if (url) await discardResume(url, id, "during candidate deletion");
   }
-  await prisma.candidate.delete({ where: { id } });
+  await db.orm.public.Candidate.where({ id }).deleteFirst();
   return {
     candidateId: id,
     positionIds: candidate.applications.map((a) => a.positionId),
@@ -367,11 +366,8 @@ export async function deleteCandidate(id: string): Promise<CandidateChange> {
 }
 
 export function findExistingCandidate(email: string) {
-  return prisma.candidate.findUnique({
-    where: { email },
-    select: {
-      id: true, firstName: true, lastName: true, doNotContact: true, doNotContactNote: true,
-      applications: { select: { positionId: true } },
-    },
-  });
+  return db.orm.public.Candidate.where({ email })
+    .select("id", "firstName", "lastName", "doNotContact", "doNotContactNote")
+    .include("applications", (a) => a.select("positionId"))
+    .first();
 }

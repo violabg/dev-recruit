@@ -14,8 +14,8 @@ vi.mock("@/lib/services/access", () => ({
   assertConductor: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     positionPhase: {
       findFirst: vi.fn(),
       create: vi.fn(),
@@ -27,10 +27,11 @@ vi.mock("@/lib/prisma", () => ({
     applicationPhase: { count: vi.fn(), findMany: vi.fn() },
     application: { count: vi.fn() },
     $transaction: vi.fn(),
-  },
+  }),
 }));
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import type { Actor } from "@/lib/services/actor";
 import {
   addPositionPhase,
@@ -39,6 +40,9 @@ import {
   reorderPositionPhases,
   updatePositionPhase,
 } from "@/lib/services/position-phases";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const actor: Actor = { userId: "user-123", role: "user" };
 
@@ -122,6 +126,7 @@ describe("addPositionPhase", () => {
 
   it("allows more phases than the template had", async () => {
     vi.mocked(prisma.positionPhase.findFirst).mockResolvedValueOnce({
+      id: "phase-5",
       order: 4,
     } as never);
 

@@ -1,5 +1,5 @@
-import prisma from "@/lib/prisma";
-import type { PhaseType } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
+import type { PhaseType } from "@/lib/db-types";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 
@@ -20,18 +20,12 @@ export async function getPathTemplates(): Promise<PathTemplateRow[]> {
   cacheLife("hours");
   cacheTag(CacheTags.PATH_TEMPLATES);
 
-  return prisma.pathTemplate.findMany({
-    orderBy: { name: "asc" },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      phases: {
-        orderBy: { order: "asc" },
-        select: { id: true, name: true, type: true, order: true },
-      },
-    },
-  });
+  return db.orm.public.PathTemplate.select("id", "name", "description")
+    .include("phases", (p) =>
+      p.select("id", "name", "type", "order").orderBy((p) => p.order.asc()),
+    )
+    .orderBy((p) => p.name.asc())
+    .all();
 }
 
 /**
@@ -46,16 +40,10 @@ export async function getPathTemplateById(
   cacheLife("hours");
   cacheTag(entityTag.pathTemplate(id));
 
-  return prisma.pathTemplate.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      phases: {
-        orderBy: { order: "asc" },
-        select: { id: true, name: true, type: true, order: true },
-      },
-    },
-  });
+  return db.orm.public.PathTemplate.where({ id })
+    .select("id", "name", "description")
+    .include("phases", (p) =>
+      p.select("id", "name", "type", "order").orderBy((p) => p.order.asc()),
+    )
+    .first();
 }

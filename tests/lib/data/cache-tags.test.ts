@@ -27,17 +27,20 @@ const { position, included } = vi.hoisted(() => {
   return { position, included };
 });
 
-vi.mock("@/lib/prisma", async () => {
+vi.mock("@/lib/db", async () => {
+  const { databaseOver } = await import("../../mocks/memory-db");
   const { memoryPrisma } = await import("../../mocks/memory-prisma");
   const client = memoryPrisma.client as unknown as Record<string, object>;
   return {
-    default: new Proxy(client, {
-      get(target, model: string) {
-        if (!(model in included)) return target[model];
-        const read = async () => included[model];
-        return { ...target[model], findFirst: read, findUnique: read };
-      },
-    }),
+    db: databaseOver(
+      new Proxy(client, {
+        get(target, model: string) {
+          if (!(model in included)) return target[model];
+          const read = async () => included[model];
+          return { ...target[model], findFirst: read, findUnique: read };
+        },
+      }),
+    ),
   };
 });
 

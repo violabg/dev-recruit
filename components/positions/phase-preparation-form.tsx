@@ -101,7 +101,8 @@ export function PhasePreparationForm({
   const valid = entries.filter((item) => item.text.trim().length >= 3);
   const checks = valid.filter((item) => item.kind === "checklist").length;
   const ready = isPhasePrepared({
-    _count: { items: checks, interviewers: panel.length },
+    items: checks,
+    interviewers: panel.length,
   });
 
   const names = panel.map(

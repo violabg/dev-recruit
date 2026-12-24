@@ -29,7 +29,7 @@ import { cacheTag } from "next/cache";
 import { vi } from "vitest";
 import { getSessionLive, getSessionPreparation, getSessionPreparationFor } from "@/lib/data/sessions";
 import { memoryPrisma } from "../../mocks/memory-prisma";
-vi.mock("@/lib/prisma", async () => ({ default: (await import("../../mocks/memory-prisma")).memoryPrisma.client }));
+vi.mock("@/lib/db", async () => ({ db: (await import("../../mocks/memory-prisma")).memoryPrisma.db }));
 const checklist = [
   { id: "check", text: "Check", order: 1 },
   { id: "verify", text: "Verify", order: 4 },

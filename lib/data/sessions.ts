@@ -1,7 +1,9 @@
+import { or } from "@prisma/orm-postgres/orm-client";
+import type { CollectionRowOf } from "@prisma/orm-postgres/orm-client";
 import { fullName } from "@/lib/presentation/person";
-import prisma from "@/lib/prisma";
-import type { EngagementType, PhaseType } from "@/lib/prisma/client";
-import { Prisma } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
+import { containsPattern, countRows } from "@/lib/db-query";
+import type { EngagementType, PhaseType, JsonValue } from "@/lib/db-types";
 import {
   answerEvaluationsSchema,
   practicalInfoSchema,
@@ -31,17 +33,16 @@ import {
  * Never another interviewer's draft before their submission.
  */
 
-
-const parsePracticalInfo = (
-  raw: Prisma.JsonValue | null,
-): PracticalInfo | null => {
+const parsePracticalInfo = (raw: JsonValue | null): PracticalInfo | null => {
   if (raw === null) return null;
   const parsed = practicalInfoSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 };
 
 /** An interviewer's own points of the exercise; null when none was saved */
-const parseAnswerEvaluations = (raw: Prisma.JsonValue | null): AnswerEvaluations | null =>
+const parseAnswerEvaluations = (
+  raw: JsonValue | null,
+): AnswerEvaluations | null =>
   answerEvaluationsSchema.safeParse(raw).data ?? null;
 
 export type SchedulingData = {
@@ -68,42 +69,32 @@ export async function getSchedulingData(
   cacheLife("hours");
   cacheTag(CacheTags.USERS, entityTag.applicationPhase(applicationPhaseId));
 
-  const phase = await prisma.applicationPhase.findUnique({
-    where: { id: applicationPhaseId },
-    select: {
-      id: true,
-      applicationId: true,
-      positionPhaseId: true,
-      application: {
-        select: {
-          candidateId: true,
-          candidate: { select: { firstName: true, lastName: true } },
-          position: {
-            select: {
-              id: true,
-              title: true,
-              owner: { select: { id: true, name: true } },
-            },
-          },
-        },
-      },
-      positionPhase: {
-        select: {
-          name: true,
-          preparation: {
-            select: {
-              items: { where: { kind: "checklist" }, select: { id: true } },
-              interviewers: { select: { userId: true } },
-            },
-          },
-        },
-      },
-      sessions: {
-        where: { status: { in: ["scheduled", "in_progress"] } },
-        select: { id: true },
-      },
-    },
-  });
+  const phase = await db.orm.public.ApplicationPhase.where({
+    id: applicationPhaseId,
+  })
+    .select("id", "applicationId", "positionPhaseId")
+    .include("application", (a) =>
+      a
+        .select("candidateId")
+        .include("candidate", (c) => c.select("firstName", "lastName"))
+        .include("position", (p) =>
+          p
+            .select("id", "title")
+            .include("owner", (u) => u.select("id", "name")),
+        ),
+    )
+    .include("positionPhase", (p) =>
+      p.select("name").include("preparation", (p) =>
+        p
+          .select("id")
+          .include("items", (p) => p.where({ kind: "checklist" }).select("id"))
+          .include("interviewers", (p) => p.select("userId")),
+      ),
+    )
+    .include("sessions", (s) =>
+      s.where((s) => s.status.in(["scheduled", "in_progress"])).select("id"),
+    )
+    .first();
 
   if (!phase) {
     // The undo of a correction can bring it back
@@ -116,12 +107,11 @@ export async function getSchedulingData(
     entityTag.position(phase.application.position.id),
   );
 
-  const interviewerOptions = await prisma.user.findMany({
-    // Anyone active can interview, the responsible included
-    where: { banned: false },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, email: true },
-  });
+  // Anyone active can interview, the responsible included
+  const interviewerOptions = await db.orm.public.User.where({ banned: false })
+    .select("id", "name", "email")
+    .orderBy((u) => u.name.asc())
+    .all();
 
   return {
     applicationPhaseId: phase.id,
@@ -190,7 +180,7 @@ export type SessionPreparationView = {
       archiveName: string | null;
       archiveSize: number | null;
       timeLimit: number | null;
-      keywords: string[];
+      keywords: readonly string[];
     } | null;
   } | null;
   interviewers: { userId: string; name: string }[];
@@ -200,90 +190,74 @@ export type SessionPreparationView = {
 async function readSessionPreparation(
   sessionId: string,
 ): Promise<SessionPreparationView | null> {
-  const session = await prisma.phaseSession.findUnique({
-    where: { id: sessionId },
-    select: {
-      id: true,
-      status: true,
-      scheduledAt: true,
-      durationMinutes: true,
-      meetingUrl: true,
-      sequence: true,
-      interviewers: {
-        select: { userId: true, user: { select: { name: true } } },
-      },
-      questions: {
-        orderBy: { order: "asc" },
-        select: { id: true, text: true, order: true, origin: true, sourceRef: true },
-      },
-      applicationPhase: {
-        select: {
-          applicationId: true,
-          positionPhase: {
-            select: {
-              id: true,
-              name: true,
-              type: true,
-              preparation: {
-                select: {
-                  items: {
-                    orderBy: { order: "asc" },
-                    select: { id: true, kind: true, text: true, order: true },
-                  },
-                },
-              },
-              exercises: {
-                select: {
-                  id: true,
-                  title: true,
-                  timeLimit: true,
-                  _count: { select: { exerciseQuestions: true } },
-                  exerciseQuestions: {
-                    orderBy: { order: "asc" },
-                    select: {
-                      question: {
-                        select: {
-                          type: true,
-                          question: true,
-                          repositoryUrl: true,
-                          archiveUrl: true,
-                          archiveName: true,
-                          archiveSize: true,
-                          timeLimit: true,
-                          keywords: true,
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          application: {
-            select: {
-              candidate: {
-                select: {
-                  id: true,
-                  firstName: true,
-                  lastName: true,
-                  resumeUrl: true,
-                  email: true,
-                },
-              },
-              position: {
-                select: {
-                  id: true,
-                  title: true,
-                  engagementType: true,
-                  owner: { select: { id: true, name: true } },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
+  const session = await db.orm.public.PhaseSession.where({ id: sessionId })
+    .select(
+      "id",
+      "status",
+      "scheduledAt",
+      "durationMinutes",
+      "meetingUrl",
+      "sequence",
+    )
+    .include("interviewers", (s) =>
+      s.select("userId").include("user", (u) => u.select("name")),
+    )
+    .include("questions", (s) =>
+      s
+        .select("id", "text", "order", "origin", "sourceRef")
+        .orderBy((s) => s.order.asc()),
+    )
+    .include("applicationPhase", (p) =>
+      p
+        .select("applicationId")
+        .include("positionPhase", (p) =>
+          p
+            .select("id", "name", "type")
+            .include("preparation", (p) =>
+              p
+                .select("id")
+                .include("items", (p) =>
+                  p
+                    .select("id", "kind", "text", "order")
+                    .orderBy((p) => p.order.asc()),
+                ),
+            )
+            .include("exercises", (e) =>
+              e
+                .select("id", "title", "timeLimit")
+                .include("exerciseQuestions", (e) =>
+                  e
+                    .select("id")
+                    .include("question", (q) =>
+                      q.select(
+                        "type",
+                        "question",
+                        "repositoryUrl",
+                        "archiveUrl",
+                        "archiveName",
+                        "archiveSize",
+                        "timeLimit",
+                        "keywords",
+                      ),
+                    )
+                    .orderBy((e) => e.order.asc()),
+                ),
+            ),
+        )
+        .include("application", (a) =>
+          a
+            .select("id")
+            .include("candidate", (c) =>
+              c.select("id", "firstName", "lastName", "resumeUrl", "email"),
+            )
+            .include("position", (p) =>
+              p
+                .select("id", "title", "engagementType")
+                .include("owner", (u) => u.select("id", "name")),
+            ),
+        ),
+    )
+    .first();
 
   if (!session) return null;
 
@@ -294,13 +268,10 @@ async function readSessionPreparation(
   const codebaseRow =
     exerciseQuestionRows.find((row) => row.question.type === "codebase")
       ?.question ?? null;
-  const totalQuestionCount =
-    exercise?._count.exerciseQuestions ?? exerciseQuestionRows.length;
-  const regularQuestionCount =
-    exerciseQuestionRows.length > 0
-      ? exerciseQuestionRows.filter((row) => row.question.type !== "codebase")
-          .length
-      : totalQuestionCount;
+  const totalQuestionCount = exerciseQuestionRows.length;
+  const regularQuestionCount = exerciseQuestionRows.filter(
+    (row) => row.question.type !== "codebase",
+  ).length;
 
   return {
     id: session.id,
@@ -414,11 +385,11 @@ export type SessionLiveView = SessionPreparationView & {
     token: string;
     status: string;
     codebaseStartedAt: Date | null;
-    answers: Prisma.JsonValue;
+    answers: JsonValue;
     questions: SavedQuestion[];
     evaluation: {
       exerciseScore: number | null;
-      answerEvaluations: Prisma.JsonValue;
+      answerEvaluations: JsonValue;
       evaluation: string | null;
     } | null;
   } | null;
@@ -454,59 +425,37 @@ export async function getSessionLive(
   const { userId } = viewer;
 
   const [myFeedbackRow, exerciseAttemptRow] = await Promise.all([
-    prisma.sessionFeedback.findUnique({
-      where: {
-        sessionId_interviewerId: { sessionId, interviewerId: userId },
-      },
-      select: {
-        id: true,
-        status: true,
-        submittedAt: true,
-        notes: true,
-        opinion: true,
-        exerciseOutcome: true,
-        practicalInfo: true,
-        exerciseScores: true,
-        exerciseScore: true,
-        items: {
-          orderBy: { order: "asc" },
-          select: {
-            id: true,
-            source: true,
-            kind: true,
-            text: true,
-            order: true,
-            checked: true,
-            note: true,
-          },
-        },
-      },
-    }),
-    prisma.exerciseAttempt.findUnique({
-      where: { phaseSessionId: sessionId },
-      select: {
-        id: true,
-        token: true,
-        status: true,
-        codebaseStartedAt: true,
-        answers: true,
-        exercise: {
-          select: {
-            exerciseQuestions: {
-              orderBy: { order: "asc" },
-              include: { question: true },
-            },
-          },
-        },
-        evaluation: {
-          select: {
-            exerciseScore: true,
-            answerEvaluations: true,
-            evaluation: true,
-          },
-        },
-      },
-    }),
+    db.orm.public.SessionFeedback.where({ sessionId, interviewerId: userId })
+      .select(
+        "id",
+        "status",
+        "submittedAt",
+        "notes",
+        "opinion",
+        "exerciseOutcome",
+        "practicalInfo",
+        "exerciseScores",
+        "exerciseScore",
+      )
+      .include("items", (s) =>
+        s
+          .select("id", "source", "kind", "text", "order", "checked", "note")
+          .orderBy((s) => s.order.asc()),
+      )
+      .first(),
+    db.orm.public.ExerciseAttempt.where({ phaseSessionId: sessionId })
+      .select("id", "token", "status", "codebaseStartedAt", "answers")
+      .include("exercise", (e) =>
+        e
+          .select("id")
+          .include("exerciseQuestions", (e) =>
+            e.include("question").orderBy((e) => e.order.asc()),
+          ),
+      )
+      .include("evaluation", (e) =>
+        e.select("exerciseScore", "answerEvaluations", "evaluation"),
+      )
+      .first(),
   ]);
 
   const myFeedback = myFeedbackRow
@@ -534,29 +483,29 @@ export async function getSessionLive(
     myFeedback?.status === "submitted",
   );
   const others = seesColleagues
-      ? await prisma.sessionFeedback.findMany({
-          where: {
-            sessionId,
-            interviewerId: { not: userId },
-            status: "submitted",
-          },
-          orderBy: { submittedAt: "asc" },
-          select: {
-            interviewerId: true,
-            notes: true,
-            opinion: true,
-            exerciseOutcome: true,
-            practicalInfo: true,
-            exerciseScores: true,
-            exerciseScore: true,
-            submittedAt: true,
-            interviewer: { select: { name: true } },
-            items: {
-              orderBy: { order: "asc" },
-              select: { text: true, kind: true, checked: true, note: true },
-            },
-          },
-        })
+    ? await db.orm.public.SessionFeedback.where({
+        sessionId,
+        status: "submitted",
+      })
+        .where((s) => s.interviewerId.neq(userId))
+        .select(
+          "interviewerId",
+          "notes",
+          "opinion",
+          "exerciseOutcome",
+          "practicalInfo",
+          "exerciseScores",
+          "exerciseScore",
+          "submittedAt",
+        )
+        .include("interviewer", (u) => u.select("name"))
+        .include("items", (s) =>
+          s
+            .select("text", "kind", "checked", "note")
+            .orderBy((s) => s.order.asc()),
+        )
+        .orderBy((s) => s.submittedAt.asc())
+        .all()
       : [];
 
   return {
@@ -628,12 +577,12 @@ export async function hasSubmittedFeedback(
   userId: string,
 ): Promise<boolean> {
   if (!userId) return false;
-  const row = await prisma.sessionFeedback.findUnique({
-    where: {
-      sessionId_interviewerId: { sessionId, interviewerId: userId },
-    },
-    select: { status: true },
-  });
+  const row = await db.orm.public.SessionFeedback.where({
+    sessionId,
+    interviewerId: userId,
+  })
+    .select("status")
+    .first();
   return row?.status === "submitted";
 }
 
@@ -653,27 +602,22 @@ export async function getInterviewerSessionsInPhase(
   userId: string,
 ): Promise<InterviewerPhaseSession[]> {
   if (!userId) return [];
-  const rows = await prisma.phaseSession.findMany({
-    where: {
-      applicationPhase: { positionPhaseId },
-      interviewers: { some: { userId } },
-    },
-    orderBy: { scheduledAt: "desc" },
-    select: {
-      id: true,
-      status: true,
-      scheduledAt: true,
-      applicationPhase: {
-        select: {
-          application: {
-            select: {
-              candidate: { select: { firstName: true, lastName: true } },
-            },
-          },
-        },
-      },
-    },
-  });
+  const rows = await db.orm.public.PhaseSession.where((s) =>
+    s.applicationPhase.some({ positionPhaseId }),
+  )
+    .where((s) => s.interviewers.some({ userId }))
+    .select("id", "status", "scheduledAt")
+    .include("applicationPhase", (p) =>
+      p
+        .select("id")
+        .include("application", (a) =>
+          a
+            .select("id")
+            .include("candidate", (c) => c.select("firstName", "lastName")),
+        ),
+    )
+    .orderBy((s) => s.scheduledAt.desc())
+    .all();
 
   return rows.map((row) => ({
     id: row.id,
@@ -709,43 +653,35 @@ export async function getAgendaSessions(): Promise<AgendaSession[]> {
     CacheTags.POSITIONS,
   );
 
-  const rows = await prisma.phaseSession.findMany({
-    where: {
-      status: { in: ["scheduled", "in_progress"] },
-      applicationPhase: {
-        application: { stage: { notIn: [...CLOSED_STAGES] } },
-      },
-    },
-    orderBy: { scheduledAt: "asc" },
-    select: {
-      id: true,
-      scheduledAt: true,
-      durationMinutes: true,
-      status: true,
-      meetingUrl: true,
-      interviewers: {
-        select: { userId: true, user: { select: { name: true } } },
-      },
-      applicationPhase: {
-        select: {
-          applicationId: true,
-          positionPhase: { select: { name: true } },
-          application: {
-            select: {
-              candidate: { select: { firstName: true, lastName: true } },
-              position: {
-                select: {
-                  title: true,
-                  ownerId: true,
-                  owner: { select: { name: true } },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
+  const rows = await db.orm.public.PhaseSession.where((s) =>
+    s.status.in(["scheduled", "in_progress"]),
+  )
+    .where((s) =>
+      s.applicationPhase.some((p) =>
+        p.application.some((a) => a.stage.notIn([...CLOSED_STAGES])),
+      ),
+    )
+    .select("id", "scheduledAt", "durationMinutes", "status", "meetingUrl")
+    .include("interviewers", (s) =>
+      s.select("userId").include("user", (u) => u.select("name")),
+    )
+    .include("applicationPhase", (p) =>
+      p
+        .select("applicationId")
+        .include("positionPhase", (p) => p.select("name"))
+        .include("application", (a) =>
+          a
+            .select("id")
+            .include("candidate", (c) => c.select("firstName", "lastName"))
+            .include("position", (p) =>
+              p
+                .select("title", "ownerId")
+                .include("owner", (u) => u.select("name")),
+            ),
+        ),
+    )
+    .orderBy((s) => s.scheduledAt.asc())
+    .all();
 
   return rows.map((row) => ({
     sessionId: row.id,
@@ -792,39 +728,26 @@ export type AdminFeedbackListItem = {
   submittedAt: Date | null;
 };
 
-const adminSessionSelect = {
-  id: true,
-  scheduledAt: true,
-  status: true,
-  interviewers: { select: { user: { select: { name: true } } } },
-  applicationPhase: {
-    select: {
-      applicationId: true,
-      positionPhase: { select: { name: true } },
-      application: {
-        select: {
-          candidate: { select: { firstName: true, lastName: true } },
-          position: { select: { title: true } },
-        },
-      },
-    },
-  },
-} as const;
+const adminSession = db.orm.public.PhaseSession.fragment((s) =>
+  s
+    .select("id", "scheduledAt", "status")
+    .include("interviewers", (i) =>
+      i.select("userId").include("user", (u) => u.select("name")),
+    )
+    .include("applicationPhase", (p) =>
+      p
+        .select("applicationId")
+        .include("positionPhase", (p) => p.select("name"))
+        .include("application", (a) =>
+          a
+            .select("id")
+            .include("candidate", (c) => c.select("firstName", "lastName"))
+            .include("position", (p) => p.select("title")),
+        ),
+    ),
+);
 
-type AdminSessionRow = {
-  id: string;
-  scheduledAt: Date;
-  status: SessionStatus;
-  interviewers: { user: { name: string } }[];
-  applicationPhase: {
-    applicationId: string;
-    positionPhase: { name: string };
-    application: {
-      candidate: { firstName: string; lastName: string };
-      position: { title: string };
-    };
-  };
-};
+type AdminSessionRow = CollectionRowOf<ReturnType<typeof adminSession>>;
 
 function toAdminSessionItem(row: AdminSessionRow): AdminSessionListItem {
   return {
@@ -852,43 +775,36 @@ export async function getAdminSessions(params?: {
   const paging = toPaging(page, pageSize);
   const searchTerm = search?.trim();
 
-  const where: Prisma.PhaseSessionWhereInput = {};
-
-  if (searchTerm) {
-    where.OR = [
-      {
-        applicationPhase: {
-          application: {
-            candidate: {
-              OR: [
-                { firstName: { contains: searchTerm, mode: "insensitive" } },
-                { lastName: { contains: searchTerm, mode: "insensitive" } },
-              ],
-            },
-          },
-        },
-      },
-      {
-        applicationPhase: {
-          application: {
-            position: {
-              title: { contains: searchTerm, mode: "insensitive" },
-            },
-          },
-        },
-      },
-    ];
-  }
+  const matching = db.orm.public.PhaseSession.with(
+    (q) =>
+      searchTerm &&
+      q.where((s) =>
+        s.applicationPhase.some((p) =>
+          p.application.some((a) =>
+            or(
+              a.candidate.some((c) =>
+                or(
+                  c.firstName.ilike(containsPattern(searchTerm)),
+                  c.lastName.ilike(containsPattern(searchTerm)),
+                ),
+              ),
+              a.position.some((p) =>
+                p.title.ilike(containsPattern(searchTerm)),
+              ),
+            ),
+          ),
+        ),
+      ),
+  );
 
   const [rows, totalCount] = await Promise.all([
-    prisma.phaseSession.findMany({
-      where,
-      orderBy: { scheduledAt: "desc" },
-      skip: paging.skip,
-      take: paging.take,
-      select: adminSessionSelect,
-    }),
-    prisma.phaseSession.count({ where }),
+    matching
+      .with(adminSession)
+      .orderBy((s) => s.scheduledAt.desc())
+      .offset(paging.skip)
+      .limit(paging.take)
+      .all(),
+    countRows(matching),
   ]);
 
   return {
@@ -907,15 +823,13 @@ export async function getAdminSessionDetail(
     evaluationId: string | null;
   }) | null
 > {
-  const row = await prisma.phaseSession.findUnique({
-    where: { id },
-    select: {
-      ...adminSessionSelect,
-      durationMinutes: true,
-      meetingUrl: true,
-      exerciseAttempt: { select: { evaluation: { select: { id: true } } } },
-    },
-  });
+  const row = await db.orm.public.PhaseSession.where({ id })
+    .with(adminSession)
+    .select("id", "scheduledAt", "status", "durationMinutes", "meetingUrl")
+    .include("exerciseAttempt", (e) =>
+      e.select("id").include("evaluation", (e) => e.select("id")),
+    )
+    .first();
 
   if (!row) return null;
 
@@ -927,46 +841,26 @@ export async function getAdminSessionDetail(
   };
 }
 
-const adminFeedbackSelect = {
-  id: true,
-  status: true,
-  submittedAt: true,
-  interviewer: { select: { name: true } },
-  session: {
-    select: {
-      id: true,
-      applicationPhase: {
-        select: {
-          applicationId: true,
-          positionPhase: { select: { name: true } },
-          application: {
-            select: {
-              candidate: { select: { firstName: true, lastName: true } },
-              position: { select: { title: true } },
-            },
-          },
-        },
-      },
-    },
-  },
-} as const;
+const adminFeedback = db.orm.public.SessionFeedback.fragment((f) =>
+  f
+    .select("id", "status", "submittedAt")
+    .include("interviewer", (u) => u.select("name"))
+    .include("session", (s) =>
+      s.select("id").include("applicationPhase", (p) =>
+        p
+          .select("applicationId")
+          .include("positionPhase", (p) => p.select("name"))
+          .include("application", (a) =>
+            a
+              .select("id")
+              .include("candidate", (c) => c.select("firstName", "lastName"))
+              .include("position", (p) => p.select("title")),
+          ),
+      ),
+    ),
+);
 
-type AdminFeedbackRow = {
-  id: string;
-  status: SessionFeedbackStatus;
-  submittedAt: Date | null;
-  interviewer: { name: string };
-  session: {
-    id: string;
-    applicationPhase: {
-      positionPhase: { name: string };
-      application: {
-        candidate: { firstName: string; lastName: string };
-        position: { title: string };
-      };
-    };
-  };
-};
+type AdminFeedbackRow = CollectionRowOf<ReturnType<typeof adminFeedback>>;
 
 function toAdminFeedbackItem(row: AdminFeedbackRow): AdminFeedbackListItem {
   return {
@@ -993,13 +887,12 @@ export async function getAdminFeedbacks(params?: {
   const paging = toPaging(page, pageSize);
 
   const [rows, totalCount] = await Promise.all([
-    prisma.sessionFeedback.findMany({
-      orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
-      skip: paging.skip,
-      take: paging.take,
-      select: adminFeedbackSelect,
-    }),
-    prisma.sessionFeedback.count(),
+    db.orm.public.SessionFeedback.with(adminFeedback)
+      .orderBy([(s) => s.submittedAt.desc(), (s) => s.createdAt.desc()])
+      .offset(paging.skip)
+      .limit(paging.take)
+      .all(),
+    countRows(db.orm.public.SessionFeedback),
   ]);
 
   return {
@@ -1017,15 +910,17 @@ export async function getAdminFeedbackDetail(
     exerciseOutcome: ExerciseOutcome | null;
   }) | null
 > {
-  const row = await prisma.sessionFeedback.findUnique({
-    where: { id },
-    select: {
-      ...adminFeedbackSelect,
-      opinion: true,
-      notes: true,
-      exerciseOutcome: true,
-    },
-  });
+  const row = await db.orm.public.SessionFeedback.where({ id })
+    .with(adminFeedback)
+    .select(
+      "id",
+      "status",
+      "submittedAt",
+      "opinion",
+      "notes",
+      "exerciseOutcome",
+    )
+    .first();
 
   if (!row) return null;
 

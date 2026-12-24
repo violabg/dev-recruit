@@ -42,7 +42,7 @@ import { Switch } from "@/components/ui/switch";
 import { addCandidatesToPositionAction } from "@/lib/actions/applications";
 import { triageHandoffMessage } from "@/lib/utils/triage-handoff";
 import type { CandidatePickerOption } from "@/lib/data/candidates";
-import type { ApplicationStage } from "@/lib/prisma/client";
+import type { ApplicationStage } from "@/lib/db-types";
 import {
   DEFAULT_CANDIDATE_PICKER_FILTERS,
   filterCandidatePickerOptions,

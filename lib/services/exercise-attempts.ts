@@ -8,8 +8,8 @@
  * no Next.js import.
  */
 
-import prisma from "@/lib/prisma";
-import type { Prisma } from "@/lib/prisma/client";
+import { db } from "@/lib/db";
+import type { JsonValue } from "@/lib/db-types";
 import {
   acceptsAnswers,
   exerciseAttemptState,
@@ -18,9 +18,9 @@ import { assertTokenLive } from "./session-exercises";
 import { UserError } from "./user-error";
 
 async function closeAttempt(id: string) {
-  await prisma.exerciseAttempt.update({
-    where: { id },
-    data: { status: "completed", completedAt: new Date() },
+  await db.orm.public.ExerciseAttempt.where({ id }).updateFirst({
+    status: "completed",
+    completedAt: new Date(),
   });
 }
 
@@ -30,7 +30,7 @@ async function closeAttempt(id: string) {
  * codebase timer in the same write.
  */
 export async function startExerciseAttempt(token: string) {
-  const attempt = await assertTokenLive(prisma, token);
+  const attempt = await assertTokenLive(db, token);
   if (attempt.status !== "pending") {
     return {
       exerciseAttemptId: null,
@@ -39,12 +39,14 @@ export async function startExerciseAttempt(token: string) {
     };
   }
 
-  const exercise = await prisma.exercise.findUnique({
-    where: { id: attempt.exerciseId },
-    select: {
-      exerciseQuestions: { select: { question: { select: { type: true } } } },
-    },
-  });
+  const exercise = await db.orm.public.Exercise.where({
+    id: attempt.exerciseId,
+  })
+    .select("id")
+    .include("exerciseQuestions", (e) =>
+      e.select("id").include("question", (q) => q.select("type")),
+    )
+    .first();
   const types =
     exercise?.exerciseQuestions.map((link) => link.question.type) ?? [];
   const hasRegularQuestions = types.some((type) => type !== "codebase");
@@ -54,13 +56,10 @@ export async function startExerciseAttempt(token: string) {
   const startedAt = new Date();
   const codebaseStartedAt = isCodebaseOnly ? startedAt : null;
 
-  await prisma.exerciseAttempt.update({
-    where: { id: attempt.id },
-    data: {
-      status: "in_progress",
-      startedAt,
-      ...(codebaseStartedAt ? { codebaseStartedAt } : {}),
-    },
+  await db.orm.public.ExerciseAttempt.where({ id: attempt.id }).updateFirst({
+    status: "in_progress",
+    startedAt,
+    ...(codebaseStartedAt ? { codebaseStartedAt } : {}),
   });
   return { exerciseAttemptId: attempt.id, startedAt, codebaseStartedAt };
 }
@@ -73,14 +72,16 @@ export async function startCodebaseStep(token: string): Promise<{
   exerciseAttemptId: string | null;
   codebaseStartedAt: Date;
 }> {
-  const attempt = await assertTokenLive(prisma, token);
+  const attempt = await assertTokenLive(db, token);
 
-  const exercise = await prisma.exercise.findUnique({
-    where: { id: attempt.exerciseId },
-    select: {
-      exerciseQuestions: { select: { question: { select: { type: true } } } },
-    },
-  });
+  const exercise = await db.orm.public.Exercise.where({
+    id: attempt.exerciseId,
+  })
+    .select("id")
+    .include("exerciseQuestions", (e) =>
+      e.select("id").include("question", (q) => q.select("type")),
+    )
+    .first();
   const hasCodebase =
     exercise?.exerciseQuestions.some(
       (link) => link.question.type === "codebase",
@@ -97,14 +98,11 @@ export async function startCodebaseStep(token: string): Promise<{
   }
 
   const codebaseStartedAt = new Date();
-  await prisma.exerciseAttempt.update({
-    where: { id: attempt.id },
-    data: {
-      codebaseStartedAt,
-      ...(attempt.status === "pending"
-        ? { status: "in_progress", startedAt: codebaseStartedAt }
-        : {}),
-    },
+  await db.orm.public.ExerciseAttempt.where({ id: attempt.id }).updateFirst({
+    codebaseStartedAt,
+    ...(attempt.status === "pending"
+      ? { status: "in_progress", startedAt: codebaseStartedAt }
+      : {}),
   });
 
   return { exerciseAttemptId: attempt.id, codebaseStartedAt };
@@ -125,18 +123,18 @@ export class ExerciseAttemptClosedError extends UserError {
 export async function submitExerciseAnswer(
   token: string,
   questionId: string,
-  answer: Prisma.JsonValue,
+  answer: JsonValue,
 ): Promise<{ exerciseAttemptId: string }> {
-  const attempt = await assertTokenLive(prisma, token);
+  const attempt = await assertTokenLive(db, token);
 
-  const exercise = await prisma.exercise.findUnique({
-    where: { id: attempt.exerciseId },
-    select: {
-      exerciseQuestions: {
-        select: { questionId: true, question: { select: { type: true } } },
-      },
-    },
-  });
+  const exercise = await db.orm.public.Exercise.where({
+    id: attempt.exerciseId,
+  })
+    .select("id")
+    .include("exerciseQuestions", (e) =>
+      e.select("questionId").include("question", (q) => q.select("type")),
+    )
+    .first();
   const link = exercise?.exerciseQuestions.find(
     (l) => l.questionId === questionId,
   );
@@ -163,10 +161,9 @@ export async function submitExerciseAnswer(
     throw new ExerciseAttemptClosedError(attempt.id);
   }
 
-  const answers = (attempt.answers as Record<string, Prisma.JsonValue>) ?? {};
-  await prisma.exerciseAttempt.update({
-    where: { id: attempt.id },
-    data: { answers: { ...answers, [questionId]: answer } },
+  const answers = (attempt.answers as Record<string, JsonValue>) ?? {};
+  await db.orm.public.ExerciseAttempt.where({ id: attempt.id }).updateFirst({
+    answers: { ...answers, [questionId]: answer },
   });
   return { exerciseAttemptId: attempt.id };
 }
@@ -176,7 +173,7 @@ export async function submitExerciseAnswer(
  * and a cancelled one is never reopened: `null` when nothing changed.
  */
 export async function completeExerciseAttempt(token: string) {
-  const attempt = await assertTokenLive(prisma, token);
+  const attempt = await assertTokenLive(db, token);
   if (attempt.status === "completed" || attempt.status === "cancelled") {
     return null;
   }

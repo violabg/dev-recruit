@@ -1,5 +1,6 @@
+import type { DbTransaction } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import { isDeepStrictEqual } from "node:util";
-import type { Prisma } from "../prisma/client";
 import type { FlexibleQuestion } from "../schemas";
 import {
   orderCodebaseQuestionsLast,
@@ -24,7 +25,7 @@ import {
  * Must run inside a transaction so a failure leaves the exercise untouched.
  */
 export async function syncExerciseQuestions(
-  tx: Prisma.TransactionClient,
+  tx: DbTransaction,
   exerciseId: string,
   questions: FlexibleQuestion[],
   userId: string,
@@ -32,13 +33,12 @@ export async function syncExerciseQuestions(
   const orderedQuestions = orderCodebaseQuestionsLast(questions);
   const candidateArchiveUrls: string[] = [];
 
-  const previousLinks = await tx.exerciseQuestion.findMany({
-    where: { exerciseId },
-    select: {
-      questionId: true,
-      question: { select: { archiveUrl: true } },
-    },
-  });
+  const previousLinks = await tx.orm.public.ExerciseQuestion.where({
+    exerciseId,
+  })
+    .select("questionId")
+    .include("question", (q) => q.select("archiveUrl"))
+    .all();
 
   const keptIds = new Set(orderedQuestions.map((q) => q.dbId).filter(Boolean));
   const droppedLinks = previousLinks.filter(
@@ -50,23 +50,22 @@ export async function syncExerciseQuestions(
     }
   }
 
-  await tx.exerciseQuestion.deleteMany({ where: { exerciseId } });
-  await tx.question.deleteMany({
-    where: {
-      id: { in: droppedLinks.map((link) => link.questionId) },
-      isFavorite: false,
-      exerciseQuestions: { none: {} },
-    },
-  });
+  await tx.orm.public.ExerciseQuestion.where({ exerciseId }).deleteAndCount();
+  await tx.orm.public.Question.where({ isFavorite: false })
+    .where((q) => q.id.in(droppedLinks.map((link) => link.questionId)))
+    .where((q) => q.exerciseQuestions.none())
+    .deleteAndCount();
 
   for (const [order, question] of orderedQuestions.entries()) {
     const existing = question.dbId
-      ? await tx.question.findUnique({ where: { id: question.dbId } })
+      ? await tx.orm.public.Question.where({ id: question.dbId }).first()
       : null;
     const nextData = prepareQuestionForUpdate(question);
     const copy =
       existing !== null &&
-      (await tx.exerciseQuestion.count({ where: { questionId: existing.id } })) > 0 &&
+      (await countRows(
+        tx.orm.public.ExerciseQuestion.where({ questionId: existing.id }),
+      )) > 0 &&
       Object.entries(nextData).some(
         ([key, value]) =>
           value !== undefined &&
@@ -81,25 +80,22 @@ export async function syncExerciseQuestions(
       ) {
         candidateArchiveUrls.push(existing.archiveUrl);
       }
-      await tx.question.update({
-        where: { id: existing.id },
-        data: nextData,
-      });
+      await tx.orm.public.Question.where({ id: existing.id }).updateFirst(
+        nextData,
+      );
       questionId = existing.id;
     } else {
-      const created = await tx.question.create({
-        data: { ...prepareQuestionForCreate(question, userId), ...(copy ? { isFavorite: false } : {}) },
-        select: { id: true },
+      const created = await tx.orm.public.Question.select("id").create({
+        ...prepareQuestionForCreate(question, userId),
+        ...(copy ? { isFavorite: false } : {}),
       });
       questionId = created.id;
     }
 
-    await tx.exerciseQuestion.create({
-      data: {
-        exerciseId,
-        questionId,
-        order,
-      },
+    await tx.orm.public.ExerciseQuestion.create({
+      exerciseId,
+      questionId,
+      order,
     });
   }
 

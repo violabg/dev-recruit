@@ -14,7 +14,7 @@ type Position = {
   status: string;
   ownerName: string;
   experienceLevel: string;
-  skills: string[];
+  skills: readonly string[];
   createdAt: string;
 };
 

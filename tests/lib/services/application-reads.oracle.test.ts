@@ -35,8 +35,8 @@ import {
   getFinalDecisionFor,
 } from "@/lib/data/applications";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 const authority =

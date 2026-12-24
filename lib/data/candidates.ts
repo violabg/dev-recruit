@@ -1,78 +1,37 @@
-import prisma from "@/lib/prisma";
-import { Prisma } from "@/lib/prisma/client";
+import { and, or, type CollectionRowOf } from "@prisma/orm-postgres/orm-client";
+import { db } from "@/lib/db";
+import { containsPattern, countRows } from "@/lib/db-query";
 import { APPLICATION_STAGE_VALUES, type ApplicationStage } from "@/lib/schemas";
 import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
 import { cacheLife, cacheTag } from "next/cache";
 import { toPaging, pageMeta, type PageMeta } from "./pagination";
 
-// Prisma type for candidate with applications and exercise attempts
-export type CandidateWithRelations = Prisma.CandidateGetPayload<{
-  include: {
-    applications: {
-      include: {
-        position: {
-          select: {
-            id: true;
-            title: true;
-            experienceLevel: true;
-            status: true;
-            owner: { select: { id: true; name: true } };
-          };
-        };
-        phases: {
-          select: {
-            positionPhaseId: true;
-            status: true;
-            positionPhase: { select: { name: true; order: true } };
-          };
-        };
-      };
-    };
-    exerciseAttempts: {
-      select: {
-        id: true;
-        status: true;
-        createdAt: true;
-      };
-    };
-  };
-}>;
+/** A candidate with its applications, most recent activity first, and its exercise attempts */
+const withRelations = db.orm.public.Candidate.fragment((c) =>
+  c
+    .include("applications", (a) =>
+      a
+        .include("position", (p) =>
+          p
+            .select("id", "title", "experienceLevel", "status")
+            .include("owner", (u) => u.select("id", "name")),
+        )
+        .include("phases", (p) =>
+          p
+            .select("positionPhaseId", "status")
+            .include("positionPhase", (p) => p.select("name", "order"))
+            .orderBy((p) => p.positionPhase.order.desc()),
+        )
+        .orderBy((a) => a.stageChangedAt.desc()),
+    )
+    .include("exerciseAttempts", (e) =>
+      e.select("id", "status", "createdAt").orderBy((e) => e.createdAt.desc()),
+    ),
+);
 
-// Reusable include pattern for candidate queries
-const CANDIDATE_INCLUDE = {
-  applications: {
-    include: {
-      position: {
-        select: {
-          id: true,
-          title: true,
-          experienceLevel: true,
-          status: true,
-          owner: { select: { id: true, name: true } },
-        },
-      },
-      phases: {
-        orderBy: { positionPhase: { order: "desc" as const } },
-        select: {
-          positionPhaseId: true,
-          status: true,
-          positionPhase: { select: { name: true, order: true } },
-        },
-      },
-    },
-    // Recent activity first: no application is primary
-    orderBy: {
-      stageChangedAt: "desc" as const,
-    },
-  },
-  exerciseAttempts: {
-    select: {
-      id: true,
-      status: true,
-      createdAt: true,
-    },
-  },
-} as const;
+export type CandidateWithRelations = CollectionRowOf<
+  ReturnType<typeof withRelations>
+>;
 
 export type FetchCandidatesParams = {
   search?: string;
@@ -90,49 +49,42 @@ export type PaginatedCandidates = PageMeta & {
   candidates: CandidateWithRelations[];
 };
 
-const ORDER_BY_MAP: Record<string, Prisma.CandidateOrderByWithRelationInput> = {
-  newest: { createdAt: "desc" },
-  oldest: { createdAt: "asc" },
-  name: { lastName: "asc" },
-};
-
 const isApplicationStage = (value: string): value is ApplicationStage =>
   (APPLICATION_STAGE_VALUES as readonly string[]).includes(value);
 
-const buildCandidateWhere = ({
+const matchingCandidates = ({
   search,
   stage,
   positionId,
-}: Pick<
-  FetchCandidatesParams,
-  "search" | "stage" | "positionId"
->): Prisma.CandidateWhereInput => {
-  const where: Prisma.CandidateWhereInput = {};
-
+}: Pick<FetchCandidatesParams, "search" | "stage" | "positionId">) => {
   const stageFilter =
     stage && stage !== "all" && isApplicationStage(stage) ? stage : null;
   const positionFilter =
     positionId && positionId !== "all" ? positionId : null;
 
-  // Both conditions apply to the same application
-  if (stageFilter || positionFilter) {
-    where.applications = {
-      some: {
-        ...(stageFilter ? { stage: stageFilter } : {}),
-        ...(positionFilter ? { positionId: positionFilter } : {}),
-      },
-    };
-  }
-
-  if (search) {
-    where.OR = [
-      { firstName: { contains: search, mode: "insensitive" } },
-      { lastName: { contains: search, mode: "insensitive" } },
-      { email: { contains: search, mode: "insensitive" } },
-    ];
-  }
-
-  return where;
+  return db.orm.public.Candidate.with(
+    (q) =>
+      (stageFilter !== null || positionFilter !== null) &&
+      // Both conditions apply to the same application
+      q.where((c) =>
+        c.applications.some((a) =>
+          and(
+            ...(stageFilter ? [a.stage.eq(stageFilter)] : []),
+            ...(positionFilter ? [a.positionId.eq(positionFilter)] : []),
+          ),
+        ),
+      ),
+  ).with(
+    (q) =>
+      search &&
+      q.where((c) =>
+        or(
+          c.firstName.ilike(containsPattern(search)),
+          c.lastName.ilike(containsPattern(search)),
+          c.email.ilike(containsPattern(search)),
+        ),
+      ),
+  );
 };
 
 export async function getFilteredCandidates(
@@ -140,7 +92,7 @@ export async function getFilteredCandidates(
 ): Promise<PaginatedCandidates> {
   "use cache";
   cacheLife("hours");
-  // CANDIDATE_INCLUDE joins applications (positions, phases) + exercise attempts
+  // Joins applications (positions, phases) + exercise attempts
   cacheTag(
     CacheTags.CANDIDATES,
     CacheTags.POSITIONS,
@@ -159,17 +111,19 @@ export async function getFilteredCandidates(
 
   // Ensure page and pageSize are valid positive numbers
   const paging = toPaging(page, pageSize);
-  const where = buildCandidateWhere({ search, stage, positionId });
+  const matching = matchingCandidates({ search, stage, positionId });
 
   const [candidates, totalCount] = await Promise.all([
-    prisma.candidate.findMany({
-      where,
-      orderBy: ORDER_BY_MAP[sort] ?? ORDER_BY_MAP.newest,
-      include: CANDIDATE_INCLUDE,
-      skip: paging.skip,
-      take: paging.take,
-    }),
-    prisma.candidate.count({ where }),
+    matching
+      .with(withRelations)
+      .orderBy((c) => {
+        if (sort === "name") return c.lastName.asc();
+        return sort === "oldest" ? c.createdAt.asc() : c.createdAt.desc();
+      })
+      .offset(paging.skip)
+      .limit(paging.take)
+      .all(),
+    countRows(matching),
   ]);
 
   return {
@@ -185,16 +139,9 @@ export const getCandidateWithDetails = async (
   cacheLife("hours");
   cacheTag(entityTag.candidate(id));
 
-  const candidate = await prisma.candidate.findFirst({
-    where: { id },
-    include: {
-      ...CANDIDATE_INCLUDE,
-      exerciseAttempts: {
-        ...CANDIDATE_INCLUDE.exerciseAttempts,
-        orderBy: { createdAt: "desc" },
-      },
-    },
-  });
+  const candidate = await db.orm.public.Candidate.where({ id })
+    .with(withRelations)
+    .first();
   if (!candidate) return null;
 
   cacheTag(
@@ -240,24 +187,21 @@ export async function getCandidatePickerOptions(): Promise<
     CacheTags.APPLICATION_PHASES,
   );
 
-  const rows = await prisma.candidate.findMany({
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      email: true,
-      doNotContact: true,
-      createdAt: true,
-      applications: {
-        select: {
-          positionId: true,
-          stage: true,
-          position: { select: { title: true } },
-        },
-      },
-    },
-    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-  });
+  const rows = await db.orm.public.Candidate.select(
+    "id",
+    "firstName",
+    "lastName",
+    "email",
+    "doNotContact",
+    "createdAt",
+  )
+    .include("applications", (a) =>
+      a
+        .select("positionId", "stage")
+        .include("position", (p) => p.select("title")),
+    )
+    .orderBy([(c) => c.lastName.asc(), (c) => c.firstName.asc()])
+    .all();
 
   return rows.map((r) => ({
     id: r.id,
@@ -283,11 +227,10 @@ export const getRecentCandidateIds = async (limit = 100): Promise<string[]> => {
   cacheLife("hours");
   cacheTag(CacheTags.CANDIDATES);
 
-  const candidates = await prisma.candidate.findMany({
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    select: { id: true },
-  });
+  const candidates = await db.orm.public.Candidate.select("id")
+    .orderBy((c) => c.createdAt.desc())
+    .limit(limit)
+    .all();
 
   return candidates.map((c) => c.id);
 };

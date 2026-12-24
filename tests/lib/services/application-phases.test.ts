@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 const prismaMock = vi.hoisted(() => ({
   applicationPhase: {
@@ -32,7 +33,9 @@ const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 import {
   advanceApplicationPhase,
@@ -44,7 +47,7 @@ import {
 
 type Tx = typeof prismaMock;
 
-const asTx = (tx: Tx) => tx as never;
+const asTx = (tx: Tx) => databaseOver(tx);
 
 const actor = { userId: "user-owner", role: "user" as const };
 

@@ -10,8 +10,8 @@ vi.mock("@/lib/services/access", () => ({
   assertConductor: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     user: { findUnique: vi.fn(), findMany: vi.fn() },
     position: {
       findUnique: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("@/lib/prisma", () => ({
     application: { count: vi.fn() },
     positionPhase: { count: vi.fn() },
     $transaction: vi.fn(),
-  },
+  }),
 }));
 
 vi.mock("@/lib/data/path-templates", () => ({
@@ -31,7 +31,8 @@ vi.mock("@/lib/data/path-templates", () => ({
 }));
 
 import { getPathTemplateById } from "@/lib/data/path-templates";
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import type { Actor } from "@/lib/services/actor";
 import {
   createPosition,
@@ -39,6 +40,9 @@ import {
   updatePosition,
   updatePositionStatus,
 } from "@/lib/services/positions";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const actor: Actor = { userId: "user-123", role: "user" };
 
@@ -163,7 +167,8 @@ describe("createPosition: path model", () => {
       pathTemplateId: null,
       status: "draft",
     });
-    expect(call.data).not.toHaveProperty("phases");
+    // The client refuses a nested create without rows
+    expect(call.data.phases).toBeUndefined();
   });
 
   it("refuses a disabled actor before parsing or writing", async () => {

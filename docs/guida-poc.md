@@ -27,7 +27,7 @@ Per collegare esplicitamente un account locale preesistente al corrispondente di
 
 In produzione la procedura, nell'ordine, è:
 
-1. `pnpm db:migrate:deploy` sul database di produzione;
+1. `pnpm db:migrate --db "$DATABASE_URL_PRODUZIONE"` sul database di produzione;
 2. `pnpm user:make-admin <email-spindox>` con il `DATABASE_URL` di produzione e le credenziali Microsoft Entra ID;
 3. il deploy dell'applicazione.
 

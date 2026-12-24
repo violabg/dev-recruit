@@ -24,7 +24,7 @@ type UseEditExerciseFormProps = {
     id: string;
     title: string;
     experienceLevel: string;
-    skills: string[];
+    skills: readonly string[];
   };
   mode?: "edit" | "create";
   /** The phase the new exercise belongs to (create mode only) */

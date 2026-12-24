@@ -1,7 +1,7 @@
 import { sessionTrail } from "@/components/breadcrumbs";
 import PageHeader from "@/components/page-header";
 import { fullName } from "@/lib/presentation/person";
-import type { SessionStatus } from "@/lib/prisma/client";
+import type { SessionStatus } from "@/lib/db-types";
 import type { ReactNode } from "react";
 import { SessionSteps } from "./session-steps";
 

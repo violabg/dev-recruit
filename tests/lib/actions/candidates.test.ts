@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { databaseOver } from "@/tests/mocks/memory-db";
 
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
@@ -14,7 +15,9 @@ const prismaMock = vi.hoisted(() => ({
   },
   position: { findMany: vi.fn() },
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 const storage = vi.hoisted(() => ({
   uploadResumeToR2: vi.fn(),
@@ -99,11 +102,7 @@ describe("createCandidateAction", () => {
       responsibles: ["Anna Conti"],
       uploadFailed: false,
     });
-    expect(applications.otherResponsibleNames).toHaveBeenCalledWith(
-      prismaMock,
-      ["pos-1"],
-      "user-1",
-    );
+    expect(applications.otherResponsibleNames).toHaveBeenCalledWith(databaseOver(prismaMock), ["pos-1"], "user-1");
     expect(prismaMock.candidate.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         firstName: "Elena",
@@ -248,6 +247,7 @@ describe("settleProposedResumeAction", () => {
 
   it("accepted, the new CV replaces the old one and past notes stay", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue(candidate);
+    prismaMock.candidate.update.mockResolvedValue({ id: "cand-1" });
     expect(await settleProposedResumeAction({ ...choice, accept: true })).toMatchObject({ success: true });
     expect(prismaMock.candidate.update).toHaveBeenCalledWith({
       where: { id: "cand-1", proposedResumeUrl: "cand-1/new.pdf" },
@@ -263,6 +263,7 @@ describe("settleProposedResumeAction", () => {
 
   it("thrown away, only the new file goes", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue(candidate);
+    prismaMock.candidate.update.mockResolvedValue({ id: "cand-1" });
     expect(await settleProposedResumeAction({ ...choice, accept: false })).toMatchObject({ success: true });
     expect(prismaMock.candidate.update.mock.calls[0]![0].data).toEqual({ proposedResumeUrl: null, proposedResumeAt: null });
     expect(storage.deleteResumeFromR2.mock.calls).toEqual([["cand-1/new.pdf"]]);

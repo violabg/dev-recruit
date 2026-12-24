@@ -3,7 +3,7 @@ import { cn } from "cn";
 
 type MultipleChoiceDisplayProps = {
   question: {
-    options?: string[];
+    options?: readonly string[];
     correctAnswer?: number;
     explanation?: string;
   };

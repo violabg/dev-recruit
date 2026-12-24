@@ -1,7 +1,7 @@
 "use server";
 
+import type { JsonValue } from "@/lib/db-types";
 import { submitAnswerSchema } from "@/lib/schemas";
-import type { Prisma } from "../prisma/client";
 import {
   completeExerciseAttempt,
   ExerciseAttemptClosedError,
@@ -41,7 +41,7 @@ export async function startCodebaseStepAction(token: string) {
 export async function submitAnswerAction(
   token: string,
   questionId: string,
-  answer: Prisma.JsonValue,
+  answer: JsonValue,
 ) {
   return runAction("submitAnswerAction", async () => {
     const parsed = submitAnswerSchema.parse({ token, questionId, answer });

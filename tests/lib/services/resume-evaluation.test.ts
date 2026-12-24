@@ -6,7 +6,9 @@ const prismaMock = vi.hoisted(() => ({
   application: { findUnique: vi.fn() },
   evaluation: { findFirst: vi.fn(), create: vi.fn() },
 }));
-vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver(prismaMock),
+}));
 
 vi.mock("@/lib/services/ai/evaluation-prompts", () => ({
   RESUME_EVALUATION_SYSTEM_PROMPT: "system",

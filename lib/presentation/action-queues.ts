@@ -1,4 +1,4 @@
-import type { ActorType } from "@/lib/prisma/client";
+import type { ActorType } from "@/lib/db-types";
 
 /**
  * The home queues per actor. The owner sees the work of the positions they

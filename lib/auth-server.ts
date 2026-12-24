@@ -1,15 +1,12 @@
-import type { ActorType } from "@/lib/prisma/client";
-import prisma from "@/lib/prisma";
+import type { ActorType } from "@/lib/db-types";
+import { db } from "@/lib/db";
 import { cacheTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { UserError } from "@/lib/services/user-error";
 import { auth } from "./auth";
 import { isPocMode, POC_USER_COOKIE } from "./poc";
-import {
-  POC_USER_SELECT,
-  resolvePocUser,
-} from "./services/poc-identity";
+import { POC_USER_FIELDS, resolvePocUser } from "./services/poc-identity";
 import { authLogger } from "./services/logger";
 import { CacheTags } from "./utils/cache-utils";
 
@@ -59,17 +56,12 @@ async function readIdentity(options: {
     return null;
   }
 
-  const row = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: {
-      ...POC_USER_SELECT,
-      accounts: {
-        where: { providerId: "microsoft" },
-        select: { id: true },
-        take: 1,
-      },
-    },
-  });
+  const row = await db.orm.public.User.where({ id: session.user.id })
+    .select(...POC_USER_FIELDS)
+    .include("accounts", (a) =>
+      a.where({ providerId: "microsoft" }).select("id").limit(1),
+    )
+    .first();
 
   if (!row) {
     authLogger.debug("Session user missing", {
@@ -93,7 +85,7 @@ async function readIdentity(options: {
   const selectedId = (await cookies()).get(POC_USER_COOKIE)?.value;
   return {
     signedIn,
-    actingAs: await resolvePocUser(prisma, selectedId, signedIn),
+    actingAs: await resolvePocUser(db, selectedId, signedIn),
   };
 }
 

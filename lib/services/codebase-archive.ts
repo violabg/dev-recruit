@@ -6,7 +6,8 @@
  * references it anymore. Storage failures are logged and never block a write.
  */
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { countRows } from "@/lib/db-query";
 import { storageLogger } from "./logger";
 import { deleteCodebaseArchiveFromR2 } from "./r2-storage";
 
@@ -20,7 +21,9 @@ export async function deleteUnreferencedCodebaseArchives(
 
   for (const archiveUrl of uniqueUrls) {
     try {
-      const refCount = await prisma.question.count({ where: { archiveUrl } });
+      const refCount = await countRows(
+        db.orm.public.Question.where({ archiveUrl }),
+      );
       if (refCount === 0) {
         await deleteCodebaseArchiveFromR2(archiveUrl);
       }

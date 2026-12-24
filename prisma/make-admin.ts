@@ -1,6 +1,6 @@
 import "./load-env";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../lib/prisma/client.js";
+import { db } from "../lib/db";
+import { databasePool } from "../lib/db-pool";
 import { logger } from "../lib/services/logger";
 import {
   ensureMicrosoftDirectoryUser,
@@ -37,9 +37,6 @@ async function main() {
   // Host only: never log the user or the password of the connection string
   logger.warn("Database di destinazione", { host: new URL(databaseUrl).host });
 
-  const adapter = new PrismaPg({ connectionString: databaseUrl });
-  const prisma = new PrismaClient({ adapter });
-
   try {
     let targetEmail = normalizedEmail;
 
@@ -51,27 +48,25 @@ async function main() {
         );
       }
 
-      const provisioned = await ensureMicrosoftDirectoryUser(
-        prisma,
-        employee.oid,
-      );
+      const provisioned = await ensureMicrosoftDirectoryUser(db, employee.oid);
       if (provisioned.created) {
         logger.warn("Utente pre-registrato da Microsoft Entra ID", {
           email: employee.email,
         });
       }
 
-      const boundUser = await prisma.user.findUnique({
-        where: { id: provisioned.userId },
-        select: { email: true },
-      });
+      const boundUser = await db.orm.public.User.where({
+        id: provisioned.userId,
+      })
+        .select("email")
+        .first();
       if (!boundUser) {
         throw new Error("Account collegato non trovato dopo la verifica Entra");
       }
       targetEmail = boundUser.email;
     }
 
-    const result = await makeAdmin(prisma, targetEmail);
+    const result = await makeAdmin(db, targetEmail);
     if (result.status === "promoted") {
       logger.warn(
         "Utente promosso ad amministratore (email verificata, account attivo)",
@@ -87,7 +82,7 @@ async function main() {
     });
     process.exitCode = 1;
   } finally {
-    await prisma.$disconnect();
+    await databasePool.end();
   }
 }
 

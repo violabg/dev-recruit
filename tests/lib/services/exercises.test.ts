@@ -12,23 +12,27 @@ vi.mock("@/lib/services/access", () => ({
   assertConductor: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
+vi.mock("@/lib/db", async () => ({
+  db: (await import("@/tests/mocks/memory-db")).databaseOver({
     user: { findUnique: vi.fn() },
     exercise: { findUnique: vi.fn(), update: vi.fn() },
     positionPhase: { findUnique: vi.fn() },
     $transaction: vi.fn(),
-  },
+  }),
 }));
 
 vi.mock("@/lib/services/exercise-questions", () => ({
   syncExerciseQuestions: vi.fn(),
 }));
 
-import prisma from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { delegatesOf } from "@/tests/mocks/memory-db";
 import type { Actor } from "@/lib/services/actor";
 import { saveExercise, detachExerciseFromPhase } from "@/lib/services/exercises";
 import { mockOpenQuestion } from "@/tests/mocks";
+
+/** What the mocked queries answer, and what they were asked */
+const prisma = delegatesOf(db);
 
 const actor: Actor = { userId: "user-123", role: "user" };
 

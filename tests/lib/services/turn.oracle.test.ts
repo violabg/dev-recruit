@@ -93,8 +93,8 @@ import { describe, vi } from "vitest";
 import { memoryPrisma } from "../../mocks/memory-prisma";
 import { checkProjectedReads, projectedReads } from "../../mocks/projected-reads";
 
-vi.mock("@/lib/prisma", async () => ({
-  default: (await import("../../mocks/memory-prisma")).memoryPrisma.client,
+vi.mock("@/lib/db", async () => ({
+  db: (await import("../../mocks/memory-prisma")).memoryPrisma.db,
 }));
 
 import { getActionCenterData, getApplicationsByPosition } from "@/lib/data/applications";
@@ -754,7 +754,7 @@ async function runCommand(command: Command): Promise<Outcome | typeof SKIPPED> {
   const owner = actorOf(OWNER);
   // Start and complete belong to the panel (decision 11, 2026-12-12): the first interviewer runs them
   const conductor = actorOf((db.sessionInterviewer?.find((row) => row.sessionId === latest?.id)?.userId as string | undefined) ?? OWNER);
-  const admin = memoryPrisma.client as unknown as Parameters<typeof adminDeleteSession>[0];
+  const admin = memoryPrisma.db;
   switch (command.op) {
     case "schedule":
       return phase ? attempt(() => scheduleSession(owner, { applicationPhaseId: (stalePhase(command, phase) ?? phase).id as string, scheduledAt: nextWhen(), durationMinutes: 60, interviewerIds: command.panel })) : SKIPPED;

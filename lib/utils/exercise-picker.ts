@@ -1,6 +1,6 @@
 import { getPositionStatusPresentation } from "@/lib/presentation/position-status";
 import type { ExercisePickerOption } from "@/lib/data/exercises";
-import type { QuestionType } from "@/lib/prisma/client";
+import type { QuestionType } from "@/lib/db-types";
 
 export type ExercisePickerFilters = {
   search: string;
