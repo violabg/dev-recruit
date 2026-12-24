@@ -24,17 +24,6 @@ async function closeAttempt(id: string) {
   });
 }
 
-/** The questions of an exercise with their type; none when it is missing */
-async function questionLinks(exerciseId: string) {
-  const exercise = await db.orm.public.Exercise.where({ id: exerciseId })
-    .select("id")
-    .include("exerciseQuestions", (e) =>
-      e.select("questionId").include("question", (q) => q.select("type")),
-    )
-    .first();
-  return exercise?.exerciseQuestions ?? [];
-}
-
 /**
  * Starts a pending attempt; an attempt already started keeps its time.
  * For a codebase-only exercise (0 regular questions), also starts the Phase 2
@@ -50,8 +39,16 @@ export async function startExerciseAttempt(token: string) {
     };
   }
 
-  const links = await questionLinks(attempt.exerciseId);
-  const types = links.map((link) => link.question.type);
+  const exercise = await db.orm.public.Exercise.where({
+    id: attempt.exerciseId,
+  })
+    .select("id")
+    .include("exerciseQuestions", (e) =>
+      e.select("id").include("question", (q) => q.select("type")),
+    )
+    .first();
+  const types =
+    exercise?.exerciseQuestions.map((link) => link.question.type) ?? [];
   const hasRegularQuestions = types.some((type) => type !== "codebase");
   const hasCodebaseQuestion = types.includes("codebase");
   const isCodebaseOnly = !hasRegularQuestions && hasCodebaseQuestion;
@@ -77,8 +74,18 @@ export async function startCodebaseStep(token: string): Promise<{
 }> {
   const attempt = await assertTokenLive(db, token);
 
-  const links = await questionLinks(attempt.exerciseId);
-  const hasCodebase = links.some((link) => link.question.type === "codebase");
+  const exercise = await db.orm.public.Exercise.where({
+    id: attempt.exerciseId,
+  })
+    .select("id")
+    .include("exerciseQuestions", (e) =>
+      e.select("id").include("question", (q) => q.select("type")),
+    )
+    .first();
+  const hasCodebase =
+    exercise?.exerciseQuestions.some(
+      (link) => link.question.type === "codebase",
+    ) ?? false;
   if (!hasCodebase) {
     throw new UserError("Questo esercizio non prevede una fase Codebase");
   }
@@ -120,8 +127,17 @@ export async function submitExerciseAnswer(
 ): Promise<{ exerciseAttemptId: string }> {
   const attempt = await assertTokenLive(db, token);
 
-  const links = await questionLinks(attempt.exerciseId);
-  const link = links.find((l) => l.questionId === questionId);
+  const exercise = await db.orm.public.Exercise.where({
+    id: attempt.exerciseId,
+  })
+    .select("id")
+    .include("exerciseQuestions", (e) =>
+      e.select("questionId").include("question", (q) => q.select("type")),
+    )
+    .first();
+  const link = exercise?.exerciseQuestions.find(
+    (l) => l.questionId === questionId,
+  );
   if (!link) {
     throw new UserError("Domanda non valida per questo esercizio");
   }
