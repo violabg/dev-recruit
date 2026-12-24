@@ -71,6 +71,15 @@ const APPLICATION_CHILDREN: ReadonlyArray<[Table, string, Table]> = [
   ["evaluation", "exerciseAttemptId", "exerciseAttempt"],
 ];
 
+/** Every row, by its table and key, that goes when its container is deleted */
+const CONTAINERS: ReadonlyArray<[Table, string, Table]> = [
+  ["application", "candidateId", "candidate"],
+  ["application", "positionId", "position"],
+  ["applicationPhase", "positionPhaseId", "positionPhase"],
+  ["exerciseAttempt", "exerciseId", "exercise"],
+  ...APPLICATION_CHILDREN,
+];
+
 /** Json columns: a null there is written back as the database null */
 const JSON_COLUMNS: Partial<Record<Table, readonly string[]>> = {
   application: ["practicalInfo"],
@@ -263,12 +272,32 @@ export async function startCorrection(db: Db, by: Correction): Promise<Recorder>
   return recorder(db, await authorOf(db, by), by);
 }
 
+/** Refuses to put back a row whose container neither exists nor comes back with it */
+async function assertContainers(db: Db, back: Side): Promise<void> {
+  const needed = new Map<Table, Set<string>>();
+  for (const [child, key, container] of CONTAINERS) {
+    for (const row of Object.values(back[child] ?? {})) {
+      const id = row?.[key];
+      if (!id || back[container]?.[String(id)]) continue;
+      needed.set(container, (needed.get(container) ?? new Set()).add(String(id)));
+    }
+  }
+  for (const [container, ids] of needed) {
+    const found = await table(db, container).findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true },
+    });
+    if (found.length < ids.size) throw new UserError(CHANGED_SINCE_MESSAGE);
+  }
+}
+
 /**
  * Undoes a correction: every row it touched gets back the values it had
  * before, as a new correction with its own reason. Refused when the entry was
  * already undone, when it deleted a row whose dependents it did not record,
- * when any of those rows changed since, or when a session would come back
- * active beside another active one of its phase.
+ * when any of those rows changed since, when what contained a row to put back
+ * is gone, or when a session would come back active beside another active one
+ * of its phase.
  */
 export async function undoCorrection(
   db: Db,
@@ -326,6 +355,7 @@ export async function undoCorrection(
       if (!unchanged) throw new UserError(CHANGED_SINCE_MESSAGE);
     }
   }
+  await assertContainers(db, before);
   for (const [id, row] of Object.entries(before.phaseSession ?? {})) {
     if (!isActiveSessionStatus(row?.status)) continue;
     // A deleted session comes back whole; an updated one is still in its phase

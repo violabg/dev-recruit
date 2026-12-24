@@ -10,7 +10,7 @@
  * updatePosition(olga, "pos1", { ownerId: "piero", … })        // → one transfer: pos1, Olga → Piero, by Olga
  * adminDeleteSession(db, { actor: ada, reason: "Doppia" }, "s12") // → one entry: before = the session, its feedback, questions and attempt; after = none
  * adminDeleteSession(db, { actor: ada, reason: "  " }, "s12")     // → refused: "Indica il motivo della correzione"; nothing written
- * undoCorrection(db, { actor: ada, reason: "Errore" }, entryId)   // → the rows back as they were, as a new entry; refused if they changed since
+ * undoCorrection(db, { actor: ada, reason: "Errore" }, entryId)   // → the rows back as they were, as a new entry; refused if they changed since or their container is gone
  * adminUpdateApplicationPhase(db, by, "ap12", { outcome: "advance", … }) // → decided by Ada, now
  * ```
  *
@@ -35,9 +35,12 @@
  * the true values, and list every value the correction changed. Undo: an
  * undo puts back the values before of every row its entry lists and is
  * itself an entry; it is refused when the entry was undone already, when it
- * deleted a row outside an application, when the rows changed since, or when
- * it would leave two active sessions in a phase (as any correction of a
- * session: decision by Paolo Bernardini (GitHub violabg), 2026-12-23).
+ * deleted a row outside an application, when the rows changed since, when
+ * what contained a row to put back is gone (decision by Paolo Bernardini
+ * (GitHub violabg), 2026-12-24), or when it would leave two active sessions
+ * in a phase (as any correction of a session: decision by Paolo Bernardini
+ * (GitHub violabg), 2026-12-23). What contains a row is what takes it along
+ * when it is deleted: the exercise contains its attempts, as the session does.
  * Decider: when an admin sets or changes a phase outcome or a final
  * decision, the admin is its author and the moment of the correction its
  * date; when the admin clears it, both go.
@@ -54,7 +57,8 @@
  * Limits: a deletion outside an application (position, phase of the path,
  * candidate, exercise, question) removes dependent rows the entry does not
  * list, so its entry lists the deleted row only and its undo is refused; the
- * stamp `updatedAt` is not a value of a correction.
+ * stamp `updatedAt` is not a value of a correction. Users and reasons are
+ * never deleted here: an undo that names a deleted one is not covered.
  */
 import { oracleProperty, differs, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
@@ -97,7 +101,7 @@ import { updatePosition } from "@/lib/services/positions";
 import { UserError } from "@/lib/services/user-error";
 
 const AUTHORITY =
-  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: 7 (a transfer of a position is recorded in a history) and 17 (admin corrections need a reason, are recorded with author, date, before and after, can be undone from the history; an admin-set decision records author and date); laws S1, S2, S3 and S6 approved the same day. Decision by Paolo Bernardini (GitHub violabg), 2026-12-23: a correction never leaves two active sessions in a phase";
+  "Decisions by Paolo Bernardini (GitHub violabg), 2026-12-12, next-steps/PERMISSIONS_DECISIONS.md: 7 (a transfer of a position is recorded in a history) and 17 (admin corrections need a reason, are recorded with author, date, before and after, can be undone from the history; an admin-set decision records author and date); laws S1, S2, S3 and S6 approved the same day. Decision by Paolo Bernardini (GitHub violabg), 2026-12-23: a correction never leaves two active sessions in a phase. Decision by Paolo Bernardini (GitHub violabg), 2026-12-24: an undo is refused, as when the data changed, when what contained a row to put back no longer exists";
 
 // ---------------------------------------------------------------- the people and the seed
 
@@ -355,6 +359,53 @@ const constructed = [
     name: "an exercise evaluation reopened and undone",
     enters: ["exercise evaluation reopened", "deleted rows restored by an undo"],
     build: (): History => ({ steps: [s("reopenEvaluation", 0), s("undo", 0)] }),
+  },
+  {
+    name: "a reopened evaluation whose phase left the path",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("reopenEvaluation", 0), s("deletePositionPhase", 1), s("undo", 0)] }),
+  },
+  {
+    name: "a deleted session whose exercise is gone",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("deleteSession", 1), s("deleteExercise", 0), s("undo", 0)] }),
+  },
+  {
+    // A decided phase keeps its status, so the entry of the session does not list the phase
+    name: "a deleted session whose phase is gone",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("updatePhase", 1, { variant: 1 }), s("deleteSession", 1), s("deletePhase", 1), s("undo", 1)] }),
+  },
+  {
+    name: "deleted feedback whose session is gone",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("deleteFeedback", 1), s("deleteSession", 1), s("undo", 0)] }),
+  },
+  {
+    name: "a deleted phase whose application is gone",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("deletePhase", 1), s("deleteApplication", 0), s("undo", 0)] }),
+  },
+  {
+    name: "a deleted phase no longer in the path",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("deletePhase", 1), s("deletePositionPhase", 1), s("undo", 0)] }),
+  },
+  {
+    // Two phases would come back: the first has lost its place in the path, the second has not
+    name: "a deleted application with one of its phases no longer in the path",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("deleteApplication", 0), s("deletePositionPhase", 0), s("undo", 0)] }),
+  },
+  {
+    name: "a deleted application whose candidate is gone",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("deleteApplication", 0), s("deleteCandidate", 0), s("undo", 0)] }),
+  },
+  {
+    name: "a deleted application whose position is gone",
+    enters: ["undo refused: container gone"],
+    build: (): History => ({ steps: [s("deleteApplication", 0), s("deletePosition", 0), s("undo", 0)] }),
   },
   {
     name: "an undo after a save of the same values",
@@ -629,6 +680,29 @@ function expectedTarget(f: StepFacts, before: Db, undone: Entry | undefined) {
   return { action: KINDS[f.kind].action, entity: table, entityId: f.target, positionId, applicationId };
 }
 
+/** What contains each row: deleting any of these takes the row along (`onDelete: Cascade` in prisma/schema.prisma) */
+const CONTAINERS: Record<string, Record<string, string>> = {
+  application: { candidateId: "candidate", positionId: "position" },
+  applicationPhase: { applicationId: "application", positionPhaseId: "positionPhase" },
+  phaseSession: { applicationPhaseId: "applicationPhase" },
+  sessionInterviewer: { sessionId: "phaseSession" },
+  sessionPreparationItem: { sessionId: "phaseSession" },
+  sessionFeedback: { sessionId: "phaseSession" },
+  sessionFeedbackItem: { feedbackId: "sessionFeedback" },
+  exerciseAttempt: { phaseSessionId: "phaseSession", exerciseId: "exercise" },
+  evaluation: { exerciseAttemptId: "exerciseAttempt" },
+};
+/** Whether the undo would put back a row whose container neither exists nor comes back with it */
+const containerGone = (entry: Entry, state: Db): boolean =>
+  Object.entries(entry.before).some(([table, rows]) =>
+    Object.values(rows ?? {}).some((row) =>
+      Object.entries(CONTAINERS[table] ?? {}).some(([key, container]) => {
+        const id = row?.[key];
+        return id != null && !state[container]?.[String(id)] && !entry.before[container]?.[String(id)];
+      }),
+    ),
+  );
+
 /** Why an undo must be refused, from the entry and the tables before the step; undefined: it must be accepted */
 function undoRefusal(entry: Entry | undefined, before: Db): string | undefined {
   if (!entry) return CORRECTION_NOT_FOUND;
@@ -641,6 +715,7 @@ function undoRefusal(entry: Entry | undefined, before: Db): string | undefined {
       if (!holds) return CHANGED_SINCE;
     }
   }
+  if (containerGone(entry, before)) return CHANGED_SINCE;
   for (const [id, back] of Object.entries(entry.before.phaseSession ?? {})) {
     if (back && ACTIVE.includes(back.status) && otherActive(before, id, back.applicationPhaseId ?? before.phaseSession?.[id]?.applicationPhaseId)) return ALREADY_ACTIVE;
   }
@@ -870,7 +945,7 @@ function reached(plan: Plan, trace: ReadonlyArray<Observation>, expected: Expect
       if (seen.error === ADMIN_MESSAGE) states.add("correction refused to a non-admin");
       if (seen.error === NOT_FOUND) states.add("correction of a missing row refused");
       if (seen.error === DUPLICATE_EMAIL) states.add("candidate duplicate email refused");
-      if (seen.error === CHANGED_SINCE) states.add("undo refused: changed since");
+      if (seen.error === CHANGED_SINCE) states.add(containerGone(entriesOf(before)[f.entryIndex] as Entry, before) ? "undo refused: container gone" : "undo refused: changed since");
       if (seen.error === ALREADY_ACTIVE) states.add(f.kind === "undo" ? "undo refused: another session is active" : "second active session refused");
       if (seen.error === ALREADY_UNDONE) states.add("undo refused: already undone");
       if (seen.error === NOT_UNDOABLE) states.add("undo refused: deletion not undoable");
@@ -990,9 +1065,9 @@ describe("history of transfers and corrections", () => {
     id: "history/undo",
     law: {
       statement:
-        "For every undo of an entry: it is refused when the entry does not exist, was undone already, deleted a row outside an application, lists a value the tables no longer hold, or would put a session back to scheduled or in progress while another of its phase is; accepted, every row the entry lists gets back its values before (a row created by the correction is gone, a row it deleted is back), a later save that changed no value (only its update time) does not block it, and it returns the entry's target: entity, id, position and application.",
+        "For every undo of an entry: it is refused when the entry does not exist, was undone already, deleted a row outside an application, lists a value the tables no longer hold, puts back a row whose container (what takes it along when deleted) no longer exists, or would put a session back to scheduled or in progress while another of its phase is; accepted, every row the entry lists gets back its values before (a row created by the correction is gone, a row it deleted is back), a later save that changed no value (only its update time) does not block it, and it returns the entry's target: entity, id, position and application.",
       authority: AUTHORITY,
-      limits: "An undo by a non-admin or without a reason is judged by the entries law.",
+      limits: "An undo by a non-admin or without a reason is judged by the entries law. Users and reasons are never deleted during a history.",
     },
     check: checkUndo,
     calibrations: [
@@ -1019,6 +1094,12 @@ describe("history of transfers and corrections", () => {
         law: LAW_UNDO,
         history: { constructed: "an undo that would leave two active sessions" },
         corrupt: (trace) => editStep(trace, 5, (seen) => ({ ...seen, accepted: true, error: undefined })),
+      },
+      {
+        name: "undo accepted without the container",
+        law: LAW_UNDO,
+        history: { constructed: "a reopened evaluation whose phase left the path" },
+        corrupt: (trace) => editStep(trace, 2, (seen) => ({ ...seen, accepted: true, error: undefined })),
       },
       {
         name: "undo accepted after a later edit",
