@@ -30,7 +30,7 @@ export function AssistantSuggestions({
                 : "Avvia subito questa richiesta"
             }
             className={cn(
-              "flex items-start justify-between gap-2 rounded-lg border text-left text-xs text-foreground transition-colors hover:bg-muted",
+              "flex items-start justify-between gap-2 rounded-lg border text-left text-sm text-foreground transition-colors hover:bg-muted",
               isDraft && "border-dashed",
               compact
                 ? cn("px-2.5 py-1.5", isDraft ? "bg-card/50" : "bg-card/80")

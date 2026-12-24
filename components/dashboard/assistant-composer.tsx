@@ -188,7 +188,7 @@ export function AssistantComposer({
         disabled={isBusy}
         tokenDeletion="whole"
         renderToken={(token) => (
-          <TokenInputToken className="mx-0.5 inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-foreground align-baseline">
+          <TokenInputToken className="mx-0.5 inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-foreground align-baseline">
             <span>@{token.label}</span>
             <TokenInputTokenRemove
               aria-label={`Rimuovi ${token.label}`}
@@ -202,7 +202,7 @@ export function AssistantComposer({
         <TokenInputEditor
           placeholder="Scrivi una richiesta, @ per citare un controllo o / per comandi…"
           aria-label="Messaggio per l'assistente AI"
-          className="min-h-14 max-h-32 w-full overflow-y-auto rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs leading-relaxed transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:bg-input/50 data-disabled:opacity-50 data-empty:before:pointer-events-none data-empty:before:text-muted-foreground data-empty:before:content-[attr(aria-placeholder)] dark:bg-input/30 dark:data-disabled:bg-input/80"
+          className="min-h-14 max-h-32 w-full overflow-y-auto rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm leading-relaxed transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:bg-input/50 data-disabled:opacity-50 data-empty:before:pointer-events-none data-empty:before:text-muted-foreground data-empty:before:content-[attr(aria-placeholder)] dark:bg-input/30 dark:data-disabled:bg-input/80"
         />
         <TriggerMenu triggers={composerTriggers}>
           <TriggerMenuStatus className="sr-only" />
@@ -212,7 +212,7 @@ export function AssistantComposer({
             sideOffset={6}
             className="z-50 max-h-56 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none"
           >
-            <TriggerMenuEmpty className="px-2.5 py-2 text-xs text-muted-foreground">
+            <TriggerMenuEmpty className="px-2.5 py-2 text-sm text-muted-foreground">
               Nessun suggerimento
             </TriggerMenuEmpty>
             <TriggerMenuList>
@@ -227,7 +227,7 @@ export function AssistantComposer({
                       key={item.value}
                       value={item.value}
                       label={item.label}
-                      className="flex cursor-default flex-col gap-0.5 rounded-md px-2 py-1.5 text-xs outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                      className="flex cursor-default flex-col gap-0.5 rounded-md px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
                     >
                       <span className="font-medium">
                         {state.trigger === "/"
@@ -235,7 +235,7 @@ export function AssistantComposer({
                           : `@${item.label}`}
                       </span>
                       {meta?.description && (
-                        <span className="line-clamp-1 text-[11px] text-muted-foreground">
+                        <span className="line-clamp-1 text-xs text-muted-foreground">
                           {meta.description}
                         </span>
                       )}
@@ -260,7 +260,7 @@ export function AssistantComposer({
               });
             }}
           />
-          <span className="hidden sm:inline text-[11px] text-muted-foreground truncate">
+          <span className="hidden sm:inline text-xs text-muted-foreground truncate">
             Invio spedisce · @ controlli · / comandi · {closeHint} chiude
           </span>
         </div>

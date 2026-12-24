@@ -434,7 +434,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
         <TooltipContent side="bottom">
           Assistente AI pagina{" "}
           <kbd
-            className="ml-1 font-sans text-[11px] opacity-80"
+            className="ml-1 font-sans text-xs opacity-80"
             aria-hidden="true"
           >
             {copilotHint.text}
@@ -515,7 +515,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                   <ScrollAreaContent className="px-4 py-3 flex flex-col gap-3">
                     {messages.length === 0 ? (
                       <div className="flex flex-col gap-3 py-4">
-                        <p className="text-xs text-muted-foreground leading-relaxed">
+                        <p className="text-sm text-muted-foreground leading-relaxed">
                           Chiedimi di leggere, filtrare o compilare in anteprima
                           i campi visibili su questa pagina. Le azioni
                           distruttive richiedono sempre la tua conferma.
@@ -540,7 +540,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                         aria-label={followUps.heading || "Prossimi passi"}
                         className="mt-1 flex flex-col gap-1.5 border-t border-border/60 pt-2.5"
                       >
-                        <span className="text-[11px] font-medium text-muted-foreground">
+                        <span className="text-xs font-medium text-muted-foreground">
                           {followUps.heading}
                         </span>
                         <AssistantSuggestions
@@ -552,14 +552,14 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                     )}
 
                     {isBusy && busyLabel && (
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
                         <Loader2 className="size-3 animate-spin" />
                         <span>{busyLabel}</span>
                       </div>
                     )}
 
                     {error && (
-                      <div className="flex items-start justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                      <div className="flex items-start justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                         <span>
                           {error.message ||
                             "Errore durante la richiesta all'assistente."}
@@ -567,7 +567,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                         {messages.length > 0 && (
                           <Button
                             type="button"
-                            size="xs"
+                            size="sm"
                             variant="outline"
                             className="shrink-0"
                             onClick={() => {
@@ -592,7 +592,7 @@ export function UiCopilotSheet({ viewer }: { viewer: string }) {
                   render={
                     <Button
                       type="button"
-                      size="xs"
+                      size="sm"
                       variant="secondary"
                       className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 border opacity-0 shadow-md transition-opacity data-visible:pointer-events-auto data-visible:opacity-100"
                     />

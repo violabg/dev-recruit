@@ -25,7 +25,7 @@ export function AssistantMessage({
     <div
       className={
         isUser
-          ? "ml-8 self-end rounded-xl bg-primary px-3 py-2 text-xs text-primary-foreground whitespace-pre-wrap"
+          ? "ml-8 self-end rounded-xl bg-primary px-3 py-2 text-sm text-primary-foreground whitespace-pre-wrap"
           : "mr-4 self-start flex flex-col gap-1.5 max-w-full"
       }
     >
@@ -38,7 +38,7 @@ export function AssistantMessage({
           ) : (
             <div
               key={idx}
-              className="rounded-xl border bg-card px-3 py-2 text-xs text-foreground leading-relaxed"
+              className="rounded-xl border bg-card px-3 py-2 text-sm text-foreground leading-relaxed"
             >
               <AssistantMarkdown content={display} />
             </div>
@@ -103,8 +103,8 @@ export function AssistantMessage({
         <p
           className={
             message.metadata.fallbackReason
-              ? "text-[10px] text-amber-600 dark:text-amber-400"
-              : "text-[10px] text-muted-foreground"
+              ? "text-xs text-amber-600 dark:text-amber-400"
+              : "text-xs text-muted-foreground"
           }
         >
           {assistantModelLabel(message.metadata.modelId)}
