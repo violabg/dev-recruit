@@ -68,13 +68,13 @@ export async function savePhasePreparation(
     throw new UserError(VERSION_CONFLICT_MESSAGE);
   }
 
-  // Every interviewer an enabled user (the form sends each user once)
+  // Every interviewer an enabled user; one sent twice counts once
   const enabled = await countRows(
     db.orm.public.User.where({ banned: false }).where((u) =>
-      u.id.in(payload.interviewerIds),
+      u.id.in([...wanted]),
     ),
   );
-  if (enabled !== payload.interviewerIds.length) {
+  if (enabled !== wanted.size) {
     throw new UserError(INVALID_INTERVIEWER_MESSAGE);
   }
 
@@ -106,7 +106,7 @@ export async function savePhasePreparation(
       })),
     );
     await tx.orm.public.PhasePreparationInterviewer.createAndCount(
-      payload.interviewerIds.map((userId) => ({
+      [...wanted].map((userId) => ({
         preparationId: preparation.id,
         userId,
       })),

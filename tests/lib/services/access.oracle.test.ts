@@ -497,8 +497,8 @@ function run({ op, who, users, to }: Action): Promise<unknown> {
     case "reorderReference":
       return reorderReferenceData(actor, ["rd2", "rd1"]);
     case "createPreset":
-      // The action parses the form with this schema before the service runs
-      return createPreset(actor, createPresetSchema.parse({ name: "nuovo", label: "Nuovo", icon: "code", questionType: "open_question", tags: ["js"], difficulty: 3 }));
+      // The action parses the form with this schema before the service runs; each creation takes a free name
+      return createPreset(actor, createPresetSchema.parse({ name: `nuovo-${memoryPrisma.snapshot().preset?.length ?? 0}`, label: "Nuovo", icon: "code", questionType: "open_question", tags: ["js"], difficulty: 3 }));
     case "createReference":
       return createReferenceData(actor, { category: "framework", label: "Svelte", isActive: true, order: 2 }, false);
   }

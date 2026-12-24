@@ -154,6 +154,8 @@ const UNIQUE: Record<string, string[][]> = {
   applicationPhase: [["applicationId", "positionPhaseId"]],
   account: [["providerId", "accountId"]],
   user: [["email"]],
+  preset: [["name"]],
+  phasePreparationInterviewer: [["preparationId", "userId"]],
 };
 
 /** Column defaults a create fills in, as the schema declares them */
