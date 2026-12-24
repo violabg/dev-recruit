@@ -1,45 +1,29 @@
 import { z } from "zod";
 import { baseSchemas } from "./base";
 
+// An omitted field stays undefined (an edit keeps the stored value); one sent
+// empty becomes null, or an empty list, and empties the stored value.
+
 const optionalTrimmedString = (max = 255) =>
   z
     .string()
     .max(max)
-    .optional()
-    .nullable()
-    .transform((value) => {
-      if (!value) return undefined;
-      const trimmed = value.trim();
-      return trimmed.length ? trimmed : undefined;
-    });
+    .nullish()
+    .transform((value) =>
+      value === undefined ? undefined : value?.trim() || null,
+    );
 
-const optionalStringArray = z
-  .array(z.string().trim().min(1))
-  .optional()
-  .transform((value) => (value && value.length ? value : undefined));
-
-const optionalBoolean = z
-  .boolean()
-  .optional()
-  .nullable()
-  .transform((value) => (typeof value === "boolean" ? value : undefined));
+const optionalStringArray = z.array(z.string().trim().min(1)).optional();
 
 const optionalEnum = <T extends string>(schema: z.ZodType<T, any, any>) =>
-  z.preprocess(
-    (val) => (val === "" ? undefined : val),
-    schema
-      .optional()
-      .nullable()
-      .transform((value) => (value ? value : undefined)),
-  );
-
+  z.preprocess((value) => (value === "" ? null : value), schema.nullish());
 
 // Preset schema for CRUD operations
 export const presetSchema = z.object({
   id: baseSchemas.id,
   name: z.string().min(1, "Il nome del preset è obbligatorio").max(100),
   label: z.string().min(1, "L'etichetta è obbligatoria").max(100),
-  description: z.string().max(500).optional().nullable(),
+  description: optionalTrimmedString(500),
   icon: z.string().min(1, "Il nome dell'icona è obbligatorio"),
   questionType: baseSchemas.aiQuestionType,
   instructions: optionalTrimmedString(1000),
@@ -50,10 +34,8 @@ export const presetSchema = z.object({
   language: optionalTrimmedString(100),
   bugType: optionalEnum(baseSchemas.bugType),
   codeComplexity: optionalEnum(baseSchemas.codeComplexity),
-  includeComments: optionalBoolean,
-  tags: z
-    .array(z.string().min(1).max(50))
-    .min(1, "Serve almeno un tag"),
+  includeComments: z.boolean().nullish(),
+  tags: z.array(z.string().min(1).max(50)).min(1, "Serve almeno un tag"),
   difficulty: z.number().int().min(1).max(5),
   isDefault: z.boolean().optional(),
 });
