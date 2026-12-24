@@ -14,8 +14,11 @@ import {
 import { storageLogger } from "./logger";
 import { UserError } from "./user-error";
 
-import { hasZipMagicBytes, validateCodebaseArchiveFile } from "../utils/file-validation";
-export { hasZipMagicBytes, validateResumeFile, validateCodebaseArchiveFile } from "../utils/file-validation";
+import {
+  hasZipMagicBytes,
+  resumeFormat,
+  validateCodebaseArchiveFile,
+} from "../utils/file-validation";
 
 /**
  * Create S3 client configured for Cloudflare R2
@@ -31,19 +34,6 @@ function getR2Client(): S3Client {
     // Use path-style addressing instead of virtual-hosted-style
     forcePathStyle: true,
   });
-}
-
-/**
- * Generate a unique filename for the resume
- */
-function generateResumeKey(
-  candidateId: string,
-  originalFilename: string,
-): string {
-  const timestamp = Date.now();
-  const ext = originalFilename.split(".").pop() || "pdf";
-  const sanitizedExt = ext.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return `resumes/${candidateId}/${timestamp}.${sanitizedExt}`;
 }
 
 /**
@@ -84,9 +74,11 @@ export function resumePublicUrl(value: string): string {
 }
 
 /**
- * Upload a file to Cloudflare R2
+ * Upload a resume to Cloudflare R2. It is named and served by the format its
+ * file name declares, never by the type the browser sent: the bucket is
+ * public, and a page stored as `text/html` would open as one.
  *
- * @param file - The file to upload
+ * @param file - The resume, already checked with `checkResumeFile`
  * @param candidateId - The candidate ID for organizing files
  * @returns The public URL of the uploaded file
  */
@@ -94,8 +86,11 @@ export async function uploadResumeToR2(
   file: File,
   candidateId: string,
 ): Promise<string> {
+  const format = resumeFormat(file.name);
+  if (!format) throw new Error(`Not a resume format: ${file.name}`);
+
   const client = getR2Client();
-  const key = generateResumeKey(candidateId, file.name);
+  const key = `resumes/${candidateId}/${Date.now()}.${format.extension}`;
 
   // Read file as ArrayBuffer then convert to Uint8Array
   const fileBuffer = await file.arrayBuffer();
@@ -105,7 +100,7 @@ export async function uploadResumeToR2(
     Bucket: process.env.R2_BUCKET_NAME,
     Key: key,
     Body: fileBody,
-    ContentType: file.type || "application/octet-stream",
+    ContentType: format.contentType,
     ContentLength: file.size,
   });
 

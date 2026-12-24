@@ -68,36 +68,74 @@ export function validateCodebaseArchiveFile(file: File): {
 }
 
 /**
- * Validate that a file is an acceptable resume format
+ * The accepted CV formats, by extension: the type a stored file is served
+ * with, and how its content begins (`start`: its first bytes, one character
+ * each). A browser's own type is never trusted: it is part of the request.
  */
-export function validateResumeFile(file: File): {
-  valid: boolean;
-  error?: string;
-} {
-  const ALLOWED_TYPES = [
-    "application/pdf",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ];
-  const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx"];
+const RESUME_FORMATS = {
+  pdf: {
+    contentType: "application/pdf",
+    // Readers accept a few bytes before the header
+    begins: (start: string) => start.includes("%PDF-"),
+  },
+  doc: {
+    contentType: "application/msword",
+    // Word also saves and opens RTF under this extension
+    begins: (start: string) =>
+      start.startsWith("\xd0\xcf\x11\xe0") || start.startsWith("{\\rtf"),
+  },
+  docx: {
+    contentType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    begins: (start: string) => start.startsWith("PK\x03\x04"),
+  },
+} as const;
 
+const RESUME_START_BYTES = 1024;
+
+const isResumeExtension = (
+  extension: string,
+): extension is keyof typeof RESUME_FORMATS =>
+  Object.hasOwn(RESUME_FORMATS, extension);
+
+/** The CV format a file name declares, null when it is not an accepted one */
+export function resumeFormat(filename: string) {
+  const extension = filename.split(".").pop()?.toLowerCase() ?? "";
+  return isResumeExtension(extension)
+    ? { extension, ...RESUME_FORMATS[extension] }
+    : null;
+}
+
+type FileCheck = { valid: boolean; error?: string };
+
+/** What a form can tell of a CV before sending it: its size and its name */
+export function validateResumeFile(file: File): FileCheck {
   if (file.size > MAX_UPLOAD_BYTES) {
     return { valid: false, error: TOO_LARGE_MESSAGE };
   }
-
-  const fileExtension = "." + (file.name.split(".").pop()?.toLowerCase() || "");
-  const isValidType =
-    ALLOWED_TYPES.includes(file.type) ||
-    ALLOWED_EXTENSIONS.includes(fileExtension);
-
-  if (!isValidType) {
+  if (!resumeFormat(file.name)) {
     return {
       valid: false,
       error: "Formato file non supportato. Usa PDF, DOC o DOCX",
     };
   }
-
   return { valid: true };
+}
+
+/** The server's check of a CV: also that its content is of the format its name declares */
+export async function checkResumeFile(file: File): Promise<FileCheck> {
+  const check = validateResumeFile(file);
+  if (!check.valid) return check;
+
+  const bytes = await file.slice(0, RESUME_START_BYTES).arrayBuffer();
+  const start = String.fromCharCode(...new Uint8Array(bytes));
+  return resumeFormat(file.name)?.begins(start)
+    ? check
+    : {
+        valid: false,
+        error:
+          "Il contenuto del file non corrisponde al formato: esporta di nuovo il CV in PDF o Word",
+      };
 }
 
 export const CV_AI_HINT =

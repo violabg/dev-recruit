@@ -22,7 +22,6 @@ vi.mock("@/lib/db", async () => ({
 const storage = vi.hoisted(() => ({
   uploadResumeToR2: vi.fn(),
   deleteResumeFromR2: vi.fn(),
-  validateResumeFile: vi.fn(),
 }));
 vi.mock("@/lib/services/r2-storage", () => storage);
 
@@ -66,7 +65,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireUser).mockResolvedValue({ id: "user-1" } as never);
   applications.otherResponsibleNames.mockResolvedValue(["Anna Conti"]);
-  storage.validateResumeFile.mockReturnValue({ valid: true });
   storage.uploadResumeToR2.mockResolvedValue("cand-1/cv.pdf");
   storage.deleteResumeFromR2.mockResolvedValue(undefined);
 });
@@ -119,27 +117,22 @@ describe("createCandidateAction", () => {
     });
   });
 
-  it("deletes the candidate when the resume is invalid", async () => {
+  it("creates nothing when the resume is not what its name says", async () => {
     prismaMock.candidate.findUnique.mockResolvedValue(null);
     prismaMock.position.findMany.mockResolvedValue([{ id: "pos-1" }]);
     prismaMock.candidate.create.mockResolvedValue({ id: "cand-1" });
-    storage.validateResumeFile.mockReturnValue({
-      valid: false,
-      error: "File troppo grande",
-    });
     const formData = validForm();
     formData.append(
       "resumeFile",
-      new File(["contenuto"], "cv.pdf", { type: "application/pdf" }),
+      new File(["<html></html>"], "cv.pdf", { type: "application/pdf" }),
     );
 
     expect(await createCandidateAction(formData)).toEqual({
       success: false,
-      error: "File troppo grande",
+      error: expect.stringContaining("non corrisponde al formato"),
     });
-    expect(prismaMock.candidate.delete).toHaveBeenCalledWith({
-      where: { id: "cand-1" },
-    });
+    expect(prismaMock.candidate.create).not.toHaveBeenCalled();
+    expect(storage.uploadResumeToR2).not.toHaveBeenCalled();
   });
 });
 
@@ -190,7 +183,7 @@ describe("applyAsCandidateAction", () => {
 
   const formWithResume = () => {
     const form = validForm();
-    form.set("resumeFile", new File(["demo"], "other.pdf", { type: "application/pdf" }));
+    form.set("resumeFile", new File(["%PDF-1.7"], "other.pdf", { type: "application/pdf" }));
     return form;
   };
 
@@ -292,7 +285,7 @@ describe("updateCandidateAction", () => {
     });
     storage.uploadResumeToR2.mockRejectedValueOnce(new Error("offline"));
     const form = validForm();
-    form.set("resumeFile", new File(["demo"], "cv.pdf", { type: "application/pdf" }));
+    form.set("resumeFile", new File(["%PDF-1.7"], "cv.pdf", { type: "application/pdf" }));
     expect(await updateCandidateAction("cand-1", form)).toMatchObject({ success: false });
     expect(prismaMock.candidate.update).not.toHaveBeenCalled();
     expect(storage.deleteResumeFromR2).not.toHaveBeenCalled();

@@ -9,6 +9,7 @@
  * resumeSupport("https://cdn/x/cv.doc")      // → not usable: the format reason
  * docxText(bytesOf("Mario Rossi", "Java & SQL\tsenior")) // → "Mario Rossi\nJava & SQL\tsenior"
  * docxText(randomBytes)                      // → refused: "Il file non è un documento Word (.docx) leggibile"
+ * docxText(bomb)                             // → refused the same way, when the text inflates to more than 10 MB
  * ```
  *
  * The laws, from decision 4 by Paolo Bernardini (GitHub violabg),
@@ -21,8 +22,11 @@
  * usable, with the format reason. Word text: for every .docx, the text is
  * the body's paragraphs in order, one per line, each the text of its runs
  * with tabs and line breaks kept and the characters XML escapes decoded,
- * whatever the compression of the archive's entries, their order, and the
- * paragraph properties; a file that is not a .docx is refused.
+ * whatever the compression of the archive's entries, their order, their
+ * extra fields and comments, and the paragraph properties; a file that is not a .docx is refused. Decision by
+ * Paolo Bernardini (GitHub violabg), 2026-12-24: a .docx whose body inflates
+ * to more than 10 MB is refused too, since a file of a few hundred KB from
+ * the public form could otherwise fill the server's memory.
  *
  * How the oracle knows. The histories build the document from a list of
  * paragraphs (the model is that list joined), writing it as Word does:
@@ -87,7 +91,7 @@ const formatHistories = {
 
 type Piece = { kind: "text"; chars: string[] } | { kind: "tab" } | { kind: "br" };
 type Paragraph = { pieces: Piece[]; tabStops: boolean; empty: "self-closing" | "open" };
-type Doc = { paragraphs: Paragraph[]; deflate: boolean[]; partsBefore: number; numericEscapes: boolean; preserve: boolean; comment: boolean; damage: Damage };
+type Doc = { paragraphs: Paragraph[]; deflate: boolean[]; partsBefore: number; numericEscapes: boolean; preserve: boolean; comment: boolean; damage: Damage; size: Size; extras: boolean };
 type Docs = { docs: Doc[]; garbage: number[][] };
 
 /** The characters of the texts: the constructed documents' own, accents, XML's specials, an emoji */
@@ -106,6 +110,10 @@ const pieceArbitrary: fc.Arbitrary<Piece> = fc.oneof(
  */
 const DAMAGES = ["none", "end", "directory", "local", "method", "count", "offset"] as const;
 type Damage = (typeof DAMAGES)[number];
+/** The body as written, or filled with blanks up to the largest accepted, or one byte over it */
+const SIZES = ["as written", "largest", "too large"] as const;
+type Size = (typeof SIZES)[number];
+const LARGEST_BODY = 10_485_760;
 const docArbitrary = fc.record({
   paragraphs: fc.array(
     fc.record({ pieces: fc.array(pieceArbitrary, { maxLength: 5 }), tabStops: fc.boolean(), empty: fc.constantFrom("self-closing" as const, "open" as const) }),
@@ -117,6 +125,9 @@ const docArbitrary = fc.record({
   preserve: fc.boolean(),
   comment: fc.boolean(),
   damage: fc.constantFrom(...DAMAGES),
+  // A body of 10 MB takes a while to write: rare here, always in a constructed history
+  size: fc.constantFrom<Size>(...Array<Size>(98).fill("as written"), "largest", "too large"),
+  extras: fc.boolean(),
 });
 
 const textOf = (doc: Doc) =>
@@ -154,11 +165,13 @@ function documentXml(doc: Doc): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${doc.paragraphs.map(paragraph).join("")}<w:sectPr/></w:body></w:document>`;
 }
 
-/** A ZIP archive with the given entries, each stored or deflated, optionally with a comment and broken as `damage` says (`target`: the entry it breaks) */
+/** A ZIP archive with the given entries, each stored or deflated, optionally with a comment, with the entries' `extras`, and broken as `damage` says (`target`: the entry it breaks) */
 function zip(
   entries: Array<{ name: string; data: Uint8Array; deflate: boolean }>,
-  { comment = "", damage = "none", target = 0 }: { comment?: string; damage?: Damage; target?: number } = {},
+  { comment = "", damage = "none", target = 0, extras = false }: { comment?: string; damage?: Damage; target?: number; extras?: boolean } = {},
 ): Uint8Array {
+  // What other programs than Word add to an entry, of a different length in each place
+  const [localExtra, centralExtra, entryNote] = [28, 9, 5].map((length) => Buffer.alloc(extras ? length : 0, "x")) as [Buffer, Buffer, Buffer];
   const localAt: number[] = [];
   const centralAt: number[] = [];
   let centralOffset = 0;
@@ -177,6 +190,7 @@ function zip(
     local.writeUInt32LE(body.length, 18);
     local.writeUInt32LE(entry.data.length, 22);
     local.writeUInt16LE(name.length, 26);
+    local.writeUInt16LE(localExtra.length, 28);
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(20, 4);
@@ -186,13 +200,15 @@ function zip(
     central.writeUInt32LE(body.length, 20);
     central.writeUInt32LE(entry.data.length, 24);
     central.writeUInt16LE(name.length, 28);
+    central.writeUInt16LE(centralExtra.length, 30);
+    central.writeUInt16LE(entryNote.length, 32);
     central.writeUInt32LE(offset, 42);
     localAt.push(offset);
     centralAt.push(centralOffset);
-    centralOffset += central.length + name.length;
-    locals.push(local, name, body);
-    directory.push(central, name);
-    offset += local.length + name.length + body.length;
+    centralOffset += central.length + name.length + centralExtra.length + entryNote.length;
+    locals.push(local, name, localExtra, body);
+    directory.push(central, name, centralExtra, entryNote);
+    offset += local.length + name.length + localExtra.length + body.length;
   }
   const size = directory.reduce((sum, part) => sum + part.length, 0);
   const note = Buffer.from(comment);
@@ -218,18 +234,26 @@ const OTHER_PARTS = [
   { name: "word/styles.xml", data: utf8('<?xml version="1.0"?><w:styles><w:p><w:r><w:t>Stile</w:t></w:r></w:p></w:styles>') },
 ];
 
+/** Blanks after the document are no text: they only make the body larger */
+function sized(body: Uint8Array, size: Size): Uint8Array {
+  if (size === "as written") return body;
+  const out = new Uint8Array(LARGEST_BODY + (size === "too large" ? 1 : 0)).fill(0x20);
+  out.set(body);
+  return out;
+}
+
 function docxOf(doc: Doc): Uint8Array {
-  const body = { name: "word/document.xml", data: utf8(documentXml(doc)) };
+  const body = { name: "word/document.xml", data: sized(utf8(documentXml(doc)), doc.size) };
   const parts = [...OTHER_PARTS.slice(0, doc.partsBefore), body, ...OTHER_PARTS.slice(doc.partsBefore)];
   return zip(
     parts.map((part, i) => ({ ...part, deflate: doc.deflate[i]! })),
-    { comment: doc.comment ? "Creato con Word" : "", damage: doc.damage, target: doc.partsBefore },
+    { comment: doc.comment ? "Creato con Word" : "", damage: doc.damage, target: doc.partsBefore, extras: doc.extras },
   );
 }
 
 const docxHistories = {
   arbitrary: fc.record({ docs: fc.array(docArbitrary, { minLength: 1, maxLength: 3 }), garbage: fc.array(fc.array(fc.nat(255), { maxLength: 40 }), { maxLength: 2 }) }),
-  states: ["deflated body", "stored body", "body after other parts", "tab kept", "line break kept", "escaped characters decoded", "numeric escapes decoded", "empty paragraph", "tab stops ignored", "not a Word file refused", "archive without a body refused", "archive with a comment", "long file that is not a Word file refused", ...DAMAGES.filter((d) => d !== "none").map((d) => `refused: broken ${d}`)],
+  states: ["deflated body", "stored body", "body after other parts", "tab kept", "line break kept", "escaped characters decoded", "numeric escapes decoded", "empty paragraph", "tab stops ignored", "not a Word file refused", "archive without a body refused", "archive with a comment", "long file that is not a Word file refused", "entries with extra fields and comments", "largest body read", "inflated body too large refused", ...DAMAGES.filter((d) => d !== "none").map((d) => `refused: broken ${d}`)],
   runs: 60,
   fixedSeeds: [20261213],
   constructed: [
@@ -250,6 +274,8 @@ const docxHistories = {
             preserve: true,
             comment: true,
             damage: "none",
+            size: "as written",
+            extras: false,
           },
         ],
         garbage: [],
@@ -259,7 +285,7 @@ const docxHistories = {
       name: "stored entries, numeric escapes, not a Word file",
       enters: ["stored body", "numeric escapes decoded", "escaped characters decoded", "not a Word file refused", "archive without a body refused"],
       build: (): Docs => ({
-        docs: [{ paragraphs: [{ pieces: [text("Prezzo 5€ & 'tasse'")], tabStops: false, empty: "open" }], deflate: [false, false, false], partsBefore: 0, numericEscapes: true, preserve: false, comment: false, damage: "none" }],
+        docs: [{ paragraphs: [{ pieces: [text("Prezzo 5€ & 'tasse'")], tabStops: false, empty: "open" }], deflate: [false, false, false], partsBefore: 0, numericEscapes: true, preserve: false, comment: false, damage: "none", size: "as written", extras: false }],
         garbage: [[37, 80, 68, 70, 45], []],
       }),
     },
@@ -277,13 +303,26 @@ const docxHistories = {
       enters: ["refused: broken method", "refused: broken count", "refused: broken offset"],
       build: (): Docs => ({ docs: [broken("method", 1), broken("count", 2), broken("offset", 0)], garbage: [] }),
     },
+    {
+      name: "archives of other programs",
+      enters: ["entries with extra fields and comments", "body after other parts", "stored body", "deflated body"],
+      build: (): Docs => ({ docs: [{ ...broken("none", 2), extras: true }, { ...broken("none", 1), extras: true }], garbage: [] }),
+    },
+    {
+      name: "bodies at the size limit",
+      enters: ["largest body read", "inflated body too large refused"],
+      build: (): Docs => ({ docs: [{ ...broken("none", 1), deflate: [false, true, false], size: "largest" }, { ...broken("none", 0), size: "too large" }], garbage: [] }),
+    },
   ],
 };
 
 /** A one-paragraph document, its body after `partsBefore` other parts, broken as `damage` says */
 function broken(damage: Damage, partsBefore: number): Doc {
-  return { paragraphs: [{ pieces: [text("Mario Rossi")], tabStops: false, empty: "open" }], deflate: [true, false, true], partsBefore, numericEscapes: false, preserve: false, comment: false, damage };
+  return { paragraphs: [{ pieces: [text("Mario Rossi")], tabStops: false, empty: "open" }], deflate: [true, false, true], partsBefore, numericEscapes: false, preserve: false, comment: false, damage, size: "as written", extras: false };
 }
+
+/** Only a deflated body grows: a stored one is as large as the file sent */
+const isBomb = (doc: Doc) => doc.size === "too large" && doc.deflate[doc.partsBefore]!;
 
 type DocsExpected = { outcomes: Array<{ text: string } | { error: string }>; garbage: string[]; states: string[] };
 
@@ -301,13 +340,16 @@ function docxModel(docs: Docs): DocsExpected {
     if (doc.paragraphs.some((p) => p.pieces.length === 0)) states.add("empty paragraph");
     if (doc.paragraphs.some((p) => p.tabStops)) states.add("tab stops ignored");
     if (doc.comment) states.add("archive with a comment");
+    if (doc.extras && doc.damage === "none") states.add("entries with extra fields and comments");
     if (doc.damage !== "none") states.add(`refused: broken ${doc.damage}`);
+    else if (isBomb(doc)) states.add("inflated body too large refused");
+    else if (doc.size === "largest") states.add("largest body read");
   }
   if (docs.garbage.length) states.add("not a Word file refused");
   states.add("archive without a body refused");
   if (docs.garbage.some((bytes) => bytes.length >= 22)) states.add("long file that is not a Word file refused");
   return {
-    outcomes: docs.docs.map((doc) => (doc.damage === "none" ? { text: textOf(doc) } : { error: NOT_A_DOCX_MESSAGE })),
+    outcomes: docs.docs.map((doc) => (doc.damage === "none" && !isBomb(doc) ? { text: textOf(doc) } : { error: NOT_A_DOCX_MESSAGE })),
     garbage: docs.garbage.map(() => NOT_A_DOCX_MESSAGE),
     states: [...states],
   };
@@ -414,8 +456,8 @@ describe("what the AI can read of a CV", () => {
     driver: docxDriver,
     law: {
       statement:
-        "For every .docx, the text is its body's paragraphs in order, one per line, each the text of its runs with tabs and line breaks kept and escaped characters decoded, whatever the entries' compression and order, an archive comment and the paragraph properties; a file that is not a .docx, or a broken archive (end record, directory entry, local header, compression method, entry count or directory offset), is refused with the message that it is not a readable Word document.",
-      authority: AUTHORITY,
+        "For every .docx, the text is its body's paragraphs in order, one per line, each the text of its runs with tabs and line breaks kept and escaped characters decoded, whatever the entries' compression, order, extra fields and comments, an archive comment and the paragraph properties; a file that is not a .docx, or a broken archive (end record, directory entry, local header, compression method, entry count or directory offset), or one whose body inflates to more than 10 MB, is refused with the message that it is not a readable Word document.",
+      authority: `${AUTHORITY}; decision by Paolo Bernardini (GitHub violabg), 2026-12-24: a Word file whose body inflates to more than 10 MB is refused`,
       limits: "Tables, headers, footers, footnotes and text boxes are not promised.",
     },
     check: checkText,
@@ -431,6 +473,12 @@ describe("what the AI can read of a CV", () => {
         law: LAW_TEXT,
         history: { constructed: "stored entries, numeric escapes, not a Word file" },
         corrupt: (trace) => trace.map((o) => (o.checkpoint === "doc 0" ? { ...o, value: { text: "Prezzo 5&#8364; &#38; &#39;tasse&#39;" } } : o)),
+      },
+      {
+        name: "a body over the limit read anyway",
+        law: LAW_TEXT,
+        history: { constructed: "bodies at the size limit" },
+        corrupt: (trace) => trace.map((o) => (o.checkpoint === "doc 1" ? { ...o, value: { text: "Mario Rossi" } } : o)),
       },
     ],
   });
