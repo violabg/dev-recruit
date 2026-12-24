@@ -128,6 +128,12 @@ optimization project.
   path of its own (never a fixed path under `/tmp`), and read the new lines
   every few seconds, acting on a failure first. Stop a
   run only by the process ID you recorded, never by name.
+- **`timeout` is not a verdict.** Each mutant has a fixed 10 s, and parallel
+  copies slow each other down. Run the check with `--contexts 4`, one check at
+  a time and with no build or test suite beside it. Rerun what still ends as
+  `timeout` with the same `--source` and `--seed`, plus
+  `--gaps-of <report folder> --contexts 2`. Only a gap that survives this
+  rerun is work to do.
 - **Green is not done.** A gap is a change to the owned code that no law
   notices. There are no equivalent mutants: never call one equivalent.
   Widen the histories or the check until the oracle sees it, and keep going
@@ -162,7 +168,7 @@ optimization project.
   Fix every report. Do not disable a rule.
 - Typecheck each oracle file after you edit it (Vitest strips types without
   checking them).
-- Oracle files: `tests/**/*.oracle.test.{ts,tsx}`. Gap check: `pnpm exec oracle-gaps --package . --source <owned files, comma-separated> --seed 20261209` (add `--mutants <dir>` for authored mutants; a database-backed oracle uses the in-memory Prisma of `tests/mocks/memory-prisma.ts`, never the configured database).
+- Oracle files: `tests/**/*.oracle.test.{ts,tsx}`. Gap check: `pnpm exec oracle-gaps --package . --source <owned files, comma-separated> --contexts 4 --seed 20261209` (add `--mutants <dir>` for authored mutants; a database-backed oracle uses the in-memory Prisma of `tests/mocks/memory-prisma.ts`, never the configured database).
 
 <!-- END @tanstack/oracles -->
 
