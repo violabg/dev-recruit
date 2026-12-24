@@ -1,5 +1,7 @@
 /** Labels of the history of admin corrections */
 
+import { formatDateTime } from "@/lib/utils/dates";
+
 export const CORRECTION_ACTION_LABEL: Record<string, string> = {
   update: "Modifica",
   delete: "Eliminazione",
@@ -46,7 +48,7 @@ export type ChangeLine = {
 const shown = (value: unknown): string => {
   if (value === null || value === undefined) return "—";
   if (typeof value === "object" && "$date" in (value as object)) {
-    return new Date(String((value as { $date: string }).$date)).toLocaleString("it-IT");
+    return formatDateTime((value as { $date: string }).$date);
   }
   return typeof value === "string" ? value : JSON.stringify(value);
 };

@@ -14,6 +14,7 @@ import {
   changeLines,
   isUndoable,
 } from "@/lib/presentation/history";
+import { formatDateTime } from "@/lib/utils/dates";
 import { Undo2 } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -73,7 +74,7 @@ function CorrectionCard({ entry }: { entry: CorrectionRow }) {
           )}
           {entry.undoneById && <Badge variant="secondary">Annullata</Badge>}
           <span className="ml-auto text-muted-foreground text-xs">
-            {entry.authorName} · {entry.createdAt.toLocaleString("it-IT")}
+            {entry.authorName} · {formatDateTime(entry.createdAt)}
           </span>
         </div>
         <p className="text-sm">

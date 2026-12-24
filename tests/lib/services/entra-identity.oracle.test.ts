@@ -1174,7 +1174,7 @@ describe("entra identity oracle", () => {
             ]
           : [],
       });
-      mem.clearReads();
+      mem.trackReads();
 
       const rawOid = oidKeyToValue(h.oidKey);
       const targetEmployee = DIRECTORY[rawOid];
@@ -1478,7 +1478,7 @@ describe("entra identity oracle", () => {
 
       if (h.mode !== "direct") {
         mem.load({ user: [], account: [] });
-        mem.clearReads();
+        mem.trackReads();
         let baselineAfterInject: Record<string, Record<string, unknown>[]> | null =
           null;
         const db = wrapDbWithRace(mem, h.mode, employee, {
@@ -1536,7 +1536,7 @@ describe("entra identity oracle", () => {
         ],
         account: [],
       });
-      mem.clearReads();
+      mem.trackReads();
       const db = wrapDbWithRace(mem, "none", employee, { counters });
       const before = mem.snapshot();
       let outcome: CallOutcome;
@@ -2513,7 +2513,7 @@ describe("entra identity oracle", () => {
     driver: async (h, observe) => {
       const mem = createMemoryPrisma();
       mem.load({ user: Object.values(POC_USERS) });
-      mem.clearReads();
+      mem.trackReads();
 
       const fallback = POC_USERS[h.signedIn];
       const cookieId = h.cookie === "none" ? undefined : h.cookie;

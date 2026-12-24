@@ -9,6 +9,7 @@ import { markCorrectionSeenAction } from "@/lib/actions/history";
 import type { CorrectionNotice } from "@/lib/data/history";
 import { CORRECTION_ACTION_LABEL } from "@/lib/presentation/history";
 import { routes } from "@/lib/routes";
+import { formatDateTime } from "@/lib/utils/dates";
 import { Check, Loader2, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -70,7 +71,7 @@ export function CorrectionNotices({
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Motivo: {notice.reason} · {notice.authorName} ·{" "}
-                    {notice.createdAt.toLocaleString("it-IT")}
+                    {formatDateTime(notice.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
