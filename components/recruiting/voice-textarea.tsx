@@ -3,8 +3,9 @@ import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { transcribeAudioAction } from "@/lib/actions/transcription";
+import { recordSpeech } from "@/lib/utils/audio";
 import { Loader2, Speech, Square, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LiveWaveform } from "../ui/live-waveform";
 
 interface VoiceTextareaProps {
@@ -23,88 +24,61 @@ export function VoiceTextarea({
   placeholder = "Scrivi la tua risposta qui...",
   disabled = false,
 }: VoiceTextareaProps) {
-  const [isRecording, setIsRecording] = useState(false);
-  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(
-    null,
-  );
+  /** The recording in progress, if any */
+  const [recorder, setRecorder] = useState<MediaRecorder | null>(null);
+  const isRecording = recorder !== null;
   const { run, isPending } = useAction();
   const [error, setError] = useState<string | null>(null);
 
-  // Refs for audio analysis
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  // The answer when the transcription arrives: it may be typed while recording
+  const latestValue = useRef(value);
+  useEffect(() => {
+    latestValue.current = value;
+  }, [value]);
 
-  // Audio recording and transcription logic
+  // Leaving the question ends its recording: the text is of no other answer
+  const isLeft = useRef(false);
+  useEffect(() => {
+    isLeft.current = false;
+    return () => {
+      isLeft.current = true;
+      if (recorder?.state === "recording") recorder.stop();
+    };
+  }, [recorder]);
+
+  const transcribe = (recording: Blob) => {
+    // Use FormData to send audio without JSON serialization
+    const formData = new FormData();
+    formData.append("audio", recording, "audio.webm");
+    formData.append("token", exerciseAttemptToken);
+
+    setError(null);
+    run(() => transcribeAudioAction(formData), {
+      onError: setError,
+      onSuccess: ({ text }) => {
+        if (!text || isLeft.current) return;
+        // Added after the answer, never in place of it
+        const answer = latestValue.current?.trim();
+        onChange(answer ? `${answer} ${text}` : text);
+      },
+    });
+  };
+
   const handleStartRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-
-      const audioContext = new AudioContext();
-      audioContextRef.current = audioContext;
-
-      const analyser = audioContext.createAnalyser();
-      analyserRef.current = analyser;
-
-      const microphone = audioContext.createMediaStreamSource(stream);
-      microphone.connect(analyser);
-      analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.1;
-
-      const recorder = new window.MediaRecorder(stream);
-      const chunks: Blob[] = [];
-
-      setMediaRecorder(recorder);
-      setIsRecording(true);
-
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          chunks.push(e.data);
-        }
-      };
-      recorder.onstop = async () => {
-        setIsRecording(false);
-
-        if (audioContextRef.current) {
-          audioContextRef.current.close();
-          audioContextRef.current = null;
-        }
-        analyserRef.current = null;
-
-        // Stop all tracks to release the microphone
-        stream.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-
-        const audioBlob = new Blob(chunks, { type: "audio/webm" });
-
-        // Use FormData to send audio without JSON serialization
-        const formData = new FormData();
-        formData.append("audio", audioBlob, "audio.webm");
-        formData.append("token", exerciseAttemptToken);
-
-        setError(null);
-        run(() => transcribeAudioAction(formData), {
-          onError: setError,
-          onSuccess: ({ text }) => {
-            if (!text) return;
-            // Append new transcription to existing answer instead of replacing
-            onChange(value && value.trim() ? `${value.trim()} ${text}` : text);
-          },
-        });
-      };
-      recorder.start();
+      setRecorder(
+        recordSpeech(stream, (recording) => {
+          setRecorder(null);
+          // Release the microphone
+          stream.getTracks().forEach((track) => track.stop());
+          if (!isLeft.current) transcribe(recording);
+        }),
+      );
     } catch {
-      setIsRecording(false);
       setError(
         "Impossibile accedere al microfono. Controlla i permessi del browser.",
       );
-    }
-  };
-
-  const handleStopRecording = () => {
-    if (mediaRecorder && isRecording) {
-      mediaRecorder.stop();
     }
   };
 
@@ -138,7 +112,7 @@ export function VoiceTextarea({
             <Button
               type="button"
               variant="destructive"
-              onClick={handleStopRecording}
+              onClick={() => recorder.stop()}
             >
               <Square className="mr-2 size-4" />
               Ferma

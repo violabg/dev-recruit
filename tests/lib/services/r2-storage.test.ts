@@ -1,321 +1,143 @@
-/**
- * Tests for R2 Storage Service
- *
- * Note: Tests for upload/delete functions are limited because they use
- * dynamic require('../env') which is difficult to mock in Vitest.
- * The validateResumeFile function is fully tested as it has no env dependency.
- */
-
-import {
-  extractKeyFromResumeUrl,
-  hasZipMagicBytes,
-  MAX_CODEBASE_ARCHIVE_BYTES,
-  resumePublicUrl,
-  validateCodebaseArchiveFile,
-  validateResumeFile,
-} from "@/lib/services/r2-storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock AWS SDK
-vi.mock("@aws-sdk/client-s3", () => ({
-  S3Client: vi.fn().mockImplementation(() => ({
-    send: vi.fn().mockResolvedValue({}),
-  })),
-  PutObjectCommand: vi.fn(),
-  DeleteObjectCommand: vi.fn(),
-}));
+/** What the bucket was asked, in order */
+const requests = vi.hoisted(() => [] as { kind: string; input: Record<string, unknown> }[]);
+vi.mock("@aws-sdk/client-s3", () => {
+  const command = (kind: string) =>
+    class {
+      kind = kind;
+      constructor(readonly input: Record<string, unknown>) {}
+    };
+  return {
+    S3Client: class {
+      send = async ({ kind, input }: (typeof requests)[number]) =>
+        void requests.push({ kind, input });
+    },
+    PutObjectCommand: command("put"),
+    DeleteObjectCommand: command("delete"),
+  };
+});
 
-// Mock logger
-vi.mock("@/lib/services/logger", () => ({
-  storageLogger: {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-  },
-}));
+import {
+  deleteCodebaseArchiveFromR2,
+  deleteResumeFromR2,
+  resumePublicUrl,
+  uploadCodebaseArchiveToR2,
+  uploadResumeToR2,
+} from "@/lib/services/r2-storage";
 
-describe("r2-storage", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+const FILES = "https://files.example";
+
+beforeEach(() => {
+  requests.length = 0;
+  vi.stubEnv("R2_PUBLIC_URL", FILES);
+});
+
+describe("uploadResumeToR2", () => {
+  it.each([
+    ["CV Mario.PDF", "pdf", "application/pdf"],
+    ["cv.doc", "doc", "application/msword"],
+    [
+      "cv.docx",
+      "docx",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
+  ])("serves %s by its extension, not by the declared type", async (name, extension, type) => {
+    const file = new File(["%PDF-1.7"], name, { type: "text/html" });
+
+    const url = await uploadResumeToR2(file, "cand-1");
+
+    const [{ input }] = requests;
+    expect(input).toMatchObject({ ContentType: type, ContentLength: 8 });
+    expect(input.Key).toMatch(new RegExp(`^resumes/cand-1/\\d+\\.${extension}$`));
+    expect(url).toBe(`${FILES}/${input.Key}`);
   });
 
-  describe("validateResumeFile", () => {
-    it("should accept valid PDF file", () => {
-      const file = new File(["content"], "resume.pdf", {
-        type: "application/pdf",
-      });
+  it("stores nothing that is not a CV", async () => {
+    await expect(
+      uploadResumeToR2(new File(["x"], "cv.html"), "cand-1"),
+    ).rejects.toThrow();
+    expect(requests).toEqual([]);
+  });
+});
 
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-      expect(result.error).toBeUndefined();
-    });
-
-    it("should accept valid DOC file", () => {
-      const file = new File(["content"], "resume.doc", {
-        type: "application/msword",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
-
-    it("should accept valid DOCX file", () => {
-      const file = new File(["content"], "resume.docx", {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
-
-    it("should accept file by extension when type is empty", () => {
-      const file = new File(["content"], "resume.pdf", { type: "" });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
-
-    it("should accept DOC file by extension when type is empty", () => {
-      const file = new File(["content"], "resume.doc", { type: "" });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
-
-    it("should accept DOCX file by extension when type is empty", () => {
-      const file = new File(["content"], "resume.docx", { type: "" });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
-
-    it("should reject file larger than 10MB", () => {
-      // Create a file object with a large size (11MB)
-      const largeContent = new Uint8Array(11 * 1024 * 1024);
-      const file = new File([largeContent], "large-resume.pdf", {
-        type: "application/pdf",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(false);
-      expect(result.error).toContain("troppo grande");
-      expect(result.error).toContain("10MB");
-    });
-
-    it("should accept file at exactly 10MB", () => {
-      const exactContent = new Uint8Array(10 * 1024 * 1024);
-      const file = new File([exactContent], "resume.pdf", {
-        type: "application/pdf",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
-
-    it("should reject unsupported file types", () => {
-      const file = new File(["content"], "resume.txt", {
-        type: "text/plain",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(false);
-      expect(result.error).toContain("Formato file non supportato");
-    });
-
-    it("should reject image files", () => {
-      const file = new File(["content"], "resume.jpg", {
-        type: "image/jpeg",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(false);
-      expect(result.error).toContain("Formato file non supportato");
-    });
-
-    it("should reject PNG files", () => {
-      const file = new File(["content"], "resume.png", {
-        type: "image/png",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(false);
-    });
-
-    it("should reject executable files", () => {
-      const file = new File(["content"], "malware.exe", {
-        type: "application/x-msdownload",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(false);
-    });
-
-    it("should reject zip files", () => {
-      const file = new File(["content"], "archive.zip", {
-        type: "application/zip",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(false);
-    });
-
-    it("should handle zero-byte file", () => {
-      const file = new File([], "empty.pdf", {
-        type: "application/pdf",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
-
-    it("should handle file with uppercase extension", () => {
-      const file = new File(["content"], "RESUME.PDF", {
-        type: "application/pdf",
-      });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
-
-    it("should handle file with mixed case extension when type is empty", () => {
-      const file = new File(["content"], "resume.PdF", { type: "" });
-
-      const result = validateResumeFile(file);
-
-      expect(result.valid).toBe(true);
-    });
+describe("resumePublicUrl", () => {
+  it("keeps a value that is already a URL", () => {
+    expect(resumePublicUrl(`${FILES}/resumes/cv.pdf`)).toBe(
+      `${FILES}/resumes/cv.pdf`,
+    );
   });
 
-  describe("resumePublicUrl", () => {
-    it("keeps a value that is already a URL", () => {
-      expect(resumePublicUrl("https://files.example/resumes/cv.pdf")).toBe(
-        "https://files.example/resumes/cv.pdf",
-      );
-    });
-
-    it("turns a bare key into the public URL", () => {
-      vi.stubEnv("R2_PUBLIC_URL", "https://files.example");
-      expect(resumePublicUrl("resumes/cand1/cv.pdf")).toBe(
-        "https://files.example/resumes/cand1/cv.pdf",
-      );
-      vi.unstubAllEnvs();
-    });
-
-    it("uses the r2.dev URL when no public base is set", () => {
-      vi.stubEnv("R2_PUBLIC_URL", "");
-      vi.stubEnv("R2_BUCKET_NAME", "bucket");
-      vi.stubEnv("R2_ACCOUNT_ID", "account");
-      expect(resumePublicUrl("/resumes/cv.pdf")).toBe(
-        "https://bucket.account.r2.dev/resumes/cv.pdf",
-      );
-      vi.unstubAllEnvs();
-    });
+  it("turns a bare key into the public URL", () => {
+    expect(resumePublicUrl("resumes/cand1/cv.pdf")).toBe(
+      `${FILES}/resumes/cand1/cv.pdf`,
+    );
   });
 
-  describe("extractKeyFromResumeUrl", () => {
-    it("extracts the key from a public URL", () => {
-      expect(
-        extractKeyFromResumeUrl("https://files.example/resumes/cand1/cv.pdf"),
-      ).toBe("resumes/cand1/cv.pdf");
-    });
+  it("uses the r2.dev URL when no public base is set", () => {
+    vi.stubEnv("R2_PUBLIC_URL", "");
+    vi.stubEnv("R2_BUCKET_NAME", "bucket");
+    vi.stubEnv("R2_ACCOUNT_ID", "account");
+    expect(resumePublicUrl("/resumes/cv.pdf")).toBe(
+      "https://bucket.account.r2.dev/resumes/cv.pdf",
+    );
+  });
+});
 
-    it("returns a bare key unchanged", () => {
-      expect(extractKeyFromResumeUrl("resumes/verifica-marco.pdf")).toBe(
-        "resumes/verifica-marco.pdf",
-      );
-    });
+/** Keys of the files deleted from the bucket */
+const deleted = () =>
+  requests.filter(({ kind }) => kind === "delete").map(({ input }) => input.Key);
+
+describe("deleteResumeFromR2", () => {
+  it("deletes the file an upload stored, whatever the public base", async () => {
+    vi.stubEnv("R2_PUBLIC_URL", `${FILES}/`);
+    const url = await uploadResumeToR2(new File(["%PDF-1.7"], "cv.pdf"), "cand-1");
+
+    await deleteResumeFromR2(url);
+
+    expect(deleted()).toEqual([requests[0].input.Key]);
   });
 
-  describe("validateCodebaseArchiveFile and hasZipMagicBytes", () => {
-    it("accepts a valid ZIP file within 25MB", () => {
-      const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]);
-      const file = new File([zipBytes], "starter.zip", {
-        type: "application/zip",
-      });
-      expect(validateCodebaseArchiveFile(file)).toEqual({ valid: true });
-      expect(hasZipMagicBytes(zipBytes)).toBe(true);
-    });
-
-    it("rejects empty, oversized, or non-zip files", () => {
-      const empty = new File([], "empty.zip", { type: "application/zip" });
-      expect(validateCodebaseArchiveFile(empty).valid).toBe(false);
-
-      const nonZip = new File(["hello"], "code.tar.gz", {
-        type: "application/gzip",
-      });
-      expect(validateCodebaseArchiveFile(nonZip).valid).toBe(false);
-
-      const badMime = new File(["hello"], "fake.zip", { type: "text/html" });
-      expect(validateCodebaseArchiveFile(badMime).valid).toBe(false);
-
-      const oversized = {
-        name: "huge.zip",
-        type: "application/zip",
-        size: MAX_CODEBASE_ARCHIVE_BYTES + 1,
-      } as File;
-      expect(validateCodebaseArchiveFile(oversized).valid).toBe(false);
-    });
-
-    it("detects valid vs invalid ZIP magic bytes", () => {
-      expect(hasZipMagicBytes(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).toBe(
-        true,
-      );
-      expect(hasZipMagicBytes(new Uint8Array([0x50, 0x4b, 0x05, 0x06]))).toBe(
-        true,
-      );
-      expect(hasZipMagicBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46]))).toBe(
-        false,
-      );
-      expect(hasZipMagicBytes(new Uint8Array([0x50, 0x4b]))).toBe(false);
-    });
+  it.each([
+    ["a bare key", "resumes/verifica-marco.pdf"],
+    ["a key with a leading slash", "/resumes/verifica-marco.pdf"],
+    ["an address with the bucket name", `${FILES}/bucket/resumes/verifica-marco.pdf`],
+    ["an address with a double slash", `${FILES}//resumes/verifica-marco.pdf`],
+  ])("deletes by %s", async (_, address) => {
+    vi.stubEnv("R2_BUCKET_NAME", "bucket");
+    await deleteResumeFromR2(address);
+    expect(deleted()).toEqual(["resumes/verifica-marco.pdf"]);
   });
 
-  describe("module exports", () => {
-    it("should export validateResumeFile function", async () => {
-      const { validateResumeFile } = await import("@/lib/services/r2-storage");
-      expect(typeof validateResumeFile).toBe("function");
-    });
+  it.each([
+    `${FILES}/exercises/codebase/1/app.zip`,
+    `${FILES}/resumes/../exercises/codebase/1/app.zip`,
+    "",
+  ])("leaves a file of another folder alone: %s", async (address) => {
+    await deleteResumeFromR2(address);
+    expect(requests).toEqual([]);
+  });
+});
 
-    it("should export resumePublicUrl function", async () => {
-      const { resumePublicUrl } = await import("@/lib/services/r2-storage");
-      expect(typeof resumePublicUrl).toBe("function");
-    });
+describe("deleteCodebaseArchiveFromR2", () => {
+  it("deletes the archive an upload stored", async () => {
+    const { url } = await uploadCodebaseArchiveToR2(
+      new File([new Uint8Array([0x50, 0x4b, 3, 4])], "app.zip"),
+    );
 
-    it("should export uploadResumeToR2 function", async () => {
-      const { uploadResumeToR2 } = await import("@/lib/services/r2-storage");
-      expect(typeof uploadResumeToR2).toBe("function");
-    });
+    await deleteCodebaseArchiveFromR2(url);
 
-    it("should export deleteResumeFromR2 function", async () => {
-      const { deleteResumeFromR2 } = await import("@/lib/services/r2-storage");
-      expect(typeof deleteResumeFromR2).toBe("function");
-    });
+    expect(deleted()).toEqual([requests[0].input.Key]);
+  });
 
-    it("should export deleteFileFromR2 function", async () => {
-      const { deleteFileFromR2 } = await import("@/lib/services/r2-storage");
-      expect(typeof deleteFileFromR2).toBe("function");
-    });
-
-    it("should export extractKeyFromResumeUrl function", async () => {
-      const { extractKeyFromResumeUrl } = await import(
-        "@/lib/services/r2-storage"
-      );
-      expect(typeof extractKeyFromResumeUrl).toBe("function");
-    });
+  it.each([
+    ["a resume", `${FILES}/resumes/cand-1/1.pdf`],
+    ["a resume behind the archive folder", `${FILES}/exercises/codebase/../../resumes/cand-1/1.pdf`],
+    ["an archive under an altered address", `${FILES}/exercises/codebase/1/app.zip?x`],
+    ["an archive of another host", "https://other.example/exercises/codebase/1/app.zip"],
+    ["a bare key", "exercises/codebase/1/app.zip"],
+  ])("leaves alone %s", async (_, address) => {
+    await deleteCodebaseArchiveFromR2(address);
+    expect(requests).toEqual([]);
   });
 });

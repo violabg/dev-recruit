@@ -1,4 +1,12 @@
-export const MAX_CODEBASE_ARCHIVE_BYTES = 25 * 1024 * 1024; // 25MB
+/**
+ * Largest file a form sends. Vercel refuses a request over 4.5 MB before it
+ * reaches the app, so nothing could explain the refusal: the difference is
+ * room for the form's other fields.
+ */
+export const MAX_UPLOAD_MB = 4;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+
+const TOO_LARGE_MESSAGE = `Il file è troppo grande. Dimensione massima: ${MAX_UPLOAD_MB} MB`;
 
 const CODEBASE_ALLOWED_TYPES = [
   "application/zip",
@@ -37,11 +45,8 @@ export function validateCodebaseArchiveFile(file: File): {
     };
   }
 
-  if (file.size > MAX_CODEBASE_ARCHIVE_BYTES) {
-    return {
-      valid: false,
-      error: "Il file è troppo grande. Dimensione massima: 25MB",
-    };
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { valid: false, error: TOO_LARGE_MESSAGE };
   }
 
   const ext = "." + (file.name.split(".").pop()?.toLowerCase() || "");
@@ -63,40 +68,74 @@ export function validateCodebaseArchiveFile(file: File): {
 }
 
 /**
- * Validate that a file is an acceptable resume format
+ * The accepted CV formats, by extension: the type a stored file is served
+ * with, and how its content begins (`start`: its first bytes, one character
+ * each). A browser's own type is never trusted: it is part of the request.
  */
-export function validateResumeFile(file: File): {
-  valid: boolean;
-  error?: string;
-} {
-  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-  const ALLOWED_TYPES = [
-    "application/pdf",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ];
-  const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx"];
+const RESUME_FORMATS = {
+  pdf: {
+    contentType: "application/pdf",
+    // Readers accept a few bytes before the header
+    begins: (start: string) => start.includes("%PDF-"),
+  },
+  doc: {
+    contentType: "application/msword",
+    // Word also saves and opens RTF under this extension
+    begins: (start: string) =>
+      start.startsWith("\xd0\xcf\x11\xe0") || start.startsWith("{\\rtf"),
+  },
+  docx: {
+    contentType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    begins: (start: string) => start.startsWith("PK\x03\x04"),
+  },
+} as const;
 
-  if (file.size > MAX_FILE_SIZE) {
-    return {
-      valid: false,
-      error: "Il file è troppo grande. Dimensione massima: 10MB",
-    };
+const RESUME_START_BYTES = 1024;
+
+const isResumeExtension = (
+  extension: string,
+): extension is keyof typeof RESUME_FORMATS =>
+  Object.hasOwn(RESUME_FORMATS, extension);
+
+/** The CV format a file name declares, null when it is not an accepted one */
+export function resumeFormat(filename: string) {
+  const extension = filename.split(".").pop()?.toLowerCase() ?? "";
+  return isResumeExtension(extension)
+    ? { extension, ...RESUME_FORMATS[extension] }
+    : null;
+}
+
+type FileCheck = { valid: boolean; error?: string };
+
+/** What a form can tell of a CV before sending it: its size and its name */
+export function validateResumeFile(file: File): FileCheck {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { valid: false, error: TOO_LARGE_MESSAGE };
   }
-
-  const fileExtension = "." + (file.name.split(".").pop()?.toLowerCase() || "");
-  const isValidType =
-    ALLOWED_TYPES.includes(file.type) ||
-    ALLOWED_EXTENSIONS.includes(fileExtension);
-
-  if (!isValidType) {
+  if (!resumeFormat(file.name)) {
     return {
       valid: false,
       error: "Formato file non supportato. Usa PDF, DOC o DOCX",
     };
   }
-
   return { valid: true };
+}
+
+/** The server's check of a CV: also that its content is of the format its name declares */
+export async function checkResumeFile(file: File): Promise<FileCheck> {
+  const check = validateResumeFile(file);
+  if (!check.valid) return check;
+
+  const bytes = await file.slice(0, RESUME_START_BYTES).arrayBuffer();
+  const start = String.fromCharCode(...new Uint8Array(bytes));
+  return resumeFormat(file.name)?.begins(start)
+    ? check
+    : {
+        valid: false,
+        error:
+          "Il contenuto del file non corrisponde al formato: esporta di nuovo il CV in PDF o Word",
+      };
 }
 
 export const CV_AI_HINT =

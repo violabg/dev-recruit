@@ -4,7 +4,10 @@ import { db } from "@/lib/db";
 import { transcriptionRequestSchema } from "@/lib/schemas";
 import { transcribeAudio } from "@/lib/services/ai/transcription";
 import { assertTokenLive } from "@/lib/services/session-exercises";
-import { acceptsAnswers } from "@/lib/utils/exercise-attempt-utils";
+import {
+  acceptsAnswers,
+  EXERCISE_INACTIVE_MESSAGE,
+} from "@/lib/utils/exercise-attempt-utils";
 import { MAX_AUDIO_BYTES } from "@/lib/utils/audio";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { runAction, UserError } from "./run-action";
@@ -42,7 +45,7 @@ export async function transcribeAudioAction(
         timeLimit: exerciseAttempt.timeLimit,
       })
     ) {
-      throw new UserError("L'esercizio non è più attivo");
+      throw new UserError(EXERCISE_INACTIVE_MESSAGE);
     }
 
     const text = await transcribeAudio(

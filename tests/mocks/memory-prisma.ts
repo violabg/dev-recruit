@@ -114,6 +114,7 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
   sessionFeedbackItem: {},
   exerciseAttempt: {
     phaseSession: one("phaseSession", "phaseSessionId"),
+    candidate: one("candidate", "candidateId"),
     exercise: one("exercise", "exerciseId"),
     evaluation: reverseOne("evaluation", "exerciseAttemptId"),
   },

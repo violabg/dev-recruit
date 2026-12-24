@@ -14,8 +14,11 @@ import {
 import { storageLogger } from "./logger";
 import { UserError } from "./user-error";
 
-import { hasZipMagicBytes, validateCodebaseArchiveFile } from "../utils/file-validation";
-export { hasZipMagicBytes, validateResumeFile, validateCodebaseArchiveFile, MAX_CODEBASE_ARCHIVE_BYTES } from "../utils/file-validation";
+import {
+  hasZipMagicBytes,
+  resumeFormat,
+  validateCodebaseArchiveFile,
+} from "../utils/file-validation";
 
 /**
  * Create S3 client configured for Cloudflare R2
@@ -33,39 +36,24 @@ function getR2Client(): S3Client {
   });
 }
 
-/**
- * Generate a unique filename for the resume
- */
-function generateResumeKey(
-  candidateId: string,
-  originalFilename: string,
-): string {
-  const timestamp = Date.now();
-  const ext = originalFilename.split(".").pop() || "pdf";
-  const sanitizedExt = ext.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return `resumes/${candidateId}/${timestamp}.${sanitizedExt}`;
+/** Where each kind of file lives in the bucket */
+const RESUME_FOLDER = "resumes/";
+const ARCHIVE_FOLDER = "exercises/codebase/";
+
+/** Public address of a file of the bucket */
+function publicUrl(key: string): string {
+  const base =
+    process.env.R2_PUBLIC_URL ||
+    `https://${process.env.R2_BUCKET_NAME}.${process.env.R2_ACCOUNT_ID}.r2.dev`;
+  return `${base.replace(/\/+$/, "")}/${key}`;
 }
 
-/**
- * Extract the file key from a resume URL
- */
-export function extractKeyFromResumeUrl(url: string): string | null {
-  try {
-    const urlObj = new URL(url);
-    // Handle both R2 public URL and custom domain
-    const pathname = urlObj.pathname;
-    // Remove leading slash and bucket name if present
-    let key = pathname.startsWith("/") ? pathname.slice(1) : pathname;
-    // If the URL includes the bucket name, remove it
-    if (key.startsWith(`${process.env.R2_BUCKET_NAME}/`)) {
-      key = key.slice(process.env.R2_BUCKET_NAME!.length + 1);
-    }
-    return key;
-  } catch {
-    // Not a URL: the value is already the key (older records, imports)
-    const key = url.replace(/^\/+/, "");
-    return key || null;
-  }
+/** Key of a stored file, from its address or from a bare key (older records) */
+function keyOf(address: string): string {
+  const path = URL.canParse(address) ? new URL(address).pathname : address;
+  const key = path.replace(/^\/+/, "");
+  const bucket = `${process.env.R2_BUCKET_NAME}/`;
+  return key.startsWith(bucket) ? key.slice(bucket.length) : key;
 }
 
 /**
@@ -74,19 +62,15 @@ export function extractKeyFromResumeUrl(url: string): string | null {
  */
 export function resumePublicUrl(value: string): string {
   if (/^https?:\/\//i.test(value)) return value;
-
-  const base = (
-    process.env.R2_PUBLIC_URL ||
-    `https://${process.env.R2_BUCKET_NAME}.${process.env.R2_ACCOUNT_ID}.r2.dev`
-  ).replace(/\/+$/, "");
-
-  return `${base}/${value.replace(/^\/+/, "")}`;
+  return publicUrl(value.replace(/^\/+/, ""));
 }
 
 /**
- * Upload a file to Cloudflare R2
+ * Upload a resume to Cloudflare R2. It is named and served by the format its
+ * file name declares, never by the type the browser sent: the bucket is
+ * public, and a page stored as `text/html` would open as one.
  *
- * @param file - The file to upload
+ * @param file - The resume, already checked with `checkResumeFile`
  * @param candidateId - The candidate ID for organizing files
  * @returns The public URL of the uploaded file
  */
@@ -94,8 +78,11 @@ export async function uploadResumeToR2(
   file: File,
   candidateId: string,
 ): Promise<string> {
+  const format = resumeFormat(file.name);
+  if (!format) throw new Error(`Not a resume format: ${file.name}`);
+
   const client = getR2Client();
-  const key = generateResumeKey(candidateId, file.name);
+  const key = `${RESUME_FOLDER}${candidateId}/${Date.now()}.${format.extension}`;
 
   // Read file as ArrayBuffer then convert to Uint8Array
   const fileBuffer = await file.arrayBuffer();
@@ -105,7 +92,7 @@ export async function uploadResumeToR2(
     Bucket: process.env.R2_BUCKET_NAME,
     Key: key,
     Body: fileBody,
-    ContentType: file.type || "application/octet-stream",
+    ContentType: format.contentType,
     ContentLength: file.size,
   });
 
@@ -120,13 +107,7 @@ export async function uploadResumeToR2(
     );
   }
 
-  // Return the public URL
-  if (process.env.R2_PUBLIC_URL) {
-    return `${process.env.R2_PUBLIC_URL}/${key}`;
-  }
-
-  // Fallback to R2.dev public URL (requires public bucket)
-  return `https://${process.env.R2_BUCKET_NAME}.${process.env.R2_ACCOUNT_ID}.r2.dev/${key}`;
+  return publicUrl(key);
 }
 
 /**
@@ -134,7 +115,7 @@ export async function uploadResumeToR2(
  *
  * @param key - The file key to delete
  */
-export async function deleteFileFromR2(key: string): Promise<void> {
+async function deleteFileFromR2(key: string): Promise<void> {
   const client = getR2Client();
 
   const command = new DeleteObjectCommand({
@@ -157,16 +138,14 @@ export async function deleteFileFromR2(key: string): Promise<void> {
   }
 }
 
-/**
- * Delete a resume by its URL
- *
- * @param resumeUrl - The resume URL to delete
- */
+/** Deletes a resume by its stored address; any other file is left alone. */
 export async function deleteResumeFromR2(resumeUrl: string): Promise<void> {
-  const key = extractKeyFromResumeUrl(resumeUrl);
-  if (key) {
-    await deleteFileFromR2(key);
+  const key = keyOf(resumeUrl);
+  if (!key.startsWith(RESUME_FOLDER)) {
+    storageLogger.warn("Not a stored resume: nothing deleted", { resumeUrl });
+    return;
   }
+  await deleteFileFromR2(key);
 }
 
 function sanitizeZipFilename(originalFilename: string): string {
@@ -199,7 +178,7 @@ export async function uploadCodebaseArchiveToR2(file: File): Promise<{
   }
 
   const safeName = sanitizeZipFilename(file.name);
-  const key = `exercises/codebase/${Date.now()}-${crypto.randomUUID()}/${safeName}`;
+  const key = `${ARCHIVE_FOLDER}${Date.now()}-${crypto.randomUUID()}/${safeName}`;
   const client = getR2Client();
 
   const command = new PutObjectCommand({
@@ -222,21 +201,21 @@ export async function uploadCodebaseArchiveToR2(file: File): Promise<{
     );
   }
 
-  const url = process.env.R2_PUBLIC_URL
-    ? `${process.env.R2_PUBLIC_URL.replace(/\/+$/, "")}/${key}`
-    : `https://${process.env.R2_BUCKET_NAME}.${process.env.R2_ACCOUNT_ID}.r2.dev/${key}`;
-
-  return { url, name: file.name, size: file.size };
+  return { url: publicUrl(key), name: file.name, size: file.size };
 }
 
 /**
- * Delete a codebase ZIP archive from Cloudflare R2 by its URL.
+ * Deletes a codebase archive by its address. The address comes from the
+ * exercise form, so only the exact one an upload returned counts: any other
+ * could name a resume, or an archive other questions still use.
  */
 export async function deleteCodebaseArchiveFromR2(
   archiveUrl: string,
 ): Promise<void> {
-  const key = extractKeyFromResumeUrl(archiveUrl);
-  if (key) {
-    await deleteFileFromR2(key);
+  const key = keyOf(archiveUrl);
+  if (!key.startsWith(ARCHIVE_FOLDER) || publicUrl(key) !== archiveUrl) {
+    storageLogger.warn("Not a stored archive: nothing deleted", { archiveUrl });
+    return;
   }
+  await deleteFileFromR2(key);
 }

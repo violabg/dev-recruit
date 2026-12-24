@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/tooltip";
 import { transcribeDictationAction } from "@/lib/actions/session-feedback";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
+import { recordSpeech } from "@/lib/utils/audio";
 import { Loader2, Mic, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveTranscript } from "./use-live-transcript";
@@ -35,7 +36,6 @@ export function DictationButton({
   children?: (dictating: boolean) => ReactNode;
 }) {
   const recorder = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
   const [recording, setRecording] = useState(false);
   const [pending, setPending] = useState(false);
   const preview = useLiveTranscript(recording && !pending);
@@ -50,20 +50,12 @@ export function DictationButton({
   const handleStreamReady = useCallback((stream: MediaStream) => {
     if (recorder.current) return;
 
-    const media = new MediaRecorder(stream);
-    chunks.current = [];
-    media.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.current.push(event.data);
-    };
-    media.onstop = async () => {
+    recorder.current = recordSpeech(stream, async (recording) => {
       recorder.current = null;
       setPending(true);
       try {
-        const blob = new Blob(chunks.current, {
-          type: media.mimeType || "audio/webm",
-        });
         const formData = new FormData();
-        formData.append("audio", blob, "dictation.webm");
+        formData.append("audio", recording, "dictation.webm");
         const result = unwrap(await transcribeDictationAction(formData));
         onTextRef.current(result.text);
       } catch (error) {
@@ -72,9 +64,7 @@ export function DictationButton({
         setPending(false);
         setRecording(false);
       }
-    };
-    media.start();
-    recorder.current = media;
+    });
   }, []);
 
   const handleStreamError = useCallback(() => {

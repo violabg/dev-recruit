@@ -1,4 +1,7 @@
 import { ExerciseAttemptClient } from "@/components/recruiting/exercise-attempt-client";
+import { ExerciseAttemptInactive } from "@/components/recruiting/exercise-attempt-inactive";
+import { ExerciseAttemptIntro } from "@/components/recruiting/exercise-attempt-intro";
+import type { ExerciseAnswers } from "@/hooks/use-exercise-answers";
 import { getExerciseAttemptByToken } from "@/lib/data/exercise-attempts";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -24,48 +27,34 @@ async function ExerciseAttemptContent({
   params: Promise<{ token: string }>;
 }) {
   await connection(); // The attempt changes while it is open: read it at request time only
-  const exerciseAttemptParams = await params;
-  const exerciseAttemptData = await getExerciseAttemptByToken(exerciseAttemptParams.token);
+  const { token } = await params;
+  const attempt = await getExerciseAttemptByToken(token);
 
-  if (!exerciseAttemptData) {
-    notFound();
-  }
+  if (!attempt) notFound();
+  if (!attempt.open) return <ExerciseAttemptInactive />;
 
-  if (!exerciseAttemptData.sessionLive) {
+  const { title, timeLimit, questionCount, codebase, questions } = attempt.exercise;
+
+  if (attempt.status === "pending") {
     return (
-      <div className="flex flex-col justify-center items-center min-h-dvh">
-        <div className="bg-card shadow-lg p-6 border rounded-lg w-full max-w-md">
-          <h1 className="font-bold text-2xl text-center">
-            L&apos;esercizio non è più attivo
-          </h1>
-        </div>
-      </div>
+      <ExerciseAttemptIntro
+        token={token}
+        exercise={{ title, timeLimit, questionCount, codebase }}
+      />
     );
   }
 
   return (
     <ExerciseAttemptClient
       exerciseAttempt={{
-        token: exerciseAttemptParams.token,
-        status: exerciseAttemptData.status,
-        answers: exerciseAttemptData.answers as Record<
-          string,
-          string | { code: string } | null
-        > | null,
-        startedAt: exerciseAttemptData.startedAt?.toISOString() ?? null,
-        codebaseStartedAt:
-          exerciseAttemptData.codebaseStartedAt?.toISOString() ?? null,
+        token,
+        status: attempt.status,
+        answers: attempt.answers as ExerciseAnswers | null,
+        startedAt: attempt.startedAt?.toISOString() ?? null,
+        codebaseStartedAt: attempt.codebaseStartedAt?.toISOString() ?? null,
       }}
-      exercise={{
-        title: exerciseAttemptData.exercise.title,
-        timeLimit: exerciseAttemptData.exercise.timeLimit,
-        questions: exerciseAttemptData.exercise.questions,
-      }}
-      candidate={{
-        id: "",
-        name: exerciseAttemptData.candidate.firstName,
-        email: "",
-      }}
+      exercise={{ title, timeLimit, questions }}
+      candidateName={attempt.candidate.firstName}
     />
   );
 }

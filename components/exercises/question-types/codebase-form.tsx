@@ -17,7 +17,10 @@ import {
   TextareaField,
 } from "@/components/ui/rhf-inputs";
 import { uploadCodebaseArchiveAction } from "@/lib/actions/questions";
-import { validateCodebaseArchiveFile } from "@/lib/utils/file-validation";
+import {
+  MAX_UPLOAD_MB,
+  validateCodebaseArchiveFile,
+} from "@/lib/utils/file-validation";
 import { formatArchiveSize } from "@/lib/utils/codebase-url";
 import {
   FileInput,
@@ -330,8 +333,8 @@ export function CodebaseForm({
             </FileInput>
           </FieldContent>
           <FieldDescription>
-            Formato .zip, dimensione massima 25 MB. Validato lato server prima
-            del salvataggio.
+            Formato .zip, dimensione massima {MAX_UPLOAD_MB} MB. Validato lato
+            server prima del salvataggio.
           </FieldDescription>
           <FieldError
             errors={

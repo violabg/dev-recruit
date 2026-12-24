@@ -6,6 +6,7 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
   updateTag: vi.fn(),
+  refresh: vi.fn(),
   unstable_cache: vi.fn((fn) => fn),
   unstable_noStore: vi.fn(),
   cacheLife: vi.fn(),

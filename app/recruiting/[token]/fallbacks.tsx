@@ -17,18 +17,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 const DETAIL_ROWS = [
   ["Titolo:", "w-40"],
   ["Numero di domande:", "w-6"],
-  ["Limite di tempo:", "w-20"],
+  ["Limite di tempo domande:", "w-20"],
 ] as const;
 
 /**
- * Mirrors the ExerciseAttemptClient start screen (first view of a new invite):
- * full-width card with static welcome copy, exercise details, instructions,
- * warning box and the start button. Only exercise data is skeletoned.
+ * Mirrors ExerciseAttemptIntro (first view of a new link): a card with the
+ * static welcome copy, exercise details, instructions, warning box and the
+ * start button. Only exercise data is skeletoned.
  */
 export function ExerciseAttemptSkeleton() {
   return (
     <div className="flex flex-col justify-center items-center p-4 min-h-dvh">
-      <Card className="w-full">
+      <Card className="w-full max-w-xl">
         <CardHeader>
           <div className="flex justify-center">
             <BrandLockup />
@@ -36,9 +36,8 @@ export function ExerciseAttemptSkeleton() {
           <CardTitle className="text-2xl text-center">
             Benvenuto all&apos;esercizio tecnico
           </CardTitle>
-          <CardDescription className="flex justify-center items-center gap-1 text-center">
-            Stai per iniziare l&apos;esercizio per la posizione di
-            <Skeleton className="w-32 h-3.5" />
+          <CardDescription className="text-center">
+            Stai per iniziare l&apos;esercizio.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

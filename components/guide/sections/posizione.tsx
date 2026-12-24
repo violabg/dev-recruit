@@ -171,7 +171,7 @@ export function PosizioneSection() {
                 <strong>Salva</strong>. Oltre a queste, un esercizio può
                 includere al massimo
                 una domanda manuale di tipo <strong>Codebase</strong> con URL
-                Git o archivio ZIP (fino a 25 MB), istruzioni, tag tecnologici
+                Git o archivio ZIP (fino a 4 MB), istruzioni, tag tecnologici
                 per il riuso dalle <strong>Domande Preferite</strong> e un
                 tempo limite indipendente.
               </>

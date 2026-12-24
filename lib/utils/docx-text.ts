@@ -11,16 +11,19 @@ import { inflateRawSync } from "node:zlib";
 
 export const NOT_A_DOCX_MESSAGE = "Il file non è un documento Word (.docx) leggibile";
 
+/** Largest body once inflated: a few hundred KB can otherwise become hundreds of MB */
+const MAX_BODY_BYTES = 10 * 1024 * 1024;
+
 const END_OF_DIRECTORY = 0x06054b50;
 const DIRECTORY_ENTRY = 0x02014b50;
 const LOCAL_HEADER = 0x04034b50;
 
-/** The bytes of one archive entry, or null when the archive does not hold it */
-function zipEntry(bytes: Uint8Array, name: string): Uint8Array | null {
+/** The bytes of one archive entry; throws when the archive is broken or does not hold it */
+function zipEntry(bytes: Uint8Array, name: string): Uint8Array {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
-  while (end >= 0 && view.getUint32(end, true) !== END_OF_DIRECTORY) end--;
-  if (end < 0) throw new Error(NOT_A_DOCX_MESSAGE);
+  // With no such record this reads before the start, which throws
+  while (view.getUint32(end, true) !== END_OF_DIRECTORY) end--;
 
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
@@ -37,12 +40,12 @@ function zipEntry(bytes: Uint8Array, name: string): Uint8Array | null {
       const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
       const data = bytes.subarray(start, start + size);
       if (method === 0) return data;
-      if (method === 8) return inflateRawSync(data);
+      if (method === 8) return inflateRawSync(data, { maxOutputLength: MAX_BODY_BYTES });
       throw new Error(NOT_A_DOCX_MESSAGE);
     }
     at += 46 + skip;
   }
-  return null;
+  throw new Error(NOT_A_DOCX_MESSAGE);
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -62,13 +65,12 @@ const paragraphText = (xml: string) =>
 
 /** The text of a .docx: its body's paragraphs, one per line; anything else, or a broken archive, is refused */
 export function docxText(bytes: Uint8Array): string {
-  let body: Uint8Array | null;
+  let body: Uint8Array;
   try {
     body = zipEntry(bytes, "word/document.xml");
   } catch {
-    body = null;
+    throw new Error(NOT_A_DOCX_MESSAGE);
   }
-  if (!body) throw new Error(NOT_A_DOCX_MESSAGE);
   const xml = new TextDecoder().decode(body);
   return [...xml.matchAll(/<w:p(?:\s[^>]*?)?\/>|<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g)]
     .map(([, inner]) => paragraphText(inner ?? ""))

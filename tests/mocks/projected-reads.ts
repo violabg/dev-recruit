@@ -59,6 +59,7 @@ const EVERY_RELATED: Record<string, string> = {
   "lib/data/applications.ts#getApplicationsByPosition: application.findMany > phases": "each card's next turn reads every phase, session and panel of the application",
   "lib/data/applications.ts#getApplicationsByPosition: application.findMany > phases > sessions": "each card's next turn reads every phase, session and panel of the application",
   "lib/data/applications.ts#getApplicationsByPosition: application.findMany > phases > sessions > interviewers": "each card's next turn reads every phase, session and panel of the application",
+  "lib/data/exercise-attempts.ts#getExerciseAttemptByToken: exerciseAttempt.findUnique > exercise > exerciseQuestions": "the candidate answers every question of the exercise",
   "lib/data/sessions.ts#getSessionLive: sessionFeedback.findMany > items": "the live view shows every item of the feedback",
   "lib/data/sessions.ts#getSessionLive: sessionFeedback.findUnique > items": "the live view shows every item of the feedback",
   "lib/data/sessions.ts#getSessionLive: exerciseAttempt.findUnique > exercise > exerciseQuestions": "the live view shows every question of the exercise",

@@ -14,13 +14,10 @@ import type { CandidateFormData, CandidateUpdateData } from "@/lib/schemas";
 import type { Actor } from "./actor";
 import { otherResponsibleNames } from "./applications";
 import { storageLogger } from "./logger";
-import {
-  deleteResumeFromR2,
-  uploadResumeToR2,
-  validateResumeFile,
-} from "./r2-storage";
+import { deleteResumeFromR2, uploadResumeToR2 } from "./r2-storage";
 import { UserError } from "./user-error";
 import { EMAIL_TAKEN_MESSAGE } from "../schemas/candidate";
+import { checkResumeFile } from "../utils/file-validation";
 
 const NOT_FOUND_MESSAGE = "Candidato non trovato";
 const INVALID_POSITIONS_MESSAGE =
@@ -34,9 +31,9 @@ const NEWER_RESUME_MESSAGE =
 /** What a write touched, for the caller's cache invalidation */
 export type CandidateChange = { candidateId: string; positionIds: string[] };
 
-function assertValidResume(file: File | null) {
+async function assertValidResume(file: File | null) {
   if (!file) return;
-  const validation = validateResumeFile(file);
+  const validation = await checkResumeFile(file);
   if (!validation.valid) {
     throw new UserError(validation.error || "File non valido");
   }
@@ -176,21 +173,16 @@ export async function createCandidate(
   const positionIds = [...new Set(payload.positionIds)];
   await assertEmailFree(payload.email);
   await assertPositions(positionIds, { publicForm: false });
+  await assertValidResume(resumeFile);
 
   // Created first: the resume file is named after the candidate id
   const candidate = await db.orm.public.Candidate.select("id").create(
     newCandidateData(payload, positionIds, actor.userId),
   );
 
-  let uploadFailed = false;
-  if (resumeFile) {
-    const validation = validateResumeFile(resumeFile);
-    if (!validation.valid) {
-      await db.orm.public.Candidate.where({ id: candidate.id }).deleteFirst();
-      throw new UserError(validation.error || "File non valido");
-    }
-    uploadFailed = !(await attachInitialResume(resumeFile, candidate.id));
-  }
+  const uploadFailed =
+    resumeFile !== null &&
+    !(await attachInitialResume(resumeFile, candidate.id));
 
   return {
     candidateId: candidate.id,
@@ -215,7 +207,7 @@ export async function applyAsCandidate(
   const positionIds = [...new Set(payload.positionIds)];
   await assertPositions(positionIds, { publicForm: true });
   // Validated before the email lookup: the error never depends on it
-  assertValidResume(resumeFile);
+  await assertValidResume(resumeFile);
 
   const existing = await db.orm.public.Candidate.where({ email: payload.email })
     .select("id", "proposedResumeUrl")
@@ -279,7 +271,7 @@ export async function updateCandidate(
   const previousUrl = candidate.resumeUrl;
   let discardPrevious = false;
   if (resumeFile) {
-    assertValidResume(resumeFile);
+    await assertValidResume(resumeFile);
     try {
       data.resumeUrl = await uploadResumeToR2(resumeFile, id);
     } catch (error) {
