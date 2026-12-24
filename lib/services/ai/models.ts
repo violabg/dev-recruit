@@ -84,7 +84,6 @@ export type LLMTaskType =
   | "exercise_generation" // Complex exercise creation with multiple questions
   | "question_generation" // Single question creation
   | "evaluation" // Answer evaluation and scoring
-  | "overall_evaluation" // Comprehensive candidate assessment
   | "resume_evaluation" // Resume-based candidate evaluation against position
   | "phase_preparation_generation" // Checklist and questions of a phase from the position description
   | "session_questions_generation" // Personalized questions of a session from the candidate's CV
@@ -129,7 +128,6 @@ export const getOptimalModel = (
     case "exercise_generation":
     case "question_generation":
     case "evaluation":
-    case "overall_evaluation":
     case "resume_evaluation":
     case "phase_preparation_generation":
     case "session_questions_generation":

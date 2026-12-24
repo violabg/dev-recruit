@@ -10,8 +10,6 @@ vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 const services = vi.hoisted(() => ({
   assertAttemptConductor: vi.fn(),
   evaluateExerciseAttemptAnswer: vi.fn(),
-  completeExerciseAttemptEvaluation: vi.fn(),
-  recalculateAnswerEvaluations: vi.fn(),
 }));
 vi.mock("@/lib/services/exercise-attempt-evaluation", () => services);
 
@@ -22,9 +20,7 @@ const cache = vi.hoisted(() => ({
 vi.mock("@/lib/utils/cache-utils", () => cache);
 
 import {
-  completeExerciseAttemptEvaluationAction,
   evaluateExerciseAttemptAnswerAction,
-  recalculateAnswerEvaluationsAction,
   syncResumeEvaluationAction,
 } from "@/lib/actions/evaluations";
 import { requireUser } from "@/lib/auth-server";
@@ -85,36 +81,6 @@ describe("evaluateExerciseAttemptAnswerAction", () => {
   });
 });
 
-describe("completeExerciseAttemptEvaluationAction", () => {
-  it("completes the evaluation and expires its cache", async () => {
-    services.completeExerciseAttemptEvaluation.mockResolvedValue({
-      evaluationId: "eval-1",
-      exerciseScore: 80,
-    });
-
-    const result = await completeExerciseAttemptEvaluationAction({
-      exerciseAttemptId: "ass-1",
-      questionEvaluations: {},
-    });
-
-    expect(result).toEqual({
-      success: true,
-      evaluationId: "eval-1",
-      exerciseScore: 80,
-    });
-    expect(cache.invalidateEvaluationCache).toHaveBeenCalledWith({
-      evaluationId: "eval-1",
-      exerciseAttemptId: "ass-1",
-    });
-  });
-
-  it("refuses invalid input", async () => {
-    const result = await completeExerciseAttemptEvaluationAction({});
-    expect(result.success).toBe(false);
-    expect(services.completeExerciseAttemptEvaluation).not.toHaveBeenCalled();
-  });
-});
-
 describe("syncResumeEvaluationAction", () => {
   it("returns the stored CV evaluation and invalidates the caches", async () => {
     prismaMock.evaluation.findFirst.mockResolvedValue({
@@ -156,24 +122,5 @@ describe("syncResumeEvaluationAction", () => {
   it("refuses invalid input", async () => {
     const result = await syncResumeEvaluationAction({ candidateId: "" });
     expect(result.success).toBe(false);
-  });
-});
-
-describe("recalculateAnswerEvaluationsAction", () => {
-  it("stores the per-answer detail and expires the evaluation", async () => {
-    services.recalculateAnswerEvaluations.mockResolvedValue({
-      evaluationId: "eval-1",
-    });
-
-    const result = await recalculateAnswerEvaluationsAction({
-      exerciseAttemptId: "ass-1",
-      questionEvaluations: {},
-    });
-
-    expect(result).toEqual({ success: true, evaluationId: "eval-1" });
-    expect(cache.invalidateEvaluationCache).toHaveBeenCalledWith({
-      evaluationId: "eval-1",
-      exerciseAttemptId: "ass-1",
-    });
   });
 });

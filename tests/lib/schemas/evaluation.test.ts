@@ -1,9 +1,7 @@
 import {
   answerEvaluationsSchema,
   answerEvaluationSchema,
-  exerciseAttemptEvaluationInputSchema,
   evaluationResultSchema,
-  overallEvaluationSchema,
   resumeEvaluationRequestSchema,
   resumeEvaluationResultSchema,
 } from "@/lib/schemas";
@@ -30,7 +28,7 @@ describe("evaluationResultSchema", () => {
   });
 });
 
-describe("overallEvaluationSchema", () => {
+describe("resumeEvaluationResultSchema", () => {
   const valid = {
     evaluation: "Valutazione",
     strengths: ["Forza"],
@@ -39,18 +37,14 @@ describe("overallEvaluationSchema", () => {
     fitScore: 80,
   };
 
-  it("accepts an overall evaluation", () => {
-    expect(overallEvaluationSchema.parse(valid).fitScore).toBe(80);
+  it("accepts a CV evaluation", () => {
+    expect(resumeEvaluationResultSchema.parse(valid).fitScore).toBe(80);
   });
 
   it("refuses a fit score above 100", () => {
     expect(
-      overallEvaluationSchema.safeParse({ ...valid, fitScore: 101 }).success,
+      resumeEvaluationResultSchema.safeParse({ ...valid, fitScore: 101 }).success,
     ).toBe(false);
-  });
-
-  it("is the shape of the resume evaluation result", () => {
-    expect(resumeEvaluationResultSchema.safeParse(valid).success).toBe(true);
   });
 });
 
@@ -66,23 +60,7 @@ describe("resumeEvaluationRequestSchema", () => {
   });
 });
 
-describe("exercise attempt evaluation inputs", () => {
-  it("accepts per-question results keyed by question id", () => {
-    const result = exerciseAttemptEvaluationInputSchema.parse({
-      exerciseAttemptId: "ass-1",
-      questionEvaluations: {
-        "question-1": {
-          evaluation: "Ok",
-          score: 8,
-          strengths: [],
-          weaknesses: [],
-          maxScore: 10,
-        },
-      },
-    });
-    expect(result.questionEvaluations["question-1"].score).toBe(8);
-  });
-
+describe("answerEvaluationsSchema", () => {
   it("stores answer evaluations without text", () => {
     const parsed = answerEvaluationsSchema.parse({
       "question-1": { score: 5, strengths: ["A"], weaknesses: [] },

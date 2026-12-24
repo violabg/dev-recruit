@@ -79,7 +79,6 @@ describe("getOptimalModel", () => {
       "exercise_generation",
       "question_generation",
       "evaluation",
-      "overall_evaluation",
       "resume_evaluation",
       "phase_preparation_generation",
       "session_questions_generation",

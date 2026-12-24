@@ -1,4 +1,4 @@
-import type { OverallEvaluation } from "@/lib/schemas";
+import type { ResumeEvaluationResult } from "@/lib/schemas";
 
 /** Unescape JSON string values */
 function unescapeJsonString(value: string): string {
@@ -15,8 +15,8 @@ function extractArrayItems(content: string): string[] {
 /** Parse partial JSON fields as they stream in */
 export function parsePartialEvaluation(
   text: string,
-): Partial<OverallEvaluation> {
-  const partial: Partial<OverallEvaluation> = {};
+): Partial<ResumeEvaluationResult> {
+  const partial: Partial<ResumeEvaluationResult> = {};
 
   const evaluation = text.match(/"evaluation"\s*:\s*"((?:[^"\\]|\\.)*)"/);
   if (evaluation) partial.evaluation = unescapeJsonString(evaluation[1]);

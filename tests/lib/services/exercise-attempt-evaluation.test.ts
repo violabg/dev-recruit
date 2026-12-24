@@ -2,11 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
   exerciseAttempt: { findUnique: vi.fn() },
-  evaluation: {
-    create: vi.fn(),
-    findUnique: vi.fn(),
-    update: vi.fn(),
-  },
 }));
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 
@@ -15,19 +10,15 @@ vi.mock("@/lib/services/ai/generate", () => ({ generateStructured }));
 
 vi.mock("@/lib/services/ai/evaluation-prompts", () => ({
   ANSWER_EVALUATION_SYSTEM_PROMPT: "answer-system",
-  OVERALL_EVALUATION_SYSTEM_PROMPT: "overall-system",
   buildAnswerEvaluationPrompt: vi.fn(() => "answer-prompt"),
-  buildOverallEvaluationPrompt: vi.fn(() => "overall-prompt"),
 }));
 
 import {
-  answerToText,
-  completeExerciseAttemptEvaluation,
   computeExerciseScore,
   evaluateExerciseAttemptAnswer,
   QUESTION_MAX_SCORE,
-  recalculateAnswerEvaluations,
 } from "@/lib/services/exercise-attempt-evaluation";
+import { answerToText } from "@/lib/utils/exercise-answer";
 import { mockOpenQuestion } from "@/tests/mocks";
 import { UserError } from "@/lib/services/user-error";
 
@@ -107,6 +98,10 @@ describe("evaluateExerciseAttemptAnswer", () => {
   });
 
   it("refuses a question outside the exercise", async () => {
+    // The query asks only for the named question
+    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(
+      exerciseAttemptRow({ exercise: { exerciseQuestions: [] } }),
+    );
     await expect(evaluateExerciseAttemptAnswer("ass-1", "other")).rejects.toThrow(
       "Domanda non trovata in questo esercizio",
     );
@@ -188,133 +183,6 @@ describe("evaluateExerciseAttemptAnswer", () => {
         seed: 42,
       }),
     );
-  });
-});
-
-describe("completeExerciseAttemptEvaluation", () => {
-  const results = {
-    q1: { score: 8, strengths: ["A"], weaknesses: [] },
-  };
-
-  it("refuses a exercise attempt that already has an evaluation", async () => {
-    prismaMock.exerciseAttempt.findUnique.mockResolvedValue(
-      exerciseAttemptRow({ evaluation: { id: "eval-1" } }),
-    );
-    await expect(
-      completeExerciseAttemptEvaluation({
-        exerciseAttemptId: "ass-1",
-        questionEvaluations: results,
-        userId: "user-1",
-      }),
-    ).rejects.toThrow("Esiste già una valutazione per questo esercizio");
-  });
-
-  it("refuses a partial aggregate even when the submitted answer is valid", async () => {
-    const row = exerciseAttemptRow();
-    const first = row.exercise.exerciseQuestions[0];
-    row.exercise.exerciseQuestions.push({ order: 1, question: { ...first.question, id: "q2" } });
-    prismaMock.exerciseAttempt.findUnique.mockResolvedValue({ ...row, answers: { q1: "A", q2: "B" } });
-    await expect(completeExerciseAttemptEvaluation({
-      exerciseAttemptId: "ass-1", questionEvaluations: results, userId: "user-1",
-    })).rejects.toThrow("Valuta tutte le risposte");
-    expect(generateStructured).not.toHaveBeenCalled();
-  });
-
-  it("refuses an empty evaluation", async () => {
-    await expect(
-      completeExerciseAttemptEvaluation({
-        exerciseAttemptId: "ass-1",
-        questionEvaluations: {},
-        userId: "user-1",
-      }),
-    ).rejects.toThrow("Nessuna risposta valutata");
-  });
-
-  it("refuses questions that were not answered", async () => {
-    await expect(
-      completeExerciseAttemptEvaluation({
-        exerciseAttemptId: "ass-1",
-        questionEvaluations: { other: { score: 1, strengths: [], weaknesses: [] } },
-        userId: "user-1",
-      }),
-    ).rejects.toThrow("La valutazione contiene domande non valide");
-  });
-
-  it("stores the overall evaluation with the computed exercise score", async () => {
-    generateStructured.mockResolvedValue({
-      evaluation: "Ottimo",
-      strengths: ["A"],
-      weaknesses: [],
-      recommendation: "Avanti",
-      fitScore: 80,
-    });
-    prismaMock.evaluation.create.mockResolvedValue({ id: "eval-1" });
-
-    const result = await completeExerciseAttemptEvaluation({
-      exerciseAttemptId: "ass-1",
-      questionEvaluations: results,
-      userId: "user-1",
-    });
-
-    expect(result).toMatchObject({ evaluationId: "eval-1", exerciseScore: 80 });
-    expect(generateStructured).toHaveBeenCalledWith(
-      expect.objectContaining({
-        task: "overall_evaluation",
-        temperature: 0,
-        seed: 42,
-      }),
-    );
-    expect(prismaMock.evaluation.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        title: "Esercizio tecnico",
-        exerciseAttemptId: "ass-1",
-        exerciseScore: 80,
-        fitScore: 8,
-        answerEvaluations: { q1: { score: 8, strengths: ["A"], weaknesses: [] } },
-        createdBy: "user-1",
-      }),
-      select: { id: true },
-    });
-  });
-});
-
-describe("recalculateAnswerEvaluations", () => {
-  it("refuses a exercise attempt without an evaluation", async () => {
-    prismaMock.evaluation.findUnique.mockResolvedValue(null);
-    await expect(
-      recalculateAnswerEvaluations({
-        exerciseAttemptId: "ass-1",
-        questionEvaluations: { q1: { score: 8, strengths: [], weaknesses: [] } },
-      }),
-    ).rejects.toThrow("Valutazione non trovata");
-  });
-
-  it("refuses an empty detail", async () => {
-    prismaMock.evaluation.findUnique.mockResolvedValue({ id: "eval-1" });
-    await expect(
-      recalculateAnswerEvaluations({ exerciseAttemptId: "ass-1", questionEvaluations: {} }),
-    ).rejects.toThrow("Nessuna risposta valutata");
-  });
-
-  it("writes only the per-answer detail", async () => {
-    prismaMock.evaluation.findUnique.mockResolvedValue({ id: "eval-1" });
-    prismaMock.evaluation.update.mockResolvedValue({});
-
-    const result = await recalculateAnswerEvaluations({
-      exerciseAttemptId: "ass-1",
-      questionEvaluations: { q1: { score: 8, strengths: ["A"], weaknesses: [] } },
-    });
-
-    expect(result).toEqual({
-      evaluationId: "eval-1",
-      answerEvaluations: { q1: { score: 8, strengths: ["A"], weaknesses: [] } },
-    });
-    expect(prismaMock.evaluation.update).toHaveBeenCalledWith({
-      where: { id: "eval-1" },
-      data: {
-        answerEvaluations: { q1: { score: 8, strengths: ["A"], weaknesses: [] } },
-      },
-    });
   });
 });
 

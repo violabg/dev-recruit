@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { syncResumeEvaluationAction } from "@/lib/actions/evaluations";
-import type { OverallEvaluation } from "@/lib/schemas";
+import type { ResumeEvaluationResult } from "@/lib/schemas";
 import { errorMessage, unwrap } from "@/lib/utils/action-result";
 import { Loader2 } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -27,7 +27,7 @@ export function StreamingSummary({
   positionId: string;
   hasResume: boolean;
 }) {
-  const [streaming, setStreaming] = useState<Partial<OverallEvaluation> | null>(
+  const [streaming, setStreaming] = useState<Partial<ResumeEvaluationResult> | null>(
     null,
   );
   const [done, setDone] = useState(false);

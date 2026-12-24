@@ -2,7 +2,8 @@
  * An in-memory stand-in for the Prisma client, for tests that drive the real
  * services through whole histories instead of mocking each call. It answers
  * the query shapes those services use: where (scalars, `in`, `notIn`, `not`,
- * `gt`/`gte`/`lt`/`lte`, compound unique keys, to-one relation filters,
+ * `gt`/`gte`/`lt`/`lte`, also against another column (`client.model.fields.x`),
+ * compound unique keys, to-one relation filters,
  * `some`/`none`/`every`), select with nested relations, `where`/`orderBy` on
  * to-many selects and `_count`, orderBy on a field or a to-one relation's
  * field, `distinct`, nested `create` (to-many and to-one), `{ increment }`, `upsert`,
@@ -202,6 +203,11 @@ const compare = (a: unknown, b: unknown) => {
   return (x as number) < (y as number) ? -1 : 1;
 };
 
+/** Another column of the same row, as `client.model.fields.x` names it in a filter */
+class FieldRef {
+  constructor(readonly name: string) {}
+}
+
 export type MemoryPrisma = {
   client: Record<string, unknown>;
   tables: Tables;
@@ -259,18 +265,22 @@ export function createMemoryPrisma(): MemoryPrisma {
   const related = (row: Row, relation: Relation): Row[] =>
     rows(relation.model).filter((other) => same(other[relation.foreign], row[relation.local]));
 
-  function matchScalar(value: unknown, filter: unknown): boolean {
+  function matchScalar(row: Row, key: string, filter: unknown): boolean {
+    const value = row[key];
     if (!isPlainObject(filter)) return same(value, filter);
-    return Object.entries(filter).every(([op, arg]) => {
+    return Object.entries(filter).every(([op, given]) => {
+      const arg = given instanceof FieldRef ? row[given.name] : given;
+      // As in SQL, null is neither before nor after anything
+      const ordered = value != null && arg != null;
       switch (op) {
         case "equals": return same(value, arg);
         case "in": return (arg as unknown[]).some((a) => same(value, a));
         case "notIn": return !(arg as unknown[]).some((a) => same(value, a));
-        case "not": return !matchScalar(value, arg);
-        case "gt": return compare(value, arg) > 0;
-        case "gte": return compare(value, arg) >= 0;
-        case "lt": return compare(value, arg) < 0;
-        case "lte": return compare(value, arg) <= 0;
+        case "not": return !matchScalar(row, key, arg);
+        case "gt": return ordered && compare(value, arg) > 0;
+        case "gte": return ordered && compare(value, arg) >= 0;
+        case "lt": return ordered && compare(value, arg) < 0;
+        case "lte": return ordered && compare(value, arg) <= 0;
         default: throw new Error(`memory-prisma: unknown filter ${op}`);
       }
     });
@@ -308,7 +318,7 @@ export function createMemoryPrisma(): MemoryPrisma {
       if (key.includes("_") && isPlainObject(filter) && !(key in row)) {
         return Object.entries(filter).every(([field, value]) => same(row[field], value));
       }
-      return matchScalar(row[key], filter);
+      return matchScalar(row, key, filter);
     });
   }
 
@@ -510,6 +520,7 @@ export function createMemoryPrisma(): MemoryPrisma {
 
   function delegate(model: string) {
     return {
+      fields: new Proxy({}, { get: (_target, name: string) => new FieldRef(name) }),
       findUnique: async (args: Row) => readRows(model, "findUnique", args)[0] ?? null,
       findFirst: async (args: Row = {}) => readRows(model, "findFirst", args)[0] ?? null,
       findMany: async (args: Row = {}) => readRows(model, "findMany", args),

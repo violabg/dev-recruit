@@ -34,7 +34,6 @@ export async function setCandidateNotified(
   await prisma.application.update({
     where: { id: input.applicationId },
     data: { candidateNotifiedAt: input.notified ? new Date() : null },
-    select: { id: true },
   });
   return { candidateId: application.candidateId };
 }

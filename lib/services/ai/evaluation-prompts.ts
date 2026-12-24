@@ -1,13 +1,13 @@
 /**
  * Evaluation prompts
  *
- * Prompt builders for scoring exercise attempt answers, summarising an exercise attempt
- * and evaluating a resume against a position.
+ * Prompt builders for scoring exercise attempt answers and evaluating a resume
+ * against a position.
  */
 
-import type { EvaluationResult, FlexibleQuestion } from "../../schemas";
+import type { FlexibleQuestion } from "../../schemas";
 import { resolveMultipleChoiceAnswer } from "../../utils/question-utils";
-import { bullets, prompt } from "./prompt-text";
+import { prompt } from "./prompt-text";
 import { redactBirthDate, sanitizeInput } from "./sanitize";
 
 const UNTRUSTED_DATA_RULE =
@@ -25,9 +25,6 @@ export const ANSWER_EVALUATION_SYSTEM_PROMPT = prompt`
   - evaluation: 2-5 sentences, specific to this answer.
   - strengths and weaknesses: 0-4 concrete items each (what exactly was right or wrong), no generic praise.
 `;
-
-export const OVERALL_EVALUATION_SYSTEM_PROMPT =
-  "You are an expert technical recruiter who provides objective and constructive candidate evaluations. Base your evaluation exclusively on the provided information, never on assumptions about the person, and return responses in Italian. Respond ONLY with valid JSON.";
 
 export const RESUME_EVALUATION_SYSTEM_PROMPT = prompt`
   Sei un esperto recruiter tecnico che valuta candidati in modo oggettivo e costruttivo. Basa la tua valutazione esclusivamente sulle informazioni fornite nel curriculum. Rispondi sempre in italiano. Rispondi SOLO con JSON valido, senza markdown.
@@ -219,50 +216,6 @@ export function buildAnswerEvaluationPrompt(
   {"evaluation": "Your detailed evaluation text here", "score": 7, "strengths": ["First strength"], "weaknesses": ["First weakness"]}
   The values of the fields must be in italian.
   Do not include any other fields, nested objects, or additional formatting.`}`;
-}
-
-/**
- * Prompt asking the model for the overall exercise attempt evaluation.
- * The candidate is never named: the evaluation rests on the answers only.
- */
-export function buildOverallEvaluationPrompt(params: {
-  answeredCount: number;
-  totalCount: number;
-  percentageScore: number;
-  evaluations: Pick<EvaluationResult, "strengths" | "weaknesses">[];
-}): string {
-  const { answeredCount, totalCount, percentageScore } = params;
-
-  const allStrengths = params.evaluations.flatMap((e) => e.strengths ?? []);
-  const allWeaknesses = params.evaluations.flatMap((e) => e.weaknesses ?? []);
-
-  return prompt`
-    Provide an overall evaluation of the candidate based on their technical exercise responses.
-
-    The candidate answered ${answeredCount} questions out of ${totalCount}.
-    The overall score is ${percentageScore}%.
-
-    Identified strengths (one line per answer evaluation):
-    ${bullets(allStrengths.map((value) => sanitizeInput(value))) || "- (none)"}
-
-    Areas for improvement (one line per answer evaluation):
-    ${bullets(allWeaknesses.map((value) => sanitizeInput(value))) || "- (none)"}
-
-    Rules:
-    - Merge repeated or similar points: strengths and weaknesses are 2-6 distinct themes each, specific to the skills shown.
-    - evaluation: one paragraph (4-8 sentences) on the level shown, consistent with the score.
-    - recommendation: one concrete next step (for example proceed with a technical interview focused on the weak themes, consider a different seniority, do not proceed) and why.
-    - fitScore: 0-100, close to the exercise score (within about 15 points) unless the pattern of strengths and weaknesses clearly justifies more; unanswered questions lower it.
-
-    You must return a JSON object with these exact field names:
-    - evaluation: string
-    - strengths: array of strings
-    - weaknesses: array of strings
-    - recommendation: string
-    - fitScore: number (0-100, overall fit score for the position)
-
-    The values of the fields must be in italian.
-  `;
 }
 
 /**

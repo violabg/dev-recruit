@@ -9,86 +9,100 @@ import { CacheTags, entityTag } from "@/lib/utils/cache-utils";
  * it ended, and look at a CV that came with a new application.
  */
 
+/** A closed application whose candidate was not told how it ended */
+type CandidateToNotify = {
+  applicationId: string;
+  candidateName: string;
+  positionTitle: string;
+  closedAt: Date;
+};
+
+/** An open application whose candidate sent a different CV */
+type ResumeToReview = {
+  applicationId: string;
+  candidateName: string;
+  positionTitle: string;
+  receivedAt: Date;
+};
+
 export type FollowUps = {
-  /** Closed applications whose candidate was not told */
-  candidatesToNotify: {
-    applicationId: string;
-    candidateName: string;
-    positionTitle: string;
-    closedAt: Date;
-  }[];
-  /** Candidates of open applications who sent a different CV */
-  resumesToReview: {
-    applicationId: string;
-    candidateName: string;
-    positionTitle: string;
-    receivedAt: Date;
-  }[];
+  candidatesToNotify: CandidateToNotify[];
+  resumesToReview: ResumeToReview[];
 };
 
 /** The follow-ups of the positions of a responsible, oldest first. */
 export async function getFollowUps(ownerId: string): Promise<FollowUps> {
-  const select = {
-    id: true,
-    stageChangedAt: true,
-    candidate: {
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        proposedResumeAt: true,
-      },
-    },
-    position: { select: { title: true } },
-  } as const;
-  const [closed, proposed] = await Promise.all([
-    prisma.application.findMany({
-      where: {
-        position: { ownerId },
-        stage: { in: [...CLOSED_STAGES] },
-        candidate: { doNotContact: false },
-        OR: [
-          { candidateNotifiedAt: null },
-          // Closed again after the notice: the new outcome was not told
-          {
-            candidateNotifiedAt: {
-              lt: prisma.application.fields.stageChangedAt,
-            },
-          },
-        ],
-      },
-      orderBy: { stageChangedAt: "asc" },
-      select,
-    }),
-    prisma.application.findMany({
-      where: {
-        position: { ownerId },
-        stage: { notIn: [...CLOSED_STAGES] },
-        candidate: { proposedResumeUrl: { not: null } },
-      },
-      orderBy: { createdAt: "asc" },
-      select,
-    }),
+  const [candidatesToNotify, resumesToReview] = await Promise.all([
+    getCandidatesToNotify(ownerId),
+    getResumesToReview(ownerId),
   ]);
-  const toRow = (row: (typeof closed)[number]) => ({
+  return { candidatesToNotify, resumesToReview };
+}
+
+/**
+ * The closed applications of a responsible whose candidate still has to hear
+ * the outcome: never told, or closed again after the notice. Who asked not to
+ * be contacted is left out.
+ */
+export async function getCandidatesToNotify(
+  ownerId: string,
+): Promise<CandidateToNotify[]> {
+  const rows = await prisma.application.findMany({
+    where: {
+      position: { ownerId },
+      stage: { in: [...CLOSED_STAGES] },
+      candidate: { doNotContact: false },
+      OR: [
+        { candidateNotifiedAt: null },
+        { candidateNotifiedAt: { lt: prisma.application.fields.stageChangedAt } },
+      ],
+    },
+    orderBy: { stageChangedAt: "asc" },
+    select: {
+      id: true,
+      stageChangedAt: true,
+      candidate: { select: { firstName: true, lastName: true } },
+      position: { select: { title: true } },
+    },
+  });
+  return rows.map((row) => ({
     applicationId: row.id,
     candidateName: fullName(row.candidate),
     positionTitle: row.position.title,
-  });
+    closedAt: row.stageChangedAt,
+  }));
+}
 
-  // One CV per person, however many of their applications are open
+/** One CV per person, however many of their applications are open */
+async function getResumesToReview(ownerId: string): Promise<ResumeToReview[]> {
+  const rows = await prisma.application.findMany({
+    where: {
+      position: { ownerId },
+      stage: { notIn: [...CLOSED_STAGES] },
+      candidate: { proposedResumeUrl: { not: null } },
+    },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      candidate: {
+        select: { id: true, firstName: true, lastName: true, proposedResumeAt: true },
+      },
+      position: { select: { title: true } },
+    },
+  });
   const seen = new Set<string>();
-  return {
-    candidatesToNotify: closed.map((row) => ({
-      ...toRow(row),
-      closedAt: row.stageChangedAt,
-    })),
-    resumesToReview: proposed.flatMap((row) => {
-      if (seen.has(row.candidate.id) || !row.candidate.proposedResumeAt) return [];
-      seen.add(row.candidate.id);
-      return [{ ...toRow(row), receivedAt: row.candidate.proposedResumeAt }];
-    }),
-  };
+  return rows.flatMap(({ id, candidate, position }) => {
+    if (seen.has(candidate.id) || !candidate.proposedResumeAt) return [];
+    seen.add(candidate.id);
+    return [
+      {
+        applicationId: id,
+        candidateName: fullName(candidate),
+        positionTitle: position.title,
+        receivedAt: candidate.proposedResumeAt,
+      },
+    ];
+  });
 }
 
 /** When the candidate was told how the application ended; null: not since it closed. */
@@ -104,8 +118,8 @@ export async function getCandidateNotifiedAt(
     where: { id: applicationId },
     select: { candidateNotifiedAt: true, stageChangedAt: true },
   });
-  const notifiedAt = row?.candidateNotifiedAt ?? null;
-  return notifiedAt && row && notifiedAt >= row.stageChangedAt ? notifiedAt : null;
+  if (!row?.candidateNotifiedAt) return null;
+  return row.candidateNotifiedAt >= row.stageChangedAt ? row.candidateNotifiedAt : null;
 }
 
 export type ProposedResume = { url: string; receivedAt: Date };

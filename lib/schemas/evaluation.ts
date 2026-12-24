@@ -20,7 +20,8 @@ export const evaluationResultSchema = z.object({
     .describe("Le aree di miglioramento nella risposta del candidato"),
 });
 
-export const overallEvaluationSchema = z.object({
+// Shape the model returns for a CV evaluation
+export const resumeEvaluationResultSchema = z.object({
   evaluation: z.string(),
   strengths: z.array(z.string()),
   weaknesses: z.array(z.string()),
@@ -32,16 +33,6 @@ export const overallEvaluationSchema = z.object({
 export const resumeEvaluationRequestSchema = z.object({
   candidateId: baseSchemas.id,
   positionId: baseSchemas.id,
-});
-
-// Input of completeExerciseAttemptEvaluationAction: per-question results keyed by
-// question id
-export const exerciseAttemptEvaluationInputSchema = z.object({
-  exerciseAttemptId: baseSchemas.id,
-  questionEvaluations: z.record(
-    z.string(),
-    evaluationResultSchema.extend({ maxScore: z.number().optional() }),
-  ),
 });
 
 // Stored shape of Evaluation.answerEvaluations (keyed by Question id)
@@ -62,20 +53,11 @@ export const answerEvaluationsSchema = z.record(
   answerEvaluationSchema,
 );
 
-// Input of recalculateAnswerEvaluationsAction (same per-question payload as
-// exerciseAttemptEvaluationInputSchema)
-export const recalculateAnswerEvaluationsSchema =
-  exerciseAttemptEvaluationInputSchema;
-
-// Shape the model returns for a CV evaluation: the overall fields.
-export const resumeEvaluationResultSchema = overallEvaluationSchema;
-
 // ====================
 // TYPE EXPORTS
 // ====================
 
 export type EvaluationResult = z.infer<typeof evaluationResultSchema>;
-export type OverallEvaluation = z.infer<typeof overallEvaluationSchema>;
 export type AnswerEvaluations = z.infer<typeof answerEvaluationsSchema>;
 export type ResumeEvaluationResult = z.infer<
   typeof resumeEvaluationResultSchema
